@@ -5,6 +5,16 @@ import DeliveryAddress from "../models/address.model.js";
 import DeliverAssignment from "../models/deliveryAssignment.model.js";
 import mongoose from "mongoose";
 import { sendDeliveryOtpMail } from "../utils/mail.js";
+import dotenv from "dotenv"
+import Razorpay from "razorpay";
+import crypto from "crypto";
+
+dotenv.config()
+
+const instance = new Razorpay({
+    key_id: process.env.RAZORPAY_KEY_ID,
+    key_secret: process.env.RAZORPAY_KEY_SECRET,
+});
 
 export const placeOrder = async (req, res) => {
     try {
@@ -12,33 +22,28 @@ export const placeOrder = async (req, res) => {
             cartItems,
             paymentMethod,
             deliveryAddress,
-            totalAmount,
         } = req.body;
         if (!cartItems || cartItems.length === 0) {
             return res.status(400).json({
+                success: false,
                 message: "Cart is empty",
             });
         }
-
         if (!deliveryAddress) {
             return res.status(400).json({
                 success: false,
                 message: "Please select a delivery address",
             });
         }
-
         const groupedItems = {};
-
         cartItems.forEach((item) => {
             const shopId = item.shop;
 
             if (!groupedItems[shopId]) {
                 groupedItems[shopId] = [];
             }
-
             groupedItems[shopId].push(item);
         });
-
         const shopOrders = await Promise.all(
             Object.keys(groupedItems).map(async (shopId) => {
                 const shop = await Shop.findById(shopId).populate("owner");
@@ -46,15 +51,13 @@ export const placeOrder = async (req, res) => {
                 if (!shop) {
                     throw new Error("Shop not found");
                 }
-
                 const items = groupedItems[shopId];
-
                 const subtotal = items.reduce(
                     (sum, item) =>
-                        sum + Number(item.price) * Number(item.quantity),
+                        sum +
+                        Number(item.price) * Number(item.quantity),
                     0
                 );
-
                 return {
                     shop: shop._id,
                     owner: shop.owner._id,
@@ -64,32 +67,89 @@ export const placeOrder = async (req, res) => {
                         item: item.item || item._id,
                         name: item.name,
                         image: item.image,
-                        price: item.price,
-                        quantity: item.quantity,
+                        price: Number(item.price),
+                        quantity: Number(item.quantity),
                     })),
                 };
             })
         );
 
-        const createdOrder = await Order.create({
-            user: req.userId,
-            paymentMethod,
-            deliveryAddress,
-            totalAmount,
-            shopOrders,
-        });
+        const calculatedTotal = shopOrders.reduce(
+            (sum, shopOrder) =>
+                sum +
+                Number(shopOrder.subtotal) +
+                Number(shopOrder.deliveryFee),
+            0
+        );
+        if (paymentMethod === "cod") {
+            const createdOrder = await Order.create({
+                user: req.userId,
+                paymentMethod: "cod",
+                paymentStatus: "pending",
+                orderStatus: "pending",
+                deliveryAddress,
+                totalAmount: calculatedTotal,
+                shopOrders,
+            });
+            const order = await Order.findById(createdOrder._id)
+                .populate("deliveryAddress")
+                .populate("shopOrders.shop")
+                .populate("shopOrders.owner");
 
-        const order = await Order.findById(createdOrder._id)
-            .populate("deliveryAddress")
-            .populate("shopOrders.shop")
-            .populate("shopOrders.owner");
+            return res.status(201).json({
+                success: true,
+                paymentRequired: false,
+                order,
+            });
+        }
+        if (paymentMethod === "online") {
+            const razorpayOrder = await instance.orders.create({
+                amount: Math.round(calculatedTotal * 100),
+                currency: "INR",
 
-        return res.status(201).json({
-            success: true,
-            order,
+                receipt: `receipt_${Date.now()}`,
+
+                notes: {
+                    userId: req.userId.toString(),
+                },
+            });
+
+            const createdOrder = await Order.create({
+                user: req.userId,
+                paymentMethod: "online",
+                paymentStatus: "pending",
+                orderStatus: "payment_pending",
+                deliveryAddress,
+                totalAmount: calculatedTotal,
+                shopOrders,
+                razorpayOrderId: razorpayOrder.id,
+                payment: false
+            });
+
+            const order = await Order.findById(createdOrder._id)
+                .populate("deliveryAddress")
+                .populate("shopOrders.shop")
+                .populate("shopOrders.owner");
+
+            return res.status(201).json({
+                success: true,
+                paymentRequired: true,
+                order,
+                razorpay: {
+                    key: process.env.RAZORPAY_KEY_ID,
+                    orderId: razorpayOrder.id,
+                    amount: razorpayOrder.amount,
+                    currency: razorpayOrder.currency,
+                },
+            });
+        }
+
+        return res.status(400).json({
+            success: false,
+            message: "Invalid payment method",
         });
     } catch (error) {
-        console.error(error);
+        console.error("Place order error:", error);
 
         return res.status(500).json({
             success: false,
@@ -97,6 +157,143 @@ export const placeOrder = async (req, res) => {
         });
     }
 };
+export const verifyRazorpayPayment = async (req, res) => {
+    try {
+        const {
+            razorpay_order_id,
+            razorpay_payment_id,
+            razorpay_signature,
+            orderId,
+        } = req.body;
+
+        const order = await Order.findById(orderId);
+
+        if (!order) {
+            return res.status(404).json({
+                success: false,
+                message: "Order not found",
+            });
+        }
+
+        if (order.user.toString() !== req.userId.toString()) {
+            return res.status(403).json({
+                success: false,
+                message: "Unauthorized order",
+            });
+        }
+
+        if (order.razorpayOrderId !== razorpay_order_id) {
+            return res.status(400).json({
+                success: false,
+                message: "Razorpay order mismatch",
+            });
+        }
+
+        const generatedSignature = crypto
+            .createHmac(
+                "sha256",
+                process.env.RAZORPAY_KEY_SECRET
+            )
+            .update(
+                order.razorpayOrderId +
+                "|" +
+                razorpay_payment_id
+            )
+            .digest("hex");
+
+        if (generatedSignature !== razorpay_signature) {
+            return res.status(400).json({
+                success: false,
+                message: "Payment verification failed",
+            });
+        }
+
+        order.paymentMethod = "online";
+        order.paymentStatus = "paid";
+        order.payment = true;
+        order.orderStatus = "pending";
+
+        order.razorpayPaymentId =
+            razorpay_payment_id;
+
+        order.razorpaySignature =
+            razorpay_signature;
+
+        await order.save();
+
+        const populatedOrder = await Order.findById(
+            order._id
+        )
+            .populate("deliveryAddress")
+            .populate("shopOrders.shop")
+            .populate("shopOrders.owner");
+
+        return res.status(200).json({
+            success: true,
+            message: "Payment verified successfully",
+            order: populatedOrder,
+        });
+    } catch (error) {
+        console.error(
+            "Razorpay verification error:",
+            error
+        );
+
+        return res.status(500).json({
+            success: false,
+            message: error.message,
+        });
+    }
+};
+
+export const paymentFailed = async (req, res) => {
+    try {
+        const { orderId } = req.body;
+
+        const order = await Order.findById(orderId);
+
+        if (!order) {
+            return res.status(404).json({
+                success: false,
+                message: "Order not found",
+            });
+        }
+
+        if (
+            order.user.toString() !==
+            req.userId.toString()
+        ) {
+            return res.status(403).json({
+                success: false,
+                message: "Unauthorized order",
+            });
+        }
+
+        if (order.paymentStatus === "paid") {
+            return res.status(400).json({
+                success: false,
+                message: "Payment already completed",
+            });
+        }
+
+        await Order.findByIdAndDelete(orderId);
+
+        return res.status(200).json({
+            success: true,
+            message: "Payment failed. Order was not placed.",
+        });
+    } catch (error) {
+        console.error(
+            "Payment failed error:",
+            error,
+        );
+
+        return res.status(500).json({
+            success: false,
+            message: error.message,
+        });
+    }
+};;
 
 export const getPlaceOrder = async (req, res) => {
     try {
@@ -781,3 +978,4 @@ export const verifyDeliveryOtp = async (req, res) => {
         });
     }
 };
+

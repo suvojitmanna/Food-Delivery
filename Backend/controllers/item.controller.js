@@ -388,18 +388,6 @@ export const globalSearch = async (req, res) => {
                     shopLng
                 );
 
-                console.log(
-                    `SEARCH: ${shop.name}`,
-                    "User:",
-                    userLat,
-                    userLng,
-                    "Shop:",
-                    shopLat,
-                    shopLng,
-                    "Distance:",
-                    distance
-                );
-
                 return {
                     ...shop,
                     distance: Number(distance.toFixed(1)),
@@ -418,7 +406,7 @@ export const globalSearch = async (req, res) => {
         })
             .populate("shop", "name image description location city isOpen")
             .lean();
-            
+
         const items = itemMatches
             .map((item) => {
                 const shop = item.shop;

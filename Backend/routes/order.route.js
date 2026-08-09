@@ -1,9 +1,12 @@
 import express from "express";
 import { isAuth } from "../middleware/isAuth.js";
-import { acceptOrder, deleteOrder, getAssignment, getCurrentOrder, getDeliveryAssignment, getOrderById, getPlaceOrder, placeOrder, sendDeliveryOtp, updateOrderStatus, verifyDeliveryOtp } from "../controllers/order.controller.js";
+import { acceptOrder, deleteOrder, getAssignment, getCurrentOrder, getDeliveryAssignment, getOrderById, getPlaceOrder, paymentFailed, placeOrder, sendDeliveryOtp, updateOrderStatus, verifyDeliveryOtp, verifyRazorpayPayment } from "../controllers/order.controller.js";
 
 const orderRouter = express.Router();
+
 orderRouter.post("/place-order", isAuth, placeOrder)
+orderRouter.post("/verify-payment", isAuth, verifyRazorpayPayment)
+orderRouter.post("/payment-failed", isAuth, paymentFailed);
 orderRouter.get("/my-orders", isAuth, getPlaceOrder)
 orderRouter.get("/get-assignment", isAuth, getDeliveryAssignment)
 orderRouter.get("/get-current-order", isAuth, getCurrentOrder)

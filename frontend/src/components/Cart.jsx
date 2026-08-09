@@ -263,12 +263,6 @@ const Cart = () => {
     try {
       if (!selectedAddress) {
         glassToast("Please select a delivery address.", "error");
-
-        navigate("/DeliveryAddressPage");
-        return;
-      }
-      if (!selectedAddress) {
-        glassToast("Please select a delivery address.", "error");
         navigate("/DeliveryAddressPage");
         return;
       }
@@ -294,21 +288,128 @@ const Cart = () => {
       const { data } = await axios.post(
         `${serverUrl}/api/order/place-order`,
         payload,
-        { withCredentials: true },
+        {
+          withCredentials: true,
+        },
       );
-
-      if (data.success) {
+      if (!data.success) {
+        glassToast(data.message || "Failed to place order.", "error");
+        return;
+      }
+      if (paymentMethod === "COD") {
         dispatch(clearAllCart());
         dispatch(addMyOrder(data.order));
-
         navigate("/order-placed", {
           state: {
             address: selectedAddress,
             orderId: data.order._id,
           },
         });
+
+        return;
       }
+      if (!window.Razorpay) {
+        glassToast(
+          "Razorpay failed to load. Please refresh and try again.",
+          "error",
+        );
+        return;
+      }
+      let paymentSuccess = false;
+      let paymentHandled = false;
+      const handlePaymentFailed = async () => {
+        if (paymentHandled || paymentSuccess) return;
+        paymentHandled = true;
+        try {
+          await axios.post(
+            `${serverUrl}/api/order/payment-failed`,
+            {
+              orderId: data.order._id,
+            },
+            {
+              withCredentials: true,
+            },
+          );
+
+          glassToast("Payment failed. Order was not placed.", "error");
+        } catch (error) {
+          console.error("Payment failed API error:", error);
+          glassToast("Payment failed.", "error");
+        }
+      };
+
+      const razorpayOptions = {
+        key: data.razorpay.key,
+        amount: data.razorpay.amount,
+        currency: data.razorpay.currency,
+        name: "Vingo",
+        description: "Food Order Payment",
+        order_id: data.razorpay.orderId,
+        prefill: {
+          name: selectedAddress?.name || "",
+          contact: selectedAddress?.phone || "",
+        },
+        theme: {
+          color: "#00a63e",
+        },
+        handler: async function (response) {
+          paymentSuccess = true;
+          try {
+            const verifyResponse = await axios.post(
+              `${serverUrl}/api/order/verify-payment`,
+              {
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+                orderId: data.order._id,
+              },
+              {
+                withCredentials: true,
+              },
+            );
+            if (verifyResponse.data.success) {
+              paymentHandled = true;
+
+              const verifiedOrder = verifyResponse.data.order;
+              dispatch(clearAllCart());
+              dispatch(addMyOrder(verifiedOrder));
+              glassToast("Payment successful! Order placed.", "success");
+              navigate("/order-placed", {
+                state: {
+                  address: selectedAddress,
+                  orderId: verifiedOrder._id,
+                },
+              });
+            }
+          } catch (error) {
+            paymentSuccess = false;
+            console.error("Payment verification error:", error);
+            glassToast(
+              error.response?.data?.message || "Payment verification failed.",
+              "error",
+            );
+          }
+        },
+
+        modal: {
+          ondismiss: async function () {
+            if (!paymentSuccess) {
+              await handlePaymentFailed();
+            }
+          },
+        },
+      };
+
+      const razorpay = new window.Razorpay(razorpayOptions);
+
+      razorpay.on("payment.failed", async function (response) {
+        console.error("Razorpay payment failed:", response);
+        await handlePaymentFailed();
+      });
+
+      razorpay.open();
     } catch (error) {
+      console.error("Place order error:", error);
       glassToast(
         error.response?.data?.message || "Failed to place order.",
         "error",
@@ -827,13 +928,31 @@ const Cart = () => {
           <button
             onClick={handlePlaceOrder}
             disabled={!deliveryAvailable}
-            className={`flex-1 rounded-xl py-3.5 px-4 font-bold ${
+            className={`flex-1 rounded-xl py-3.5 px-4 font-bold text-base flex items-center justify-between transition-transform shadow-lg ${
               deliveryAvailable
-                ? "bg-green-600 text-white"
-                : "bg-gray-300 text-gray-500 cursor-not-allowed"
+                ? "bg-green-600 text-white shadow-green-600/20 active:scale-[0.98] cursor-pointer"
+                : "bg-gray-300 text-gray-500 cursor-not-allowed shadow-none"
             }`}
           >
-            {deliveryAvailable ? "Place Order" : "Not available for delivery"}
+            <div className="flex flex-col items-start leading-tight">
+              <span className="text-base">
+                {deliveryAvailable
+                  ? paymentMethod === "COD"
+                    ? "Place Order"
+                    : "Pay Online"
+                  : "Not available for delivery"}
+              </span>
+            </div>
+
+            {deliveryAvailable && (
+              <div className="flex items-center gap-1">
+                <span className="text-sm font-semibold">
+                  ₹{grandTotal.toLocaleString("en-IN")}
+                </span>
+
+                <FiChevronRight size={18} />
+              </div>
+            )}
           </button>
         </div>
       </div>

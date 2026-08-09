@@ -67,15 +67,15 @@ const shopOrderSchema = new mongoose.Schema(
         },
         deliveryOtp: {
             type: String,
-            default:null
+            default: null
         },
         otpExpires: {
             type: Date,
-            default:null
+            default: null
         },
-        deliveredAt:{
-            type:Date,
-            default:null
+        deliveredAt: {
+            type: Date,
+            default: null
         }
     },
     { timestamps: true }
@@ -113,6 +113,41 @@ const orderSchema = new mongoose.Schema(
         },
 
         shopOrders: [shopOrderSchema],
+        payment: {
+            type: Boolean,
+            default: false
+        },
+        razorpayOrderId: {
+            type: String,
+        },
+
+        razorpayPaymentId: {
+            type: String,
+        },
+
+        razorpaySignature: {
+            type: String,
+        },
+
+        paymentStatus: {
+            type: String,
+            enum: ["pending", "paid", "failed"],
+            default: "pending",
+        },
+
+        orderStatus: {
+            type: String,
+            enum: [
+                "payment_pending",
+                "pending",
+                "confirmed",
+                "preparing",
+                "out_for_delivery",
+                "delivered",
+                "cancelled",
+            ],
+            default: "pending",
+        },
     },
     { timestamps: true }
 );

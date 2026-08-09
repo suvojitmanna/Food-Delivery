@@ -47,13 +47,11 @@ const MultiCart = () => {
   const billRef = useRef(null);
   const paymentMenuRef = useRef(null);
 
-  // Fetch ALL carts from Redux
   const allCarts = useSelector((state) => state.cart.carts);
   const activeCarts = Object.entries(allCarts || {}).filter(
     ([, cart]) => cart.items && Object.keys(cart.items).length > 0,
   );
 
-  // Click outside listener for addresses and payment menu
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (
@@ -195,7 +193,6 @@ const MultiCart = () => {
     );
   }
 
-  // GLOBAL CALCULATIONS
   let globalItemTotal = 0;
   let globalGstTotal = 0;
   let globalPackingFeeTotal = 0;
@@ -248,7 +245,6 @@ const MultiCart = () => {
         );
         return;
       }
-
       const payload = {
         cartItems: orderItems,
         paymentMethod: paymentMethod === "COD" ? "cod" : "online",
@@ -257,26 +253,135 @@ const MultiCart = () => {
         tipAmount,
         cookingInstruction,
       };
-
       const { data } = await axios.post(
         `${serverUrl}/api/order/place-order`,
         payload,
-        { withCredentials: true },
+        {
+          withCredentials: true,
+        },
       );
+      if (!data.success) {
+        glassToast(data.message || "Failed to place order.", "error");
+        return;
+      }
 
-      if (data.success) {
+      if (paymentMethod === "COD") {
         dispatch(clearAllCart());
         dispatch(addMyOrder(data.order));
         glassToast("Order placed successfully!", "success");
-
         navigate("/order-placed", {
           state: {
             address: selectedAddress,
             orderId: data.order._id,
           },
         });
+
+        return;
       }
+
+      if (!window.Razorpay) {
+        glassToast(
+          "Razorpay failed to load. Please refresh the page.",
+          "error",
+        );
+        return;
+      }
+
+      let paymentCompleted = false;
+      let orderHandled = false;
+
+      const markPaymentFailed = async () => {
+        if (orderHandled || paymentCompleted) return;
+        orderHandled = true;
+        try {
+          await axios.post(
+            `${serverUrl}/api/order/payment-failed`,
+            {
+              orderId: data.order._id,
+            },
+            {
+              withCredentials: true,
+            },
+          );
+
+          glassToast("Payment failed. Order was not placed.", "error");
+        } catch (error) {
+          console.error("Payment failed API error:", error);
+
+          glassToast("Payment failed.", "error");
+        }
+      };
+
+      const options = {
+        key: data.razorpay.key,
+        amount: data.razorpay.amount,
+        currency: data.razorpay.currency,
+        name: "Vingo",
+        description: "Food Order Payment",
+        order_id: data.razorpay.orderId,
+        prefill: {
+          name: selectedAddress?.name || "",
+          contact: selectedAddress?.phone || "",
+        },
+        theme: {
+          color: "#00a63e",
+        },
+        handler: async function (response) {
+          paymentCompleted = true;
+          try {
+            const verifyResponse = await axios.post(
+              `${serverUrl}/api/order/verify-payment`,
+              {
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+                orderId: data.order._id,
+              },
+              {
+                withCredentials: true,
+              },
+            );
+            if (verifyResponse.data.success) {
+              orderHandled = true;
+              const verifiedOrder = verifyResponse.data.order;
+
+              dispatch(clearAllCart());
+              dispatch(addMyOrder(verifiedOrder));
+              glassToast("Payment successful! Order placed.", "success");
+              navigate("/order-placed", {
+                state: {
+                  address: selectedAddress,
+                  orderId: verifiedOrder._id,
+                },
+              });
+            }
+          } catch (error) {
+            console.error("Payment verification error:", error);
+            glassToast(
+              error.response?.data?.message || "Payment verification failed.",
+              "error",
+            );
+          }
+        },
+        modal: {
+          ondismiss: async function () {
+            if (!paymentCompleted) {
+              await markPaymentFailed();
+            }
+          },
+        },
+      };
+
+      const razorpay = new window.Razorpay(options);
+      razorpay.on("payment.failed", async function (response) {
+        console.log("Razorpay payment failed:", response);
+        await markPaymentFailed();
+      });
+
+      razorpay.open();
     } catch (error) {
+      console.error("Place order error:", error);
+
       glassToast(
         error.response?.data?.message || "Failed to place order.",
         "error",
@@ -870,7 +975,11 @@ const MultiCart = () => {
           >
             <div className="flex flex-col items-start leading-tight">
               <span className="text-base">
-                {allShopsDeliverable ? "Place Order" : "Too far to deliver"}
+                {allShopsDeliverable
+                  ? paymentMethod === "COD"
+                    ? "Place Order"
+                    : "Pay Online"
+                  : "Not available for delivery"}
               </span>
             </div>
 
