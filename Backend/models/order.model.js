@@ -88,53 +88,70 @@ const orderSchema = new mongoose.Schema(
             ref: "User",
             required: true,
         },
-
         paymentMethod: {
             type: String,
             enum: ["cod", "online"],
             required: true,
         },
-
         paymentStatus: {
             type: String,
-            enum: ["pending", "paid", "failed"],
+            enum: ["pending", "paid", "failed", "refunded"],
             default: "pending",
         },
-
         deliveryAddress: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "DeliveryAddress",
             required: true,
         },
-
+        itemTotal: {
+            type: Number,
+            default: 0,
+        },
+        deliveryFee: {
+            type: Number,
+            default: 0,
+        },
+        platformFee: {
+            type: Number,
+            default: 0,
+        },
+        gst: {
+            type: Number,
+            default: 0,
+        },
+        packingFee: {
+            type: Number,
+            default: 0,
+        },
+        tipAmount: {
+            type: Number,
+            default: 0,
+        },
+        couponDiscount: {
+            type: Number,
+            default: 0,
+        },
         totalAmount: {
             type: Number,
             required: true,
         },
-
         shopOrders: [shopOrderSchema],
         payment: {
             type: Boolean,
-            default: false
+            default: false,
         },
         razorpayOrderId: {
             type: String,
+            default: null,
         },
-
         razorpayPaymentId: {
             type: String,
+            default: null,
         },
-
         razorpaySignature: {
             type: String,
+            default: null,
         },
-
-        paymentStatus: {
-            type: String,
-            enum: ["pending", "paid", "failed"],
-            default: "pending",
-        },
-
         orderStatus: {
             type: String,
             enum: [
@@ -148,8 +165,28 @@ const orderSchema = new mongoose.Schema(
             ],
             default: "pending",
         },
+        refundStatus: {
+            type: String,
+            enum: [
+                "not_requested",
+                "pending",
+                "processed",
+                "failed",
+            ],
+            default: "not_requested",
+        },
+        refundId: {
+            type: String,
+            default: null,
+        },
+        refundedAmount: {
+            type: Number,
+            default: 0,
+        },
     },
-    { timestamps: true }
+    {
+        timestamps: true,
+    }
 );
 
 export default mongoose.model("Order", orderSchema);

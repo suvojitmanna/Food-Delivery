@@ -87,6 +87,7 @@ const TrackOrderPage = () => {
 
   const [showBill, setShowBill] = useState(false);
   const billRef = useRef(null);
+
   const handleGetTrackOrder = async () => {
     try {
       setLoading(true);
@@ -116,21 +117,20 @@ const TrackOrderPage = () => {
     deliveryAddress && typeof deliveryAddress === "object";
 
   const currentStatus = (shopOrder?.status || "pending").toLowerCase();
-
   const isOutForDeliveryOrLater = ["out for delivery", "delivered"].includes(
     currentStatus,
   );
   const isAssigningPartner = isOutForDeliveryOrLater && !deliveryBoy;
   const showDeliveryBoyDetails = isOutForDeliveryOrLater && !!deliveryBoy;
 
-  const itemTotal = shopOrder?.subtotal || 0;
-  const gstTotal = shopOrder?.tax || shopOrder?.gst || 0;
-  const packingFeeTotal = shopOrder?.packingFee || 0;
-  const platformFee = shopOrder?.platformFee || 0;
-  const tipAmount = shopOrder?.tip || 0;
-  const couponDiscount = shopOrder?.discount || 0;
-  const grandTotal = order?.totalAmount || shopOrder?.total || 0;
-
+  const itemTotal = order?.itemTotal ?? shopOrder?.subtotal ?? 0;
+  const gstTotal = order?.gst ?? 0;
+  const packingFeeTotal = order?.packingFee ?? 0;
+  const platformFee = order?.platformFee ?? 0;
+  const tipAmount = order?.tipAmount ?? 0;
+  const couponDiscount = order?.couponDiscount ?? 0;
+  const deliveryFee = order?.deliveryFee ?? 0;
+  const grandTotal = order?.totalAmount ?? 0;
   const [showDeliveredPopup, setShowDeliveredPopup] = useState(false);
   const [hasPopupShown, setHasPopupShown] = useState(false);
 
@@ -140,6 +140,7 @@ const TrackOrderPage = () => {
       shop?.location?.lat ||
       0,
   );
+
   const shopLon = Number(
     shop?.location?.coordinates?.[0] ||
       shop?.location?.longitude ||
@@ -153,6 +154,7 @@ const TrackOrderPage = () => {
       deliveryBoy?.location?.lat ||
       0,
   );
+
   const boyLon = Number(
     deliveryBoy?.location?.coordinates?.[0] ||
       deliveryBoy?.location?.longitude ||
@@ -167,6 +169,7 @@ const TrackOrderPage = () => {
         : 0) ||
       0,
   );
+
   const customerLon = Number(
     order?.user?.location?.coordinates?.[0] ||
       (isAddressObject
@@ -177,7 +180,6 @@ const TrackOrderPage = () => {
 
   const startLat = showDeliveryBoyDetails ? boyLat : shopLat;
   const startLon = showDeliveryBoyDetails ? boyLon : shopLon;
-
   const startPosition = [startLat, startLon];
   const customerPosition = [customerLat, customerLon];
   const [currentTime, setCurrentTime] = useState(new Date());
@@ -793,18 +795,23 @@ const TrackOrderPage = () => {
                     className="border-t border-gray-100 bg-white"
                   >
                     <div className="p-4 space-y-3 text-sm">
+                      {/* Item Total */}
                       <div className="flex justify-between text-gray-600">
                         <span>Item Total</span>
                         <span>₹{itemTotal.toLocaleString("en-IN")}</span>
                       </div>
 
-                      <div className="flex justify-between text-gray-600">
-                        <span>GST</span>
-                        <span>
-                          ₹{Math.round(gstTotal).toLocaleString("en-IN")}
-                        </span>
-                      </div>
+                      {/* GST */}
+                      {gstTotal > 0 && (
+                        <div className="flex justify-between text-gray-600">
+                          <span>GST</span>
+                          <span>
+                            ₹{Math.round(gstTotal).toLocaleString("en-IN")}
+                          </span>
+                        </div>
+                      )}
 
+                      {/* Packing */}
                       {packingFeeTotal > 0 && (
                         <div className="flex justify-between text-gray-600">
                           <span>Packing</span>
@@ -814,34 +821,47 @@ const TrackOrderPage = () => {
                         </div>
                       )}
 
+                      {/* Platform Fee */}
                       <div className="flex justify-between text-gray-600">
                         <span>Platform Fee</span>
-                        <span>₹{platformFee}</span>
+                        <span>₹{platformFee.toLocaleString("en-IN")}</span>
                       </div>
 
+                      {/* Delivery Fee */}
                       <div className="flex justify-between text-gray-600">
                         <span>Delivery Fee</span>
-                        <span className="text-blue-600 font-bold">FREE</span>
+
+                        <span className="text-blue-600 font-bold">
+                          {deliveryFee > 0
+                            ? `₹${deliveryFee.toLocaleString("en-IN")}`
+                            : "FREE"}
+                        </span>
                       </div>
 
+                      {/* Tip */}
                       {tipAmount > 0 && (
                         <div className="flex justify-between text-gray-600">
                           <span>Delivery Tip</span>
-                          <span>₹{tipAmount}</span>
+                          <span>₹{tipAmount.toLocaleString("en-IN")}</span>
                         </div>
                       )}
 
+                      {/* Coupon */}
                       {couponDiscount > 0 && (
                         <div className="flex justify-between text-green-600">
                           <span>Coupon Discount</span>
-                          <span>-₹{couponDiscount}</span>
+                          <span>
+                            -₹{couponDiscount.toLocaleString("en-IN")}
+                          </span>
                         </div>
                       )}
 
+                      {/* Total */}
                       <div className="border-t border-dashed border-gray-200 mt-4 pt-4 flex justify-between items-center">
                         <span className="font-black text-gray-900 text-base">
                           Total
                         </span>
+
                         <span className="font-black text-xl text-red-600">
                           ₹{grandTotal.toLocaleString("en-IN")}
                         </span>

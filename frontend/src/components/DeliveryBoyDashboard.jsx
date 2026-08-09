@@ -44,6 +44,7 @@ const DeliveryBoyDashboard = () => {
 
   // OTP States
   const [showOtpBox, setShowOtpBox] = useState(false);
+
   const [otp, setOtp] = useState("");
   const [isSendingOtp, setIsSendingOtp] = useState(false);
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
@@ -91,7 +92,6 @@ const DeliveryBoyDashboard = () => {
         if (isMounted) setLocationName("Failed to get location");
       }
     };
-
     fetchLocationName();
     return () => {
       isMounted = false;
@@ -105,7 +105,15 @@ const DeliveryBoyDashboard = () => {
         withCredentials: true,
       });
       const assignments = result.data.assignments || result.data || [];
-      setAvailableAssignments(assignments);
+      const activeAssignments = assignments.filter((assignment) => {
+        const status = assignment.status?.toLowerCase();
+        return (
+          status !== "delivered" &&
+          status !== "completed" &&
+          status !== "cancelled"
+        );
+      });
+      setAvailableAssignments(activeAssignments);
     } catch (error) {
       console.error("Failed to fetch assignments:", error);
     } finally {
@@ -192,9 +200,11 @@ const DeliveryBoyDashboard = () => {
 
       setShowOtpBox(false);
       setOtp("");
+      setCurrentOrder(null);
+      await getAssignments();
       await getCurrentOrder();
 
-      toast.success("OTP verified successfully!");
+      toast.success("Order delivered successfully!");
     } catch (error) {
       console.log("Failed to verify OTP:", error);
       toast.error(

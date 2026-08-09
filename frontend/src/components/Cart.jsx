@@ -266,7 +266,6 @@ const Cart = () => {
         navigate("/DeliveryAddressPage");
         return;
       }
-
       const cartItems = items.map((item) => ({
         _id: item._id,
         shop: shopId,
@@ -275,7 +274,6 @@ const Cart = () => {
         price: item.price,
         quantity: item.quantity,
       }));
-
       const payload = {
         cartItems,
         paymentMethod: paymentMethod === "COD" ? "cod" : "online",
@@ -284,7 +282,6 @@ const Cart = () => {
         tipAmount,
         cookingInstruction,
       };
-
       const { data } = await axios.post(
         `${serverUrl}/api/order/place-order`,
         payload,
@@ -401,7 +398,6 @@ const Cart = () => {
       };
 
       const razorpay = new window.Razorpay(razorpayOptions);
-
       razorpay.on("payment.failed", async function (response) {
         console.error("Razorpay payment failed:", response);
         await handlePaymentFailed();

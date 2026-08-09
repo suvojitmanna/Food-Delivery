@@ -13,6 +13,7 @@ import {
   FiMic,
   FiX,
   FiClock,
+  FiCrosshair,
 } from "react-icons/fi";
 import { FaStore } from "react-icons/fa";
 import { IoIosArrowForward } from "react-icons/io";
@@ -23,6 +24,7 @@ import axios from "axios";
 
 import { addToCart } from "../redux/cartSlice";
 import { glassToast, serverUrl } from "../App";
+import { RxCross2 } from "react-icons/rx";
 
 const UserOrderPage = ({ orders = [] }) => {
   const navigate = useNavigate();
@@ -144,49 +146,106 @@ const UserOrderPage = ({ orders = [] }) => {
     }
   };
 
+  const [cancellingOrderId, setCancellingOrderId] = useState(null);
+
+  const handleCancelOrder = async (orderId) => {
+    // Prevent double click
+    if (cancellingOrderId === orderId) return;
+    try {
+      setCancellingOrderId(orderId);
+      const { data } = await axios.put(
+        `${serverUrl}/api/order/cancel/${orderId}`,
+        {},
+        {
+          withCredentials: true,
+        },
+      );
+
+      if (data.success) {
+        dispatch(
+          setMyOrders(
+            myOrders.map((order) =>
+              order._id === orderId
+                ? {
+                    ...data.order,
+                    orderStatus: "cancelled",
+                  }
+                : order,
+            ),
+          ),
+        );
+        glassToast(data.message || "Order cancelled successfully.", "success");
+        return;
+      }
+
+      glassToast(data.message || "Unable to cancel order.", "error");
+    } catch (error) {
+      console.error("Cancel order error:", error.response?.data || error);
+      if (error.response?.data?.message === "Order already cancelled") {
+        dispatch(
+          setMyOrders(
+            myOrders.map((order) =>
+              order._id === orderId
+                ? {
+                    ...order,
+                    orderStatus: "cancelled",
+                  }
+                : order,
+            ),
+          ),
+        );
+
+        return;
+      }
+      glassToast(
+        error.response?.data?.message || "Failed to cancel order.",
+        "error",
+      );
+    } finally {
+      setCancellingOrderId(null);
+    }
+  };
+
   const handleReorderItem = (item, shop) => {
     const normalizedItem = {
       ...item,
       _id: item.item,
     };
-
     dispatch(addToCart({ item: normalizedItem, shop }));
     window.dispatchEvent(new Event("open-cart-sheet"));
   };
-
   const handleReorderAll = (order) => {
-  order.shopOrders?.forEach((shopOrder) => {
-    shopOrder.items?.forEach((item) => {
-      const normalizedItem = {
-        ...item,
-        _id: item.item,
-      };
+    order.shopOrders?.forEach((shopOrder) => {
+      shopOrder.items?.forEach((item) => {
+        const normalizedItem = {
+          ...item,
+          _id: item.item,
+          quantity: 1,
+        };
 
-      dispatch(
-        addToCart({
-          item: normalizedItem,
-          shop: shopOrder.shop,
-        })
-      );
+        dispatch(
+          addToCart({
+            item: normalizedItem,
+            shop: shopOrder.shop,
+          }),
+        );
+      });
     });
-  });
 
-  setTimeout(() => {
-    window.dispatchEvent(new Event("open-cart-sheet"));
-  }, 100);
-};
-
-useEffect(() => {
-  const handleOpenCart = () => {
-    setShowCart(true);
+    setTimeout(() => {
+      window.dispatchEvent(new Event("open-cart-sheet"));
+    }, 100);
   };
 
-  window.addEventListener("open-cart-sheet", handleOpenCart);
-
-  return () => {
-    window.removeEventListener("open-cart-sheet", handleOpenCart);
-  };
-}, []);
+  useEffect(() => {
+    const handleOpenCart = () => {
+      setShowCart(true);
+    };
+    window.addEventListener("open-cart-sheet", handleOpenCart);
+    return () => {
+      window.removeEventListener("open-cart-sheet", handleOpenCart);
+    };
+  }, []);
 
   const handleShareRestaurant = async (shop) => {
     if (!shop) return;
@@ -360,34 +419,36 @@ useEffect(() => {
         {filteredOrders.map((order) => {
           const allShopStatuses =
             order.shopOrders?.map((so) => so.status?.toLowerCase()) || [];
-
-          let overallStatus = "processing";
-          if (allShopStatuses.every((s) => s === "delivered")) {
-            overallStatus = "delivered";
-          } else if (allShopStatuses.every((s) => s === "cancelled")) {
+          let overallStatus;
+          if (order.orderStatus?.toLowerCase() === "cancelled") {
             overallStatus = "cancelled";
-          } else if (
-            allShopStatuses.includes("delivered") ||
-            allShopStatuses.includes("out for delivery")
-          ) {
-            overallStatus = "partial";
+          } else if (allShopStatuses.length > 0) {
+            if (allShopStatuses.every((s) => s === "delivered")) {
+              overallStatus = "delivered";
+            } else if (allShopStatuses.every((s) => s === "cancelled")) {
+              overallStatus = "cancelled";
+            } else if (
+              allShopStatuses.includes("delivered") ||
+              allShopStatuses.includes("out for delivery")
+            ) {
+              overallStatus = "partial";
+            } else {
+              overallStatus = allShopStatuses[0] || "processing";
+            }
           } else {
-            overallStatus = allShopStatuses[0] || "processing";
+            overallStatus = order.orderStatus || "processing";
           }
 
           const primaryShop = order?.shopOrders?.[0]?.shop;
-          const isFullyDeliveredOrCancelled =
-            overallStatus === "delivered" || overallStatus === "cancelled";
 
           return (
             <div
               key={order._id}
-              className="bg-white rounded-none sm:rounded-[32px] border-y sm:border border-slate-200/60 shadow-sm sm:shadow-[0_2px_10px_-3px_rgba(6,81,237,0.05)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.06)] sm:hover:-translate-y-0.5 transition-all duration-300 overflow-visible group"
+              className="bg-white rounded-none sm:rounded-[32px] border-y sm:border border-slate-200/60 shadow-sm sm:shadow-[0_2px_10px_-3px_rgba(6,81,237,0.05)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.06)] sm:hover:-translate-y-0.5 transition-all duration-300 overflow-visible group flex flex-col"
             >
-              {/* Order Header (Metadata & Status) */}
+              {/* Order Header*/}
               <div className="p-4 sm:p-6 border-b border-slate-100/80 flex flex-wrap sm:flex-nowrap items-center justify-between gap-4">
                 <div className="flex items-center gap-3 flex-wrap mt-1">
-                  {/* Payment Badge */}
                   <div className="text-sm font-semibold text-gray-600 flex items-center gap-2">
                     Payment:
                     <span
@@ -403,8 +464,6 @@ useEffect(() => {
                       {order.paymentStatus || "Pending"}
                     </span>
                   </div>
-
-                  {/* Time Badge */}
                   <div className="flex items-center gap-1.5 text-xs font-bold text-gray-500 bg-gray-50 px-2.5 py-1 rounded-md border border-gray-100 shadow-sm">
                     <FiClock size={14} className="text-gray-400" />
                     {order.createdAt
@@ -412,13 +471,10 @@ useEffect(() => {
                       : "Just now"}
                   </div>
                 </div>
-
                 <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
                   <div className="text-xs font-mono text-slate-400 font-medium px-2 py-1 rounded-md border border-slate-100 shrink-0">
                     ID: #{order._id?.slice(-8)}
                   </div>
-
-                  {/* Dropdown Menu */}
                   <div className="relative order-dropdown-container">
                     <button
                       onClick={() =>
@@ -448,7 +504,8 @@ useEffect(() => {
                           Order Details
                         </button>
                         <div className="h-px bg-slate-100 my-1 mx-2"></div>
-                        {isFullyDeliveredOrCancelled && (
+                        {(overallStatus === "delivered" ||
+                          overallStatus === "cancelled") && (
                           <button
                             onClick={() => handleDeleteOrder(order._id)}
                             className="w-full flex items-center gap-3 px-4 py-3 text-sm font-medium text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
@@ -466,8 +523,14 @@ useEffect(() => {
               <div className="divide-y divide-slate-100/80">
                 {order?.shopOrders?.map((shopOrder, index) => {
                   const shopStatus = shopOrder.status?.toLowerCase();
-                  const isShopDelivered = shopStatus === "delivered";
-                  const isShopCancelled = shopStatus === "cancelled";
+
+                  const effectiveShopStatus =
+                    order.orderStatus?.toLowerCase() === "cancelled"
+                      ? "cancelled"
+                      : shopStatus;
+
+                  const isShopDelivered = effectiveShopStatus === "delivered";
+                  const isShopCancelled = effectiveShopStatus === "cancelled";
 
                   return (
                     <div key={index} className="p-4 sm:p-6 w-full">
@@ -511,7 +574,7 @@ useEffect(() => {
                         </div>
 
                         <div className="shrink-0 self-center">
-                          {getStatusBadge(shopStatus)}
+                          {getStatusBadge(effectiveShopStatus)}
                         </div>
                       </div>
 
@@ -578,8 +641,65 @@ useEffect(() => {
                 })}
               </div>
 
+              {/* Online Payment Refund Banner */}
+              {overallStatus === "cancelled" &&
+                (order.paymentMethod?.toLowerCase() !== "cod" ||
+                  order.paymentStatus?.toLowerCase() === "paid") && (
+                  <div className="px-4 sm:px-6 pb-4 sm:pb-6 mt-auto">
+                    <div className="relative overflow-hidden bg-gradient-to-br from-indigo-50 via-white to-blue-50/50 border border-indigo-100 rounded-2xl p-4 sm:p-5 shadow-sm">
+                      <div className="absolute top-0 right-0 p-8 opacity-[0.03] pointer-events-none">
+                        <FiRefreshCcw
+                          size={120}
+                          className="text-indigo-900 -rotate-12 transform translate-x-4 -translate-y-4"
+                        />
+                      </div>
+                      <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div className="flex items-start gap-4">
+                          <div className="w-10 h-10 sm:w-12 sm:h-12 bg-white rounded-xl shadow-sm border border-indigo-100 flex items-center justify-center shrink-0 text-indigo-600">
+                            <FiRefreshCcw size={20} className="sm:w-6 sm:h-6" />
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2 mb-1 flex-wrap">
+                              <h4 className="font-bold text-slate-900 text-sm sm:text-base">
+                                Refund {order.refundStatus || "Initiated"}
+                              </h4>
+                              <span className="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-700 text-[10px] font-bold uppercase tracking-wider">
+                                ₹{order.refundAmount || order.totalAmount}
+                              </span>
+                            </div>
+                            <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3 text-xs text-slate-500">
+                              <p>
+                                Ref ID:{" "}
+                                <span className="font-mono font-medium text-slate-700">
+                                  {order.refundId || "Pending generation..."}
+                                </span>
+                              </p>
+                              <span className="hidden sm:inline text-slate-300">
+                                •
+                              </span>
+                              <p className="flex items-center gap-1.5 text-indigo-600 font-medium mt-0.5 sm:mt-0">
+                                <FiClock size={14} />
+                                Expected in 3-5 working days
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="bg-white/80 backdrop-blur-sm px-3 py-2 rounded-lg border border-indigo-50 flex items-center gap-2 self-start sm:self-center shrink-0 shadow-sm">
+                          <div className="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></div>
+                          <span className="text-xs font-bold text-indigo-900">
+                            {order.refundStatus === "Completed"
+                              ? "Resolved"
+                              : "Processing"}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
               {/* Card Footer */}
-              <div className="p-4 sm:p-6 bg-slate-50/50 border-t border-slate-100 sm:rounded-b-[32px] flex flex-col sm:flex-row items-center justify-between gap-4 w-full">
+              <div className="p-4 sm:p-6 bg-slate-50/50 border-t border-slate-100 sm:rounded-b-[32px] flex flex-col sm:flex-row items-center justify-between gap-4 w-full mt-auto">
                 <div className="w-full sm:w-auto flex justify-between sm:justify-start items-center gap-3">
                   <span className="text-sm font-medium text-slate-500">
                     Total Paid
@@ -589,7 +709,7 @@ useEffect(() => {
                   </span>
                 </div>
 
-                <div className="w-full sm:w-auto flex flex-row items-center gap-2 sm:gap-3">
+                <div className="w-full sm:w-auto flex flex-row items-center flex-wrap sm:flex-nowrap justify-end gap-2 sm:gap-3">
                   <button
                     onClick={() => handleViewOrderDetails(order._id)}
                     className="flex-1 sm:flex-none px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl border-2 border-slate-200 text-slate-700 font-bold text-sm hover:border-slate-300 hover:bg-white transition-all text-center active:scale-95 cursor-pointer"
@@ -597,23 +717,67 @@ useEffect(() => {
                     Details
                   </button>
 
-                  {isFullyDeliveredOrCancelled ? (
+                  {/* Status */}
+                  {overallStatus === "delivered" && (
                     <button
                       onClick={() => handleReorderAll(order)}
-                      className="flex-1 sm:flex-none px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl bg-rose-600 text-white font-bold text-sm hover:bg-rose-700 transition-all flex items-center justify-center gap-2 active:scale-95 shadow-[0_4px_14px_0_rgba(225,29,72,0.39)] cursor-pointer"
+                      className="flex-1 sm:flex-none px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl bg-green-600 text-white font-bold text-sm hover:bg-green-700 transition-all flex items-center justify-center gap-2 active:scale-95 shadow-[0_4px_14px_0_rgba(22,163,74,0.39)] cursor-pointer"
                     >
                       <FiRefreshCcw size={16} className="shrink-0" />
                       <span>Reorder</span>
                     </button>
-                  ) : (
-                    <button
-                      onClick={() => navigate(`/track-order/${order._id}`)}
-                      className="flex-1 sm:flex-none px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl bg-slate-900 text-white font-bold text-sm hover:bg-slate-800 transition-all flex items-center justify-center gap-2 active:scale-95 shadow-[0_4px_14px_0_rgba(0,0,0,0.2)] cursor-pointer"
-                    >
-                      <FiMapPin size={16} className="shrink-0" />
-                      <span>Track</span>
-                    </button>
                   )}
+
+                  {/* Status*/}
+                  {overallStatus === "cancelled" && (
+                    <>
+                      <button
+                        disabled
+                        className="flex-1 sm:flex-none px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl bg-slate-100 border border-slate-200 text-slate-400 font-bold text-sm flex items-center justify-center gap-2 cursor-not-allowed"
+                      >
+                        <RxCross2 size={16} className="shrink-0" />
+                        <span>Cancelled</span>
+                      </button>
+                      <button
+                        onClick={() => handleReorderAll(order)}
+                        className="flex-1 sm:flex-none px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl bg-green-600 text-white font-bold text-sm hover:bg-green-700 transition-all flex items-center justify-center gap-2 active:scale-95 shadow-[0_4px_14px_0_rgba(22,163,74,0.39)] cursor-pointer"
+                      >
+                        <FiRefreshCcw size={16} className="shrink-0" />
+                        <span>Reorder</span>
+                      </button>
+                    </>
+                  )}
+
+                  {/* Status */}
+                  {overallStatus !== "delivered" &&
+                    overallStatus !== "cancelled" && (
+                      <>
+                        <button
+                          onClick={() => navigate(`/track-order/${order._id}`)}
+                          className="flex-1 sm:flex-none px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl bg-slate-900 text-white font-bold text-sm hover:bg-slate-800 transition-all flex items-center justify-center gap-2 active:scale-95 shadow-[0_4px_14px_0_rgba(0,0,0,0.2)] cursor-pointer"
+                        >
+                          <FiMapPin size={16} className="shrink-0" />
+                          <span>Track</span>
+                        </button>
+                        <button
+                          disabled={cancellingOrderId === order._id}
+                          onClick={() => handleCancelOrder(order._id)}
+                          className={`flex-1 sm:flex-none px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all ${
+                            cancellingOrderId === order._id
+                              ? "bg-slate-100 border border-slate-200 text-slate-400 cursor-not-allowed"
+                              : "bg-rose-50 border border-rose-200 text-rose-600 hover:bg-rose-100 hover:border-rose-300 cursor-pointer active:scale-95"
+                          }`}
+                        >
+                          <RxCross2 size={16} className="shrink-0" />
+
+                          <span>
+                            {cancellingOrderId === order._id
+                              ? "Cancelling..."
+                              : "Cancel Order"}
+                          </span>
+                        </button>
+                      </>
+                    )}
                 </div>
               </div>
             </div>

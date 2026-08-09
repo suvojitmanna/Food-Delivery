@@ -22,6 +22,8 @@ export const placeOrder = async (req, res) => {
             cartItems,
             paymentMethod,
             deliveryAddress,
+            tipAmount,
+            cookingInstruction,
         } = req.body;
         if (!cartItems || cartItems.length === 0) {
             return res.status(400).json({
@@ -47,7 +49,6 @@ export const placeOrder = async (req, res) => {
         const shopOrders = await Promise.all(
             Object.keys(groupedItems).map(async (shopId) => {
                 const shop = await Shop.findById(shopId).populate("owner");
-
                 if (!shop) {
                     throw new Error("Shop not found");
                 }
@@ -55,14 +56,14 @@ export const placeOrder = async (req, res) => {
                 const subtotal = items.reduce(
                     (sum, item) =>
                         sum +
-                        Number(item.price) * Number(item.quantity),
-                    0
+                        Number(item.price) *
+                        Number(item.quantity), 0
                 );
                 return {
                     shop: shop._id,
                     owner: shop.owner._id,
                     subtotal,
-                    deliveryFee: shop.deliveryFee || 0,
+                    deliveryFee: Number(shop.deliveryFee || 0),
                     items: items.map((item) => ({
                         item: item.item || item._id,
                         name: item.name,
@@ -73,29 +74,41 @@ export const placeOrder = async (req, res) => {
                 };
             })
         );
-
-        const calculatedTotal = shopOrders.reduce(
-            (sum, shopOrder) =>
-                sum +
-                Number(shopOrder.subtotal) +
-                Number(shopOrder.deliveryFee),
-            0
-        );
+        const itemTotal = shopOrders.reduce(
+            (sum, shopOrder) => sum + Number(shopOrder.subtotal), 0);
+        const deliveryFee = shopOrders.reduce(
+            (sum, shopOrder) => sum + Number(shopOrder.deliveryFee || 0), 0);
+        const platformFee = 8;
+        const gst = Math.round(itemTotal * 0.06);
+        const tip = Number(tipAmount || 0);
+        const calculatedTotal = itemTotal + deliveryFee + platformFee + gst + tip;
+        const orderData = {
+            user: req.userId,
+            deliveryAddress,
+            itemTotal,
+            deliveryFee,
+            platformFee,
+            gst,
+            tipAmount: tip,
+            cookingInstruction:
+                cookingInstruction || "",
+            totalAmount: calculatedTotal,
+            shopOrders,
+        };
         if (paymentMethod === "cod") {
             const createdOrder = await Order.create({
-                user: req.userId,
+                ...orderData,
                 paymentMethod: "cod",
                 paymentStatus: "pending",
                 orderStatus: "pending",
-                deliveryAddress,
-                totalAmount: calculatedTotal,
-                shopOrders,
+                payment: false,
             });
-            const order = await Order.findById(createdOrder._id)
+            const order = await Order.findById(
+                createdOrder._id
+            )
                 .populate("deliveryAddress")
                 .populate("shopOrders.shop")
                 .populate("shopOrders.owner");
-
             return res.status(201).json({
                 success: true,
                 paymentRequired: false,
@@ -103,34 +116,31 @@ export const placeOrder = async (req, res) => {
             });
         }
         if (paymentMethod === "online") {
-            const razorpayOrder = await instance.orders.create({
-                amount: Math.round(calculatedTotal * 100),
-                currency: "INR",
-
-                receipt: `receipt_${Date.now()}`,
-
-                notes: {
-                    userId: req.userId.toString(),
-                },
-            });
-
+            const razorpayOrder =
+                await instance.orders.create({
+                    amount: Math.round(
+                        calculatedTotal * 100
+                    ),
+                    currency: "INR",
+                    receipt: `receipt_${Date.now()}`,
+                    notes: {
+                        userId: req.userId.toString(),
+                    },
+                });
             const createdOrder = await Order.create({
-                user: req.userId,
+                ...orderData,
                 paymentMethod: "online",
                 paymentStatus: "pending",
                 orderStatus: "payment_pending",
-                deliveryAddress,
-                totalAmount: calculatedTotal,
-                shopOrders,
                 razorpayOrderId: razorpayOrder.id,
-                payment: false
+                payment: false,
             });
-
-            const order = await Order.findById(createdOrder._id)
+            const order = await Order.findById(
+                createdOrder._id
+            )
                 .populate("deliveryAddress")
                 .populate("shopOrders.shop")
                 .populate("shopOrders.owner");
-
             return res.status(201).json({
                 success: true,
                 paymentRequired: true,
@@ -143,20 +153,22 @@ export const placeOrder = async (req, res) => {
                 },
             });
         }
-
         return res.status(400).json({
             success: false,
             message: "Invalid payment method",
         });
     } catch (error) {
-        console.error("Place order error:", error);
-
+        console.error(
+            "Place order error:",
+            error
+        );
         return res.status(500).json({
             success: false,
             message: error.message,
         });
     }
 };
+
 export const verifyRazorpayPayment = async (req, res) => {
     try {
         const {
@@ -293,7 +305,143 @@ export const paymentFailed = async (req, res) => {
             message: error.message,
         });
     }
-};;
+};
+
+export const cancelOrder = async (req, res) => {
+    try {
+        const { orderId } = req.params;
+        const order = await Order.findById(orderId);
+        if (!order) {
+            return res.status(404).json({
+                success: false,
+                message: "Order not found",
+            });
+        }
+        if (order.user.toString() !== req.userId.toString()) {
+            return res.status(403).json({
+                success: false,
+                message: "Unauthorized",
+            });
+        }
+        if (order.orderStatus === "cancelled") {
+            return res.status(400).json({
+                success: false,
+                message: "Order already cancelled",
+            });
+        }
+        if (order.paymentMethod === "cod") {
+            order.orderStatus = "cancelled";
+
+            await order.save();
+            return res.status(200).json({
+                success: true,
+                message: "Order cancelled successfully",
+                order,
+            });
+        }
+        if (order.paymentMethod === "online") {
+            if (order.paymentStatus !== "paid") {
+                return res.status(400).json({
+                    success: false,
+                    message: "Payment is not completed",
+                });
+            }
+            if (!order.razorpayPaymentId) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Razorpay payment ID not found",
+                });
+            }
+            if (order.refundStatus === "processed") {
+                return res.status(200).json({
+                    success: true,
+                    message: "Order already cancelled and refunded.",
+                    order,
+                });
+            }
+            const refunds =
+                await instance.payments.fetchMultipleRefund(
+                    order.razorpayPaymentId
+                );
+            const existingRefund = refunds.items?.find(
+                (refund) =>
+                    refund.status === "processed" ||
+                    refund.status === "pending"
+            );
+            if (existingRefund) {
+                order.orderStatus = "cancelled";
+                order.paymentStatus = "refunded";
+                order.payment = false;
+                order.refundStatus =
+                    existingRefund.status === "processed"
+                        ? "processed"
+                        : "pending";
+                order.refundId = existingRefund.id;
+                order.refundedAmount =
+                    existingRefund.amount / 100;
+                order.shopOrders.forEach((shopOrder) => {
+                    shopOrder.status = "cancelled";
+                });
+                await order.save();
+
+                return res.status(200).json({
+                    success: true,
+                    message:
+                        "Order cancelled. Refund already processed.",
+                    order,
+                });
+            }
+            const refund =
+                await instance.payments.refund(
+                    order.razorpayPaymentId,
+                    {
+                        amount: Math.round(
+                            order.totalAmount * 100
+                        ),
+                        notes: {
+                            orderId: order._id.toString(),
+                            reason: "Customer cancelled order",
+                        },
+                    }
+                );
+            order.orderStatus = "cancelled";
+            order.paymentStatus = "refunded";
+            order.payment = false;
+            order.refundStatus =
+                refund.status === "processed"
+                    ? "processed"
+                    : "pending";
+            order.refundId = refund.id;
+            order.refundedAmount =
+                refund.amount / 100;
+            order.shopOrders.forEach((shopOrder) => {
+                shopOrder.status = "cancelled";
+            });
+            await order.save();
+            return res.status(200).json({
+                success: true,
+                message:
+                    "Order cancelled and refund initiated successfully.",
+                order,
+            });
+        }
+
+        return res.status(400).json({
+            success: false,
+            message: "Invalid payment method",
+        });
+    } catch (error) {
+        console.error(
+            "Cancel order / refund error:",
+            error
+        );
+
+        return res.status(500).json({
+            success: false,
+            message: error.message,
+        });
+    }
+};
 
 export const getPlaceOrder = async (req, res) => {
     try {
@@ -978,4 +1126,3 @@ export const verifyDeliveryOtp = async (req, res) => {
         });
     }
 };
-
