@@ -11,6 +11,7 @@ import { FaPlus, FaUserCircle } from "react-icons/fa";
 import { TbReceipt2 } from "react-icons/tb";
 import { FiMic } from "react-icons/fi";
 import { useNavigate } from "react-router-dom";
+import { RiEBikeLine } from "react-icons/ri";
 
 const Nav = () => {
   const { userData, city, myOrders } = useSelector((state) => state.user);
@@ -21,12 +22,20 @@ const Nav = () => {
   const [showInfo, setShowInfo] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
   const [search, setSearch] = useState("");
+  const [searchResults, setSearchResults] = useState({
+    restaurants: [],
+    items: [],
+    categories: [],
+  });
+
+  const [searchLoading, setSearchLoading] = useState(false);
 
   const [selectedLocation, setSelectedLocation] = useState(() => {
     const saved = localStorage.getItem("selectedLocation");
 
     return saved ? JSON.parse(saved) : null;
   });
+  
   const [isListening, setIsListening] = useState(false);
   const [hasVoiceSupport, setHasVoiceSupport] = useState(false);
 
@@ -37,7 +46,6 @@ const Nav = () => {
   const searchPanelRef = useRef(null);
   const searchToggleRef = useRef(null);
 
-  // Close dropdown and mobile search on outside click
   useEffect(() => {
     const handleClick = (e) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
@@ -50,12 +58,23 @@ const Nav = () => {
         !searchToggleRef.current.contains(e.target)
       ) {
         setShowSearch(false);
+        setSearch("");
+
+        setSearchResults({
+          restaurants: [],
+          items: [],
+          categories: [],
+        });
       }
     };
 
     document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
+
+    return () => {
+      document.removeEventListener("mousedown", handleClick);
+    };
   }, []);
+
   useEffect(() => {
     const loadLocation = () => {
       try {
@@ -70,7 +89,6 @@ const Nav = () => {
       }
     };
 
-    // Custom event
     const handleLocationChanged = (event) => {
       setSelectedLocation(event.detail);
     };
@@ -84,14 +102,105 @@ const Nav = () => {
       window.removeEventListener("focus", loadLocation);
     };
   }, []);
-  // Auto-focus mobile search when toggled
+
+  useEffect(() => {
+    const query = search.trim();
+
+    if (!query) {
+      setSearchResults({
+        restaurants: [],
+        items: [],
+        categories: [],
+      });
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      try {
+        setSearchLoading(true);
+        let lat;
+        let lng;
+        if (
+          Array.isArray(selectedLocation?.coordinates) &&
+          selectedLocation.coordinates.length >= 2
+        ) {
+          lng = Number(selectedLocation.coordinates[0]);
+          lat = Number(selectedLocation.coordinates[1]);
+        } else if (
+          Array.isArray(selectedLocation?.location?.coordinates) &&
+          selectedLocation.location.coordinates.length >= 2
+        ) {
+          lng = Number(selectedLocation.location.coordinates[0]);
+          lat = Number(selectedLocation.location.coordinates[1]);
+        } else if (
+          selectedLocation?.latitude != null &&
+          selectedLocation?.longitude != null
+        ) {
+          lat = Number(selectedLocation.latitude);
+          lng = Number(selectedLocation.longitude);
+        } else if (
+          selectedLocation?.lat != null &&
+          selectedLocation?.lng != null
+        ) {
+          lat = Number(selectedLocation.lat);
+          lng = Number(selectedLocation.lng);
+        } else if (
+          selectedLocation?.location?.latitude != null &&
+          selectedLocation?.location?.longitude != null
+        ) {
+          lat = Number(selectedLocation.location.latitude);
+          lng = Number(selectedLocation.location.longitude);
+        } else if (
+          selectedLocation?.location?.lat != null &&
+          selectedLocation?.location?.lng != null
+        ) {
+          lat = Number(selectedLocation.location.lat);
+          lng = Number(selectedLocation.location.lng);
+        }
+
+        const selectedCity =
+          selectedLocation?.city || selectedLocation?.cityName;
+        if (!Number.isFinite(Number(lat)) || !Number.isFinite(Number(lng))) {
+          setSearchResults({
+            restaurants: [],
+            items: [],
+            categories: [],
+          });
+          return;
+        }
+        const { data } = await axios.get(`${serverUrl}/api/item/search`, {
+          params: {
+            q: query,
+            city: selectedCity,
+            lat,
+            lng,
+          },
+          withCredentials: true,
+        });
+        console.log(data);
+        if (data.success) {
+          setSearchResults({
+            restaurants: data.restaurants || [],
+            items: data.items || [],
+            categories: data.categories || [],
+          });
+        }
+      } catch (error) {
+        console.error("Search error:", error);
+      } finally {
+        setSearchLoading(false);
+      }
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [search, selectedLocation]);
+
   useEffect(() => {
     if (showSearch && mobileSearchRef.current) {
       mobileSearchRef.current.focus();
     }
   }, [showSearch]);
 
-  // Initialize Speech Recognition
   useEffect(() => {
     const SpeechRecognition =
       window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -181,6 +290,7 @@ const Nav = () => {
         .join(", ") || "Set Location"
     );
   }, [selectedLocation, city]);
+
   const activeOrders = useMemo(() => {
     return (
       myOrders?.filter((order) =>
@@ -211,6 +321,134 @@ const Nav = () => {
     );
   }, [myOrders]);
 
+  // Reusable search results dropdown for both desktop and mobile
+  const searchResultsDropdown = (
+    <AnimatePresence>
+      {search.trim() && (
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 10 }}
+          className="absolute top-14 left-0 w-full bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden z-[100]"
+        >
+          {searchLoading ? (
+            <div className="p-5 space-y-4">
+              {[1, 2, 3].map((item) => (
+                <div
+                  key={item}
+                  className="flex items-center gap-3 animate-pulse"
+                >
+                  <div className="w-12 h-12 rounded-xl bg-gray-200" />
+                  <div className="flex-1 space-y-2">
+                    <div className="h-3 bg-gray-200 rounded w-1/2" />
+                    <div className="h-2 bg-gray-100 rounded w-1/3" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="max-h-[500px] overflow-y-auto">
+              {/* FOOD */}
+              {searchResults.items?.length > 0 && (
+                <div className="p-3">
+                  <p className="px-3 py-2 text-xs font-bold text-gray-400 uppercase">
+                    Food
+                  </p>
+                  {searchResults.items.map((item) => (
+                    <button
+                      key={item._id}
+                      onClick={() => {
+                        setSearch("");
+                        setShowSearch(false);
+                        navigate(`/menu/${item.shop?._id}`);
+                      }}
+                      className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-orange-50 text-left transition"
+                    >
+                      <img
+                        src={item.image}
+                        alt={item.name}
+                        className="w-12 h-12 rounded-xl object-cover"
+                      />
+                      <div className="flex-1 min-w-0">
+                        <p className="font-semibold text-gray-800 truncate">
+                          {item.name}
+                        </p>
+                        <p className="text-xs text-gray-400 truncate">
+                          {item.shop?.name}
+                        </p>
+                        <p className="flex items-center gap-1 text-xs text-green-600 font-medium mt-1">
+                          <RiEBikeLine size={16} className="shrink-0" />{" "}
+                          {item.distance} km away
+                        </p>
+                      </div>
+                      <span className="text-sm font-bold text-gray-700">
+                        ₹{item.price}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {/* RESTAURANTS */}
+              {searchResults.restaurants?.length > 0 && (
+                <div className="p-3 border-t-2 border-dashed border-gray-300">
+                  <p className="px-3 py-2 text-xs font-bold text-gray-400 uppercase">
+                    Restaurants
+                  </p>
+                  {searchResults.restaurants.map((shop) => (
+                    <button
+                      key={shop._id}
+                      onClick={() => {
+                        setSearch("");
+                        setShowSearch(false);
+                        navigate(`/menu/${shop._id}`);
+                      }}
+                      className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-orange-50 text-left transition"
+                    >
+                      <img
+                        src={shop.image}
+                        alt={shop.name}
+                        className="w-12 h-12 rounded-xl object-cover"
+                      />
+                      <div>
+                        <p className="font-semibold text-gray-800">
+                          {shop.name}
+                        </p>
+                        <p className="text-xs text-gray-400">
+                          {shop.description}
+                        </p>
+                        {shop.distance != null && (
+                          <p className="flex items-center gap-1 text-xs text-green-600 font-medium mt-1">
+                            <RiEBikeLine size={16} className="shrink-0" />{" "}
+                            {shop.distance} km away
+                          </p>
+                        )}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {/* NO RESULT */}
+              {!searchResults.items?.length &&
+                !searchResults.restaurants?.length && (
+                  <div className="py-10 text-center">
+                    <IoIosSearch className="mx-auto text-4xl text-gray-300" />
+                    <p className="mt-2 font-semibold text-gray-600">
+                      No results found
+                    </p>
+                    <p className="text-sm text-gray-400">
+                      Try searching for another food or restaurant
+                    </p>
+                  </div>
+                )}
+            </div>
+          )}
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+
   return (
     <>
       <nav className="fixed top-0 left-0 w-full z-50 border-b border-white/20 bg-white/70 backdrop-blur-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
@@ -232,7 +470,10 @@ const Nav = () => {
             </motion.div>
 
             {userData?.role === "user" && (
-              <div className="hidden lg:flex items-center w-[450px] h-12 rounded-2xl bg-white border border-gray-200 px-4 shadow-sm hover:shadow-md transition-all duration-300 focus-within:border-[#ff4d2d]">
+              <div
+                ref={searchPanelRef}
+                className="hidden relative lg:flex items-center w-[450px] h-12 rounded-2xl bg-white border border-gray-200 px-4 shadow-sm hover:shadow-md transition-all duration-300 focus-within:border-[#ff4d2d]"
+              >
                 <button
                   type="button"
                   onClick={() => navigate("/change-location")}
@@ -281,6 +522,7 @@ const Nav = () => {
                     </button>
                   )}
                 </div>
+                {searchResultsDropdown}
               </div>
             )}
           </div>
@@ -566,7 +808,8 @@ const Nav = () => {
                 <FaChevronDown className="text-gray-400 text-[10px] shrink-0" />
               </button>
 
-              <div className="flex items-center h-12 rounded-2xl bg-gray-50 border border-gray-200 px-3 focus-within:border-[#ff4d2d] focus-within:bg-white transition-all duration-300">
+              {/* Added relative class here to contain the dropdown */}
+              <div className="relative flex items-center h-12 rounded-2xl bg-gray-50 border border-gray-200 px-3 focus-within:border-[#ff4d2d] focus-within:bg-white transition-all duration-300">
                 <IoIosSearch className="text-gray-400 text-xl shrink-0 ml-1" />
                 <input
                   ref={mobileSearchRef}
@@ -595,6 +838,7 @@ const Nav = () => {
                     />
                   </button>
                 )}
+                {searchResultsDropdown}
               </div>
             </div>
           </motion.div>

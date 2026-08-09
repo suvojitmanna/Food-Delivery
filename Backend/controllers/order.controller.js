@@ -746,7 +746,15 @@ export const verifyDeliveryOtp = async (req, res) => {
         shopOrder.otpExpires = null;
         shopOrder.status = "delivered";
         shopOrder.deliveredAt = new Date();
+        if (order.paymentMethod?.toLowerCase() === "cod") {
+            const allDelivered = order.shopOrders.every(
+                (shopOrder) => shopOrder.status === "delivered"
+            );
 
+            if (allDelivered) {
+                order.paymentStatus = "paid";
+            }
+        }
         await order.save();
         await DeliverAssignment.deleteOne({
             order: order._id,

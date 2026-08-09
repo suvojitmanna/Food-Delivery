@@ -878,6 +878,7 @@ const TrackOrderPage = () => {
         onClose={() => setShowDeliveredPopup(false)}
         deliveryBoy={deliveryBoy}
         shopName={shop?.name}
+        shopImage={shop?.image}
       />
       <style
         dangerouslySetInnerHTML={{

@@ -17,13 +17,11 @@ const cardEntranceVariants = {
 const CateGoryCard = ({ data }) => {
   const ref = useRef(null);
 
-  // Detect card scroll position
   const { scrollYProgress } = useScroll({
     target: ref,
     offset: ["start end", "end start"],
   });
 
-  // Swiggy style image slide/parallax
   const imageY = useTransform(scrollYProgress, [0, 1], [20, -20]);
 
   const imageScale = useTransform(scrollYProgress, [0, 0.5, 1], [1, 1.08, 1]);

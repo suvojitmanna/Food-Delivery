@@ -37,7 +37,6 @@ import ChangeLocation from "./components/changeLocation";
 
 export const serverUrl = import.meta.env.VITE_BASE_URL;
 
-//GLASS TOAST
 export const glassToast = (message, type = "success") => {
   toast.custom(
     (t) => (
@@ -68,14 +67,11 @@ const App = () => {
   const { userData, city, userLoading, cityLoading, shopLoading, itemLoading } =
     useSelector((state) => state.user);
 
-  // GLOBAL CART SHEET STATE
   const [showCartSheet, setShowCartSheet] = useState(false);
   const isOwner = userData?.role === "owner";
   useEffect(() => {
     const handleOpen = () => setShowCartSheet(true);
-
     window.addEventListener("open-cart-sheet", handleOpen);
-
     return () => {
       window.removeEventListener("open-cart-sheet", handleOpen);
     };
@@ -100,7 +96,7 @@ const App = () => {
     location.pathname.startsWith("/DeliveryAddressPage") ||
     location.pathname.startsWith("/order-placed") ||
     location.pathname.startsWith("/track-order") ||
-    location.pathname.startsWith("/my-order")||
+    location.pathname.startsWith("/my-order") ||
     location.pathname.startsWith("/change-location");
 
   if (loading) {
@@ -201,15 +197,14 @@ const App = () => {
       </Routes>
 
       {/* GLOBAL CART */}
-
       {!isOwner && !hideFloatingCart && (
-        <>
-          <FloatingCartBar onOpen={() => setShowCartSheet(true)} />
-          <CartBottomSheet
-            open={showCartSheet}
-            onClose={() => setShowCartSheet(false)}
-          />
-        </>
+        <FloatingCartBar onOpen={() => setShowCartSheet(true)} />
+      )}
+      {!isOwner && (
+        <CartBottomSheet
+          open={showCartSheet}
+          onClose={() => setShowCartSheet(false)}
+        />
       )}
 
       <Toaster />

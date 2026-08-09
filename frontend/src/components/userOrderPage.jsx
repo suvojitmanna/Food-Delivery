@@ -31,6 +31,7 @@ const UserOrderPage = ({ orders = [] }) => {
   const [activeDropdown, setActiveDropdown] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [isListening, setIsListening] = useState(false);
+  const [showCart, setShowCart] = useState(false);
 
   const recognitionRef = useRef(null);
   const { myOrders } = useSelector((state) => state.user);
@@ -154,24 +155,38 @@ const UserOrderPage = ({ orders = [] }) => {
   };
 
   const handleReorderAll = (order) => {
-    order.shopOrders?.forEach((shopOrder) => {
-      shopOrder.items?.forEach((item) => {
-        const normalizedItem = {
-          ...item,
-          _id: item.item,
-        };
+  order.shopOrders?.forEach((shopOrder) => {
+    shopOrder.items?.forEach((item) => {
+      const normalizedItem = {
+        ...item,
+        _id: item.item,
+      };
 
-        dispatch(
-          addToCart({
-            item: normalizedItem,
-            shop: shopOrder.shop,
-          }),
-        );
-      });
+      dispatch(
+        addToCart({
+          item: normalizedItem,
+          shop: shopOrder.shop,
+        })
+      );
     });
+  });
 
+  setTimeout(() => {
     window.dispatchEvent(new Event("open-cart-sheet"));
+  }, 100);
+};
+
+useEffect(() => {
+  const handleOpenCart = () => {
+    setShowCart(true);
   };
+
+  window.addEventListener("open-cart-sheet", handleOpenCart);
+
+  return () => {
+    window.removeEventListener("open-cart-sheet", handleOpenCart);
+  };
+}, []);
 
   const handleShareRestaurant = async (shop) => {
     if (!shop) return;
