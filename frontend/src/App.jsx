@@ -3,6 +3,7 @@ import toast, { Toaster } from "react-hot-toast";
 import { useState, useEffect } from "react";
 import { useSelector } from "react-redux";
 import { useLocation } from "react-router-dom";
+import { io } from "socket.io-client";
 
 import Signup from "./pages/signup";
 import Signin from "./pages/signin";
@@ -34,6 +35,7 @@ import { FiAlertCircle, FiCheckCircle } from "react-icons/fi";
 import UseUpdateLocation from "./hooks/useupdateLocation";
 import TrackOrder from "./components/trackOrder";
 import ChangeLocation from "./components/changeLocation";
+import socket from "./socket";
 
 export const serverUrl = import.meta.env.VITE_BASE_URL;
 
@@ -69,6 +71,7 @@ const App = () => {
 
   const [showCartSheet, setShowCartSheet] = useState(false);
   const isOwner = userData?.role === "owner";
+
   useEffect(() => {
     const handleOpen = () => setShowCartSheet(true);
     window.addEventListener("open-cart-sheet", handleOpen);
@@ -76,6 +79,30 @@ const App = () => {
       window.removeEventListener("open-cart-sheet", handleOpen);
     };
   }, []);
+
+useEffect(() => {
+  if (!userData?._id) return;
+
+  const handleConnect = () => {
+    socket.emit("identity", {
+      userId: userData._id,
+    });
+  };
+  socket.on("connect", handleConnect);
+  socket.on("connect_error", (error) => {
+    console.log("SOCKET ERROR:", error.message);
+  });
+  if (!socket.connected) {
+    socket.connect();
+  } else {
+    handleConnect();
+  }
+  return () => {
+    socket.off("connect", handleConnect);
+    socket.off("connect_error");
+    socket.disconnect();
+  };
+}, [userData?._id]);
 
   useGetCurrentUser();
   UseUpdateLocation();
@@ -86,9 +113,7 @@ const App = () => {
   useGetMyOrders();
 
   const loading = userLoading || cityLoading || shopLoading || itemLoading;
-
   const location = useLocation();
-
   const hideFloatingCart =
     location.pathname.startsWith("/cart") ||
     location.pathname.startsWith("/multi-cart") ||

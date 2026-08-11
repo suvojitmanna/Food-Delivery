@@ -7,7 +7,6 @@ const userSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
-
     email: {
       type: String,
       unique: true,
@@ -15,13 +14,10 @@ const userSchema = new mongoose.Schema(
       lowercase: true,
       trim: true,
     },
-
     password: {
       type: String,
       default: "",
     },
-
-    // Change Number -> String
     mobile: {
       type: String,
       trim: true,
@@ -29,52 +25,49 @@ const userSchema = new mongoose.Schema(
       unique: true,
       sparse: true,
     },
-
     role: {
       type: String,
       enum: ["user", "owner", "deliveryBoy"],
       default: "user",
     },
-
     isProfileComplete: {
       type: Boolean,
       default: false,
     },
-
     isMobileVerified: {
       type: Boolean,
       default: false,
     },
-
     resetOtp: {
       type: String,
     },
-
     isOtpVerified: {
       type: Boolean,
       default: false,
     },
-
     otpExpires: {
       type: Date,
     },
-
+    socketId: {
+      type: String
+    },
+    isOnline: {
+      type: Boolean,
+      default: false
+    },
     googleId: {
       type: String,
       default: "",
     },
-
     profilePic: {
       type: String,
       default: "",
     },
-
     authType: {
       type: String,
       enum: ["local", "google"],
       default: "local",
     },
-
     location: {
       type: {
         type: String,

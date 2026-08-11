@@ -12,12 +12,25 @@ import shopRouter from "./routes/shop.route.js";
 import itemRouter from "./routes/item.route.js";
 import orderRouter from "./routes/order.route.js";
 import addressRouter from "./routes/address.route.js";
+import http from "http"
+import { Server } from "socket.io";
+import { socketHandler } from "./socket.js";
 
 dotenv.config();
 
 const app = express();
 const port = process.env.PORT || 8000;
 
+const server = http.createServer(app);
+const io = new Server(server, {
+  cors: {
+    origin: process.env.VITE_CLIENT_URL,
+    credentials: true,
+    methods: ["POST", "GET"]
+  }
+})
+
+app.set("io", io)
 app.use(
   cors({
     origin: process.env.VITE_CLIENT_URL || "http://localhost:5173",
@@ -46,15 +59,16 @@ app.use("/api/auth", authRouter);
 app.use("/api/user", userRouter);
 app.use("/api/shop", shopRouter);
 app.use("/api/item", itemRouter);
-app.use("/api/delivery-address",addressRouter);
+app.use("/api/delivery-address", addressRouter);
 app.use("/api/order", orderRouter);
 
+socketHandler(io)
 connectDb();
 
 app.get("/", (req, res) => {
   res.send("Server is running...");
 });
 
-app.listen(port, () => {
+server.listen(port, () => {
   console.log(`Server started at http://localhost:${port}`);
 });

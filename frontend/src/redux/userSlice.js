@@ -14,7 +14,8 @@ const userSlice = createSlice({
         city: null,
         shopInMyCity: null,
         itemsInMyCity: null,
-        myOrders: []
+        myOrders: [],
+        socket: null
     },
 
     reducers: {
@@ -57,19 +58,33 @@ const userSlice = createSlice({
         },
         updateOrderStatus: (state, action) => {
             const { orderId, shopId, status } = action.payload;
-            const order = state.myOrders.find(
-                (o) => o._id === orderId
+            const order = state.myOrders.find((o) => o._id === orderId
             );
 
             if (order) {
-                const shopOrder = order.shopOrders.find(
-                    (s) => s.shop._id === shopId
+                const shopOrder = order.shopOrders.find((s) => s.shop._id === shopId
                 );
-
                 if (shopOrder) {
                     shopOrder.status = status;
                 }
             }
+        },
+        updateRealtimeOrderStatus: (state, action) => {
+            const { orderId, shopId, status } = action.payload;
+            const order = state.myOrders.find((o) => o._id?.toString() === orderId?.toString()
+            );
+            if (order) {
+                const shopOrder = order.shopOrders.find((s) =>
+                    (s.shop?._id || s.shop)?.toString() ===
+                    shopId?.toString()
+                );
+                if (shopOrder) {
+                    shopOrder.status = status;
+                }
+            }
+        },
+        setSocket: (state, action) => {
+            state.socket = action.payload;
         },
     },
 });
@@ -87,7 +102,9 @@ export const {
     setItemsInMyCity,
     setMyOrders,
     addMyOrder,
-    updateOrderStatus
+    updateOrderStatus,
+    setSocket,
+    updateRealtimeOrderStatus
 } = userSlice.actions;
 
 export default userSlice.reducer;

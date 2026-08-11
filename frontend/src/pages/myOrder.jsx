@@ -1,19 +1,49 @@
-import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import UserOrderPage from "../components/userOrderPage";
 import OwnerOrderPage from "../components/ownerOrderPage";
 import { IoIosArrowRoundBack } from "react-icons/io";
+import { useDispatch, useSelector } from "react-redux";
+import { useEffect } from "react";
+import { setMyOrders, updateRealtimeOrderStatus } from "../redux/userSlice";
+import socket from "../socket";
 
 const MyOrder = () => {
   const navigate = useNavigate();
+
   const { userData, myOrders, shopInMyCity } = useSelector(
     (state) => state.user,
   );
 
+  const dispatch = useDispatch();
+
+  useEffect(() => {
+    if (!userData?._id || !socket) return;
+
+    const handleNewOrder = (data) => {
+      const ownerId = data.shopOrders?.[0]?.owner?._id;
+      if (ownerId?.toString() === userData._id.toString()) {
+        dispatch(setMyOrders([data, ...myOrders]));
+      }
+    };
+
+    const handleUpdateStatus = ({ orderId, shopId, status, userId }) => {
+      if (userId?.toString() === userData._id.toString()) {
+        dispatch(updateRealtimeOrderStatus({ orderId, shopId, status }));
+      }
+    };
+
+    socket.on("update-status", handleUpdateStatus);
+    socket.on("newOrder", handleNewOrder);
+
+    return () => {
+      socket.off("newOrder", handleNewOrder);
+      socket.off("update-status", handleUpdateStatus);
+    };
+  }, [userData?._id, myOrders, dispatch, socket]);
+
   return (
     <div className="min-h-screen bg-[#fff9f6]">
       <div className="max-w-4xl mx-auto px-4 py-6">
-        {/* Header */}
         <div className="flex items-center gap-4 mb-8">
           <button
             onClick={() => navigate("/")}

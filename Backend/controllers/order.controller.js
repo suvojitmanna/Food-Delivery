@@ -103,18 +103,44 @@ export const placeOrder = async (req, res) => {
                 orderStatus: "pending",
                 payment: false,
             });
-            const order = await Order.findById(
-                createdOrder._id
-            )
+
+            const order = await Order.findById(createdOrder._id)
                 .populate("deliveryAddress")
                 .populate("shopOrders.shop")
-                .populate("shopOrders.owner");
+                .populate("shopOrders.owner", "fullName socketId")
+                .populate("user", "fullName email mobile profilePic")
+
+            const io = req.app.get("io");
+            if (io) {
+                order.shopOrders.forEach((shopOrder) => {
+                    const ownerSocketId = shopOrder.owner?.socketId;
+                    if (ownerSocketId) {
+                        io.to(ownerSocketId).emit("newOrder", {
+                            _id: order._id,
+                            paymentMethod: order.paymentMethod,
+                            paymentStatus: order.paymentStatus,
+                            orderStatus: order.orderStatus,
+                            user: order.user,
+                            deliveryAddress: order.deliveryAddress,
+                            createdAt: order.createdAt,
+                            shopOrders: [shopOrder],
+                        });
+                    } else {
+                        console.log(
+                            "Owner is offline / no socketId:",
+                            shopOrder.owner?._id
+                        );
+                    }
+                });
+            }
+
             return res.status(201).json({
                 success: true,
                 paymentRequired: false,
                 order,
             });
         }
+
         if (paymentMethod === "online") {
             const razorpayOrder =
                 await instance.orders.create({
@@ -179,7 +205,6 @@ export const verifyRazorpayPayment = async (req, res) => {
         } = req.body;
 
         const order = await Order.findById(orderId);
-
         if (!order) {
             return res.status(404).json({
                 success: false,
@@ -201,17 +226,11 @@ export const verifyRazorpayPayment = async (req, res) => {
             });
         }
 
-        const generatedSignature = crypto
-            .createHmac(
-                "sha256",
-                process.env.RAZORPAY_KEY_SECRET
-            )
-            .update(
-                order.razorpayOrderId +
-                "|" +
-                razorpay_payment_id
-            )
-            .digest("hex");
+        const generatedSignature = crypto.createHmac("sha256",
+            process.env.RAZORPAY_KEY_SECRET
+        ).update(
+            order.razorpayOrderId + "|" + razorpay_payment_id
+        ).digest("hex");
 
         if (generatedSignature !== razorpay_signature) {
             return res.status(400).json({
@@ -224,15 +243,10 @@ export const verifyRazorpayPayment = async (req, res) => {
         order.paymentStatus = "paid";
         order.payment = true;
         order.orderStatus = "pending";
-
-        order.razorpayPaymentId =
-            razorpay_payment_id;
-
-        order.razorpaySignature =
-            razorpay_signature;
+        order.razorpayPaymentId = razorpay_payment_id;
+        order.razorpaySignature = razorpay_signature;
 
         await order.save();
-
         const populatedOrder = await Order.findById(
             order._id
         )
@@ -240,6 +254,35 @@ export const verifyRazorpayPayment = async (req, res) => {
             .populate("shopOrders.shop")
             .populate("shopOrders.owner");
 
+        const io = req.app.get("io");
+        if (io) {
+            populatedOrder.shopOrders.forEach(
+                (shopOrder) => {
+                    const ownerSocketId =
+                        shopOrder.owner?.socketId;
+
+                    if (ownerSocketId) {
+                        io.to(ownerSocketId).emit(
+                            "newOrder", {
+                            _id: populatedOrder._id,
+                            paymentMethod: populatedOrder.paymentMethod,
+                            paymentStatus: populatedOrder.paymentStatus,
+                            orderStatus: populatedOrder.orderStatus,
+                            payment: populatedOrder.payment,
+                            user: populatedOrder.user,
+                            deliveryAddress: populatedOrder.deliveryAddress,
+                            createdAt: populatedOrder.createdAt,
+                            shopOrders: [shopOrder],
+                        }
+                        );
+                        console.log(
+                            "New paid online order sent to owner:", ownerSocketId);
+                    } else {
+                        console.log("Owner offline / no socketId:", shopOrder.owner?._id);
+                    }
+                }
+            );
+        }
         return res.status(200).json({
             success: true,
             message: "Payment verified successfully",
@@ -624,10 +667,42 @@ export const updateOrderStatus = async (req, res) => {
         await order.save();
         await order.populate("shopOrders.shop", "name");
         await order.populate("shopOrders.assignDeliveryBoy", "fullName");
+        await order.populate("user", "socketId");
 
         const updatedShopOrder = order.shopOrders.find(
             (o) => (o.shop._id || o.shop).toString() === shopId
         );
+
+        const io = req.app.get("io");
+
+if (io) {
+    const userSocketId = order.user?.socketId;
+
+    if (userSocketId) {
+        io.to(userSocketId).emit("update-status", {
+            orderId: order._id.toString(),
+            shopId: updatedShopOrder.shop._id.toString(),
+            status: updatedShopOrder.status,
+            userId: order.user._id.toString(),
+        });
+
+        console.log(
+            "Order status emitted:",
+            {
+                userSocketId,
+                orderId: order._id.toString(),
+                shopId: updatedShopOrder.shop._id.toString(),
+                status: updatedShopOrder.status,
+            }
+        );
+    } else {
+        console.log(
+            "Customer offline / socketId not found:",
+            order.user?._id
+        );
+    }
+}
+
         return res.status(200).json({
             success: true,
             message: "Order status updated successfully",

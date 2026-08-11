@@ -24,6 +24,8 @@ import Boy from "../assets/scooter.png";
 import Home from "../assets/Home.png";
 import Routing from "./routing";
 import OrderDeliveredPopup from "./OrderDeliveredPopup";
+import { useDispatch, useSelector } from "react-redux";
+import socket from "../socket";
 
 const deliveryIcon = new L.Icon({
   iconUrl: Boy,
@@ -76,7 +78,6 @@ const calculateDistance = (lat1, lon1, lat2, lon2) => {
 const TrackOrderPage = () => {
   const { orderId } = useParams();
   const navigate = useNavigate();
-
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -184,6 +185,8 @@ const TrackOrderPage = () => {
   const customerPosition = [customerLat, customerLon];
   const [currentTime, setCurrentTime] = useState(new Date());
 
+  const { userData } = useSelector((state) => state.user);
+
   const estimatedTime = useMemo(() => {
     const minsPerKm = 3;
     const distanceKm = calculateDistance(
@@ -284,6 +287,7 @@ const TrackOrderPage = () => {
   const formatTime = (date) => {
     return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   };
+
   useEffect(() => {
     if (currentStatus === "delivered" && !hasPopupShown) {
       const timer = setTimeout(() => {
@@ -294,6 +298,51 @@ const TrackOrderPage = () => {
       return () => clearTimeout(timer);
     }
   }, [currentStatus, hasPopupShown]);
+
+  // RealTime status update
+  useEffect(() => {
+    if (!userData?._id || !socket) return;
+
+    const handleUpdateStatus = ({ orderId, shopId, status, userId }) => {
+      if (userId?.toString() !== userData._id?.toString()) {
+        console.log("User ID mismatch");
+        return;
+      }
+
+      if (orderId?.toString() !== order?._id?.toString()) {
+        console.log("Order ID mismatch");
+        return;
+      }
+      setOrder((prev) => {
+        if (!prev) return prev;
+
+        return {
+          ...prev,
+          shopOrders: prev.shopOrders.map((shopOrder) => {
+            const currentShopId = (
+              shopOrder.shop?._id || shopOrder.shop
+            )?.toString();
+
+            if (currentShopId === shopId?.toString()) {
+              return {
+                ...shopOrder,
+                status: status,
+                updatedAt: new Date(),
+              };
+            }
+
+            return shopOrder;
+          }),
+        };
+      });
+    };
+
+    socket.on("update-status", handleUpdateStatus);
+    return () => {
+      socket.off("update-status", handleUpdateStatus);
+    };
+  }, [userData?._id, order?._id]);
+
   const formatTimeWithSeconds = (date) => {
     return date.toLocaleTimeString([], {
       hour: "2-digit",

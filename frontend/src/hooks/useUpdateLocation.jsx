@@ -16,8 +16,6 @@ const UseUpdateLocation = () => {
           { lat, lon },
           { withCredentials: true },
         );
-
-        console.log(result.data);
       } catch (error) {
         console.error(
           "Location update failed:",
@@ -25,12 +23,10 @@ const UseUpdateLocation = () => {
         );
       }
     };
-
     if (!navigator.geolocation) {
       console.log("Geolocation is not supported.");
       return;
     }
-
     const watchId = navigator.geolocation.watchPosition(
       (pos) => {
         updateLocation(pos.coords.latitude, pos.coords.longitude);
@@ -44,7 +40,6 @@ const UseUpdateLocation = () => {
         timeout: 10000,
       },
     );
-
     return () => {
       navigator.geolocation.clearWatch(watchId);
     };
