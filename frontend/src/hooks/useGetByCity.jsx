@@ -26,8 +26,6 @@ const useGetByCity = () => {
   // Listen for Navbar
   useEffect(() => {
     const handleLocationChanged = (event) => {
-      console.log("📍 New selected location:", event.detail);
-
       if (event.detail) {
         setSelectedLocation(event.detail);
       }
@@ -65,7 +63,7 @@ const useGetByCity = () => {
         );
         dispatch(setShopInMyCity(result.data.shops || []));
       } catch (error) {
-        console.error("❌ Fetch shop error:", error);
+        console.error("Fetch shop error:", error);
 
         dispatch(setShopInMyCity([]));
       } finally {

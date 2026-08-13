@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { FaArrowLeft, FaLocationDot, FaXmark } from "react-icons/fa6";
+import { FaArrowLeft, FaXmark } from "react-icons/fa6";
 import { FiCrosshair, FiMapPin, FiNavigation } from "react-icons/fi";
 import { IoSearch } from "react-icons/io5";
 import { AnimatePresence, motion } from "framer-motion";

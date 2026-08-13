@@ -11,17 +11,14 @@ const useGetCurrentUser = () => {
   useEffect(() => {
     const fetchCurrentUser = async () => {
       dispatch(setUserLoading(true));
-
       try {
         const result = await axios.get(`${serverUrl}/api/user/current`, {
           withCredentials: true,
         });
-
         dispatch(setUserData(result.data.user));
       } catch (error) {
         console.log(error);
         dispatch(setUserData(null));
-
         dispatch(clearAllCart());
       } finally {
         dispatch(setUserLoading(false));

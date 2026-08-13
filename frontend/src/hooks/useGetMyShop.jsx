@@ -13,15 +13,12 @@ const useGetMyShop = () => {
       dispatch(setMyShopData(null));
       return;
     }
-
     const fetchMyShop = async () => {
       try {
         dispatch(setLoading(true));
-
         const result = await axios.get(`${serverUrl}/api/shop/get-my`, {
           withCredentials: true,
         });
-
         dispatch(setMyShopData(result.data.shop || null));
       } catch {
         dispatch(setMyShopData(null));

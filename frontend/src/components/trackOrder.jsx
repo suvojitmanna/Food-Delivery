@@ -1,4 +1,4 @@
-import { useMemo, useEffect, useState, useRef } from "react";
+import React, { useMemo, useEffect, useState, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   FiArrowLeft,
@@ -24,7 +24,7 @@ import Boy from "../assets/scooter.png";
 import Home from "../assets/Home.png";
 import Routing from "./routing";
 import OrderDeliveredPopup from "./OrderDeliveredPopup";
-import {useSelector } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import socket from "../socket";
 
 const deliveryIcon = new L.Icon({

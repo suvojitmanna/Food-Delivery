@@ -9,25 +9,19 @@ import { serverUrl } from "../App";
 
 const useGetItemByCity = () => {
   const dispatch = useDispatch();
-
   const cityData = useSelector((state) => state.user.city);
-
   const city =
     cityData?.city ||
     cityData?.town ||
     cityData?.state_district ||
     cityData?.county ||
     "";
-
   useEffect(() => {
     if (!city) return;
-
     const fetchItems = async () => {
       try {
         dispatch(setItemLoading(true));
-
         console.log("Fetching items for:", city);
-
         const result = await axios.get(
           `${serverUrl}/api/item/get-by-city/${encodeURIComponent(city)}`,
           {

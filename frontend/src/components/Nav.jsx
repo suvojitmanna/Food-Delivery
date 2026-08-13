@@ -32,10 +32,9 @@ const Nav = () => {
 
   const [selectedLocation, setSelectedLocation] = useState(() => {
     const saved = localStorage.getItem("selectedLocation");
-
     return saved ? JSON.parse(saved) : null;
   });
-  
+
   const [isListening, setIsListening] = useState(false);
   const [hasVoiceSupport, setHasVoiceSupport] = useState(false);
 
@@ -201,6 +200,7 @@ const Nav = () => {
     }
   }, [showSearch]);
 
+  // speech recognization
   useEffect(() => {
     const SpeechRecognition =
       window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -273,11 +273,9 @@ const Nav = () => {
     if (selectedLocation?.city) {
       return selectedLocation.city;
     }
-
     if (selectedLocation?.address) {
       return selectedLocation.address;
     }
-
     return (
       [
         city?.county,
@@ -362,7 +360,7 @@ const Nav = () => {
                         setShowSearch(false);
                         navigate(`/menu/${item.shop?._id}`);
                       }}
-                      className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-orange-50 text-left transition"
+                      className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-orange-50 text-left transition cursor-pointer"
                     >
                       <img
                         src={item.image}
@@ -377,8 +375,10 @@ const Nav = () => {
                           {item.shop?.name}
                         </p>
                         <p className="flex items-center gap-1 text-xs text-green-600 font-medium mt-1">
-                          <RiEBikeLine size={16} className="shrink-0" />{" "}
-                          {item.distance} km away
+                          <RiEBikeLine size={16} className="shrink-0" />
+                          {Number(item.distance) < 1
+                            ? `${Math.round(Number(item.distance) * 1000)} m away`
+                            : `${Number(item.distance).toFixed(1)} km away`}
                         </p>
                       </div>
                       <span className="text-sm font-bold text-gray-700">
@@ -403,7 +403,7 @@ const Nav = () => {
                         setShowSearch(false);
                         navigate(`/menu/${shop._id}`);
                       }}
-                      className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-orange-50 text-left transition"
+                      className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-orange-50 text-left transition cursor-pointer"
                     >
                       <img
                         src={shop.image}
@@ -420,7 +420,9 @@ const Nav = () => {
                         {shop.distance != null && (
                           <p className="flex items-center gap-1 text-xs text-green-600 font-medium mt-1">
                             <RiEBikeLine size={16} className="shrink-0" />{" "}
-                            {shop.distance} km away
+                            {Number(shop.distance) < 1
+                              ? `${Math.round(Number(shop.distance) * 1000)} m away`
+                              : `${Number(shop.distance).toFixed(1)} km away`}
                           </p>
                         )}
                       </div>

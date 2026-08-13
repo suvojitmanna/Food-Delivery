@@ -32,7 +32,7 @@ import useGetByCity from "./hooks/useGetByCity";
 import useGetItemByCity from "./hooks/useGetItemByCity";
 import useGetMyOrders from "./hooks/useGetMyOrders";
 import { FiAlertCircle, FiCheckCircle } from "react-icons/fi";
-import UseUpdateLocation from "./hooks/useupdateLocation";
+import UseUpdateLocation from "./hooks/useUpdateLocation";
 import TrackOrder from "./components/trackOrder";
 import ChangeLocation from "./components/changeLocation";
 import socket from "./socket";
