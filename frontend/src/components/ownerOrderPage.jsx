@@ -144,6 +144,7 @@ const getAvailableStatusOptions = (currentStatus) => {
 };
 
 const OwnerOrderPage = ({ orders = [] }) => {
+  const safeOrders = Array.isArray(orders) ? orders : [];
   const [availableBoysMap, setAvailableBoysMap] = useState({});
   const [searchTerm, setSearchTerm] = useState("");
   const [activeFilter, setActiveFilter] = useState("All");
@@ -201,25 +202,28 @@ const OwnerOrderPage = ({ orders = [] }) => {
   };
 
   const summaryStats = useMemo(() => {
-    let totalOrders = orders.length;
+    const safeOrders = Array.isArray(orders) ? orders : [];
+
+    let totalOrders = safeOrders.length;
     let deliveredCount = 0;
     let cancelledCount = 0;
     let totalRevenue = 0;
 
-    orders.forEach((order) => {
+    safeOrders.forEach((order) => {
       const status = order.shopOrders?.[0]?.status?.toLowerCase() || "pending";
-
       if (status === "delivered") {
         deliveredCount++;
       }
-
       if (status === "cancelled") {
         cancelledCount++;
       }
+      if (status === "delivered") {
+        totalRevenue += Number(order.shopOrders?.[0]?.subtotal || 0);
+      }
     });
-
     const deliveredPct =
       totalOrders === 0 ? 0 : Math.round((deliveredCount / totalOrders) * 100);
+
     const cancelledPct =
       totalOrders === 0 ? 0 : Math.round((cancelledCount / totalOrders) * 100);
 
@@ -227,7 +231,7 @@ const OwnerOrderPage = ({ orders = [] }) => {
   }, [orders]);
 
   const filteredOrders = useMemo(() => {
-    return orders.filter((order) => {
+    return safeOrders.filter((order) => {
       const status = order.shopOrders?.[0]?.status?.toLowerCase() || "pending";
       const matchesFilter =
         activeFilter === "All" || status === activeFilter.toLowerCase();
@@ -319,7 +323,7 @@ const OwnerOrderPage = ({ orders = [] }) => {
       }
     };
 
-    if (orders.length > 0) {
+    if (safeOrders.length > 0) {
       loadAssignments();
     }
   }, [orders]);

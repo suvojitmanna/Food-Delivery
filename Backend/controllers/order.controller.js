@@ -387,14 +387,82 @@ export const cancelOrder = async (req, res) => {
                 message: "Order already cancelled",
             });
         }
+        const io = req.app.get("io");
         if (order.paymentMethod === "cod") {
             order.orderStatus = "cancelled";
-
             order.shopOrders.forEach((shopOrder) => {
                 shopOrder.status = "cancelled";
             });
 
             await order.save();
+            const populatedOrder = await Order.findById(order._id)
+                .populate("deliveryAddress")
+                .populate("shopOrders.shop")
+                .populate("shopOrders.owner", "fullName socketId")
+                .populate("shopOrders.assignDeliveryBoy", "fullName socketId")
+                .populate("user", "fullName email mobile profilePic")
+
+            const assignments = await DeliverAssignment.find({
+                order: order._id,
+                status: {
+                    $in: [
+                        "broadcasted",
+                        "assigned",
+                        "picked",
+                    ],
+                },
+            });
+
+            for (const assignment of assignments) {
+                assignment.status = "cancelled";
+                await assignment.save();
+                if (io && assignment.assignedTo) {
+                    const deliveryBoy = await User.findById(
+                        assignment.assignedTo
+                    ).select("socketId");
+                    if (deliveryBoy?.socketId) {
+                        io.to(deliveryBoy.socketId).emit("order-cancelled", {
+                            orderId: order._id.toString(),
+                            assignmentId: assignment._id.toString(),
+                            shopOrderId: assignment.shopOrderId?.toString(),
+                            status: "cancelled",
+                        });
+                    }
+                }
+                if (io && assignment.broadcastedTo?.length) {
+                    const deliveryBoys = await User.find({
+                        _id: {
+                            $in: assignment.broadcastedTo,
+                        },
+                    }).select("socketId");
+                    deliveryBoys.forEach((boy) => {
+                        if (boy.socketId) {
+                            io.to(boy.socketId).emit("order-cancelled", {
+                                orderId: order._id.toString(),
+                                assignmentId: assignment._id.toString(),
+                                shopOrderId: assignment.shopOrderId?.toString(),
+                                status: "cancelled",
+                            });
+                        }
+                    });
+                }
+            }
+            if (io) {
+                populatedOrder.shopOrders.forEach(
+                    (shopOrder) => {
+                        const ownerSocketId =
+                            shopOrder.owner?.socketId;
+                        if (ownerSocketId) {
+                            io.to(ownerSocketId).emit("order-cancelled", {
+                                orderId: populatedOrder._id.toString(),
+                                shopId: shopOrder.shop?._id?.toString(),
+                                status: "cancelled",
+                            });
+                            console.log("Cancellation sent to owner:", ownerSocketId);
+                        }
+                    }
+                );
+            }
             return res.status(200).json({
                 success: true,
                 message: "Order cancelled successfully",
@@ -411,13 +479,15 @@ export const cancelOrder = async (req, res) => {
             if (!order.razorpayPaymentId) {
                 return res.status(400).json({
                     success: false,
-                    message: "Razorpay payment ID not found",
+                    message:
+                        "Razorpay payment ID not found",
                 });
             }
             if (order.refundStatus === "processed") {
                 return res.status(200).json({
                     success: true,
-                    message: "Order already cancelled and refunded.",
+                    message:
+                        "Order already cancelled and refunded.",
                     order,
                 });
             }
@@ -425,78 +495,183 @@ export const cancelOrder = async (req, res) => {
                 await instance.payments.fetchMultipleRefund(
                     order.razorpayPaymentId
                 );
-            const existingRefund = refunds.items?.find(
-                (refund) =>
-                    refund.status === "processed" ||
-                    refund.status === "pending"
+            const existingRefund = refunds.items?.find((refund) =>
+                refund.status === "processed" ||
+                refund.status === "pending"
             );
             if (existingRefund) {
                 order.orderStatus = "cancelled";
                 order.paymentStatus = "refunded";
                 order.payment = false;
                 order.refundStatus =
-                    existingRefund.status === "processed"
-                        ? "processed"
-                        : "pending";
+                    existingRefund.status === "processed" ? "processed" : "pending";
                 order.refundId = existingRefund.id;
-                order.refundedAmount =
-                    existingRefund.amount / 100;
-                order.shopOrders.forEach((shopOrder) => {
-                    shopOrder.status = "cancelled";
-                });
+                order.refundedAmount = existingRefund.amount / 100;
+                order.shopOrders.forEach((shopOrder) => { shopOrder.status = "cancelled" });
                 await order.save();
+                const assignments =
+                    await DeliverAssignment.find({
+                        order: order._id, status: {
+                            $in: [
+                                "broadcasted",
+                                "assigned",
+                                "picked",
+                            ],
+                        },
+                    });
+
+                for (const assignment of assignments) {
+                    assignment.status = "cancelled";
+                    await assignment.save();
+
+                    if (io && assignment.broadcastedTo?.length) {
+                        const deliveryBoys =
+                            await User.find({
+                                _id: {
+                                    $in:
+                                        assignment.broadcastedTo,
+                                },
+                            }).select("socketId");
+
+                        deliveryBoys.forEach((boy) => {
+                            if (boy.socketId) {
+                                io.to(boy.socketId).emit("order-cancelled", {
+                                    orderId: order._id.toString(),
+                                    assignmentId: assignment._id.toString(),
+                                    shopOrderId: assignment.shopOrderId?.toString(),
+                                    status: "cancelled",
+                                });
+                            }
+                        });
+                    }
+                }
+                const populatedOrder =
+                    await Order.findById(order._id)
+                        .populate("deliveryAddress")
+                        .populate("shopOrders.shop")
+                        .populate("shopOrders.owner", "fullName socketId")
+                        .populate("user", "fullName email mobile profilePic");
+                if (io) {
+                    populatedOrder.shopOrders.forEach((shopOrder) => {
+                        const ownerSocketId = shopOrder.owner?.socketId;
+                        if (ownerSocketId) {
+                            io.to(ownerSocketId).emit("order-cancelled", {
+                                orderId: populatedOrder._id.toString(),
+                                shopId: shopOrder.shop?._id?.toString(),
+                                status: "cancelled",
+                            });
+                        }
+                    });
+                }
 
                 return res.status(200).json({
                     success: true,
-                    message:
-                        "Order cancelled. Refund already processed.",
+                    message: "Order cancelled. Refund already processed.",
                     order,
                 });
             }
             const refund =
-                await instance.payments.refund(
-                    order.razorpayPaymentId,
-                    {
-                        amount: Math.round(
-                            order.totalAmount * 100
-                        ),
-                        notes: {
-                            orderId: order._id.toString(),
-                            reason: "Customer cancelled order",
-                        },
-                    }
-                );
+                await instance.payments.refund(order.razorpayPaymentId, {
+                    amount: Math.round(order.totalAmount * 100),
+                    notes: { orderId: order._id.toString(), reason: "Customer cancelled order", },
+                })
             order.orderStatus = "cancelled";
             order.paymentStatus = "refunded";
             order.payment = false;
-            order.refundStatus =
-                refund.status === "processed"
-                    ? "processed"
-                    : "pending";
+            order.refundStatus = refund.status === "processed" ? "processed" : "pending";
             order.refundId = refund.id;
-            order.refundedAmount =
-                refund.amount / 100;
+            order.refundedAmount = refund.amount / 100;
             order.shopOrders.forEach((shopOrder) => {
                 shopOrder.status = "cancelled";
             });
+
             await order.save();
+            const assignments =
+                await DeliverAssignment.find({
+                    order: order._id,
+                    status: {
+                        $in: [
+                            "broadcasted",
+                            "assigned",
+                            "picked",
+                        ],
+                    },
+                });
+
+            for (const assignment of assignments) {
+                assignment.status = "cancelled";
+                await assignment.save();
+                if (io && assignment.broadcastedTo?.length) {
+                    const deliveryBoys =
+                        await User.find({
+                            _id: {
+                                $in:
+                                    assignment.broadcastedTo,
+                            },
+                        }).select("socketId");
+
+                    deliveryBoys.forEach((boy) => {
+                        if (boy.socketId) {
+                            io.to(boy.socketId).emit("order-cancelled", {
+                                orderId: order._id.toString(),
+                                assignmentId: assignment._id.toString(),
+                                shopOrderId: assignment.shopOrderId?.toString(),
+                                status: "cancelled",
+                            })
+                        }
+                    });
+                }
+
+                if (io && assignment.assignedTo) {
+                    const deliveryBoy = await User.findById(assignment.assignedTo).select("socketId");
+
+                    if (deliveryBoy?.socketId) {
+                        io.to(deliveryBoy.socketId).emit("order-cancelled",
+                            {
+                                orderId: order._id.toString(),
+                                assignmentId: assignment._id.toString(),
+                                shopOrderId: assignment.shopOrderId?.toString(),
+                                status: "cancelled",
+                            }
+                        );
+                    }
+                }
+            }
+            const populatedOrder =
+                await Order.findById(order._id)
+                    .populate("deliveryAddress")
+                    .populate("shopOrders.shop")
+                    .populate("shopOrders.owner", "fullName socketId"
+                    )
+                    .populate("user", "fullName email mobile profilePic"
+                    );
+            if (io) {
+                populatedOrder.shopOrders.forEach((shopOrder) => {
+                    const ownerSocketId = shopOrder.owner?.socketId;
+                    if (ownerSocketId) {
+                        io.to(ownerSocketId).emit("order-cancelled", {
+                            orderId: populatedOrder._id.toString(),
+                            shopId: shopOrder.shop?._id?.toString(),
+                            status: "cancelled",
+                        });
+
+                        console.log("Cancellation sent to owner:", ownerSocketId);
+                    }
+                });
+            }
             return res.status(200).json({
                 success: true,
-                message:
-                    "Order cancelled and refund initiated successfully.",
+                message: "Order cancelled and refund initiated successfully.",
                 order,
             });
         }
+
         return res.status(400).json({
             success: false,
             message: "Invalid payment method",
         });
     } catch (error) {
-        console.error(
-            "Cancel order / refund error:",
-            error
-        );
-
+        console.error("Cancel order / refund error:", error);
         return res.status(500).json({
             success: false,
             message: error.message,
@@ -507,17 +682,14 @@ export const cancelOrder = async (req, res) => {
 export const getPlaceOrder = async (req, res) => {
     try {
         const user = await User.findById(req.userId).select("role");
-
         let orders = [];
         let filteredOrders = [];
-
         if (user.role === "user") {
             orders = await Order.find({ user: req.userId })
                 .populate("deliveryAddress")
                 .populate("shopOrders.shop", "name image address location")
                 .populate("shopOrders.owner", "name email mobile")
                 .sort({ createdAt: -1 });
-
             filteredOrders = orders;
         } else {
             orders = await Order.find({
@@ -576,7 +748,6 @@ export const deleteOrder = async (req, res) => {
     try {
         const { id } = req.params;
         const deletedOrder = await Order.findByIdAndDelete(id);
-
         if (!deletedOrder) {
             return res.status(404).json({
                 success: false,
@@ -624,6 +795,9 @@ export const updateOrderStatus = async (req, res) => {
             });
         }
         shopOrder.status = status;
+        if (status === "cancelled") {
+            order.orderStatus = "cancelled";
+        }
 
         let deliveryBoyPayload = [];
         let assignment = null;
@@ -684,6 +858,7 @@ export const updateOrderStatus = async (req, res) => {
             if (availableBoys.length === 0) {
                 shopOrder.status = "processing";
                 await order.save();
+
                 return res.status(200).json({
                     success: true,
                     message: "Order status updated but no delivery boys are available.",
@@ -705,7 +880,7 @@ export const updateOrderStatus = async (req, res) => {
             await order.save();
             availableBoys.forEach((boy) => {
                 if (!boy.socketId) {
-                    console.log("❌ No socket ID for:", boy._id.toString());
+                    console.log("No socket ID for:", boy._id.toString());
                     return;
                 }
                 io.to(boy.socketId).emit("newAssignment", {
@@ -752,18 +927,27 @@ export const updateOrderStatus = async (req, res) => {
         const updatedShopOrder = order.shopOrders.find(
             (o) => o.shop?._id?.toString() === shopId
         );
+        const populatedOrder = await Order.findById(order._id)
+            .populate("deliveryAddress")
+            .populate("shopOrders.shop")
+            .populate("shopOrders.owner", "fullName socketId")
+            .populate("user", "fullName email mobile profilePic socketId");
+
+
         if (io) {
-            const userSocketId = order.user?.socketId;
-            if (userSocketId) {
-                io.to(userSocketId).emit("update-status", {
-                    orderId: order._id.toString(),
-                    shopId: updatedShopOrder.shop._id.toString(),
-                    status: updatedShopOrder.status,
-                    userId: order.user._id.toString(),
-                });
-            } else {
-                console.log("Customer offline / socketId not found:", order.user?._id);
-            }
+            populatedOrder.shopOrders.forEach((shopOrder) => {
+                const userSocketId = populatedOrder.user?.socketId;
+
+                if (userSocketId) {
+                    io.to(userSocketId).emit("update-status", {
+                        orderId: populatedOrder._id.toString(),
+                        shopId: shopOrder.shop?._id?.toString(),
+                        status: shopOrder.status,
+                        orderStatus: populatedOrder.orderStatus,
+                        userId: populatedOrder.user?._id?.toString(),
+                    });
+                }
+            });
         }
 
         return res.status(200).json({
@@ -835,83 +1019,34 @@ export const getDeliveryAssignment = async (req, res) => {
 
             return {
                 assignmentId: assignment._id.toString(),
-
                 orderId: assignment.order?._id?.toString(),
-
                 broadcastedTo: assignment.broadcastedTo,
-
                 assignedTo: assignment.assignedTo || null,
-
                 status: assignment.status,
-
                 shopName: assignment.shop?.name,
-
                 shopLocation: assignment.shop?.location,
-
                 shopAddress: assignment.shop?.address,
-
                 deliveryAddress: {
-                    receiverName:
-                        assignment.order?.deliveryAddress?.receiverName,
-
-                    mobileNumber:
-                        assignment.order?.deliveryAddress?.mobileNumber,
-
-                    latitude:
-                        assignment.order?.deliveryAddress?.latitude,
-
-                    longitude:
-                        assignment.order?.deliveryAddress?.longitude,
-
-                    city:
-                        assignment.order?.deliveryAddress?.city,
-
-                    streetArea:
-                        assignment.order?.deliveryAddress?.streetArea,
-
-                    landmark:
-                        assignment.order?.deliveryAddress?.landmark,
+                    receiverName: assignment.order?.deliveryAddress?.receiverName,
+                    mobileNumber: assignment.order?.deliveryAddress?.mobileNumber,
+                    latitude: assignment.order?.deliveryAddress?.latitude,
+                    longitude: assignment.order?.deliveryAddress?.longitude,
+                    city: assignment.order?.deliveryAddress?.city,
+                    streetArea: assignment.order?.deliveryAddress?.streetArea,
+                    landmark: assignment.order?.deliveryAddress?.landmark,
                 },
-
                 items: shopOrder?.items || [],
-
                 subtotal: shopOrder?.subtotal || 0,
-
-                deliveryFee:
-                    shopOrder?.deliveryFee || 0,
-
-                shopOrderTotal:
-                    shopOrder?.totalAmount || 0,
+                deliveryFee: shopOrder?.deliveryFee || 0,
+                shopOrderTotal: shopOrder?.totalAmount || 0,
                 totalAmount: assignment.order?.totalAmount || 0,
-                shopOrderStatus:
-                    shopOrder?.status,
-
-                paymentMethod:
-                    assignment.order?.paymentMethod,
-
-                paymentStatus:
-                    assignment.order?.paymentStatus,
-
-                totalAmount:
-                    assignment.order?.totalAmount,
-
-                createdAt:
-                    assignment.order?.createdAt,
+                shopOrderStatus: shopOrder?.status,
+                paymentMethod: assignment.order?.paymentMethod,
+                paymentStatus: assignment.order?.paymentStatus,
+                totalAmount: assignment.order?.totalAmount,
+                createdAt: assignment.order?.createdAt,
             };
-        });
-
-        console.log("DELIVERY BOY ID:", deliveryBoyId);
-
-        console.log(
-            "BROADCASTED ASSIGNMENTS:",
-            formatted.map((a) => ({
-                assignmentId: a.assignmentId,
-                orderId: a.orderId,
-                status: a.status,
-                broadcastedTo: a.broadcastedTo,
-            }))
-        );
-
+        })
         return res.status(200).json({
             success: true,
             assignments: formatted,
@@ -919,7 +1054,6 @@ export const getDeliveryAssignment = async (req, res) => {
 
     } catch (error) {
         console.error("Get assignment error:", error);
-
         return res.status(500).json({
             success: false,
             message: `Get assignment error: ${error.message}`,
@@ -989,19 +1123,13 @@ export const acceptOrder = async (req, res) => {
                 message: "Order already accepted",
             });
         }
-
-        // ACCEPT ASSIGNMENT
         assignment.assignedTo = req.userId;
         assignment.status = "assigned";
         assignment.acceptedAt = new Date();
-        await assignment.save({ session });
-
-        // UPDATE SHOP ORDER
+        await assignment.save({ session })
         shopOrder.assignDeliveryBoy = req.userId;
         shopOrder.status = "out for delivery";
         await order.save({ session });
-
-        // CANCEL OTHER BROADCASTS
         await DeliverAssignment.updateMany(
             {
                 order: assignment.order,
@@ -1016,11 +1144,7 @@ export const acceptOrder = async (req, res) => {
             },
             { session }
         );
-
-        // COMMIT ONLY ONCE
         await session.commitTransaction();
-
-        // SOCKET AFTER COMMIT
         const io = req.app.get("io");
         if (io) {
             const updatedOrder = await Order.findById(order._id)
@@ -1034,14 +1158,9 @@ export const acceptOrder = async (req, res) => {
                     userId: updatedOrder.user._id.toString(),
                 });
             } else {
-                console.log(
-                    "⚠️ Customer socket not found:",
-                    updatedOrder?.user?._id
-                );
+                console.log("Customer socket not found:", updatedOrder?.user?._id);
             }
         }
-
-        // RESPONSE
         return res.status(200).json({
             success: true,
             message: "Order accepted successfully",
@@ -1232,18 +1351,14 @@ export const sendDeliveryOtp = async (req, res) => {
             });
         }
         await sendDeliveryOtpMail(
-            order.user,
-            otp
+            order.user, otp
         );
         return res.status(200).json({
             success: true,
             message: "Delivery OTP sent successfully",
         });
     } catch (error) {
-        console.error(
-            "Send Delivery OTP Error:",
-            error
-        );
+        console.error("Send Delivery OTP Error:", error);
         return res.status(500).json({
             success: false,
             message: "Failed to send delivery OTP",
@@ -1324,17 +1439,12 @@ export const verifyDeliveryOtp = async (req, res) => {
 
         return res.status(200).json({
             success: true,
-            message:
-                "OTP verified. Order delivered successfully",
+            message: "OTP verified. Order delivered successfully",
             shopOrder,
         });
 
     } catch (error) {
-        console.error(
-            "Verify Delivery OTP Error:",
-            error
-        );
-
+        console.error("Verify Delivery OTP Error:", error)
         return res.status(500).json({
             success: false,
             message: "Failed to verify delivery OTP",

@@ -4,42 +4,42 @@ import OwnerOrderPage from "../components/ownerOrderPage";
 import { IoIosArrowRoundBack } from "react-icons/io";
 import { useDispatch, useSelector } from "react-redux";
 import { useEffect } from "react";
-import { setMyOrders, updateRealtimeOrderStatus } from "../redux/userSlice";
+import { addMyOrder, updateRealtimeOrderStatus } from "../redux/userSlice";
 import socket from "../socket";
 
 const MyOrder = () => {
   const navigate = useNavigate();
-
+  const dispatch = useDispatch();
   const { userData, myOrders, shopInMyCity } = useSelector(
     (state) => state.user,
   );
-
-  const dispatch = useDispatch();
-
   useEffect(() => {
-    if (!userData?._id || !socket) return;
+    if (!socket || !userData?._id) return;
 
+    const handleUpdateStatus = ({ orderId, shopId, status, userId }) => {
+      if (userId?.toString() !== userData._id.toString()) {
+        return;
+      }
+      dispatch(updateRealtimeOrderStatus({ orderId, shopId, status }));
+    };
+    const handleOrderCancelled = ({ orderId, shopId, status }) => {
+      dispatch(updateRealtimeOrderStatus({ orderId, shopId, status }));
+    };
     const handleNewOrder = (data) => {
       const ownerId = data.shopOrders?.[0]?.owner?._id;
       if (ownerId?.toString() === userData._id.toString()) {
-        dispatch(setMyOrders([data, ...myOrders]));
+        dispatch(addMyOrder(data));
       }
     };
-
-    const handleUpdateStatus = ({ orderId, shopId, status, userId }) => {
-      if (userId?.toString() === userData._id.toString()) {
-        dispatch(updateRealtimeOrderStatus({ orderId, shopId, status }));
-      }
-    };
-
     socket.on("update-status", handleUpdateStatus);
+    socket.on("order-cancelled", handleOrderCancelled);
     socket.on("newOrder", handleNewOrder);
-
     return () => {
-      socket.off("newOrder", handleNewOrder);
       socket.off("update-status", handleUpdateStatus);
+      socket.off("order-cancelled", handleOrderCancelled);
+      socket.off("newOrder", handleNewOrder);
     };
-  }, [userData?._id, myOrders, dispatch, socket]);
+  }, [userData?._id, dispatch]);
 
   return (
     <div className="min-h-screen bg-[#fff9f6]">
@@ -55,11 +55,13 @@ const MyOrder = () => {
           <h1 className="text-3xl font-bold text-gray-800">My Orders</h1>
         </div>
 
-        {/* Content */}
         {userData?.role === "user" ? (
-          <UserOrderPage orders={myOrders} shop={shopInMyCity} />
+          <UserOrderPage
+            orders={Array.isArray(myOrders) ? myOrders : []}
+            shop={shopInMyCity}
+          />
         ) : userData?.role === "owner" ? (
-          <OwnerOrderPage orders={myOrders} />
+          <OwnerOrderPage orders={Array.isArray(myOrders) ? myOrders : []} />
         ) : (
           <div className="bg-white rounded-2xl shadow p-10 text-center text-gray-500">
             Unauthorized or invalid user role.

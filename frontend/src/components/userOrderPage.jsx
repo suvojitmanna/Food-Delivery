@@ -308,43 +308,35 @@ const UserOrderPage = ({ orders = [] }) => {
     setActiveDropdown(null);
   };
 
-useEffect(() => {
-  if (!socket) return;
-
-  const handleUpdateStatus = ({ orderId, shopId, status }) => {
-    const updatedOrders = myOrders.map((order) => {
-      if (order._id?.toString() !== orderId?.toString()) {
-        return order;
-      }
-
-      return {
-        ...order,
-        shopOrders: order.shopOrders?.map((shopOrder) => {
-          const currentShopId =
-            shopOrder.shop?._id || shopOrder.shop;
-
-          if (currentShopId?.toString() === shopId?.toString()) {
-            return {
-              ...shopOrder,
-              status,
-              updatedAt: new Date(),
-            };
-          }
-
-          return shopOrder;
-        }),
-      };
-    });
-
-    dispatch(setMyOrders(updatedOrders));
-  };
-
-  socket.on("update-status", handleUpdateStatus);
-
-  return () => {
-    socket.off("update-status", handleUpdateStatus);
-  };
-}, [socket, myOrders, dispatch]);
+  useEffect(() => {
+    if (!socket) return;
+    const handleUpdateStatus = ({ orderId, shopId, status }) => {
+      const updatedOrders = myOrders.map((order) => {
+        if (order._id?.toString() !== orderId?.toString()) {
+          return order;
+        }
+        return {
+          ...order,
+          shopOrders: order.shopOrders?.map((shopOrder) => {
+            const currentShopId = shopOrder.shop?._id || shopOrder.shop;
+            if (currentShopId?.toString() === shopId?.toString()) {
+              return {
+                ...shopOrder,
+                status,
+                updatedAt: new Date(),
+              };
+            }
+            return shopOrder;
+          }),
+        };
+      });
+      dispatch(setMyOrders(updatedOrders));
+    };
+    socket.on("update-status", handleUpdateStatus);
+    return () => {
+      socket.off("update-status", handleUpdateStatus);
+    };
+  }, [socket, myOrders, dispatch]);
 
   if (!orders || orders.length === 0) {
     return (
