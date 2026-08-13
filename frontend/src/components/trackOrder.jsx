@@ -1,4 +1,4 @@
-import React, { useMemo, useEffect, useState, useRef } from "react";
+import { useMemo, useEffect, useState, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   FiArrowLeft,
@@ -24,7 +24,7 @@ import Boy from "../assets/scooter.png";
 import Home from "../assets/Home.png";
 import Routing from "./routing";
 import OrderDeliveredPopup from "./OrderDeliveredPopup";
-import { useDispatch, useSelector } from "react-redux";
+import {useSelector } from "react-redux";
 import socket from "../socket";
 
 const deliveryIcon = new L.Icon({
@@ -207,7 +207,7 @@ const TrackOrderPage = () => {
       { id: "pending", label: "Order Placed" },
       { id: "accepted", label: "Accepted" },
       { id: "preparing", label: "Preparing" },
-      { id: "picked", label: "Picked Up" },
+      { id: "processing", label: "Processing" },
       { id: "out for delivery", label: "Out for Delivery" },
       { id: "delivered", label: "Delivered" },
     ];

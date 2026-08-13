@@ -56,12 +56,12 @@ const StatusBadge = ({ status }) => {
           <FiSettings size={14} /> Preparing
         </span>
       );
-    case "ready":
+    case "processing":
       return (
         <span
           className={`${baseClass} bg-teal-50 text-teal-600 border border-teal-100`}
         >
-          <FiPackage size={14} /> Ready
+          <FiPackage size={14} /> Processing
         </span>
       );
     case "picked":
@@ -115,7 +115,7 @@ const getAvailableStatusOptions = (currentStatus) => {
     { value: "pending", label: "Pending" },
     { value: "accepted", label: "Accepted" },
     { value: "preparing", label: "Preparing" },
-    { value: "ready", label: "Ready" },
+    { value: "processing", label: "Processing" },
     { value: "out for delivery", label: "Out for Delivery" },
     { value: "cancelled", label: "Cancelled" },
   ];
@@ -131,7 +131,7 @@ const getAvailableStatusOptions = (currentStatus) => {
     "pending",
     "accepted",
     "preparing",
-    "ready",
+    "processing",
     "out for delivery",
   ];
   const currentIndex = flow.indexOf(status);
@@ -211,12 +211,6 @@ const OwnerOrderPage = ({ orders = [] }) => {
 
       if (status === "delivered") {
         deliveredCount++;
-        const items = order.shopOrders?.[0]?.items || [];
-        const orderTotal = items.reduce(
-          (acc, item) => acc + item.quantity * (item.price || 199),
-          0,
-        );
-        totalRevenue += orderTotal;
       }
 
       if (status === "cancelled") {
@@ -261,7 +255,7 @@ const OwnerOrderPage = ({ orders = [] }) => {
         return { text: "text-blue-600", border: "border-blue-200" };
       case "preparing":
         return { text: "text-purple-600", border: "border-purple-200" };
-      case "ready":
+      case "processing":
         return { text: "text-teal-600", border: "border-teal-200" };
       case "picked":
         return { text: "text-indigo-600", border: "border-indigo-200" };
@@ -303,7 +297,6 @@ const OwnerOrderPage = ({ orders = [] }) => {
         `${serverUrl}/api/order/assignment/${assignmentId}`,
         { withCredentials: true },
       );
-
       if (data.success) {
         setAvailableBoysMap((prev) => ({
           ...prev,
@@ -330,7 +323,6 @@ const OwnerOrderPage = ({ orders = [] }) => {
       loadAssignments();
     }
   }, [orders]);
-
   return (
     <div className="w-full max-w-5xl mx-auto min-h-screen bg-[#f8fafc] p-4 md:p-8 space-y-6 sm:space-y-8 font-sans">
       {/* Header & Controls */}
@@ -395,7 +387,7 @@ const OwnerOrderPage = ({ orders = [] }) => {
             <option value="pending">Pending</option>
             <option value="accepted">Accepted</option>
             <option value="preparing">Preparing</option>
-            <option value="ready">Ready</option>
+            <option value="processing">Processing</option>
             <option value="out for delivery">Out for Delivery</option>
             <option value="delivered">Delivered</option>
             <option value="cancelled">Cancelled</option>
@@ -465,11 +457,6 @@ const OwnerOrderPage = ({ orders = [] }) => {
             const date = new Date(order.createdAt || Date.now());
             const address = order.deliveryAddress || {};
             const items = shopOrder.items || [];
-
-            const orderTotal = items.reduce(
-              (acc, item) => acc + item.quantity * (item.price || 199),
-              0,
-            );
             const { text: statusTextColor, border: statusBorderColor } =
               getStatusStyle(status);
 
@@ -739,7 +726,7 @@ const OwnerOrderPage = ({ orders = [] }) => {
                     <p className="font-medium text-gray-500 w-full sm:w-auto text-center sm:text-left">
                       Total Amount:{" "}
                       <span className="text-gray-900 font-black text-xl ml-1 tracking-tight">
-                        ₹{orderTotal.toLocaleString()}
+                        ₹{order.totalAmount}
                       </span>
                     </p>
 

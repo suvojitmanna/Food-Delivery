@@ -13,6 +13,7 @@ import {
 import DeliveryBoyTrackOrder from "./deliveryBoyTrackOrder";
 import { MdOutlineMarkEmailUnread } from "react-icons/md";
 import toast from "react-hot-toast";
+import socket from "../socket";
 
 // Calculate Distance in KM
 const calculateDistance = (lat1, lon1, lat2, lon2) => {
@@ -158,6 +159,29 @@ const DeliveryBoyDashboard = () => {
     getAssignments();
     getCurrentOrder();
   }, [getAssignments, getCurrentOrder]);
+
+  // Socket io add
+  useEffect(() => {
+    if (!userData?._id) return;
+    if (!socket.connected) {
+      socket.connect();
+    }
+    const handleNewAssignment = (data) => {
+      if (data.sentTo?.toString() !== userData._id.toString()) {
+        return;
+      }
+      setAvailableAssignments((prev) => {
+        if (prev.some((item) => item.assignmentId === data.assignmentId)) {
+          return prev;
+        }
+        return [...prev, data];
+      });
+    };
+    socket?.on("newAssignment", handleNewAssignment);
+    return () => {
+      socket?.off("newAssignment", handleNewAssignment);
+    };
+  }, [userData?._id]);
 
   const sendDeliveryOtp = async () => {
     setIsSendingOtp(true);
@@ -325,25 +349,50 @@ const DeliveryBoyDashboard = () => {
                       key={assignment.assignmentId || index}
                       className="bg-white rounded-2xl shadow-sm overflow-hidden flex flex-col border border-gray-200"
                     >
-                      <div className="bg-gray-900 p-4 flex justify-between items-center text-white">
-                        <div>
-                          <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest mb-1">
-                            Est. Earning
-                          </p>
-                          <h2 className="text-2xl font-black">
-                            ₹{assignment.subtotal}
-                          </h2>
+                      <div className="bg-gray-900 p-5 text-white rounded-t-xl">
+                        <div className="flex justify-between items-center border-b border-gray-700/60 pb-3 mb-4">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[11px] text-gray-400 font-medium uppercase tracking-wider">
+                              Order
+                            </span>
+                            <span className="text-xs font-mono font-semibold text-gray-200 bg-gray-800 px-2 py-0.5 rounded border border-gray-700">
+                              #{assignment.orderId?.slice(-6).toUpperCase()}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <span className="text-[11px] text-gray-400 font-medium uppercase tracking-wider">
+                              Assign
+                            </span>
+                            <span className="text-xs font-mono font-semibold text-gray-200 bg-gray-800 px-2 py-0.5 rounded border border-gray-700">
+                              #
+                              {assignment.assignmentId?.slice(-6).toUpperCase()}
+                            </span>
+                          </div>
                         </div>
-                        <div className="text-right flex flex-col items-end">
-                          <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest mb-1">
-                            Total Distance
-                          </p>
-                          <div className="flex items-center gap-1 text-lg font-black bg-gray-800 px-2 py-1 rounded-lg">
-                            <FiNavigation
-                              className="text-[#E23744]"
-                              size={16}
-                            />
-                            {totalDistance} km
+
+                        <div className="flex justify-between items-end">
+                          <div>
+                            <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest mb-1">
+                              Est. Earning
+                            </p>
+                            <h2 className="text-3xl font-black text-green-400">
+                              ₹{assignment.totalAmount}
+                            </h2>
+                          </div>
+
+                          {/* Distance */}
+                          <div className="flex flex-col items-end">
+                            <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest mb-1">
+                              Total Distance
+                            </p>
+                            <div className="flex items-center gap-1.5 text-lg font-black bg-blue-500/10 text-blue-400 px-3 py-1 rounded-lg border border-blue-500/20 shadow-inner">
+                              <FiNavigation
+                                size={16}
+                                className="text-blue-500"
+                              />
+                              {totalDistance} km
+                            </div>
                           </div>
                         </div>
                       </div>

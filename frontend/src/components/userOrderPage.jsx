@@ -25,6 +25,7 @@ import axios from "axios";
 import { addToCart } from "../redux/cartSlice";
 import { glassToast, serverUrl } from "../App";
 import { RxCross2 } from "react-icons/rx";
+import socket from "../socket";
 
 const UserOrderPage = ({ orders = [] }) => {
   const navigate = useNavigate();
@@ -149,7 +150,6 @@ const UserOrderPage = ({ orders = [] }) => {
   const [cancellingOrderId, setCancellingOrderId] = useState(null);
 
   const handleCancelOrder = async (orderId) => {
-    // Prevent double click
     if (cancellingOrderId === orderId) return;
     try {
       setCancellingOrderId(orderId);
@@ -167,6 +167,7 @@ const UserOrderPage = ({ orders = [] }) => {
             myOrders.map((order) =>
               order._id === orderId
                 ? {
+                    ...order,
                     ...data.order,
                     orderStatus: "cancelled",
                   }
@@ -177,11 +178,11 @@ const UserOrderPage = ({ orders = [] }) => {
         glassToast(data.message || "Order cancelled successfully.", "success");
         return;
       }
-
       glassToast(data.message || "Unable to cancel order.", "error");
     } catch (error) {
       console.error("Cancel order error:", error.response?.data || error);
-      if (error.response?.data?.message === "Order already cancelled") {
+      const message = error.response?.data?.message;
+      if (message === "Order already cancelled") {
         dispatch(
           setMyOrders(
             myOrders.map((order) =>
@@ -189,23 +190,23 @@ const UserOrderPage = ({ orders = [] }) => {
                 ? {
                     ...order,
                     orderStatus: "cancelled",
+                    shopOrders: order.shopOrders?.map((shopOrder) => ({
+                      ...shopOrder,
+                      status: "cancelled",
+                    })),
                   }
                 : order,
             ),
           ),
         );
-
         return;
       }
-      glassToast(
-        error.response?.data?.message || "Failed to cancel order.",
-        "error",
-      );
+
+      glassToast(message || "Failed to cancel order.", "error");
     } finally {
       setCancellingOrderId(null);
     }
   };
-
   const handleReorderItem = (item, shop) => {
     const normalizedItem = {
       ...item,
@@ -306,6 +307,44 @@ const UserOrderPage = ({ orders = [] }) => {
 
     setActiveDropdown(null);
   };
+
+useEffect(() => {
+  if (!socket) return;
+
+  const handleUpdateStatus = ({ orderId, shopId, status }) => {
+    const updatedOrders = myOrders.map((order) => {
+      if (order._id?.toString() !== orderId?.toString()) {
+        return order;
+      }
+
+      return {
+        ...order,
+        shopOrders: order.shopOrders?.map((shopOrder) => {
+          const currentShopId =
+            shopOrder.shop?._id || shopOrder.shop;
+
+          if (currentShopId?.toString() === shopId?.toString()) {
+            return {
+              ...shopOrder,
+              status,
+              updatedAt: new Date(),
+            };
+          }
+
+          return shopOrder;
+        }),
+      };
+    });
+
+    dispatch(setMyOrders(updatedOrders));
+  };
+
+  socket.on("update-status", handleUpdateStatus);
+
+  return () => {
+    socket.off("update-status", handleUpdateStatus);
+  };
+}, [socket, myOrders, dispatch]);
 
   if (!orders || orders.length === 0) {
     return (
@@ -419,7 +458,9 @@ const UserOrderPage = ({ orders = [] }) => {
         {filteredOrders.map((order) => {
           const allShopStatuses =
             order.shopOrders?.map((so) => so.status?.toLowerCase()) || [];
+
           let overallStatus;
+
           if (order.orderStatus?.toLowerCase() === "cancelled") {
             overallStatus = "cancelled";
           } else if (allShopStatuses.length > 0) {
@@ -427,8 +468,10 @@ const UserOrderPage = ({ orders = [] }) => {
               overallStatus = "delivered";
             } else if (allShopStatuses.every((s) => s === "cancelled")) {
               overallStatus = "cancelled";
+            } else if (allShopStatuses.every((s) => s === "out for delivery")) {
+              overallStatus = "out for delivery";
             } else if (
-              allShopStatuses.includes("delivered") ||
+              allShopStatuses.includes("delivered") &&
               allShopStatuses.includes("out for delivery")
             ) {
               overallStatus = "partial";
@@ -759,23 +802,29 @@ const UserOrderPage = ({ orders = [] }) => {
                           <FiMapPin size={16} className="shrink-0" />
                           <span>Track</span>
                         </button>
-                        <button
-                          disabled={cancellingOrderId === order._id}
-                          onClick={() => handleCancelOrder(order._id)}
-                          className={`flex-1 sm:flex-none px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all ${
-                            cancellingOrderId === order._id
-                              ? "bg-slate-100 border border-slate-200 text-slate-400 cursor-not-allowed"
-                              : "bg-rose-50 border border-rose-200 text-rose-600 hover:bg-rose-100 hover:border-rose-300 cursor-pointer active:scale-95"
-                          }`}
-                        >
-                          <RxCross2 size={16} className="shrink-0" />
 
-                          <span>
-                            {cancellingOrderId === order._id
-                              ? "Cancelling..."
-                              : "Cancel Order"}
-                          </span>
-                        </button>
+                        {/* Cancel only before Out for Delivery */}
+                        {["pending", "accepted", "preparing", "ready"].includes(
+                          overallStatus?.toLowerCase(),
+                        ) && (
+                          <button
+                            disabled={cancellingOrderId === order._id}
+                            onClick={() => handleCancelOrder(order._id)}
+                            className={`flex-1 sm:flex-none px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all ${
+                              cancellingOrderId === order._id
+                                ? "bg-slate-100 border border-slate-200 text-slate-400 cursor-not-allowed"
+                                : "bg-rose-50 border border-rose-200 text-rose-600 hover:bg-rose-100 hover:border-rose-300 cursor-pointer active:scale-95"
+                            }`}
+                          >
+                            <RxCross2 size={16} className="shrink-0" />
+
+                            <span>
+                              {cancellingOrderId === order._id
+                                ? "Cancelling..."
+                                : "Cancel Order"}
+                            </span>
+                          </button>
+                        )}
                       </>
                     )}
                 </div>
