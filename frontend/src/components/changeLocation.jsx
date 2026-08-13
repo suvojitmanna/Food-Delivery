@@ -28,7 +28,6 @@ const customIcon = new L.Icon({
   popupAnchor: [1, -34],
   shadowSize: [41, 41],
 });
-
 const MapUpdater = ({ lat, lon }) => {
   const map = useMap();
 
@@ -238,37 +237,41 @@ const ChangeLocation = () => {
       alert("Geolocation is not supported by your browser.");
       return;
     }
-    setIsDetecting(true);
 
+    setIsDetecting(true);
     navigator.geolocation.getCurrentPosition(
       async (position) => {
         const latitude = position.coords.latitude;
-
         const longitude = position.coords.longitude;
-
         setLat(latitude);
         setLon(longitude);
-
-        await reverseGeocode(latitude, longitude);
-
-        setShowSuggestions(false);
-        setIsDetecting(false);
+        try {
+          await reverseGeocode(latitude, longitude);
+          setShowSuggestions(false);
+        } catch (error) {
+          console.error("Reverse geocode error:", error);
+        } finally {
+          setIsDetecting(false);
+        }
       },
-
       (error) => {
-        console.error("Location detection error:", error);
+        console.log("GEO ERROR CODE:", error.code);
+        console.log("GEO ERROR:", error.message);
 
         setIsDetecting(false);
 
-        alert(
-          "Unable to detect your location. Please allow location permission.",
-        );
+        if (error.code === 1) {
+          alert("Location permission denied.");
+        } else if (error.code === 2) {
+          alert("Location unavailable.");
+        } else if (error.code === 3) {
+          alert("Location timed out. Please try again.");
+        }
       },
-
       {
-        enableHighAccuracy: true,
-        timeout: 10000,
-        maximumAge: 0,
+        enableHighAccuracy: false,
+        timeout: 30000,
+        maximumAge: 300000,
       },
     );
   };
@@ -413,26 +416,15 @@ const ChangeLocation = () => {
           </div>
 
           {/* SEARCH SUGGESTIONS */}
-
           <AnimatePresence>
             {showSuggestions && (
               <motion.div
-                initial={{
-                  opacity: 0,
-                  y: -8,
-                }}
-                animate={{
-                  opacity: 1,
-                  y: 0,
-                }}
-                exit={{
-                  opacity: 0,
-                  y: -8,
-                }}
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
                 className="absolute left-0 right-0 mt-2 bg-white border border-gray-100 rounded-2xl shadow-xl overflow-hidden z-[1300]"
               >
                 {/* CURRENT LOCATION */}
-
                 <button
                   type="button"
                   onClick={handleDetectLocation}
@@ -441,35 +433,26 @@ const ChangeLocation = () => {
                   <div className="w-9 h-9 rounded-xl bg-green-100 flex items-center justify-center">
                     <FiNavigation className="text-green-600" />
                   </div>
-
                   <div>
                     <p className="text-sm font-bold text-gray-800">
                       Use my current location
                     </p>
-
                     <p className="text-xs text-gray-400">
                       Detect your current position
                     </p>
                   </div>
                 </button>
-
-                {/* LOADING */}
-
                 {searchLoading && (
                   <div className="px-4 py-4 flex items-center gap-2 text-sm text-gray-400">
                     <span className="w-4 h-4 rounded-full border-2 border-gray-300 border-t-black animate-spin" />
                     Searching...
                   </div>
                 )}
-
-                {/* NO RESULT */}
                 {!searchLoading && searchQuery && suggestions.length === 0 && (
                   <div className="px-4 py-4 text-sm text-gray-400">
                     No matches found
                   </div>
                 )}
-
-                {/* RESULTS */}
                 {!searchLoading &&
                   suggestions.map((place) => (
                     <button
@@ -509,10 +492,7 @@ const ChangeLocation = () => {
             <MapContainer
               center={[lat, lon]}
               zoom={16}
-              style={{
-                height: "100%",
-                width: "100%",
-              }}
+              style={{ height: "100%", width: "100%" }}
             >
               <TileLayer
                 attribution="&copy; OpenStreetMap contributors"
@@ -578,25 +558,20 @@ const ChangeLocation = () => {
               )}
             </div>
           </div>
-
-          {/* COORDINATES */}
           {!addressLoading && (
             <div className="mt-4 pt-4 border-t border-gray-100 grid grid-cols-2 gap-3">
               <div className="bg-gray-50 rounded-xl p-3">
                 <p className="text-[10px] uppercase font-bold text-gray-400">
                   Latitude
                 </p>
-
                 <p className="text-xs font-semibold text-gray-700 mt-1">
                   {Number(lat).toFixed(6)}
                 </p>
               </div>
-
               <div className="bg-gray-50 rounded-xl p-3">
                 <p className="text-[10px] uppercase font-bold text-gray-400">
                   Longitude
                 </p>
-
                 <p className="text-xs font-semibold text-gray-700 mt-1">
                   {Number(lon).toFixed(6)}
                 </p>
@@ -604,7 +579,6 @@ const ChangeLocation = () => {
             </div>
           )}
         </div>
-
         <button
           type="button"
           onClick={handleConfirmLocation}
