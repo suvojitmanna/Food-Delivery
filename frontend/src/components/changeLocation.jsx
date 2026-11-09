@@ -336,20 +336,19 @@ const ChangeLocation = () => {
   }, [initialSavedLocation, reverseGeocode]);
 
   return (
-    <div className="min-h-screen bg-gray-50 pb-8">
-      <header className="sticky top-0 z-[1200] bg-white border-b border-gray-100">
+    <div className="min-h-screen bg-gray-50 dark:bg-[#0c0c0e] text-slate-800 dark:text-zinc-100 pb-8 transition-colors duration-200">
+      <header className="sticky top-0 z-[1200] bg-white dark:bg-zinc-900 border-b border-gray-100 dark:border-zinc-800">
         <div className="max-w-3xl mx-auto px-4 h-16 flex items-center gap-4">
           <button
             type="button"
             onClick={() => navigate(-1)}
-            className="w-10 h-10 rounded-full flex items-center justify-center hover:bg-gray-100 transition"
+            className="w-10 h-10 rounded-full flex items-center justify-center hover:bg-gray-100 dark:hover:bg-zinc-800 text-gray-700 dark:text-zinc-200 transition cursor-pointer"
           >
             <FaArrowLeft />
           </button>
           <div>
-            <h1 className="font-bold text-gray-900">Change address</h1>
-
-            <p className="text-xs text-gray-400">
+            <h1 className="font-bold text-gray-900 dark:text-white">Change address</h1>
+            <p className="text-xs text-gray-400 dark:text-zinc-500">
               Choose where you want your food delivered
             </p>
           </div>
@@ -358,8 +357,8 @@ const ChangeLocation = () => {
 
       <div className="max-w-3xl mx-auto px-4 mt-5">
         <div className="relative">
-          <div className="bg-white border border-gray-200 rounded-2xl shadow-sm flex items-center gap-3 px-4 h-14">
-            <IoSearch size={21} className="text-gray-400 shrink-0" />
+          <div className="bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-2xl shadow-sm flex items-center gap-3 px-4 h-14">
+            <IoSearch size={21} className="text-gray-400 dark:text-zinc-500 shrink-0" />
             <input
               type="text"
               value={searchQuery}
@@ -369,7 +368,7 @@ const ChangeLocation = () => {
               }}
               onFocus={() => setShowSuggestions(true)}
               placeholder="Search area, city, street..."
-              className="flex-1 outline-none bg-transparent text-sm text-gray-800 placeholder:text-gray-400"
+              className="flex-1 outline-none bg-transparent text-sm text-gray-800 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500"
             />
             {searchQuery && (
               <button
@@ -378,9 +377,9 @@ const ChangeLocation = () => {
                   setSearchQuery("");
                   setSuggestions([]);
                 }}
-                className="w-8 h-8 rounded-full hover:bg-gray-100 flex items-center justify-center"
+                className="w-8 h-8 rounded-full hover:bg-gray-100 dark:hover:bg-zinc-800 flex items-center justify-center cursor-pointer"
               >
-                <FaXmark className="text-gray-400" />
+                <FaXmark className="text-gray-400 dark:text-zinc-400" />
               </button>
             )}
           </div>
@@ -391,33 +390,33 @@ const ChangeLocation = () => {
                 initial={{ opacity: 0, y: -8 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}
-                className="absolute left-0 right-0 mt-2 bg-white border border-gray-100 rounded-2xl shadow-xl overflow-hidden z-[1300]"
+                className="absolute left-0 right-0 mt-2 bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-2xl shadow-xl overflow-hidden z-[1300]"
               >
                 <button
                   type="button"
                   onClick={handleDetectLocation}
-                  className="w-full flex items-center gap-3 px-4 py-4 text-left hover:bg-gray-50 transition border-b border-gray-100"
+                  className="w-full flex items-center gap-3 px-4 py-4 text-left hover:bg-gray-50 dark:hover:bg-zinc-800 transition border-b border-gray-100 dark:border-zinc-800 cursor-pointer"
                 >
-                  <div className="w-9 h-9 rounded-xl bg-green-100 flex items-center justify-center">
-                    <FiNavigation className="text-green-600" />
+                  <div className="w-9 h-9 rounded-xl bg-green-100 dark:bg-green-950/60 flex items-center justify-center">
+                    <FiNavigation className="text-green-600 dark:text-green-400" />
                   </div>
                   <div>
-                    <p className="text-sm font-bold text-gray-800">
+                    <p className="text-sm font-bold text-gray-800 dark:text-zinc-100">
                       Use my current location
                     </p>
-                    <p className="text-xs text-gray-400">
+                    <p className="text-xs text-gray-400 dark:text-zinc-500">
                       Detect your current position
                     </p>
                   </div>
                 </button>
                 {searchLoading && (
-                  <div className="px-4 py-4 flex items-center gap-2 text-sm text-gray-400">
-                    <span className="w-4 h-4 rounded-full border-2 border-gray-300 border-t-black animate-spin" />
+                  <div className="px-4 py-4 flex items-center gap-2 text-sm text-gray-400 dark:text-zinc-500">
+                    <span className="w-4 h-4 rounded-full border-2 border-gray-300 dark:border-zinc-600 border-t-black dark:border-t-white animate-spin" />
                     Searching...
                   </div>
                 )}
                 {!searchLoading && searchQuery && suggestions.length === 0 && (
-                  <div className="px-4 py-4 text-sm text-gray-400">
+                  <div className="px-4 py-4 text-sm text-gray-400 dark:text-zinc-500">
                     No matches found
                   </div>
                 )}
@@ -430,17 +429,17 @@ const ChangeLocation = () => {
                         `${place.geometry.coordinates[0]}-${place.geometry.coordinates[1]}`
                       }
                       onClick={() => applyPlace(place)}
-                      className="w-full flex items-start gap-3 px-4 py-4 text-left hover:bg-gray-50 transition border-b border-gray-100 last:border-b-0"
+                      className="w-full flex items-start gap-3 px-4 py-4 text-left hover:bg-gray-50 dark:hover:bg-zinc-800 transition border-b border-gray-100 dark:border-zinc-800 last:border-b-0 cursor-pointer"
                     >
-                      <div className="w-9 h-9 rounded-xl bg-gray-100 flex items-center justify-center shrink-0">
-                        <FiMapPin className="text-gray-500" />
+                      <div className="w-9 h-9 rounded-xl bg-gray-100 dark:bg-zinc-800 flex items-center justify-center shrink-0">
+                        <FiMapPin className="text-gray-500 dark:text-zinc-400" />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-sm font-bold text-gray-800 truncate">
+                        <p className="text-sm font-bold text-gray-800 dark:text-zinc-100 truncate">
                           {place.properties?.name ||
                             place.properties?.formatted}
                         </p>
-                        <p className="text-xs text-gray-400 line-clamp-2 mt-0.5">
+                        <p className="text-xs text-gray-400 dark:text-zinc-500 line-clamp-2 mt-0.5">
                           {place.properties?.formatted}
                         </p>
                       </div>
@@ -453,7 +452,7 @@ const ChangeLocation = () => {
       </div>
 
       <div className="max-w-3xl mx-auto px-4 mt-5">
-        <div className="rounded-2xl overflow-hidden border border-gray-200 shadow-sm relative">
+        <div className="rounded-2xl overflow-hidden border border-gray-200 dark:border-zinc-800 shadow-sm relative">
           <div className="h-[360px] md:h-[450px] w-full">
             <MapContainer
               center={[lat, lon]}
@@ -479,36 +478,35 @@ const ChangeLocation = () => {
             <button
               type="button"
               onClick={handleDetectLocation}
-              className="absolute bottom-4 right-4 z-[1000] w-12 h-12 rounded-full bg-white shadow-xl border border-gray-100 flex items-center justify-center hover:bg-gray-50 active:scale-90 transition"
+              className="absolute bottom-4 right-4 z-[1000] w-12 h-12 rounded-full bg-white dark:bg-zinc-900 shadow-xl border border-gray-100 dark:border-zinc-800 flex items-center justify-center hover:bg-gray-50 dark:hover:bg-zinc-800 active:scale-90 transition cursor-pointer"
             >
-              <FiCrosshair size={21} className={isDetecting ? "animate-spin text-green-600" : "text-gray-700"} />
+              <FiCrosshair size={21} className={isDetecting ? "animate-spin text-green-600" : "text-gray-700 dark:text-zinc-200"} />
             </button>
           </div>
         </div>
       </div>
 
       <div className="max-w-3xl mx-auto px-4 mt-5">
-        <div className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm">
+        <div className="bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-2xl p-5 shadow-sm">
           <div className="flex items-start gap-3">
-            <div className="w-11 h-11 rounded-xl bg-green-50 flex items-center justify-center shrink-0">
-              <FiMapPin className="text-green-600" size={20} />
+            <div className="w-11 h-11 rounded-xl bg-green-50 dark:bg-green-950/40 flex items-center justify-center shrink-0">
+              <FiMapPin className="text-green-600 dark:text-green-400" size={20} />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-bold uppercase tracking-wider text-gray-400">
+              <p className="text-xs font-bold uppercase tracking-wider text-gray-400 dark:text-zinc-500">
                 Delivery location
               </p>
               {addressLoading ? (
                 <div className="mt-3 space-y-2">
-                  <div className="h-3 w-3/4 rounded-full bg-gray-200 animate-pulse" />
-
-                  <div className="h-3 w-1/2 rounded-full bg-gray-200 animate-pulse" />
+                  <div className="h-3 w-3/4 rounded-full bg-gray-200 dark:bg-zinc-800 animate-pulse" />
+                  <div className="h-3 w-1/2 rounded-full bg-gray-200 dark:bg-zinc-800 animate-pulse" />
                 </div>
               ) : (
                 <>
-                  <h2 className="text-base font-bold text-gray-900 mt-1">
+                  <h2 className="text-base font-bold text-gray-900 dark:text-white mt-1">
                     {formData.city || "Selected location"}
                   </h2>
-                  <p className="text-sm text-gray-500 mt-1">
+                  <p className="text-sm text-gray-500 dark:text-zinc-400 mt-1">
                     {formData.address || "Move the pin or search for a location"}
                   </p>
                 </>
@@ -516,20 +514,20 @@ const ChangeLocation = () => {
             </div>
           </div>
           {!addressLoading && (
-            <div className="mt-4 pt-4 border-t border-gray-100 grid grid-cols-2 gap-3">
-              <div className="bg-gray-50 rounded-xl p-3">
-                <p className="text-[10px] uppercase font-bold text-gray-400">
+            <div className="mt-4 pt-4 border-t border-gray-100 dark:border-zinc-800 grid grid-cols-2 gap-3">
+              <div className="bg-gray-50 dark:bg-zinc-800/60 rounded-xl p-3">
+                <p className="text-[10px] uppercase font-bold text-gray-400 dark:text-zinc-500">
                   Latitude
                 </p>
-                <p className="text-xs font-semibold text-gray-700 mt-1">
+                <p className="text-xs font-semibold text-gray-700 dark:text-zinc-300 mt-1">
                   {Number(lat).toFixed(6)}
                 </p>
               </div>
-              <div className="bg-gray-50 rounded-xl p-3">
-                <p className="text-[10px] uppercase font-bold text-gray-400">
+              <div className="bg-gray-50 dark:bg-zinc-800/60 rounded-xl p-3">
+                <p className="text-[10px] uppercase font-bold text-gray-400 dark:text-zinc-500">
                   Longitude
                 </p>
-                <p className="text-xs font-semibold text-gray-700 mt-1">
+                <p className="text-xs font-semibold text-gray-700 dark:text-zinc-300 mt-1">
                   {Number(lon).toFixed(6)}
                 </p>
               </div>
@@ -540,7 +538,7 @@ const ChangeLocation = () => {
           type="button"
           onClick={handleConfirmLocation}
           disabled={addressLoading || !formData.latitude || !formData.longitude}
-          className="w-full h-14 mt-5 rounded-2xl bg-[#ff4d2d] hover:bg-[#ef4023] text-white font-bold shadow-lg shadow-orange-200 transition-all disabled:bg-gray-300 disabled:shadow-none disabled:cursor-not-allowed"
+          className="w-full h-14 mt-5 rounded-2xl bg-[#ff4d2d] hover:bg-[#ef4023] text-white font-bold shadow-lg shadow-orange-200 dark:shadow-none transition-all disabled:bg-gray-300 dark:disabled:bg-zinc-800 disabled:shadow-none disabled:cursor-not-allowed cursor-pointer"
         >
           Confirm location
         </button>

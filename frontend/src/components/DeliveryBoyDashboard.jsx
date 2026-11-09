@@ -202,19 +202,73 @@ const DeliveryBoyDashboard = () => {
       socket.connect();
     }
     const handleNewAssignment = (data) => {
-      if (data.sentTo?.toString() !== userData._id.toString()) {
+      if (data.sentTo && data.sentTo.toString() !== userData._id.toString()) {
         return;
       }
       setAvailableAssignments((prev) => {
-        if (prev.some((item) => item.assignmentId === data.assignmentId)) {
+        const id = (data.assignmentId || data._id)?.toString();
+        if (prev.some((item) => (item.assignmentId || item._id)?.toString() === id)) {
           return prev;
         }
-        return [...prev, data];
+        return [data, ...prev];
       });
     };
+
+    const handleAssignmentTaken = (data) => {
+      setAvailableAssignments((prev) =>
+        prev.filter(
+          (item) =>
+            (item.assignmentId || item._id)?.toString() !== data.assignmentId?.toString() &&
+            item.orderId?.toString() !== data.orderId?.toString()
+        )
+      );
+    };
+
+    const handleOrderCancelled = (data) => {
+      setCurrentOrder((prev) => {
+        if (
+          prev &&
+          (prev.orderId?.toString() === data.orderId?.toString() ||
+            prev._id?.toString() === data.orderId?.toString())
+        ) {
+          toast.error("⚠️ Order was cancelled by customer or restaurant");
+          return null;
+        }
+        return prev;
+      });
+      setAvailableAssignments((prev) =>
+        prev.filter((item) => item.orderId?.toString() !== data.orderId?.toString())
+      );
+    };
+
+    const handleUpdateStatus = (data) => {
+      if (data.status === "delivered" || data.status === "cancelled") {
+        setCurrentOrder((prev) => {
+          if (
+            prev &&
+            (prev.orderId?.toString() === data.orderId?.toString() ||
+              prev._id?.toString() === data.orderId?.toString())
+          ) {
+            return null;
+          }
+          return prev;
+        });
+        setAvailableAssignments((prev) =>
+          prev.filter((item) => item.orderId?.toString() !== data.orderId?.toString())
+        );
+      }
+    };
+
     socket?.on("newAssignment", handleNewAssignment);
+    socket?.on("assignment-taken", handleAssignmentTaken);
+    socket?.on("order-cancelled", handleOrderCancelled);
+    socket?.on("update-status", handleUpdateStatus);
+
     return () => {
       socket?.off("newAssignment", handleNewAssignment);
+      socket?.off("assignment-taken", handleAssignmentTaken);
+      socket?.off("order-cancelled", handleOrderCancelled);
+      socket?.off("update-status", handleUpdateStatus);
     };
   }, [userData?._id]);
 
@@ -275,27 +329,27 @@ const DeliveryBoyDashboard = () => {
   };
 
   return (
-    <div className="w-screen min-h-screen bg-[#F4F4F2] overflow-y-auto pb-12 font-sans">
+    <div className="w-screen min-h-screen bg-[#F4F4F2] dark:bg-[#0c0c0e] text-slate-800 dark:text-zinc-100 overflow-y-auto pb-12 font-sans transition-colors duration-200">
       <Nav />
       <div className="w-full max-w-[600px] mx-auto pt-6 px-4 flex flex-col gap-4">
         {!currentOrder ? (
           <>
-            <div className="bg-white rounded-2xl shadow-sm p-4 flex justify-between items-center border border-gray-100">
+            <div className="bg-white dark:bg-zinc-900 rounded-2xl shadow-sm p-4 flex justify-between items-center border border-gray-100 dark:border-zinc-800">
               <div className="flex items-center gap-3">
                 <div className="relative flex h-3 w-3">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
                   <span className="relative inline-flex rounded-full h-3 w-3 bg-green-500"></span>
                 </div>
                 <div>
-                  <h1 className="text-base font-black text-gray-900 leading-tight">
+                  <h1 className="text-base font-black text-gray-900 dark:text-white leading-tight">
                     Online
                   </h1>
-                  <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wide mt-0.5 truncate max-w-[200px]">
+                  <p className="text-[10px] font-bold text-gray-400 dark:text-zinc-400 uppercase tracking-wide mt-0.5 truncate max-w-[200px]">
                     {locationName}
                   </p>
                 </div>
               </div>
-              <div className="bg-red-50 text-[#E23744] px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider">
+              <div className="bg-red-50 dark:bg-rose-950/40 text-[#E23744] dark:text-rose-400 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider border border-transparent dark:border-rose-900/30">
                 {availableAssignments.length} Requests
               </div>
             </div>
@@ -304,9 +358,9 @@ const DeliveryBoyDashboard = () => {
                 [1, 2, 3].map((skeleton) => (
                   <div
                     key={skeleton}
-                    className="bg-white rounded-2xl shadow-sm overflow-hidden flex flex-col border border-gray-200 animate-pulse"
+                    className="bg-white dark:bg-zinc-900 rounded-2xl shadow-sm overflow-hidden flex flex-col border border-gray-200 dark:border-zinc-800 animate-pulse"
                   >
-                    <div className="bg-gray-800 p-4 flex justify-between items-center">
+                    <div className="bg-gray-800 dark:bg-zinc-950 p-4 flex justify-between items-center">
                       <div>
                         <div className="h-2 w-16 bg-gray-600 rounded mb-2"></div>
                         <div className="h-6 w-24 bg-gray-500 rounded"></div>
@@ -319,33 +373,33 @@ const DeliveryBoyDashboard = () => {
 
                     <div className="p-5 flex flex-col gap-5">
                       <div className="flex items-start gap-3">
-                        <div className="mt-1 h-10 w-10 bg-gray-200 rounded-full shrink-0"></div>
+                        <div className="mt-1 h-10 w-10 bg-gray-200 dark:bg-zinc-800 rounded-full shrink-0"></div>
                         <div className="w-full">
-                          <div className="h-2 w-10 bg-gray-200 rounded mb-2"></div>
-                          <div className="h-4 w-1/2 bg-gray-300 rounded mb-3"></div>
-                          <div className="h-3 w-full bg-gray-100 rounded mb-1"></div>
-                          <div className="h-3 w-3/4 bg-gray-100 rounded mb-2"></div>
-                          <div className="h-2 w-1/3 bg-gray-200 rounded"></div>
+                          <div className="h-2 w-10 bg-gray-200 dark:bg-zinc-800 rounded mb-2"></div>
+                          <div className="h-4 w-1/2 bg-gray-300 dark:bg-zinc-700 rounded mb-3"></div>
+                          <div className="h-3 w-full bg-gray-100 dark:bg-zinc-800 rounded mb-1"></div>
+                          <div className="h-3 w-3/4 bg-gray-100 dark:bg-zinc-800 rounded mb-2"></div>
+                          <div className="h-2 w-1/3 bg-gray-200 dark:bg-zinc-800 rounded"></div>
                         </div>
                       </div>
 
-                      <div className="h-px w-full bg-gray-100"></div>
+                      <div className="h-px w-full bg-gray-100 dark:bg-zinc-800"></div>
                       <div className="flex items-start gap-3">
-                        <div className="mt-1 h-10 w-10 bg-gray-200 rounded-full shrink-0"></div>
+                        <div className="mt-1 h-10 w-10 bg-gray-200 dark:bg-zinc-800 rounded-full shrink-0"></div>
                         <div className="w-full">
-                          <div className="h-2 w-10 bg-gray-200 rounded mb-2"></div>
-                          <div className="h-4 w-1/2 bg-gray-300 rounded mb-3"></div>
-                          <div className="h-3 w-full bg-gray-100 rounded mb-1"></div>
-                          <div className="h-3 w-3/4 bg-gray-100 rounded mb-2"></div>
-                          <div className="h-2 w-1/3 bg-gray-200 rounded"></div>
+                          <div className="h-2 w-10 bg-gray-200 dark:bg-zinc-800 rounded mb-2"></div>
+                          <div className="h-4 w-1/2 bg-gray-300 dark:bg-zinc-700 rounded mb-3"></div>
+                          <div className="h-3 w-full bg-gray-100 dark:bg-zinc-800 rounded mb-1"></div>
+                          <div className="h-3 w-3/4 bg-gray-100 dark:bg-zinc-800 rounded mb-2"></div>
+                          <div className="h-2 w-1/3 bg-gray-200 dark:bg-zinc-800 rounded"></div>
                         </div>
                       </div>
                     </div>
-                    <div className="bg-gray-50 px-4 py-3 border-t border-b border-gray-100">
-                      <div className="h-3 w-1/2 bg-gray-200 rounded"></div>
+                    <div className="bg-gray-50 dark:bg-zinc-950 px-4 py-3 border-t border-b border-gray-100 dark:border-zinc-800">
+                      <div className="h-3 w-1/2 bg-gray-200 dark:bg-zinc-800 rounded"></div>
                     </div>
-                    <div className="p-4 bg-white">
-                      <div className="w-full h-14 bg-gray-200 rounded-xl"></div>
+                    <div className="p-4 bg-white dark:bg-zinc-900">
+                      <div className="w-full h-14 bg-gray-200 dark:bg-zinc-800 rounded-xl"></div>
                     </div>
                   </div>
                 ))
@@ -370,9 +424,9 @@ const DeliveryBoyDashboard = () => {
                   return (
                     <div
                       key={assignment.assignmentId || index}
-                      className="bg-white rounded-2xl shadow-sm overflow-hidden flex flex-col border border-gray-200"
+                      className="bg-white dark:bg-zinc-900 rounded-2xl shadow-sm overflow-hidden flex flex-col border border-gray-200 dark:border-zinc-800"
                     >
-                      <div className="bg-gray-900 p-5 text-white rounded-t-xl">
+                      <div className="bg-gray-900 dark:bg-zinc-950 p-5 text-white rounded-t-xl">
                         <div className="flex justify-between items-center border-b border-gray-700/60 pb-3 mb-4">
                           <div className="flex items-center gap-2">
                             <span className="text-[11px] text-gray-400 font-medium uppercase tracking-wider">
@@ -420,56 +474,56 @@ const DeliveryBoyDashboard = () => {
 
                       <div className="p-5 flex flex-col gap-5">
                         <div className="flex items-start gap-3">
-                          <div className="mt-1 bg-red-50 p-2.5 rounded-full text-[#E23744] shrink-0">
+                          <div className="mt-1 bg-red-50 dark:bg-rose-950/40 p-2.5 rounded-full text-[#E23744] dark:text-rose-400 shrink-0">
                             <FiMapPin size={18} />
                           </div>
                           <div>
-                            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-0.5">
+                            <p className="text-[10px] font-bold text-gray-400 dark:text-zinc-500 uppercase tracking-wider mb-0.5">
                               Pickup
                             </p>
-                            <h3 className="font-bold text-gray-900 text-base capitalize leading-tight">
+                            <h3 className="font-bold text-gray-900 dark:text-zinc-100 text-base capitalize leading-tight">
                               {assignment.shopName}
                             </h3>
-                            <p className="text-sm text-gray-600 mt-1 leading-snug line-clamp-2">
+                            <p className="text-sm text-gray-600 dark:text-zinc-400 mt-1 leading-snug line-clamp-2">
                               {assignment.shopAddress ||
                                 "Shop address details not available"}
                             </p>
-                            <p className="text-xs text-gray-400 mt-1.5 font-medium flex items-center gap-1">
+                            <p className="text-xs text-gray-400 dark:text-zinc-500 mt-1.5 font-medium flex items-center gap-1">
                               <FiNavigation
                                 size={12}
-                                className="text-gray-300"
+                                className="text-gray-300 dark:text-zinc-600"
                               />{" "}
                               {distToShop} km away from you
                             </p>
                           </div>
                         </div>
 
-                        <div className="h-px w-full bg-gray-100"></div>
+                        <div className="h-px w-full bg-gray-100 dark:bg-zinc-800"></div>
                         <div className="flex items-start gap-3">
-                          <div className="mt-1 bg-green-50 p-2.5 rounded-full text-green-600 shrink-0">
+                          <div className="mt-1 bg-green-50 dark:bg-emerald-950/40 p-2.5 rounded-full text-green-600 dark:text-emerald-400 shrink-0">
                             <FiNavigation size={18} />
                           </div>
                           <div>
-                            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-0.5">
+                            <p className="text-[10px] font-bold text-gray-400 dark:text-zinc-500 uppercase tracking-wider mb-0.5">
                               Drop
                             </p>
-                            <h3 className="font-bold text-gray-900 text-base capitalize leading-tight">
+                            <h3 className="font-bold text-gray-900 dark:text-zinc-100 text-base capitalize leading-tight">
                               {assignment.deliveryAddress?.receiverName ||
                                 "Customer"}
                             </h3>
-                            <p className="text-sm text-gray-600 mt-1 leading-snug line-clamp-3">
+                            <p className="text-sm text-gray-600 dark:text-zinc-400 mt-1 leading-snug line-clamp-3">
                               {assignment.deliveryAddress?.streetArea}
                               {assignment.deliveryAddress?.landmark && (
-                                <span className="block text-gray-500 mt-0.5">
+                                <span className="block text-gray-500 dark:text-zinc-400 mt-0.5">
                                   Landmark:{" "}
                                   {assignment.deliveryAddress.landmark}
                                 </span>
                               )}
                             </p>
-                            <p className="text-xs text-gray-400 mt-1.5 font-medium flex items-center gap-1">
+                            <p className="text-xs text-gray-400 dark:text-zinc-500 mt-1.5 font-medium flex items-center gap-1">
                               <FiNavigation
                                 size={12}
-                                className="text-gray-300"
+                                className="text-gray-300 dark:text-zinc-600"
                               />{" "}
                               {distToCustomer} km trip from restaurant
                             </p>
@@ -477,22 +531,22 @@ const DeliveryBoyDashboard = () => {
                         </div>
                       </div>
 
-                      <div className="bg-gray-50 px-4 py-2.5 border-t border-b border-gray-100 text-xs text-gray-600 font-medium">
+                      <div className="bg-gray-50 dark:bg-zinc-950 px-4 py-2.5 border-t border-b border-gray-100 dark:border-zinc-800 text-xs text-gray-600 dark:text-zinc-400 font-medium">
                         Contains{" "}
-                        <span className="font-black text-gray-900">
+                        <span className="font-black text-gray-900 dark:text-zinc-200">
                           {itemsList.length} items
                         </span>{" "}
                         ({itemsList.map((i) => i.name).join(", ")})
                       </div>
 
-                      <div className="p-4 bg-white">
+                      <div className="p-4 bg-white dark:bg-zinc-900">
                         <button
                           onClick={() =>
                             handleAcceptOrder(assignment.assignmentId)
                           }
                           disabled={isAccepting}
                           className={`w-full font-black py-4 rounded-xl shadow-md flex justify-center items-center gap-2 text-lg transition-transform uppercase tracking-wide ${isAccepting
-                            ? "bg-gray-300 text-gray-500 cursor-not-allowed"
+                            ? "bg-gray-300 dark:bg-zinc-700 text-gray-500 dark:text-zinc-400 cursor-not-allowed"
                             : "bg-green-600 hover:bg-green-700 text-white active:scale-95 cursor-pointer"
                             }`}
                         >
@@ -513,13 +567,13 @@ const DeliveryBoyDashboard = () => {
                 })
               ) : (
                 <div className="flex flex-col items-center justify-center py-20 gap-3 opacity-70">
-                  <div className="bg-white p-4 rounded-full shadow-sm border border-gray-100">
-                    <FiClock className="text-4xl text-gray-300" />
+                  <div className="bg-white dark:bg-zinc-900 p-4 rounded-full shadow-sm border border-gray-100 dark:border-zinc-800">
+                    <FiClock className="text-4xl text-gray-300 dark:text-zinc-600" />
                   </div>
-                  <p className="text-gray-900 font-bold text-lg mt-2">
+                  <p className="text-gray-900 dark:text-white font-bold text-lg mt-2">
                     No incoming requests
                   </p>
-                  <p className="text-gray-500 text-sm text-center">
+                  <p className="text-gray-500 dark:text-zinc-400 text-sm text-center">
                     Stay in your zone. New delivery orders will ping here.
                   </p>
                 </div>
@@ -551,10 +605,10 @@ const DeliveryBoyDashboard = () => {
                 )}
               </button>
             ) : (
-              <div className="p-5 border border-gray-200 rounded-2xl bg-white shadow-sm mt-2">
-                <p className="text-sm font-semibold text-gray-700 mb-4">
+              <div className="p-5 border border-gray-200 dark:border-zinc-800 rounded-2xl bg-white dark:bg-zinc-900 shadow-sm mt-2">
+                <p className="text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-4">
                   Enter OTP sent to{" "}
-                  <span className="text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded ml-1">
+                  <span className="text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded ml-1 border border-transparent dark:border-emerald-800/40">
                     {currentOrder?.deliveryAddress?.receiverName || "Customer"}
                   </span>
                 </p>
@@ -562,7 +616,7 @@ const DeliveryBoyDashboard = () => {
                 <input
                   type="text"
                   autoFocus
-                  className="w-full border border-gray-200 px-4 py-3 rounded-xl mb-4 text-center tracking-[0.5em] font-bold text-lg text-gray-800 placeholder:tracking-normal placeholder:font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-shadow"
+                  className="w-full border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-4 py-3 rounded-xl mb-4 text-center tracking-[0.5em] font-bold text-lg text-gray-800 dark:text-white placeholder:tracking-normal placeholder:font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-shadow"
                   placeholder="Enter OTP"
                   onChange={(e) => setOtp(e.target.value)}
                   value={otp}
@@ -571,13 +625,13 @@ const DeliveryBoyDashboard = () => {
 
                 <div className="flex gap-2">
                   <button
-                    className="w-1/3 bg-gray-100 text-gray-600 py-3 rounded-xl font-bold hover:bg-gray-200 transition-all focus:outline-none active:scale-95"
+                    className="w-1/3 bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 py-3 rounded-xl font-bold hover:bg-gray-200 dark:hover:bg-zinc-700 transition-all focus:outline-none active:scale-95 cursor-pointer"
                     onClick={() => setShowOtpBox(false)}
                   >
                     Cancel
                   </button>
                   <button
-                    className={`w-2/3 flex items-center justify-center gap-2 bg-emerald-600 text-white py-3 rounded-xl font-bold hover:bg-emerald-700 transition-all focus:outline-none ${isVerifyingOtp ? "opacity-75 cursor-not-allowed" : "active:scale-95"}`}
+                    className={`w-2/3 flex items-center justify-center gap-2 bg-emerald-600 text-white py-3 rounded-xl font-bold hover:bg-emerald-700 transition-all focus:outline-none cursor-pointer ${isVerifyingOtp ? "opacity-75 cursor-not-allowed" : "active:scale-95"}`}
                     onClick={sendVerifyOtp}
                     disabled={isVerifyingOtp || !otp}
                   >

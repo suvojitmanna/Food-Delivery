@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   FiSearch,
   FiCheckCircle,
@@ -26,7 +27,7 @@ import {
 import axios from "axios";
 import { serverUrl } from "../config";
 import { useDispatch } from "react-redux";
-import { updateOrderStatus } from "../redux/userSlice";
+import { updateRealtimeOrderStatus } from "../redux/userSlice";
 import { calculateDistance } from "../../utils/location";
 
 const calculateTime = (distanceKm, avgSpeedKmh = 30) => {
@@ -42,7 +43,7 @@ const StatusBadge = ({ status }) => {
     case "accepted":
       return (
         <span
-          className={`${baseClass} bg-blue-50 text-blue-600 border border-blue-100`}
+          className={`${baseClass} bg-blue-50 text-blue-600 border border-blue-100 dark:bg-blue-950/40 dark:text-blue-400 dark:border-blue-900/40`}
         >
           <FiCheckCircle size={14} /> Accepted
         </span>
@@ -50,7 +51,7 @@ const StatusBadge = ({ status }) => {
     case "preparing":
       return (
         <span
-          className={`${baseClass} bg-purple-50 text-purple-600 border border-purple-100`}
+          className={`${baseClass} bg-purple-50 text-purple-600 border border-purple-100 dark:bg-purple-950/40 dark:text-purple-400 dark:border-purple-900/40`}
         >
           <FiSettings size={14} /> Preparing
         </span>
@@ -58,7 +59,7 @@ const StatusBadge = ({ status }) => {
     case "processing":
       return (
         <span
-          className={`${baseClass} bg-teal-50 text-teal-600 border border-teal-100`}
+          className={`${baseClass} bg-teal-50 text-teal-600 border border-teal-100 dark:bg-teal-950/40 dark:text-teal-400 dark:border-teal-900/40`}
         >
           <FiPackage size={14} /> Processing
         </span>
@@ -66,7 +67,7 @@ const StatusBadge = ({ status }) => {
     case "picked":
       return (
         <span
-          className={`${baseClass} bg-indigo-50 text-indigo-600 border border-indigo-100`}
+          className={`${baseClass} bg-indigo-50 text-indigo-600 border border-indigo-100 dark:bg-indigo-950/40 dark:text-indigo-400 dark:border-indigo-900/40`}
         >
           <FiBox size={14} /> Picked
         </span>
@@ -74,7 +75,7 @@ const StatusBadge = ({ status }) => {
     case "out for delivery":
       return (
         <span
-          className={`${baseClass} bg-orange-50 text-orange-600 border border-orange-100`}
+          className={`${baseClass} bg-orange-50 text-orange-600 border border-orange-100 dark:bg-orange-950/40 dark:text-orange-400 dark:border-orange-900/40`}
         >
           <FiTruck size={14} /> Out for Delivery
         </span>
@@ -82,7 +83,7 @@ const StatusBadge = ({ status }) => {
     case "delivered":
       return (
         <span
-          className={`${baseClass} bg-green-50 text-green-600 border border-green-100`}
+          className={`${baseClass} bg-green-50 text-green-600 border border-green-100 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-900/40`}
         >
           <FiCheckCircle size={14} /> Delivered
         </span>
@@ -90,7 +91,7 @@ const StatusBadge = ({ status }) => {
     case "cancelled":
       return (
         <span
-          className={`${baseClass} bg-rose-50 text-rose-600 border border-rose-100`}
+          className={`${baseClass} bg-rose-50 text-rose-600 border border-rose-100 dark:bg-rose-950/40 dark:text-rose-400 dark:border-rose-900/40`}
         >
           <FiXCircle size={14} /> Cancelled
         </span>
@@ -99,7 +100,7 @@ const StatusBadge = ({ status }) => {
     default:
       return (
         <span
-          className={`${baseClass} bg-amber-50 text-amber-600 border border-amber-100`}
+          className={`${baseClass} bg-amber-50 text-amber-600 border border-amber-100 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-900/40`}
         >
           <FiClock size={14} /> Pending
         </span>
@@ -158,6 +159,7 @@ const OwnerOrderPage = ({ orders = [] }) => {
   const recognitionRef = useRef(null);
 
   const dispatch = useDispatch();
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -285,7 +287,7 @@ const OwnerOrderPage = ({ orders = [] }) => {
         { status },
         { withCredentials: true },
       );
-      dispatch(updateOrderStatus({ orderId, shopId, status }));
+      dispatch(updateRealtimeOrderStatus({ orderId, shopId, status }));
 
       if (result.data.availableBoys) {
         setAvailableBoysMap((prev) => ({
@@ -331,17 +333,17 @@ const OwnerOrderPage = ({ orders = [] }) => {
     }
   }, [safeOrders]);
   return (
-    <div className="w-full max-w-5xl mx-auto min-h-screen bg-[#f8fafc] p-4 md:p-8 space-y-6 sm:space-y-8 font-sans">
+    <div className="w-full max-w-5xl mx-auto min-h-screen bg-[#f8fafc] dark:bg-[#0c0c0e] text-slate-800 dark:text-zinc-100 p-4 md:p-8 space-y-6 sm:space-y-8 font-sans transition-colors duration-200">
 
       <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-6">
         <div>
-          <h1 className="text-xl sm:text-2xl font-black text-gray-900 flex items-center gap-3 tracking-tight">
-            <div className="p-2 sm:p-2.5 bg-indigo-600 rounded-xl shadow-lg shadow-indigo-200">
+          <h1 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white flex items-center gap-3 tracking-tight">
+            <div className="p-2 sm:p-2.5 bg-indigo-600 rounded-xl shadow-lg shadow-indigo-200 dark:shadow-none">
               <FiShoppingBag className="text-white" size={20} />
             </div>
             Store Orders
           </h1>
-          <p className="text-sm text-gray-500 mt-1.5 font-medium ml-1">
+          <p className="text-sm text-gray-500 dark:text-zinc-400 mt-1.5 font-medium ml-1">
             Manage, track, and update customer orders efficiently.
           </p>
         </div>
@@ -350,7 +352,7 @@ const OwnerOrderPage = ({ orders = [] }) => {
           {isFiltering && (
             <button
               onClick={handleClearFilters}
-              className="flex items-center gap-1.5 px-4 py-2.5 w-full sm:w-auto justify-center text-sm font-semibold text-gray-600 bg-white hover:bg-rose-50 hover:text-rose-600 rounded-xl transition-all shadow-sm border border-gray-200 hover:border-rose-200"
+              className="flex items-center gap-1.5 px-4 py-2.5 w-full sm:w-auto justify-center text-sm font-semibold text-gray-600 dark:text-zinc-300 bg-white dark:bg-zinc-800 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 rounded-xl transition-all shadow-sm border border-gray-200 dark:border-zinc-700 hover:border-rose-200 cursor-pointer"
             >
               <FiX size={16} /> Clear
             </button>
@@ -358,7 +360,7 @@ const OwnerOrderPage = ({ orders = [] }) => {
 
           <div className="relative w-full sm:w-72 group">
             <FiSearch
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-indigo-500 transition-colors"
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-zinc-500 group-focus-within:text-indigo-500 transition-colors"
               size={18}
             />
             <input
@@ -368,15 +370,15 @@ const OwnerOrderPage = ({ orders = [] }) => {
               onChange={(e) => setSearchTerm(e.target.value)}
               className={`w-full pl-10 ${
                 hasSpeechSupport ? "pr-12" : "pr-4"
-              } py-2.5 bg-white border border-gray-200 rounded-xl shadow-sm focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-400 text-sm font-medium transition-all placeholder:text-gray-400`}
+              } py-2.5 bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-gray-800 dark:text-white rounded-xl shadow-sm focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-400 text-sm font-medium transition-all placeholder:text-gray-400 dark:placeholder:text-zinc-500`}
             />
             {hasSpeechSupport && (
               <button
                 onClick={toggleListening}
                 className={`absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg transition-all duration-300 ${
                   isListening
-                    ? "bg-rose-100 text-rose-600 animate-pulse"
-                    : "text-gray-400 hover:bg-gray-100 hover:text-indigo-600"
+                    ? "bg-rose-100 dark:bg-rose-950/50 text-rose-600 animate-pulse"
+                    : "text-gray-400 dark:text-zinc-500 hover:bg-gray-100 dark:hover:bg-zinc-700 hover:text-indigo-600 cursor-pointer"
                 }`}
                 title={isListening ? "Listening..." : "Search by voice"}
               >
@@ -388,7 +390,7 @@ const OwnerOrderPage = ({ orders = [] }) => {
           <select
             value={activeFilter}
             onChange={(e) => setActiveFilter(e.target.value)}
-            className="w-full sm:w-40 px-4 py-2.5 bg-white border border-gray-200 rounded-xl shadow-sm focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-400 text-sm font-semibold text-gray-700 cursor-pointer transition-all appearance-none"
+            className="w-full sm:w-40 px-4 py-2.5 bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-xl shadow-sm focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-400 text-sm font-semibold text-gray-700 dark:text-zinc-200 cursor-pointer transition-all appearance-none"
           >
             <option value="All">All Status</option>
             <option value="pending">Pending</option>
@@ -403,52 +405,52 @@ const OwnerOrderPage = ({ orders = [] }) => {
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 md:gap-6">
-        <div className="bg-white p-4 sm:p-5 rounded-2xl shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] border border-gray-100 flex flex-col justify-center hover:-translate-y-1 transition-transform duration-300">
-          <div className="flex items-center gap-2 text-gray-500 mb-2">
-            <div className="p-1.5 bg-indigo-50 rounded-lg">
-              <FiPackage className="text-indigo-600" size={16} />
+        <div className="bg-white dark:bg-zinc-900 p-4 sm:p-5 rounded-2xl shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] border border-gray-100 dark:border-zinc-800 flex flex-col justify-center hover:-translate-y-1 transition-transform duration-300">
+          <div className="flex items-center gap-2 text-gray-500 dark:text-zinc-400 mb-2">
+            <div className="p-1.5 bg-indigo-50 dark:bg-indigo-950/40 rounded-lg">
+              <FiPackage className="text-indigo-600 dark:text-indigo-400" size={16} />
             </div>
             <span className="text-xs sm:text-sm font-semibold">
               Total Orders
             </span>
           </div>
-          <span className="text-2xl sm:text-3xl font-black text-gray-800">
+          <span className="text-2xl sm:text-3xl font-black text-gray-800 dark:text-white">
             {summaryStats.totalOrders}
           </span>
         </div>
 
-        <div className="bg-white p-4 sm:p-5 rounded-2xl shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] border border-gray-100 flex flex-col justify-center hover:-translate-y-1 transition-transform duration-300">
-          <div className="flex items-center gap-2 text-gray-500 mb-2">
-            <div className="p-1.5 bg-green-50 rounded-lg">
-              <FiPieChart className="text-green-600" size={16} />
+        <div className="bg-white dark:bg-zinc-900 p-4 sm:p-5 rounded-2xl shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] border border-gray-100 dark:border-zinc-800 flex flex-col justify-center hover:-translate-y-1 transition-transform duration-300">
+          <div className="flex items-center gap-2 text-gray-500 dark:text-zinc-400 mb-2">
+            <div className="p-1.5 bg-green-50 dark:bg-emerald-950/40 rounded-lg">
+              <FiPieChart className="text-green-600 dark:text-emerald-400" size={16} />
             </div>
             <span className="text-xs sm:text-sm font-semibold">Delivered</span>
           </div>
-          <span className="text-2xl sm:text-3xl font-black text-gray-800">
+          <span className="text-2xl sm:text-3xl font-black text-gray-800 dark:text-white">
             {summaryStats.deliveredPct}%
           </span>
         </div>
 
-        <div className="bg-white p-4 sm:p-5 rounded-2xl shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] border border-gray-100 flex flex-col justify-center hover:-translate-y-1 transition-transform duration-300">
-          <div className="flex items-center gap-2 text-gray-500 mb-2">
-            <div className="p-1.5 bg-rose-50 rounded-lg">
-              <FiXCircle className="text-rose-600" size={16} />
+        <div className="bg-white dark:bg-zinc-900 p-4 sm:p-5 rounded-2xl shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] border border-gray-100 dark:border-zinc-800 flex flex-col justify-center hover:-translate-y-1 transition-transform duration-300">
+          <div className="flex items-center gap-2 text-gray-500 dark:text-zinc-400 mb-2">
+            <div className="p-1.5 bg-rose-50 dark:bg-rose-950/40 rounded-lg">
+              <FiXCircle className="text-rose-600 dark:text-rose-400" size={16} />
             </div>
             <span className="text-xs sm:text-sm font-semibold">Cancelled</span>
           </div>
-          <span className="text-2xl sm:text-3xl font-black text-gray-800">
+          <span className="text-2xl sm:text-3xl font-black text-gray-800 dark:text-white">
             {summaryStats.cancelledPct}%
           </span>
         </div>
 
-        <div className="bg-white p-4 sm:p-5 rounded-2xl shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] border border-gray-100 flex flex-col justify-center hover:-translate-y-1 transition-transform duration-300">
-          <div className="flex items-center gap-2 text-gray-500 mb-2">
-            <div className="p-1.5 bg-amber-50 rounded-lg">
-              <FiTrendingUp className="text-amber-600" size={16} />
+        <div className="bg-white dark:bg-zinc-900 p-4 sm:p-5 rounded-2xl shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] border border-gray-100 dark:border-zinc-800 flex flex-col justify-center hover:-translate-y-1 transition-transform duration-300">
+          <div className="flex items-center gap-2 text-gray-500 dark:text-zinc-400 mb-2">
+            <div className="p-1.5 bg-amber-50 dark:bg-amber-950/40 rounded-lg">
+              <FiTrendingUp className="text-amber-600 dark:text-amber-400" size={16} />
             </div>
             <span className="text-xs sm:text-sm font-semibold">Revenue</span>
           </div>
-          <span className="text-2xl sm:text-3xl font-black text-gray-800 truncate">
+          <span className="text-2xl sm:text-3xl font-black text-gray-800 dark:text-white truncate">
             ₹{summaryStats.totalRevenue.toLocaleString()}
           </span>
         </div>
@@ -500,15 +502,15 @@ const OwnerOrderPage = ({ orders = [] }) => {
             return (
               <div
                 key={order._id || `fallback-order-${index}`}
-                className="flex flex-col p-4 sm:pl-6 sm:pr-6 bg-white border border-gray-100 rounded-2xl shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] hover:shadow-[0_8px_30px_-4px_rgba(0,0,0,0.08)] transition-all duration-300 gap-4 sm:gap-2"
+                className="flex flex-col p-4 sm:pl-6 sm:pr-6 bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-2xl shadow-sm hover:shadow-md transition-all duration-300 gap-4 sm:gap-2"
               >
 
-                <div className="flex flex-wrap sm:flex-nowrap justify-between items-start pb-3 border-b border-gray-600 gap-3">
+                <div className="flex flex-wrap sm:flex-nowrap justify-between items-start pb-3 border-b border-gray-100 dark:border-zinc-800 gap-3">
                   <div>
-                    <span className="text-xs text-indigo-500 font-black uppercase tracking-widest bg-indigo-50 px-2 py-1 rounded-md inline-block">
+                    <span className="text-xs text-indigo-500 dark:text-indigo-400 font-black uppercase tracking-widest bg-indigo-50 dark:bg-indigo-950/40 px-2 py-1 rounded-md inline-block">
                       #{order._id?.slice(-6) || "N/A"}
                     </span>
-                    <p className="text-xs sm:text-sm text-gray-400 mt-2 font-medium">
+                    <p className="text-xs sm:text-sm text-gray-400 dark:text-zinc-500 mt-2 font-medium">
                       {date ? date.toLocaleString() : "Just now"}
                     </p>
                   </div>
@@ -517,30 +519,30 @@ const OwnerOrderPage = ({ orders = [] }) => {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-gray-50/50 p-4 rounded-xl">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-gray-50/50 dark:bg-zinc-800/40 p-4 rounded-xl border border-transparent dark:border-zinc-700/50">
 
                   <div>
-                    <h2 className="text-sm font-bold text-gray-900 flex flex-wrap items-center gap-2 mb-2.5 capitalize">
+                    <h2 className="text-sm font-bold text-gray-900 dark:text-white flex flex-wrap items-center gap-2 mb-2.5 capitalize">
                       <MdHomeWork
-                        className="text-gray-400 shrink-0"
+                        className="text-gray-400 dark:text-zinc-500 shrink-0"
                         size={18}
                       />
                       <span>{address?.receiverName || "Unknown Customer"}</span>
                       {address?.addressType === "Home" ? (
-                        <span className="ml-1 text-[10px] px-2.5 py-0.5 bg-gray-100 text-green-600 rounded-full font-bold uppercase tracking-wider shrink-0">
+                        <span className="ml-1 text-[10px] px-2.5 py-0.5 bg-gray-100 dark:bg-zinc-700 text-green-600 dark:text-green-400 rounded-full font-bold uppercase tracking-wider shrink-0">
                           {address.addressType}
                         </span>
                       ) : (
-                        <span className="ml-1 text-[10px] px-2.5 py-0.5 bg-gray-100 text-red-600 rounded-full font-bold uppercase tracking-wider shrink-0">
+                        <span className="ml-1 text-[10px] px-2.5 py-0.5 bg-gray-100 dark:bg-zinc-700 text-red-600 dark:text-red-400 rounded-full font-bold uppercase tracking-wider shrink-0">
                           {address?.addressType || "Other"}
                         </span>
                       )}
                     </h2>
 
-                    <div className="text-xs sm:text-sm text-gray-500 space-y-2 ml-7 font-medium border-l-2 border-gray-200 pl-3">
+                    <div className="text-xs sm:text-sm text-gray-500 dark:text-zinc-400 space-y-2 ml-7 font-medium border-l-2 border-gray-200 dark:border-zinc-700 pl-3">
                       <p className="flex items-start gap-2">
                         <MdLocationOn
-                          className="mt-0.5 text-gray-400 shrink-0"
+                          className="mt-0.5 text-gray-400 dark:text-zinc-500 shrink-0"
                           size={16}
                         />
                         <span className="break-words">
@@ -551,24 +553,24 @@ const OwnerOrderPage = ({ orders = [] }) => {
                       </p>
 
                       <p className="flex items-center gap-2">
-                        <MdPhone className="text-gray-400 shrink-0" size={16} />
+                        <MdPhone className="text-gray-400 dark:text-zinc-500 shrink-0" size={16} />
                         +91 {address?.mobileNumber}
                       </p>
 
                       {distanceKm !== null && (
-                        <div className="flex flex-wrap items-center gap-2 sm:gap-3 mt-3 mb-1 text-[10px] sm:text-[11px] font-bold text-indigo-700 bg-indigo-50/70 w-fit px-3 py-1.5 rounded-lg border border-indigo-100">
+                        <div className="flex flex-wrap items-center gap-2 sm:gap-3 mt-3 mb-1 text-[10px] sm:text-[11px] font-bold text-indigo-700 dark:text-indigo-400 bg-indigo-50/70 dark:bg-indigo-950/40 w-fit px-3 py-1.5 rounded-lg border border-indigo-100 dark:border-indigo-900/40">
                           <span className="flex items-center gap-1">
                             <FiNavigation
                               size={13}
-                              className="text-indigo-500"
+                              className="text-indigo-500 dark:text-indigo-400"
                             />{" "}
                             {distanceKm.toFixed(1)} km away
                           </span>
-                          <span className="hidden sm:block w-1 h-1 rounded-full bg-indigo-300"></span>
+                          <span className="hidden sm:block w-1 h-1 rounded-full bg-indigo-300 dark:bg-indigo-600"></span>
                           <span className="flex items-center gap-1">
                             <MdDirectionsBike
                               size={14}
-                              className="text-indigo-500"
+                              className="text-indigo-500 dark:text-indigo-400"
                             />{" "}
                             ~{estimatedMins} mins
                           </span>
@@ -577,23 +579,23 @@ const OwnerOrderPage = ({ orders = [] }) => {
                     </div>
                   </div>
 
-                  <div className="md:border-l md:border-gray-200 md:pl-4 pt-4 md:pt-0 border-t border-gray-200 md:border-t-0 flex flex-col">
-                    <h2 className="text-sm font-bold text-gray-900 flex items-center gap-2 mb-2.5">
+                  <div className="md:border-l md:border-gray-200 dark:md:border-zinc-700 md:pl-4 pt-4 md:pt-0 border-t border-gray-200 dark:border-zinc-700 md:border-t-0 flex flex-col">
+                    <h2 className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2 mb-2.5">
                       <MdDirectionsBike
-                        className="text-indigo-500 shrink-0"
+                        className="text-indigo-500 dark:text-indigo-400 shrink-0"
                         size={18}
                       />
                       Delivery Partner
                     </h2>
 
                     {assignedBoy ? (
-                      <div className="text-xs sm:text-sm text-gray-500 space-y-2 ml-7 font-medium border-l-2 border-indigo-100 pl-3">
+                      <div className="text-xs sm:text-sm text-gray-500 dark:text-zinc-400 space-y-2 ml-7 font-medium border-l-2 border-indigo-100 dark:border-indigo-900/60 pl-3">
                         <p className="flex items-center gap-2">
                           <FiUser
-                            className="text-gray-400 shrink-0"
+                            className="text-gray-400 dark:text-zinc-500 shrink-0"
                             size={16}
                           />
-                          <span className="text-gray-800 font-bold">
+                          <span className="text-gray-800 dark:text-zinc-100 font-bold">
                             {assignedBoy.name ||
                               assignedBoy.fullName ||
                               "Assigned Partner"}
@@ -601,7 +603,7 @@ const OwnerOrderPage = ({ orders = [] }) => {
                         </p>
                         <p className="flex items-center gap-2">
                           <MdPhone
-                            className="text-gray-400 shrink-0"
+                            className="text-gray-400 dark:text-zinc-500 shrink-0"
                             size={16}
                           />
                           +91{" "}
@@ -613,17 +615,17 @@ const OwnerOrderPage = ({ orders = [] }) => {
                         {assignedBoy.vehicleNumber && (
                           <p className="flex items-center gap-2">
                             <FiTruck
-                              className="text-gray-400 shrink-0"
+                              className="text-gray-400 dark:text-zinc-500 shrink-0"
                               size={16}
                             />
-                            <span className="uppercase text-gray-600 bg-gray-100 px-2 py-0.5 rounded text-[10px] font-bold">
+                            <span className="uppercase text-gray-600 dark:text-zinc-300 bg-gray-100 dark:bg-zinc-800 px-2 py-0.5 rounded text-[10px] font-bold">
                               {assignedBoy.vehicleNumber}
                             </span>
                           </p>
                         )}
                       </div>
                     ) : (
-                      <div className="flex flex-col items-center justify-center h-full min-h-[80px] ml-7 text-gray-400 bg-gray-50/50 rounded-lg border border-dashed border-gray-200 p-3">
+                      <div className="flex flex-col items-center justify-center h-full min-h-[80px] ml-7 text-gray-400 dark:text-zinc-500 bg-gray-50/50 dark:bg-zinc-800/30 rounded-lg border border-dashed border-gray-200 dark:border-zinc-700 p-3">
                         <FiClock size={16} className="opacity-50 mb-1" />
                         <span className="text-xs font-medium">
                           Not Assigned Yet
@@ -638,21 +640,20 @@ const OwnerOrderPage = ({ orders = [] }) => {
                     {items.map((item, index) => (
                       <div
                         key={item.id || item.name || index}
-                        className="border border-gray-200 shadow-sm rounded-xl overflow-hidden min-w-[130px] sm:min-w-[150px] max-w-[140px] sm:max-w-[160px] flex-shrink-0 bg-white"
+                        className="border border-gray-200 dark:border-zinc-700 shadow-sm rounded-xl overflow-hidden min-w-[130px] sm:min-w-[150px] max-w-[140px] sm:max-w-[160px] flex-shrink-0 bg-white dark:bg-zinc-800"
                       >
                         <div className="p-2">
                           <img
                             src={item.image}
                             alt={item.name}
-                            className="w-full h-24 sm:h-28 object-cover bg-gray-100 rounded-lg"
+                            className="w-full h-24 sm:h-28 object-cover bg-gray-100 dark:bg-zinc-700 rounded-lg"
                           />
                         </div>
-                        <hr className="shadow-xl text-gray-600" />
-                        <div className="px-3 pb-3 pt-1 border-t border-gray-100 bg-gray-50">
-                          <h3 className="text-[14px] sm:text-[15px] font-semibold text-gray-900 truncate tracking-tight">
+                        <div className="px-3 pb-3 pt-1 border-t border-gray-100 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800/80">
+                          <h3 className="text-[14px] sm:text-[15px] font-semibold text-gray-900 dark:text-white truncate tracking-tight">
                             {item.name || "Item"}
                           </h3>
-                          <p className="text-[12px] sm:text-[13px] text-gray-500 mt-0.5">
+                          <p className="text-[12px] sm:text-[13px] text-gray-500 dark:text-zinc-400 mt-0.5">
                             Qty: {item.quantity}{" "}
                             <span className="font-bold">
                               ₹{item.price || 199}
@@ -664,11 +665,11 @@ const OwnerOrderPage = ({ orders = [] }) => {
                   </div>
                 </div>
 
-                <div className="flex flex-col gap-4 pt-4 border-t border-gray-500">
-                  <div className="flex flex-col sm:flex-row justify-between sm:items-center bg-gray-50/80 p-3.5 rounded-xl border border-gray-100 gap-3">
-                    <div className="text-sm font-bold text-gray-600 flex flex-wrap sm:flex-nowrap items-center gap-2">
+                <div className="flex flex-col gap-4 pt-4 border-t border-gray-100 dark:border-zinc-800">
+                  <div className="flex flex-col sm:flex-row justify-between sm:items-center bg-gray-50/80 dark:bg-zinc-800/50 p-3.5 rounded-xl border border-gray-100 dark:border-zinc-700/60 gap-3">
+                    <div className="text-sm font-bold text-gray-600 dark:text-zinc-300 flex flex-wrap sm:flex-nowrap items-center gap-2">
                       Payment Method:
-                      <div className="flex flex-wrap items-center gap-2 capitalize px-2.5 py-1 rounded-lg bg-white border border-gray-200 shadow-sm text-gray-800 mt-1 sm:mt-0">
+                      <div className="flex flex-wrap items-center gap-2 capitalize px-2.5 py-1 rounded-lg bg-white dark:bg-zinc-700 border border-gray-200 dark:border-zinc-600 shadow-sm text-gray-800 dark:text-white mt-1 sm:mt-0">
                         <span className="text-indigo-400">
                           {order.paymentMethod?.toLowerCase() === "cod"
                             ? "Cash on Delivery"
@@ -699,11 +700,11 @@ const OwnerOrderPage = ({ orders = [] }) => {
                         onChange={(e) =>
                           handleUpdateStatus(
                             order._id,
-                            shopOrder.shop._id,
+                            shopOrder.shop?._id || shopOrder.shop,
                             e.target.value,
                           )
                         }
-                        className={`w-full sm:w-auto px-4 py-2 border ${statusBorderColor} ${statusTextColor} rounded-lg text-sm bg-white focus:outline-none focus:ring-4 focus:ring-opacity-20 capitalize font-bold shadow-sm transition-all ${
+                        className={`w-full sm:w-auto px-4 py-2 border ${statusBorderColor} ${statusTextColor} rounded-lg text-sm bg-white dark:bg-zinc-800 dark:border-zinc-700 focus:outline-none focus:ring-4 focus:ring-opacity-20 capitalize font-bold shadow-sm transition-all ${
                           isLocked
                             ? "cursor-not-allowed opacity-70"
                             : "cursor-pointer"
@@ -719,14 +720,17 @@ const OwnerOrderPage = ({ orders = [] }) => {
                   </div>
 
                   <div className="flex flex-wrap sm:flex-nowrap justify-between items-center px-1 gap-4 mt-2 sm:mt-0">
-                    <p className="font-medium text-gray-500 w-full sm:w-auto text-center sm:text-left">
+                    <p className="font-medium text-gray-500 dark:text-zinc-400 w-full sm:w-auto text-center sm:text-left">
                       Total Amount:{" "}
-                      <span className="text-gray-900 font-black text-xl ml-1 tracking-tight">
+                      <span className="text-gray-900 dark:text-white font-black text-xl ml-1 tracking-tight">
                         ₹{order.totalAmount}
                       </span>
                     </p>
 
-                    <button className="w-full sm:w-auto text-sm font-bold text-indigo-600 bg-indigo-50 px-5 py-2.5 rounded-xl hover:bg-indigo-600 hover:text-white transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer shadow-sm">
+                    <button
+                      onClick={() => navigate(`/track-order/${order._id}`)}
+                      className="w-full sm:w-auto text-sm font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 px-5 py-2.5 rounded-xl hover:bg-indigo-600 hover:text-white dark:hover:bg-indigo-600 dark:hover:text-white transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer shadow-sm"
+                    >
                       <FiTruck size={16} />
                       Track Order
                     </button>
@@ -734,8 +738,8 @@ const OwnerOrderPage = ({ orders = [] }) => {
                 </div>
 
                 {shopOrder.status === "out for delivery" && (
-                  <div className="mt-3 p-3 border rounded-lg text-sm bg-orange-50 border-orange-100">
-                    <p className="font-semibold text-orange-800 mb-2">
+                  <div className="mt-3 p-3 border rounded-lg text-sm bg-orange-50 dark:bg-orange-950/20 border-orange-100 dark:border-orange-900/30">
+                    <p className="font-semibold text-orange-800 dark:text-orange-300 mb-2">
                       Available Delivery Boys:
                     </p>
                     {orderAvailableBoys.length > 0 ? (
@@ -757,13 +761,13 @@ const OwnerOrderPage = ({ orders = [] }) => {
                             key={b._id || index}
                             className={`flex items-center justify-between py-2 border-b last:border-0 ${
                               isAssigned
-                                ? "border-green-200/60 bg-green-50/50 -mx-2 px-2 rounded-lg"
-                                : "border-orange-200/60"
+                                ? "border-green-200/60 dark:border-emerald-800/40 bg-green-50/50 dark:bg-emerald-950/30 -mx-2 px-2 rounded-lg"
+                                : "border-orange-200/60 dark:border-orange-900/30"
                             }`}
                           >
                             <div>
                               <p
-                                className={`${isAssigned ? "text-green-800" : "text-orange-800"} font-bold capitalize flex items-center gap-2`}
+                                className={`${isAssigned ? "text-green-800 dark:text-emerald-300" : "text-orange-800 dark:text-orange-300"} font-bold capitalize flex items-center gap-2`}
                               >
                                 {index + 1}. {b.fullName || b.name}
                                 {isAssigned && (
@@ -773,7 +777,7 @@ const OwnerOrderPage = ({ orders = [] }) => {
                                 )}
                               </p>
                               <p
-                                className={`${isAssigned ? "text-green-600/80" : "text-orange-600/80"} font-medium ml-4 text-xs`}
+                                className={`${isAssigned ? "text-green-600/80 dark:text-emerald-400/80" : "text-orange-600/80 dark:text-orange-400/80"} font-medium ml-4 text-xs`}
                               >
                                 {b.mobile}
                               </p>
@@ -781,17 +785,17 @@ const OwnerOrderPage = ({ orders = [] }) => {
 
                             {boyDistance != null && !isNaN(boyDistance) && (
                               <div
-                                className={`${isAssigned ? "bg-green-100 text-green-800" : "bg-orange-100 text-orange-800"} text-xs px-2.5 py-1 rounded-md font-bold flex items-center gap-1.5 shadow-sm justify-center whitespace-nowrap`}
+                                className={`${isAssigned ? "bg-green-100 dark:bg-emerald-900/40 text-green-800 dark:text-emerald-300" : "bg-orange-100 dark:bg-orange-900/40 text-orange-800 dark:text-orange-300"} text-xs px-2.5 py-1 rounded-md font-bold flex items-center gap-1.5 shadow-sm justify-center whitespace-nowrap`}
                               >
                                 <p
-                                  className={`${isAssigned ? "text-green-600" : "text-indigo-500"}`}
+                                  className={`${isAssigned ? "text-green-600 dark:text-emerald-400" : "text-indigo-500 dark:text-indigo-400"}`}
                                 >
                                   Distance{" "}
                                   <span className="text-sm font-bold">:</span>
                                 </p>
                                 <FiNavigation
                                   size={12}
-                                  className={`${isAssigned ? "text-green-600" : "text-orange-600"}`}
+                                  className={`${isAssigned ? "text-green-600 dark:text-emerald-400" : "text-orange-600 dark:text-orange-400"}`}
                                 />
                                 {boyDistance.toFixed(1)} km
                               </div>
@@ -800,7 +804,7 @@ const OwnerOrderPage = ({ orders = [] }) => {
                         );
                       })
                     ) : (
-                      <div className="text-orange-600/70 italic mt-2">
+                      <div className="text-orange-600/70 dark:text-orange-400/70 italic mt-2">
                         No delivery partners available.
                       </div>
                     )}
@@ -810,14 +814,14 @@ const OwnerOrderPage = ({ orders = [] }) => {
             );
           })
         ) : (
-          <div className="col-span-full py-20 flex flex-col items-center justify-center text-gray-400 bg-white rounded-2xl border-2 border-gray-100 border-dashed shadow-sm px-4 text-center">
-            <div className="p-4 bg-gray-50 rounded-full mb-4">
-              <FiPackage size={40} className="text-gray-300" />
+          <div className="col-span-full py-20 flex flex-col items-center justify-center text-gray-400 dark:text-zinc-500 bg-white dark:bg-zinc-900 rounded-2xl border-2 border-gray-100 dark:border-zinc-800 border-dashed shadow-sm px-4 text-center">
+            <div className="p-4 bg-gray-50 dark:bg-zinc-800 rounded-full mb-4">
+              <FiPackage size={40} className="text-gray-300 dark:text-zinc-600" />
             </div>
-            <p className="text-xl font-bold text-gray-800 mb-1">
+            <p className="text-xl font-bold text-gray-800 dark:text-white mb-1">
               No orders found
             </p>
-            <p className="text-sm font-medium text-gray-500">
+            <p className="text-sm font-medium text-gray-500 dark:text-zinc-400">
               We couldn't find any orders matching your criteria.
             </p>
             {isFiltering && (

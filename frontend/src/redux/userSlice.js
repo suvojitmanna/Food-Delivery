@@ -15,10 +15,35 @@ const userSlice = createSlice({
         shopInMyCity: null,
         itemsInMyCity: null,
         myOrders: [],
-        socket: null
+        socket: null,
+        theme: typeof window !== "undefined" ? localStorage.getItem("theme") || "light" : "light"
     },
 
     reducers: {
+        toggleTheme: (state) => {
+            state.theme = state.theme === "dark" ? "light" : "dark";
+            if (typeof window !== "undefined") {
+                localStorage.setItem("theme", state.theme);
+                if (state.theme === "dark") {
+                    document.documentElement.classList.add("dark");
+                } else {
+                    document.documentElement.classList.remove("dark");
+                }
+            }
+        },
+
+        setTheme: (state, action) => {
+            state.theme = action.payload;
+            if (typeof window !== "undefined") {
+                localStorage.setItem("theme", state.theme);
+                if (state.theme === "dark") {
+                    document.documentElement.classList.add("dark");
+                } else {
+                    document.documentElement.classList.remove("dark");
+                }
+            }
+        },
+
         setUserData: (state, action) => {
             state.userData = action.payload;
         },
@@ -75,16 +100,27 @@ const userSlice = createSlice({
             }
         },
         updateRealtimeOrderStatus: (state, action) => {
-            const { orderId, shopId, status } = action.payload;
-            const order = state.myOrders.find((o) => o._id?.toString() === orderId?.toString()
-            );
+            const { orderId, shopId, status, orderStatus, assignDeliveryBoy } = action.payload;
+            const order = state.myOrders.find((o) => o._id?.toString() === orderId?.toString());
             if (order) {
-                const shopOrder = order.shopOrders.find((s) =>
-                    (s.shop?._id || s.shop)?.toString() ===
-                    shopId?.toString()
-                );
-                if (shopOrder) {
-                    shopOrder.status = status;
+                if (orderStatus) {
+                    order.orderStatus = orderStatus;
+                } else if (status === "cancelled") {
+                    order.orderStatus = "cancelled";
+                } else if (status === "delivered") {
+                    order.orderStatus = "delivered";
+                }
+
+                if (order.shopOrders && Array.isArray(order.shopOrders)) {
+                    order.shopOrders.forEach((so) => {
+                        const currentShopId = (so.shop?._id || so.shop)?.toString();
+                        if (!shopId || currentShopId === shopId?.toString()) {
+                            so.status = status;
+                            if (assignDeliveryBoy) {
+                                so.assignDeliveryBoy = assignDeliveryBoy;
+                            }
+                        }
+                    });
                 }
             }
         },
@@ -110,7 +146,9 @@ export const {
     updateOrderStatus,
     setSocket,
     updateRealtimeOrderStatus,
-    setUserLocation
+    setUserLocation,
+    toggleTheme,
+    setTheme
 } = userSlice.actions;
 
 export default userSlice.reducer;

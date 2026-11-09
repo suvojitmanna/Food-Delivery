@@ -389,16 +389,16 @@ const DeliveryAddressPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 pb-32 font-sans md:pb-40">
-      <header className="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-gray-100 pt-safe shadow-sm">
+    <div className="min-h-screen bg-gray-50 dark:bg-[#0c0c0e] pb-32 font-sans md:pb-40 text-gray-800 dark:text-zinc-100 transition-colors duration-200">
+      <header className="sticky top-0 z-50 bg-white/90 dark:bg-[#0c0c0e]/90 backdrop-blur-md border-b border-gray-100 dark:border-zinc-800 pt-safe shadow-sm dark:shadow-none">
         <div className="max-w-3xl mx-auto px-4 py-4 flex items-center gap-4">
           <button
             onClick={() => navigate(-1)}
-            className="w-10 h-10 bg-gray-50 hover:bg-gray-100 rounded-full flex items-center justify-center text-gray-700 active:scale-90 transition-transform cursor-pointer"
+            className="w-10 h-10 bg-gray-50 dark:bg-zinc-800 hover:bg-gray-100 dark:hover:bg-zinc-700 rounded-full flex items-center justify-center text-gray-700 dark:text-zinc-200 active:scale-90 transition-transform cursor-pointer"
           >
             <FiArrowLeft size={20} />
           </button>
-          <h1 className="font-bold text-gray-900 text-lg md:text-xl">
+          <h1 className="font-bold text-gray-900 dark:text-white text-lg md:text-xl">
             {isEditing ? "Edit Delivery Address" : "Add Delivery Address"}
           </h1>
         </div>
@@ -410,22 +410,22 @@ const DeliveryAddressPage = () => {
       >
         <form
           onSubmit={handleSearchSubmit}
-          className="flex items-center gap-2 bg-white border border-gray-200 rounded-2xl px-4 py-3 shadow-sm focus-within:ring-4 focus-within:ring-black/5 focus-within:border-black transition-all"
+          className="flex items-center gap-2 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-2xl px-4 py-3 shadow-sm focus-within:ring-4 focus-within:ring-black/5 dark:focus-within:ring-white/5 focus-within:border-black dark:focus-within:border-zinc-500 transition-all"
         >
-          <FiSearch className="text-gray-400 shrink-0" size={18} />
+          <FiSearch className="text-gray-400 dark:text-zinc-500 shrink-0" size={18} />
           <input
             type="text"
             value={searchQuery}
             onChange={handleSearchInputChange}
             onFocus={() => setShowSuggestions(true)}
             placeholder="Search area, street or landmark..."
-            className="flex-1 bg-transparent outline-none text-sm md:text-base font-medium placeholder:text-gray-400 min-w-0"
+            className="flex-1 bg-transparent outline-none text-sm md:text-base font-medium placeholder:text-gray-400 dark:placeholder:text-zinc-500 text-gray-800 dark:text-zinc-100 min-w-0"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={handleClearSearch}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition shrink-0 cursor-pointer"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-gray-400 dark:text-zinc-400 hover:text-gray-600 dark:hover:text-zinc-200 hover:bg-gray-100 dark:hover:bg-zinc-800 transition shrink-0 cursor-pointer"
             >
               <FiX size={15} />
             </button>
@@ -439,30 +439,30 @@ const DeliveryAddressPage = () => {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.15 }}
-              className="absolute left-4 right-4 mt-2 bg-white border border-gray-100 rounded-2xl shadow-xl overflow-hidden z-[1100]"
+              className="absolute left-4 right-4 mt-2 bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-2xl shadow-xl overflow-hidden z-[1100]"
             >
               <button
                 type="button"
                 onClick={handleDetectLocation}
-                className="w-full flex items-center gap-3 px-4 py-3.5 text-left hover:bg-gray-50 transition border-b border-gray-100"
+                className="w-full flex items-center gap-3 px-4 py-3.5 text-left hover:bg-gray-50 dark:hover:bg-zinc-800 transition border-b border-gray-100 dark:border-zinc-800 cursor-pointer"
               >
-                <div className="w-8 h-8 rounded-xl bg-green-100 flex items-center justify-center shrink-0">
-                  <FiNavigation className="text-green-600" size={14} />
+                <div className="w-8 h-8 rounded-xl bg-green-100 dark:bg-green-950/60 flex items-center justify-center shrink-0">
+                  <FiNavigation className="text-green-600 dark:text-green-400" size={14} />
                 </div>
-                <span className="text-sm font-bold text-gray-800">
+                <span className="text-sm font-bold text-gray-800 dark:text-zinc-200">
                   Use my current location
                 </span>
               </button>
 
               {searchLoading && (
-                <div className="px-4 py-3.5 text-sm text-gray-400 flex items-center gap-2">
-                  <span className="w-4 h-4 rounded-full border-2 border-gray-300 border-t-black animate-spin" />
+                <div className="px-4 py-3.5 text-sm text-gray-400 dark:text-zinc-500 flex items-center gap-2">
+                  <span className="w-4 h-4 rounded-full border-2 border-gray-300 dark:border-zinc-600 border-t-black dark:border-t-white animate-spin" />
                   Searching...
                 </div>
               )}
 
               {!searchLoading && searchQuery && suggestions.length === 0 && (
-                <div className="px-4 py-3.5 text-sm text-gray-400">
+                <div className="px-4 py-3.5 text-sm text-gray-400 dark:text-zinc-500">
                   No matches found
                 </div>
               )}
@@ -473,16 +473,16 @@ const DeliveryAddressPage = () => {
                     type="button"
                     key={place.properties.place_id}
                     onClick={() => applyPlace(place)}
-                    className="w-full flex items-start gap-3 px-4 py-3.5 text-left hover:bg-gray-50 transition border-b border-gray-100 last:border-b-0"
+                    className="w-full flex items-start gap-3 px-4 py-3.5 text-left hover:bg-gray-50 dark:hover:bg-zinc-800 transition border-b border-gray-100 dark:border-zinc-800 last:border-b-0 cursor-pointer"
                   >
-                    <div className="w-8 h-8 rounded-xl bg-gray-100 flex items-center justify-center shrink-0 mt-0.5">
-                      <FiMapPin className="text-gray-500" size={14} />
+                    <div className="w-8 h-8 rounded-xl bg-gray-100 dark:bg-zinc-800 flex items-center justify-center shrink-0 mt-0.5">
+                      <FiMapPin className="text-gray-500 dark:text-zinc-400" size={14} />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-sm font-bold text-gray-800 truncate">
+                      <p className="text-sm font-bold text-gray-800 dark:text-zinc-100 truncate">
                         {place.properties.name || place.properties.formatted}
                       </p>
-                      <p className="text-xs text-gray-400 line-clamp-1">
+                      <p className="text-xs text-gray-400 dark:text-zinc-500 line-clamp-1">
                         {place.properties.formatted}
                       </p>
                     </div>
@@ -494,7 +494,7 @@ const DeliveryAddressPage = () => {
       </div>
 
       <div className="max-w-3xl mx-auto px-4 mt-4 md:mt-6">
-        <div className="rounded-xl border border-gray-200 overflow-hidden relative shadow-sm">
+        <div className="rounded-xl border border-gray-200 dark:border-zinc-800 overflow-hidden relative shadow-sm">
           <div className="h-56 md:h-72 w-full relative">
             <MapContainer
               center={position}
@@ -526,13 +526,13 @@ const DeliveryAddressPage = () => {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -6 }}
                   transition={{ duration: 0.18 }}
-                  className="absolute top-3 left-3 z-[1000] max-w-[70%] bg-white/95 backdrop-blur-sm rounded-xl px-3 py-2 shadow-lg border border-gray-100"
+                  className="absolute top-3 left-3 z-[1000] max-w-[70%] bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm rounded-xl px-3 py-2 shadow-lg border border-gray-100 dark:border-zinc-800"
                 >
-                  <p className="text-xs font-bold text-gray-900 truncate">
+                  <p className="text-xs font-bold text-gray-900 dark:text-white truncate">
                     {formData.buildingName}
                   </p>
                   {formData.areaName && (
-                    <p className="text-[10px] text-gray-500 truncate mt-0.5">
+                    <p className="text-[10px] text-gray-500 dark:text-zinc-400 truncate mt-0.5">
                       {formData.areaName}
                     </p>
                   )}
@@ -543,37 +543,37 @@ const DeliveryAddressPage = () => {
             <button
               type="button"
               onClick={handleDetectLocation}
-              className="absolute bottom-3 right-3 z-[1000] w-11 h-11 md:w-12 md:h-12 rounded-full bg-white shadow-lg border border-gray-100 flex items-center justify-center hover:bg-gray-50 active:scale-90 transition-all"
+              className="absolute bottom-3 right-3 z-[1000] w-11 h-11 md:w-12 md:h-12 rounded-full bg-white dark:bg-zinc-900 shadow-lg border border-gray-100 dark:border-zinc-800 flex items-center justify-center hover:bg-gray-50 dark:hover:bg-zinc-800 active:scale-90 transition-all cursor-pointer"
             >
               <FiCrosshair
                 size={20}
                 className={
-                  isDetecting ? "animate-spin text-green-600" : "text-gray-700"
+                  isDetecting ? "animate-spin text-green-600" : "text-gray-700 dark:text-zinc-300"
                 }
               />
             </button>
           </div>
         </div>
 
-        <div className="mt-4 bg-white border border-gray-100 rounded-2xl p-4 shadow-sm flex items-start gap-3 md:gap-4 mb-6">
-          <div className="w-10 h-10 md:w-12 md:h-12 rounded-xl bg-green-50 flex items-center justify-center shrink-0">
-            <FiMapPin className="text-green-600" size={20} />
+        <div className="mt-4 bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-2xl p-4 shadow-sm flex items-start gap-3 md:gap-4 mb-6">
+          <div className="w-10 h-10 md:w-12 md:h-12 rounded-xl bg-green-50 dark:bg-green-950/40 flex items-center justify-center shrink-0">
+            <FiMapPin className="text-green-600 dark:text-green-400" size={20} />
           </div>
           <div className="min-w-0 flex-1">
-            <h3 className="font-bold text-gray-900 text-sm md:text-base">
+            <h3 className="font-bold text-gray-900 dark:text-white text-sm md:text-base">
               Delivery Location
             </h3>
             {addressLoading ? (
               <div className="mt-2 space-y-2">
-                <div className="h-2 md:h-2.5 w-3/4 rounded-full bg-gray-200 animate-pulse" />
-                <div className="h-2 md:h-2.5 w-1/2 rounded-full bg-gray-200 animate-pulse" />
+                <div className="h-2 md:h-2.5 w-3/4 rounded-full bg-gray-200 dark:bg-zinc-800 animate-pulse" />
+                <div className="h-2 md:h-2.5 w-1/2 rounded-full bg-gray-200 dark:bg-zinc-800 animate-pulse" />
               </div>
             ) : (
               <>
-                <p className="text-sm md:text-base font-semibold text-gray-800 truncate mt-0.5">
+                <p className="text-sm md:text-base font-semibold text-gray-800 dark:text-zinc-200 truncate mt-0.5">
                   {formData.buildingName || "Selected location"}
                 </p>
-                <p className="text-xs md:text-sm text-gray-500 line-clamp-2 mt-0.5 md:mt-1">
+                <p className="text-xs md:text-sm text-gray-500 dark:text-zinc-400 line-clamp-2 mt-0.5 md:mt-1">
                   {formData.areaName ||
                     formData.streetArea ||
                     "Drag the pin, search above, or use your current location"}
@@ -587,16 +587,16 @@ const DeliveryAddressPage = () => {
       <div className="max-w-3xl mx-auto px-4 md:px-0">
         <form
           onSubmit={handleSaveAddress}
-          className="bg-white rounded-t-3xl md:rounded-2xl p-5 md:p-8 space-y-8 shadow-[0_-10px_20px_rgba(0,0,0,0.03)] md:border border-gray-100"
+          className="bg-white dark:bg-zinc-900 rounded-t-3xl md:rounded-2xl p-5 md:p-8 space-y-8 shadow-[0_-10px_20px_rgba(0,0,0,0.03)] dark:shadow-none md:border border-gray-100 dark:border-zinc-800"
         >
           <div>
-            <h2 className="text-xl font-bold text-gray-900 mb-6">
+            <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-6">
               Enter Address Details
             </h2>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div className="md:col-span-2">
-                <label className="block mb-2 text-xs font-bold uppercase text-gray-500">
+                <label className="block mb-2 text-xs font-bold uppercase text-gray-500 dark:text-zinc-400">
                   Receiver Name
                 </label>
 
@@ -606,12 +606,12 @@ const DeliveryAddressPage = () => {
                   value={formData.receiverName}
                   onChange={handleChange}
                   placeholder="Enter Your Name"
-                  className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3.5 outline-none focus:bg-white focus:ring-4 focus:ring-black/5 focus:border-black"
+                  className="w-full rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 px-4 py-3.5 outline-none focus:bg-white dark:focus:bg-zinc-850 focus:ring-4 focus:ring-black/5 dark:focus:ring-white/5 focus:border-black dark:focus:border-zinc-400 text-gray-800 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500"
                   required
                 />
               </div>
               <div>
-                <label className="block mb-2 text-xs font-bold uppercase text-gray-500">
+                <label className="block mb-2 text-xs font-bold uppercase text-gray-500 dark:text-zinc-400">
                   Enter Phone Number
                 </label>
 
@@ -622,13 +622,13 @@ const DeliveryAddressPage = () => {
                   onChange={handleChange}
                   placeholder="9876543210"
                   maxLength={10}
-                  className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3.5 outline-none focus:bg-white focus:ring-4 focus:ring-black/5 focus:border-black"
+                  className="w-full rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 px-4 py-3.5 outline-none focus:bg-white dark:focus:bg-zinc-850 focus:ring-4 focus:ring-black/5 dark:focus:ring-white/5 focus:border-black dark:focus:border-zinc-400 text-gray-800 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500"
                   required
                 />
               </div>
 
               <div>
-                <label className="block mb-2 text-xs font-bold uppercase text-gray-500">
+                <label className="block mb-2 text-xs font-bold uppercase text-gray-500 dark:text-zinc-400">
                   Flat / House No.
                 </label>
 
@@ -638,13 +638,13 @@ const DeliveryAddressPage = () => {
                   value={formData.flatNo}
                   onChange={handleChange}
                   placeholder="Flat 4B"
-                  className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3.5 outline-none focus:bg-white focus:ring-4 focus:ring-black/5 focus:border-black"
+                  className="w-full rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 px-4 py-3.5 outline-none focus:bg-white dark:focus:bg-zinc-850 focus:ring-4 focus:ring-black/5 dark:focus:ring-white/5 focus:border-black dark:focus:border-zinc-400 text-gray-800 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500"
                   required
                 />
               </div>
 
               <div>
-                <label className="block mb-2 text-xs font-bold uppercase text-gray-500">
+                <label className="block mb-2 text-xs font-bold uppercase text-gray-500 dark:text-zinc-400">
                   Building Name
                 </label>
 
@@ -654,12 +654,12 @@ const DeliveryAddressPage = () => {
                   value={formData.buildingName}
                   onChange={handleChange}
                   placeholder="Building Name"
-                  className="w-full rounded-2xl border border-gray-200 bg-gray-100 px-4 py-3.5"
+                  className="w-full rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-100 dark:bg-zinc-800/60 px-4 py-3.5 text-gray-800 dark:text-zinc-200"
                 />
               </div>
 
               <div>
-                <label className="block mb-2 text-xs font-bold uppercase text-gray-500">
+                <label className="block mb-2 text-xs font-bold uppercase text-gray-500 dark:text-zinc-400">
                   Area
                 </label>
 
@@ -669,12 +669,12 @@ const DeliveryAddressPage = () => {
                   value={formData.areaName}
                   onChange={handleChange}
                   placeholder="Area"
-                  className="w-full rounded-2xl border border-gray-200 bg-gray-100 px-4 py-3.5"
+                  className="w-full rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-100 dark:bg-zinc-800/60 px-4 py-3.5 text-gray-800 dark:text-zinc-200"
                 />
               </div>
 
               <div className="md:col-span-2">
-                <label className="block mb-2 text-xs font-bold uppercase text-gray-500">
+                <label className="block mb-2 text-xs font-bold uppercase text-gray-500 dark:text-zinc-400">
                   Landmark
                 </label>
 
@@ -684,12 +684,12 @@ const DeliveryAddressPage = () => {
                   value={formData.landmark}
                   onChange={handleChange}
                   placeholder="Near City Mall"
-                  className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3.5 outline-none focus:bg-white focus:ring-4 focus:ring-black/5 focus:border-black"
+                  className="w-full rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 px-4 py-3.5 outline-none focus:bg-white dark:focus:bg-zinc-850 focus:ring-4 focus:ring-black/5 dark:focus:ring-white/5 focus:border-black dark:focus:border-zinc-400 text-gray-800 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500"
                 />
               </div>
 
               <div className="md:col-span-2">
-                <label className="block mb-2 text-xs font-bold uppercase text-gray-500">
+                <label className="block mb-2 text-xs font-bold uppercase text-gray-500 dark:text-zinc-400">
                   Street / Area / Locality
                 </label>
 
@@ -699,17 +699,17 @@ const DeliveryAddressPage = () => {
                   value={formData.streetArea}
                   onChange={handleChange}
                   placeholder="Salt Lake Sector V"
-                  className="w-full resize-none rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3.5 outline-none focus:bg-white focus:ring-4 focus:ring-black/5 focus:border-black"
+                  className="w-full resize-none rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 px-4 py-3.5 outline-none focus:bg-white dark:focus:bg-zinc-850 focus:ring-4 focus:ring-black/5 dark:focus:ring-white/5 focus:border-black dark:focus:border-zinc-400 text-gray-800 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500"
                   required
                 />
               </div>
             </div>
           </div>
 
-          <hr className="border-gray-100" />
+          <hr className="border-gray-100 dark:border-zinc-800" />
 
           <div>
-            <h3 className="font-bold text-gray-900 mb-4">Save Address As</h3>
+            <h3 className="font-bold text-gray-900 dark:text-white mb-4">Save Address As</h3>
 
             <div className="flex flex-wrap gap-3">
               {addressTypes.map((type) => {
@@ -726,9 +726,9 @@ const DeliveryAddressPage = () => {
                         addressType: type.id,
                       })
                     }
-                    className={`flex items-center gap-2 rounded-full px-5 py-3 border transition ${active
-                        ? "bg-black text-white border-black"
-                        : "bg-white border-gray-200 hover:bg-gray-50"
+                    className={`flex items-center gap-2 rounded-full px-5 py-3 border transition cursor-pointer ${active
+                        ? "bg-black dark:bg-white text-white dark:text-black border-black dark:border-white shadow-sm"
+                        : "bg-white dark:bg-zinc-900 border-gray-200 dark:border-zinc-700 text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-800"
                       }`}
                   >
                     <Icon size={16} />
@@ -740,12 +740,12 @@ const DeliveryAddressPage = () => {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-gray-200 bg-gray-50 p-4 flex items-center justify-between">
+          <div className="rounded-2xl border border-gray-200 dark:border-zinc-800 bg-gray-50 dark:bg-zinc-800/50 p-4 flex items-center justify-between">
             <div>
-              <h4 className="font-semibold text-gray-900">
+              <h4 className="font-semibold text-gray-900 dark:text-white">
                 Set as Default Address
               </h4>
-              <p className="text-sm text-gray-500">
+              <p className="text-sm text-gray-500 dark:text-zinc-400">
                 This address will be selected automatically during checkout.
               </p>
             </div>
@@ -758,17 +758,17 @@ const DeliveryAddressPage = () => {
                   isDefault: e.target.checked,
                 })
               }
-              className="h-5 w-5 accent-black cursor-pointer"
+              className="h-5 w-5 accent-black dark:accent-[#E23744] cursor-pointer"
             />
           </div>
         </form>
       </div>
 
       <div className="fixed bottom-0 left-0 w-full z-50 flex justify-center pb-safe pointer-events-none md:p-4">
-        <div className="w-full max-w-3xl bg-white border-t border-gray-100 shadow-[0_-15px_40px_rgba(0,0,0,0.08)] rounded-t-[30px] md:rounded-2xl p-4 md:p-5 pointer-events-auto">
+        <div className="w-full max-w-3xl bg-white dark:bg-zinc-900 border-t border-gray-100 dark:border-zinc-800 shadow-[0_-15px_40px_rgba(0,0,0,0.08)] dark:shadow-none rounded-t-[30px] md:rounded-2xl p-4 md:p-5 pointer-events-auto">
           <button
             onClick={handleSaveAddress}
-            className="w-full h-14 md:h-16 bg-emerald-500 text-white rounded-2xl md:rounded-xl font-bold text-lg md:text-xl flex items-center justify-center gap-2 active:scale-[0.98] transition-all shadow-xl shadow-green-600/30 cursor-pointer hover:bg-emerald-600"
+            className="w-full h-14 md:h-16 bg-emerald-500 hover:bg-emerald-600 text-white rounded-2xl md:rounded-xl font-bold text-lg md:text-xl flex items-center justify-center gap-2 active:scale-[0.98] transition-all shadow-xl shadow-green-600/30 cursor-pointer"
           >
             {formData.addressType === "Home" ? (
               <FiHome size={20} />

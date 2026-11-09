@@ -157,25 +157,25 @@ const Cart = () => {
 
   if (!cart || !cart.items || Object.keys(cart.items).length === 0) {
     return (
-      <div className="min-h-screen bg-[#f8f8f8] flex flex-col items-center justify-center p-6 text-center font-sans">
+      <div className="min-h-screen bg-[#f8f8f8] dark:bg-[#0c0c0e] flex flex-col items-center justify-center p-6 text-center font-sans text-slate-800 dark:text-zinc-100 transition-colors duration-200">
         <motion.div
           initial={{ scale: 0.8, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={{ type: "spring", damping: 20, stiffness: 200 }}
-          className="w-32 h-32 bg-white rounded-full shadow-lg flex items-center justify-center text-gray-300 mb-6"
+          className="w-32 h-32 bg-white dark:bg-zinc-900 rounded-full shadow-lg flex items-center justify-center text-gray-300 dark:text-zinc-600 mb-6 border border-gray-100 dark:border-zinc-800"
         >
           <FiShoppingBag size={50} />
         </motion.div>
-        <h2 className="text-2xl font-black text-gray-900 mb-2">
+        <h2 className="text-2xl font-black text-gray-900 dark:text-white mb-2">
           Your cart is empty
         </h2>
-        <p className="text-gray-500 mb-8 max-w-[280px]">
+        <p className="text-gray-500 dark:text-zinc-400 mb-8 max-w-[280px]">
           Good food is always cooking! Go ahead, order some yummy items from the
           menu.
         </p>
         <button
           onClick={() => navigate("/")}
-          className="bg-[#E23744] text-white px-8 py-3.5 rounded-xl font-bold shadow-lg shadow-red-500/30 active:scale-95 transition-all"
+          className="bg-[#E23744] text-white px-8 py-3.5 rounded-xl font-bold shadow-lg shadow-red-500/30 active:scale-95 transition-all cursor-pointer"
         >
           Browse Restaurants
         </button>
@@ -396,22 +396,20 @@ const Cart = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#f4f4f5] pb-32 font-sans text-gray-800 selection:bg-red-100">
-
-      <header className="sticky top-0 z-50 bg-white shadow-sm px-4 py-3 sm:py-4 flex items-center justify-between">
-
+    <div className="min-h-screen bg-[#f4f4f5] dark:bg-[#0c0c0e] pb-32 font-sans text-gray-800 dark:text-zinc-100 selection:bg-red-100 transition-colors duration-200">
+      <header className="sticky top-0 z-50 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md shadow-sm dark:shadow-none border-b border-gray-100 dark:border-zinc-800 px-4 py-3 sm:py-4 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <button
             onClick={() => navigate(-1)}
-            className="p-1 -ml-1 active:scale-90 transition-transform"
+            className="p-1 -ml-1 active:scale-90 transition-transform cursor-pointer"
           >
-            <FiArrowLeft size={24} className="text-gray-800" />
+            <FiArrowLeft size={24} className="text-gray-800 dark:text-zinc-200" />
           </button>
           <div className="flex flex-col">
-            <h1 className="font-extrabold text-lg sm:text-xl text-gray-900 leading-tight truncate max-w-[180px] sm:max-w-[300px]">
+            <h1 className="font-extrabold text-lg sm:text-xl text-gray-900 dark:text-white leading-tight truncate max-w-[180px] sm:max-w-[300px]">
               {shop?.name || "Checkout"}
             </h1>
-            <p className="text-[11px] sm:text-xs text-gray-500 font-medium mt-0.5 flex items-center gap-1">
+            <p className="text-[11px] sm:text-xs text-gray-500 dark:text-zinc-400 font-medium mt-0.5 flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-[#24963F]"></span>
               {calculatedDistanceInfo.distance} • {calculatedDistanceInfo.time}
             </p>
@@ -422,7 +420,7 @@ const Cart = () => {
           <div className="px-3 py-1.5 flex items-center gap-1 font-bold text-base sm:text-lg">
             {shop?.rating || "4.2"} <FaStar className="text-[12px]" />
           </div>
-          <div className="bg-white text-gray-500 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider px-2 py-1 w-full text-center border-t border-gray-100">
+          <div className="bg-white dark:bg-zinc-800 text-gray-500 dark:text-zinc-300 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider px-2 py-1 w-full text-center border-t border-gray-100 dark:border-zinc-700">
             {shop?.totalReviews >= 1000
               ? `${(shop.totalReviews / 1000).toFixed(1)}k`
               : shop?.totalReviews || "1k+"}{" "}
@@ -432,27 +430,27 @@ const Cart = () => {
       </header>
 
       <div className="max-w-2xl mx-auto p-3 sm:p-4 space-y-4">
-
+        {/* Delivery Address Card */}
         <div
           ref={addressContainerRef}
-          className="bg-white rounded-2xl p-4 shadow-sm"
+          className="bg-white dark:bg-zinc-900 border border-transparent dark:border-zinc-800 rounded-2xl p-4 shadow-sm"
         >
           {!showAddressList ? (
             <div className="flex items-start justify-between">
               <div className="flex items-start gap-3">
-                <div className="bg-[#f4f4f5] p-2 rounded-lg text-[#E23744] mt-0.5">
+                <div className="bg-[#f4f4f5] dark:bg-zinc-800 p-2 rounded-lg text-[#E23744] mt-0.5">
                   <FiMapPin size={20} />
                 </div>
                 <div>
-                  <h3 className="font-extrabold text-gray-900 text-base flex items-center gap-2">
+                  <h3 className="font-extrabold text-gray-900 dark:text-white text-base flex items-center gap-2">
                     Delivering to {selectedAddress?.addressType || "Home"}
                   </h3>
                   {selectedAddress ? (
                     <>
-                      <p className="text-gray-500 text-sm mt-0.5 line-clamp-1 font-medium">
+                      <p className="text-gray-500 dark:text-zinc-400 text-sm mt-0.5 line-clamp-1 font-medium">
                         {selectedAddress.flatNo}, {selectedAddress.streetArea}
                       </p>
-                      <p className="text-gray-400 text-xs mt-1">
+                      <p className="text-gray-400 dark:text-zinc-500 text-xs mt-1">
                         {selectedAddress.receiverName} •{" "}
                         {selectedAddress.mobileNumber}
                       </p>
@@ -460,7 +458,7 @@ const Cart = () => {
                       {shopDistance !== null && (
                         <div className="mt-1.5">
                           {deliveryAvailable ? (
-                            <p className="text-[11px] font-bold text-green-600 flex items-center gap-1">
+                            <p className="text-[11px] font-bold text-green-600 dark:text-green-400 flex items-center gap-1">
                               <span className="w-1.5 h-1.5 rounded-full bg-green-500"></span>
                               Delivery available • {shopDistance.toFixed(1)} km
                             </p>
@@ -475,7 +473,7 @@ const Cart = () => {
                       )}
                     </>
                   ) : (
-                    <p className="text-gray-500 text-sm mt-1">
+                    <p className="text-gray-500 dark:text-zinc-400 text-sm mt-1">
                       No Address Selected
                     </p>
                   )}
@@ -483,20 +481,20 @@ const Cart = () => {
               </div>
               <button
                 onClick={() => setShowAddressList(true)}
-                className="text-[#E23744] font-bold text-sm bg-red-50 px-3 py-1.5 rounded-lg active:scale-95 transition-transform cursor-pointer border-2 border-dotted"
+                className="text-[#E23744] font-bold text-sm bg-red-50 dark:bg-red-950/40 px-3 py-1.5 rounded-lg active:scale-95 transition-transform cursor-pointer border-2 border-dotted border-red-300 dark:border-red-800"
               >
                 Change
               </button>
             </div>
           ) : (
             <div className="space-y-4">
-              <div className="flex items-center justify-between mb-3 border-b border-gray-100 pb-3">
-                <h3 className="font-extrabold text-gray-900 text-base">
+              <div className="flex items-center justify-between mb-3 border-b border-gray-100 dark:border-zinc-800 pb-3">
+                <h3 className="font-extrabold text-gray-900 dark:text-white text-base">
                   Choose a delivery address
                 </h3>
                 <button
                   onClick={() => setShowAddressList(false)}
-                  className="text-gray-400 p-1 hover:bg-gray-100 rounded-full cursor-pointer"
+                  className="text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200 p-1 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-full cursor-pointer"
                 >
                   <FiArrowLeft size={20} className="rotate-180" />
                 </button>
@@ -507,8 +505,8 @@ const Cart = () => {
                   <div
                     key={address._id}
                     className={`relative flex items-start justify-between p-3.5 rounded-xl border transition-colors cursor-pointer ${selectedAddress?._id === address._id
-                      ? "border-[#E23744] bg-red-50/30"
-                      : "border-gray-200 hover:border-gray-300"
+                      ? "border-[#E23744] bg-red-50/30 dark:bg-red-950/30"
+                      : "border-gray-200 dark:border-zinc-700 hover:border-gray-300 dark:hover:border-zinc-600"
                       }`}
                     onClick={() => {
                       setSelectedAddress(address);
@@ -525,14 +523,14 @@ const Cart = () => {
                       />
                       <div className="flex-1 pr-2">
                         <div className="flex items-center gap-2">
-                          <h4 className="font-bold text-gray-900 text-sm">
+                          <h4 className="font-bold text-gray-900 dark:text-zinc-100 text-sm">
                             {address.addressType || "Home"}
                           </h4>
                         </div>
-                        <p className="text-gray-500 text-xs mt-1 leading-relaxed">
+                        <p className="text-gray-500 dark:text-zinc-400 text-xs mt-1 leading-relaxed">
                           {address.flatNo}, {address.streetArea}
                         </p>
-                        <p className="text-gray-400 text-xs mt-1 font-medium">
+                        <p className="text-gray-400 dark:text-zinc-500 text-xs mt-1 font-medium">
                           {address.mobileNumber}
                         </p>
                       </div>
@@ -545,7 +543,7 @@ const Cart = () => {
                           e.stopPropagation();
                           navigate(`/DeliveryAddressPage?edit=${address._id}`);
                         }}
-                        className="px-2.5 py-1.5 text-xs font-bold text-[#E23744] bg-red-50 rounded-lg hover:bg-red-100 active:scale-95 transition-all cursor-pointer"
+                        className="px-2.5 py-1.5 text-xs font-bold text-[#E23744] bg-red-50 dark:bg-red-950/40 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/50 active:scale-95 transition-all cursor-pointer"
                         title="Edit Address"
                       >
                         <TbEdit size={18} />
@@ -554,7 +552,7 @@ const Cart = () => {
                       <button
                         type="button"
                         onClick={(e) => handleDeleteAddress(e, address._id)}
-                        className="px-2.5 py-1.5 text-xs font-bold text-red-600 bg-red-50 rounded-lg hover:bg-red-100 active:scale-95 transition-all cursor-pointer"
+                        className="px-2.5 py-1.5 text-xs font-bold text-red-600 bg-red-50 dark:bg-red-950/40 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/50 active:scale-95 transition-all cursor-pointer"
                         title="Delete Address"
                       >
                         <FiTrash2 size={18} />
@@ -566,7 +564,7 @@ const Cart = () => {
 
               <button
                 onClick={() => navigate("/DeliveryAddressPage")}
-                className="w-full py-3 mt-2 border-2 border-dotted border-orange-300 text-orange-600 bg-orange-50/30 rounded-xl font-bold text-sm hover:bg-orange-50 transition-colors"
+                className="w-full py-3 mt-2 border-2 border-dotted border-orange-300 dark:border-orange-800 text-orange-600 dark:text-orange-400 bg-orange-50/30 dark:bg-orange-950/20 rounded-xl font-bold text-sm hover:bg-orange-50 dark:hover:bg-orange-950/40 transition-colors cursor-pointer"
               >
                 + Add New Address
               </button>
@@ -574,7 +572,8 @@ const Cart = () => {
           )}
         </div>
 
-        <div className="bg-white rounded-2xl p-4 shadow-sm">
+        {/* Cart Items List */}
+        <div className="bg-white dark:bg-zinc-900 border border-transparent dark:border-zinc-800 rounded-2xl p-4 shadow-sm">
           <div className="space-y-5">
             <AnimatePresence>
               {items.map((item) => (
@@ -586,7 +585,7 @@ const Cart = () => {
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-2 flex-1">
                       {item.image && (
-                        <div className="w-15 h-15 sm:w-14 sm:h-14 rounded-lg overflow-hidden shrink-0 border border-gray-100 bg-gray-50">
+                        <div className="w-15 h-15 sm:w-14 sm:h-14 rounded-lg overflow-hidden shrink-0 border border-gray-100 dark:border-zinc-800 bg-gray-50 dark:bg-zinc-800">
                           <img
                             src={item.image}
                             alt={item.name}
@@ -597,12 +596,12 @@ const Cart = () => {
                       <div className="flex-1">
                         <div className="flex mt-3 items-center">
                           <VegIcon size={10} />
-                          <h4 className="font-semibold pl-1 text-gray-800 text-sm leading-snug">
+                          <h4 className="font-semibold pl-1 text-gray-800 dark:text-zinc-100 text-sm leading-snug">
                             {item.name}
                           </h4>
                         </div>
                         {item.addons && (
-                          <p className="text-gray-400 text-xs mt-1">
+                          <p className="text-gray-400 dark:text-zinc-500 text-xs mt-1">
                             {item.addons}
                           </p>
                         )}
@@ -610,14 +609,14 @@ const Cart = () => {
                     </div>
 
                     <div className="flex flex-col items-end gap-2 shrink-0">
-                      <div className="flex items-center bg-[#FFF1F2] border border-[#F43F5E] rounded-lg overflow-hidden shadow-sm h-8">
+                      <div className="flex items-center bg-[#FFF1F2] dark:bg-red-950/40 border border-[#F43F5E] dark:border-red-800 rounded-lg overflow-hidden shadow-sm h-8">
                         <button
                           onClick={() =>
                             dispatch(
                               removeFromCart({ shopId, itemId: item._id }),
                             )
                           }
-                          className="w-8 h-full flex items-center justify-center text-[#E23744] active:bg-red-100 transition-colors"
+                          className="w-8 h-full flex items-center justify-center text-[#E23744] active:bg-red-100 dark:active:bg-red-900/50 transition-colors cursor-pointer"
                         >
                           {item.quantity === 1 ? (
                             <FiTrash2 size={14} />
@@ -630,17 +629,17 @@ const Cart = () => {
                         </span>
                         <button
                           onClick={() => dispatch(addToCart(item))}
-                          className="w-8 h-full flex items-center justify-center text-[#E23744] active:bg-red-100 transition-colors"
+                          className="w-8 h-full flex items-center justify-center text-[#E23744] active:bg-red-100 dark:active:bg-red-900/50 transition-colors cursor-pointer"
                         >
                           <FiPlus size={14} />
                         </button>
                       </div>
-                      <p className="font-bold text-sm text-gray-800">
+                      <p className="font-bold text-sm text-gray-800 dark:text-zinc-200">
                         ₹{(item.price * item.quantity).toLocaleString("en-IN")}
                       </p>
                     </div>
                   </div>
-                  <div className="border-b border-gray-100 border-dashed mt-2"></div>
+                  <div className="border-b border-gray-100 dark:border-zinc-800 border-dashed mt-2"></div>
                 </motion.div>
               ))}
             </AnimatePresence>
@@ -648,61 +647,63 @@ const Cart = () => {
 
           <button
             onClick={() => navigate(`/menu/${shopId}`)}
-            className="w-full mt-2 py-3 flex items-center justify-center gap-2 border-2 border-dashed border-red-300 text-orange-600 bg-orange-50/50 rounded-xl font-bold text-sm hover:bg-red-100 hover:border-red-400 active:scale-[0.98] transition-all duration-200 cursor-pointer"
+            className="w-full mt-2 py-3 flex items-center justify-center gap-2 border-2 border-dashed border-red-300 dark:border-red-900 text-orange-600 dark:text-red-400 bg-orange-50/50 dark:bg-red-950/20 rounded-xl font-bold text-sm hover:bg-red-100 dark:hover:bg-red-950/40 hover:border-red-400 active:scale-[0.98] transition-all duration-200 cursor-pointer"
           >
             <FiPlus size={18} className="stroke-[3]" />
             Add more items
           </button>
         </div>
 
-        <div className="bg-white rounded-2xl p-4 shadow-sm">
+        {/* Cooking Instructions Card */}
+        <div className="bg-white dark:bg-zinc-900 border border-transparent dark:border-zinc-800 rounded-2xl p-4 shadow-sm">
           <div className="flex items-start gap-3">
-            <FiEdit3 className="text-gray-400 mt-1" size={18} />
+            <FiEdit3 className="text-gray-400 dark:text-zinc-500 mt-1" size={18} />
             <div className="flex-1">
               <input
                 type="text"
                 value={cookingInstruction}
                 onChange={(e) => setCookingInstruction(e.target.value)}
                 placeholder="Add cooking instructions"
-                className="w-full bg-transparent text-sm text-gray-800 placeholder-gray-400 focus:outline-none"
+                className="w-full bg-transparent text-sm text-gray-800 dark:text-zinc-100 placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none"
               />
-              <div className="h-[1px] w-full bg-gray-200 mt-2 transition-colors focus-within:bg-[#E23744]"></div>
+              <div className="h-[1px] w-full bg-gray-200 dark:bg-zinc-700 mt-2 transition-colors focus-within:bg-[#E23744]"></div>
             </div>
           </div>
         </div>
 
-        <button className="w-full bg-white rounded-2xl p-4 shadow-sm flex items-center justify-between active:scale-[0.98] transition-transform">
+        {/* Coupon Card */}
+        <button className="w-full bg-white dark:bg-zinc-900 border border-transparent dark:border-zinc-800 rounded-2xl p-4 shadow-sm flex items-center justify-between active:scale-[0.98] transition-transform cursor-pointer">
           <div className="flex items-center gap-3">
-            <div className="bg-blue-50 p-2 rounded-full text-blue-600">
+            <div className="bg-blue-50 dark:bg-blue-950/50 p-2 rounded-full text-blue-600 dark:text-blue-400">
               <FiTag size={18} />
             </div>
             <div className="text-left">
-              <span className="font-extrabold text-gray-800 block text-sm">
+              <span className="font-extrabold text-gray-800 dark:text-zinc-100 block text-sm">
                 View offers / Apply coupon
               </span>
-              <span className="text-xs text-gray-500 font-medium">
+              <span className="text-xs text-gray-500 dark:text-zinc-400 font-medium">
                 Unlock exclusive discounts
               </span>
             </div>
           </div>
-          <FiChevronRight className="text-gray-400" size={20} />
+          <FiChevronRight className="text-gray-400 dark:text-zinc-500" size={20} />
         </button>
 
+        {/* Tipping Options */}
         <div className="flex gap-3 overflow-visible pt-3 pb-2 scrollbar-hide">
           {[20, 30, 50].map((amount) => (
             <button
               key={amount}
               onClick={() => setTipAmount(amount === tipAmount ? 0 : amount)}
-              className={`flex-shrink-0 relative w-20 h-12 rounded-xl border flex items-center justify-center font-bold text-sm transition-all duration-200 ${tipAmount === amount
-                ? "bg-red-50 border-[#E23744] text-[#E23744]"
-                : "bg-white border-gray-200 text-gray-700 hover:border-gray-300"
+              className={`flex-shrink-0 relative w-20 h-12 rounded-xl border flex items-center justify-center font-bold text-sm transition-all duration-200 cursor-pointer ${tipAmount === amount
+                ? "bg-red-50 dark:bg-red-950/40 border-[#E23744] text-[#E23744] dark:text-red-400"
+                : "bg-white dark:bg-zinc-900 border-gray-200 dark:border-zinc-800 text-gray-700 dark:text-zinc-300 hover:border-gray-300 dark:hover:border-zinc-700"
                 }`}
             >
-
               {amount === 30 && (
                 <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-10">
-                  <div className="bg-orange-50 border border-orange-200 rounded-full px-2 py-0.5 shadow-sm whitespace-nowrap">
-                    <span className="text-orange-600 text-[10px] font-bold flex items-center gap-1 animate-bounce">
+                  <div className="bg-orange-50 dark:bg-orange-950/80 border border-orange-200 dark:border-orange-800 rounded-full px-2 py-0.5 shadow-sm whitespace-nowrap">
+                    <span className="text-orange-600 dark:text-orange-400 text-[10px] font-bold flex items-center gap-1 animate-bounce">
                       🔥 Popular
                     </span>
                   </div>
@@ -712,31 +713,32 @@ const Cart = () => {
             </button>
           ))}
 
-          <button className="flex-shrink-0 w-20 h-12 rounded-xl font-semibold border border-gray-200 text-gray-600 bg-white hover:border-gray-300 transition-colors flex items-center justify-center text-sm">
+          <button className="flex-shrink-0 w-20 h-12 rounded-xl font-semibold border border-gray-200 dark:border-zinc-800 text-gray-600 dark:text-zinc-400 bg-white dark:bg-zinc-900 hover:border-gray-300 dark:hover:border-zinc-700 transition-colors flex items-center justify-center text-sm cursor-pointer">
             Custom
           </button>
         </div>
 
-        <div className="bg-white rounded-2xl p-4 shadow-sm" ref={billRef}>
+        {/* Bill Details Card */}
+        <div className="bg-white dark:bg-zinc-900 border border-transparent dark:border-zinc-800 rounded-2xl p-4 shadow-sm" ref={billRef}>
           <button
             onClick={() => setShowBill(!showBill)}
-            className="w-full flex items-center justify-between text-left"
+            className="w-full flex items-center justify-between text-left cursor-pointer"
           >
-            <span className="font-extrabold text-gray-800 text-sm">
+            <span className="font-extrabold text-gray-800 dark:text-white text-sm">
               Bill Details
             </span>
 
             <div className="flex items-center gap-2">
               {!showBill && (
-                <span className="font-extrabold text-red-600 text-sm">
+                <span className="font-extrabold text-red-600 dark:text-red-400 text-sm">
                   ₹{grandTotal.toLocaleString("en-IN")}
                 </span>
               )}
 
               {showBill ? (
-                <IoIosArrowUp className="text-gray-500 text-lg" />
+                <IoIosArrowUp className="text-gray-500 dark:text-zinc-400 text-lg" />
               ) : (
-                <IoIosArrowDown className="text-gray-500 text-lg" />
+                <IoIosArrowDown className="text-gray-500 dark:text-zinc-400 text-lg" />
               )}
             </div>
           </button>
@@ -748,20 +750,20 @@ const Cart = () => {
                 exit={{ height: 0, opacity: 0 }}
                 className="overflow-hidden"
               >
-                <div className="pt-4 space-y-3 text-sm text-gray-600 font-medium">
+                <div className="pt-4 space-y-3 text-sm text-gray-600 dark:text-zinc-400 font-medium">
                   <div className="flex justify-between">
                     <span>Item Total</span>
                     <span>₹{itemTotal.toLocaleString("en-IN")}</span>
                   </div>
 
                   <div className="flex justify-between">
-                    <span className="flex items-center gap-1 cursor-pointer border-b border-dashed border-gray-400">
+                    <span className="flex items-center gap-1 cursor-pointer border-b border-dashed border-gray-400 dark:border-zinc-600">
                       Delivery fee for {calculatedDistanceInfo.distance}
                     </span>
                     {deliveryFee === 0 ? (
                       <div className="flex gap-2">
-                        <span className="line-through text-gray-400">₹40</span>
-                        <span className="text-blue-600 font-bold">FREE</span>
+                        <span className="line-through text-gray-400 dark:text-zinc-600">₹40</span>
+                        <span className="text-blue-600 dark:text-blue-400 font-bold">FREE</span>
                       </div>
                     ) : (
                       <span>₹{deliveryFee}</span>
@@ -784,26 +786,26 @@ const Cart = () => {
                   </div>
 
                   {tipAmount > 0 && (
-                    <div className="flex justify-between text-gray-800">
+                    <div className="flex justify-between text-gray-800 dark:text-zinc-200">
                       <span>Delivery Tip</span>
                       <span>₹{tipAmount}</span>
                     </div>
                   )}
 
                   {couponDiscount > 0 && (
-                    <div className="flex justify-between text-blue-600">
+                    <div className="flex justify-between text-blue-600 dark:text-blue-400">
                       <span>Item Discount</span>
                       <span>-₹{couponDiscount}</span>
                     </div>
                   )}
 
-                  <div className="my-2 border-t border-gray-200 border-dashed"></div>
+                  <div className="my-2 border-t border-gray-200 dark:border-zinc-800 border-dashed"></div>
 
                   <div className="flex justify-between items-center pb-1">
-                    <span className="font-extrabold text-gray-900 text-base">
+                    <span className="font-extrabold text-gray-900 dark:text-white text-base">
                       To Pay
                     </span>
-                    <span className="font-extrabold text-red-600 text-base">
+                    <span className="font-extrabold text-red-600 dark:text-red-400 text-base">
                       ₹{grandTotal.toLocaleString("en-IN")}
                     </span>
                   </div>
@@ -813,13 +815,14 @@ const Cart = () => {
           </AnimatePresence>
         </div>
 
-        <div className="bg-gray-100 rounded-xl p-4 flex gap-3 items-start">
-          <FiInfo className="text-gray-500 shrink-0 mt-0.5" />
+        {/* Cancellation Notice */}
+        <div className="bg-gray-100 dark:bg-zinc-900/60 border border-transparent dark:border-zinc-800 rounded-xl p-4 flex gap-3 items-start">
+          <FiInfo className="text-gray-500 dark:text-zinc-400 shrink-0 mt-0.5" />
           <div>
-            <h3 className="font-bold text-gray-700 text-xs mb-1">
+            <h3 className="font-bold text-gray-700 dark:text-zinc-300 text-xs mb-1">
               Review your order and address details to avoid cancellations
             </h3>
-            <p className="text-gray-500 text-[11px] leading-relaxed">
+            <p className="text-gray-500 dark:text-zinc-400 text-[11px] leading-relaxed">
               <span className="text-red-500 font-semibold">Note:</span> If you
               choose to cancel, you can do it within 60 seconds after placing
               order. A 100% cancellation fee will be applicable afterwards.
@@ -828,23 +831,23 @@ const Cart = () => {
         </div>
       </div>
 
-      <div className="fixed bottom-0 left-0 right-0 z-50 bg-white p-3 sm:p-4 shadow-[0_-4px_20px_-10px_rgba(0,0,0,0.15)] rounded-t-2xl">
+      {/* Sticky Bottom Bar */}
+      <div className="fixed bottom-0 left-0 right-0 z-50 bg-white dark:bg-zinc-900 border-t border-gray-100 dark:border-zinc-800 p-3 sm:p-4 shadow-[0_-4px_20px_-10px_rgba(0,0,0,0.15)] dark:shadow-none rounded-t-2xl">
         <div
           className="max-w-2xl mx-auto flex items-center justify-between gap-3 relative"
           ref={paymentMenuRef}
         >
-
           <div
             onClick={() => setShowPaymentMenu(!showPaymentMenu)}
-            className="flex flex-col cursor-pointer bg-gray-50 px-4 py-2 rounded-xl border border-gray-100 min-w-[120px] border-2 border-dotted border-green-600"
+            className="flex flex-col cursor-pointer bg-gray-50 dark:bg-zinc-800 px-4 py-2 rounded-xl border-2 border-dotted border-green-600 min-w-[120px]"
           >
-            <div className="flex items-center gap-1 text-[10px] font-bold text-gray-500 uppercase tracking-wider">
+            <div className="flex items-center gap-1 text-[10px] font-bold text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
               Pay Using{" "}
               <IoIosArrowUp
                 className={`transition-transform duration-200 ${showPaymentMenu ? "rotate-180" : ""}`}
               />
             </div>
-            <div className="font-black text-sm text-gray-900 mt-0.5">
+            <div className="font-black text-sm text-gray-900 dark:text-white mt-0.5">
               {paymentMethod === "COD" ? "Cash" : "Online"}
             </div>
           </div>
@@ -856,10 +859,10 @@ const Cart = () => {
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 20, scale: 0.95 }}
                 transition={{ duration: 0.2 }}
-                className="absolute bottom-full mb-3 left-0 w-64 bg-white rounded-2xl p-2 shadow-2xl border border-gray-100 z-50"
+                className="absolute bottom-full mb-3 left-0 w-64 bg-white dark:bg-zinc-900 rounded-2xl p-2 shadow-2xl border border-gray-100 dark:border-zinc-800 z-50"
               >
-                <div className="p-2 pb-1 border-b border-gray-50 mb-1">
-                  <h3 className="font-bold text-gray-800 text-sm">
+                <div className="p-2 pb-1 border-b border-gray-50 dark:border-zinc-800 mb-1">
+                  <h3 className="font-bold text-gray-800 dark:text-white text-sm">
                     Select Payment Method
                   </h3>
                 </div>
@@ -871,9 +874,9 @@ const Cart = () => {
                       setPaymentMethod(method);
                       setShowPaymentMenu(false);
                     }}
-                    className={`w-full flex items-center justify-between px-3 py-3 rounded-xl transition-colors ${paymentMethod === method
-                      ? "bg-red-50/50 text-[#E23744]"
-                      : "text-gray-700 hover:bg-gray-50"
+                    className={`w-full flex items-center justify-between px-3 py-3 rounded-xl transition-colors cursor-pointer ${paymentMethod === method
+                      ? "bg-red-50/50 dark:bg-red-950/40 text-[#E23744] dark:text-red-400"
+                      : "text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-800"
                       }`}
                   >
                     <span className="font-bold text-sm">
@@ -892,8 +895,8 @@ const Cart = () => {
             onClick={handlePlaceOrder}
             disabled={!deliveryAvailable}
             className={`flex-1 rounded-xl py-3.5 px-4 font-bold text-base flex items-center justify-between transition-transform shadow-lg ${deliveryAvailable
-              ? "bg-green-600 text-white shadow-green-600/20 active:scale-[0.98] cursor-pointer"
-              : "bg-gray-300 text-gray-500 cursor-not-allowed shadow-none"
+              ? "bg-green-600 hover:bg-green-700 text-white shadow-green-600/20 active:scale-[0.98] cursor-pointer"
+              : "bg-gray-300 dark:bg-zinc-800 text-gray-500 dark:text-zinc-500 cursor-not-allowed shadow-none"
               }`}
           >
             <div className="flex flex-col items-start leading-tight">

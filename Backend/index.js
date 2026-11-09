@@ -12,6 +12,7 @@ import shopRouter from "./routes/shop.route.js";
 import itemRouter from "./routes/item.route.js";
 import orderRouter from "./routes/order.route.js";
 import addressRouter from "./routes/address.route.js";
+import adminRouter from "./routes/admin.route.js";
 import http from "http"
 import { Server } from "socket.io";
 import { socketHandler } from "./socket.js";
@@ -22,18 +23,22 @@ const app = express();
 const port = process.env.PORT || 8000;
 
 const server = http.createServer(app);
+const corsOriginHandler = (origin, callback) => {
+  callback(null, true);
+};
+
 const io = new Server(server, {
   cors: {
-    origin: process.env.VITE_CLIENT_URL,
+    origin: corsOriginHandler,
     credentials: true,
-    methods: ["POST", "GET"]
+    methods: ["POST", "GET", "PUT", "DELETE", "OPTIONS"]
   }
-})
+});
 
-app.set("io", io)
+app.set("io", io);
 app.use(
   cors({
-    origin: process.env.VITE_CLIENT_URL || "http://localhost:5173",
+    origin: corsOriginHandler,
     credentials: true,
   })
 );
@@ -58,6 +63,7 @@ app.use("/api/shop", shopRouter);
 app.use("/api/item", itemRouter);
 app.use("/api/delivery-address", addressRouter);
 app.use("/api/order", orderRouter);
+app.use("/api/admin", adminRouter);
 
 socketHandler(io)
 connectDb();

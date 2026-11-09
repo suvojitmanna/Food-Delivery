@@ -84,20 +84,20 @@ export default function RoleSelection() {
     roles.find((r) => r.key === selectedRole)?.color || "#1a1a24";
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center p-4 sm:p-6 md:p-8 bg-[#fff9f6] text-[#1a1a24] font-sans box-border selection:bg-transparent">
+    <div className="min-h-screen w-full flex items-center justify-center p-4 sm:p-6 md:p-8 bg-[#fff9f6] dark:bg-[#0c0c0e] text-[#1a1a24] dark:text-zinc-100 font-sans box-border selection:bg-transparent transition-colors duration-200">
       <motion.div
         variants={pageVariants}
         initial="hidden"
         animate="visible"
-        className="bg-white rounded-3xl shadow-[0_20px_50px_rgba(26,26,36,0.04)] w-full max-w-[440px] p-6 sm:p-8 border border-[#1a1a24]/[0.06] flex flex-col justify-between"
+        className="bg-white dark:bg-zinc-900 rounded-3xl shadow-2xl w-full max-w-[440px] p-6 sm:p-8 border border-gray-100 dark:border-zinc-800 flex flex-col justify-between transition-colors"
       >
         <div>
 
           <motion.div variants={elementVariants} className="mb-8">
-            <h1 className="text-[28px] sm:text-[32px] font-extrabold m-0 mb-2 text-[#1a1a24] tracking-tight">
+            <h1 className="text-[28px] sm:text-[32px] font-black m-0 mb-2 text-[#1a1a24] dark:text-white tracking-tight">
               Choose Your Role
             </h1>
-            <p className="text-sm sm:text-base text-[#1a1a24]/50 m-0 font-medium leading-relaxed">
+            <p className="text-sm sm:text-base text-gray-500 dark:text-zinc-400 m-0 font-medium leading-relaxed">
               Select how you want to use the platform to continue
             </p>
           </motion.div>
@@ -115,13 +115,13 @@ export default function RoleSelection() {
                   onMouseEnter={() => setHoveredRole(role.key)}
                   onMouseLeave={() => setHoveredRole(null)}
                   whileTap={{ scale: 0.99 }}
-                  className="relative flex items-center gap-4 p-4.5 rounded-2xl border-2 text-left cursor-pointer w-full text-inherit outline-none overflow-hidden transition-colors duration-300"
+                  className="relative flex items-center gap-4 p-4.5 rounded-2xl border-2 text-left cursor-pointer w-full text-inherit outline-none overflow-hidden transition-all duration-300"
                   style={{
                     borderColor: isSelected
                       ? role.color
                       : isHovered
-                        ? "rgba(26, 26, 36, 0.18)"
-                        : "rgba(26, 26, 36, 0.06)",
+                        ? "rgba(226, 55, 68, 0.4)"
+                        : "rgba(128, 128, 128, 0.2)",
                     padding: "1.125rem",
                   }}
                 >
@@ -134,7 +134,7 @@ export default function RoleSelection() {
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
                         className="absolute inset-0 z-0 pointer-events-none"
-                        style={{ backgroundColor: `${role.color}10` }}
+                        style={{ backgroundColor: `${role.color}15` }}
                         transition={{
                           type: "spring",
                           stiffness: 300,
@@ -160,15 +160,15 @@ export default function RoleSelection() {
                     </motion.span>
 
                     <div className="flex-1 min-w-0">
-                      <div className="text-base sm:text-[17px] font-bold mb-0.5 text-[#1a1a24] tracking-tight truncate">
+                      <div className="text-base sm:text-[17px] font-bold mb-0.5 text-gray-900 dark:text-white tracking-tight truncate">
                         {role.label}
                       </div>
-                      <div className="text-[13px] sm:text-sm text-[#1a1a24]/60 font-medium leading-normal">
+                      <div className="text-[13px] sm:text-sm text-gray-500 dark:text-zinc-400 font-medium leading-normal">
                         {role.desc}
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-center w-5 h-5 rounded-full border border-[#1a1a24]/12 bg-white flex-shrink-0">
+                    <div className="flex items-center justify-center w-5 h-5 rounded-full border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 flex-shrink-0">
                       {isSelected && (
                         <motion.div
                           layoutId="premiumActiveDot"
@@ -191,7 +191,7 @@ export default function RoleSelection() {
 
         {isGoogleUser && (
           <motion.div variants={elementVariants} className="mb-5">
-            <label className="block text-sm font-semibold mb-2">
+            <label className="block text-xs font-bold uppercase tracking-wider mb-2 text-gray-700 dark:text-zinc-300">
               Mobile Number
             </label>
 
@@ -200,7 +200,7 @@ export default function RoleSelection() {
                 type="text"
                 value={user.mobile}
                 readOnly
-                className="w-full h-12 rounded-xl border border-gray-200 bg-gray-50 px-4 text-gray-700 cursor-not-allowed"
+                className="w-full h-12 rounded-xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 px-4 text-gray-700 dark:text-zinc-300 cursor-not-allowed"
               />
             ) : (
               <input
@@ -210,7 +210,7 @@ export default function RoleSelection() {
                   setMobile(e.target.value.replace(/\D/g, "").slice(0, 10))
                 }
                 placeholder="Enter mobile number"
-                className="w-full h-12 rounded-xl border border-gray-200 px-4 outline-none focus:border-green-500"
+                className="w-full h-12 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-900 dark:text-white px-4 outline-none focus:border-[#E23744]"
               />
             )}
           </motion.div>
@@ -224,8 +224,8 @@ export default function RoleSelection() {
           animate={{
             backgroundColor: selectedRole
               ? activeColor
-              : "rgba(26, 26, 36, 0.05)",
-            color: selectedRole ? "#ffffff" : "rgba(26, 26, 36, 0.3)",
+              : "rgba(128, 128, 128, 0.1)",
+            color: selectedRole ? "#ffffff" : "rgba(128, 128, 128, 0.5)",
             boxShadow:
               selectedRole && !isSubmitting
                 ? `0 14px 28px -8px ${activeColor}40`

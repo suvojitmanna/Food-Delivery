@@ -1,4 +1,5 @@
 import User from "../models/user.model.js";
+import DeliverAssignment from "../models/deliveryAssignment.model.js";
 
 export const getCurrentUser = async (req, res) => {
     try {
@@ -120,6 +121,45 @@ export const updateUserLocation = async (req, res) => {
                 success: false,
                 message: "User not found.",
             });
+        }
+
+        // Real-time live tracking streaming if the user is a delivery boy
+        const io = req.app.get("io");
+        if (io && user.role === "deliveryBoy") {
+            try {
+                const activeAssignment = await DeliverAssignment.findOne({
+                    assignedTo: user._id,
+                    status: "assigned",
+                }).populate({
+                    path: "order",
+                    populate: { path: "user", select: "socketId _id" },
+                });
+
+                if (activeAssignment?.order) {
+                    const customerSocketId = activeAssignment.order.user?.socketId;
+                    const customerUserId = activeAssignment.order.user?._id?.toString();
+                    const locationPayload = {
+                        orderId: activeAssignment.order._id.toString(),
+                        shopOrderId: activeAssignment.shopOrderId.toString(),
+                        deliveryBoyId: user._id.toString(),
+                        location: {
+                            lat: Number(lat),
+                            lon: Number(lon),
+                        },
+                        timestamp: new Date(),
+                    };
+
+                    if (customerSocketId) {
+                        io.to(customerSocketId).emit("delivery-boy-location", locationPayload);
+                    }
+                    if (customerUserId) {
+                        io.to(customerUserId).emit("delivery-boy-location", locationPayload);
+                    }
+                    io.to(`order_${activeAssignment.order._id}`).emit("delivery-boy-location", locationPayload);
+                }
+            } catch (broadcastErr) {
+                console.error("Live location broadcast error:", broadcastErr);
+            }
         }
 
         return res.status(200).json({

@@ -24,7 +24,7 @@ const OrderPlaced = () => {
   }, [navigate, orderId]);
 
   return (
-    <div className="min-h-screen bg-white flex flex-col items-center justify-center p-6 font-sans">
+    <div className="min-h-screen bg-white dark:bg-[#0c0c0e] text-slate-800 dark:text-zinc-100 flex flex-col items-center justify-center p-6 font-sans transition-colors duration-200">
       <div className="max-w-sm w-full flex flex-col items-center text-center">
         <motion.div
           initial={{ scale: 0 }}
@@ -51,10 +51,10 @@ const OrderPlaced = () => {
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.4 }}
         >
-          <h1 className="text-3xl font-black text-gray-900 mb-2">
+          <h1 className="text-3xl font-black text-gray-900 dark:text-white mb-2">
             Order Placed!
           </h1>
-          <p className="text-gray-500 font-medium mb-8">
+          <p className="text-gray-500 dark:text-zinc-400 font-medium mb-8">
             Sit tight! The restaurant is preparing your food.
           </p>
         </motion.div>
@@ -63,17 +63,17 @@ const OrderPlaced = () => {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.6 }}
-          className="w-full bg-gray-50 border border-gray-100 rounded-2xl p-4 flex items-start gap-3 text-left mb-8 shadow-sm"
+          className="w-full bg-gray-50 dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-2xl p-4 flex items-start gap-3 text-left mb-8 shadow-sm"
         >
-          <div className="bg-white p-2 rounded-full shadow-sm text-green-600 mt-0.5">
+          <div className="bg-white dark:bg-zinc-800 p-2 rounded-full shadow-sm text-green-600 dark:text-green-400 mt-0.5">
             <FiMapPin size={18} />
           </div>
           <div>
-            <h3 className="font-bold text-gray-900 text-sm mb-0.5">
+            <h3 className="font-bold text-gray-900 dark:text-white text-sm mb-0.5">
               Delivering to {addressType}
             </h3>
 
-            <p className="text-gray-600 text-xs line-clamp-2 font-medium leading-relaxed">
+            <p className="text-gray-600 dark:text-zinc-400 text-xs line-clamp-2 font-medium leading-relaxed">
               {displayAddress}
             </p>
           </div>
@@ -99,7 +99,7 @@ const OrderPlaced = () => {
               />
             ))}
           </div>
-          <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">
+          <p className="text-xs font-bold text-gray-400 dark:text-zinc-500 uppercase tracking-widest">
             Redirecting to tracking
           </p>
         </motion.div>

@@ -143,6 +143,7 @@ const TrackOrder = () => {
   const grandTotal = order?.totalAmount ?? 0;
   const [showDeliveredPopup, setShowDeliveredPopup] = useState(false);
   const [hasPopupShown, setHasPopupShown] = useState(false);
+  const [liveDeliveryBoyLocation, setLiveDeliveryBoyLocation] = useState(null);
   const deliveryBoyCoordinates = deliveryBoy?.location?.coordinates;
   const deliveryBoyLocation = useMemo(() => {
     if (deliveryBoyCoordinates?.length === 2) {
@@ -168,12 +169,14 @@ const TrackOrder = () => {
   );
 
   const boyLat = Number(
+    liveDeliveryBoyLocation?.lat ||
     deliveryBoyLocation?.lat ||
     deliveryBoy?.location?.coordinates?.[1] ||
     0
   );
 
   const boyLon = Number(
+    liveDeliveryBoyLocation?.lon ||
     deliveryBoyLocation?.lon ||
     deliveryBoy?.location?.coordinates?.[0] ||
     0
@@ -316,32 +319,32 @@ const TrackOrder = () => {
   }, [currentStatus, hasPopupShown]);
 
   useEffect(() => {
-    if (!userData?._id || !socket) return;
+    const targetOrderId = (order?._id || orderId)?.toString();
+    if (!targetOrderId || !socket) return;
 
-    const handleUpdateStatus = ({ orderId, shopId, status, userId }) => {
-      if (userId?.toString() !== userData._id?.toString()) {
-        console.log("User ID mismatch");
-        return;
-      }
+    // Join order tracking room
+    socket.emit("join-order", { orderId: targetOrderId });
 
-      if (orderId?.toString() !== order?._id?.toString()) {
-        console.log("Order ID mismatch");
-        return;
-      }
+    const handleUpdateStatus = (data) => {
+      const { orderId: updatedOrderId, shopId, status, assignDeliveryBoy, orderStatus } = data;
+      if (updatedOrderId?.toString() !== targetOrderId) return;
+
       setOrder((prev) => {
         if (!prev) return prev;
 
         return {
           ...prev,
+          orderStatus: orderStatus || (status === "delivered" ? "delivered" : prev.orderStatus),
           shopOrders: prev.shopOrders.map((shopOrder) => {
             const currentShopId = (
               shopOrder.shop?._id || shopOrder.shop
             )?.toString();
 
-            if (currentShopId === shopId?.toString()) {
+            if (!shopId || currentShopId === shopId?.toString()) {
               return {
                 ...shopOrder,
                 status: status,
+                assignDeliveryBoy: assignDeliveryBoy || shopOrder.assignDeliveryBoy,
                 updatedAt: new Date(),
               };
             }
@@ -350,13 +353,53 @@ const TrackOrder = () => {
           }),
         };
       });
+
+      if (status === "delivered") {
+        setShowDeliveredPopup(true);
+      }
+    };
+
+    const handleDeliveryOtp = ({ orderId: otpOrderId, deliveryOtp }) => {
+      if (otpOrderId?.toString() === targetOrderId) {
+        setOrder((prev) => (prev ? { ...prev, deliveryOtp } : prev));
+      }
+    };
+
+    const handleDeliveryBoyLocation = ({ orderId: locOrderId, location }) => {
+      if (locOrderId?.toString() === targetOrderId && location?.lat && location?.lon) {
+        setLiveDeliveryBoyLocation({
+          lat: Number(location.lat),
+          lon: Number(location.lon),
+        });
+      }
+    };
+
+    const handleOrderCancelled = ({ orderId: cancelOrderId }) => {
+      if (cancelOrderId?.toString() === targetOrderId) {
+        setOrder((prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            orderStatus: "cancelled",
+            shopOrders: prev.shopOrders.map((so) => ({ ...so, status: "cancelled" })),
+          };
+        });
+      }
     };
 
     socket.on("update-status", handleUpdateStatus);
+    socket.on("delivery-otp", handleDeliveryOtp);
+    socket.on("delivery-boy-location", handleDeliveryBoyLocation);
+    socket.on("order-cancelled", handleOrderCancelled);
+
     return () => {
+      socket.emit("leave-order", { orderId: targetOrderId });
       socket.off("update-status", handleUpdateStatus);
+      socket.off("delivery-otp", handleDeliveryOtp);
+      socket.off("delivery-boy-location", handleDeliveryBoyLocation);
+      socket.off("order-cancelled", handleOrderCancelled);
     };
-  }, [userData?._id, order?._id]);
+  }, [userData?._id, order?._id, orderId]);
 
   const formatTimeWithSeconds = (date) => {
     return date.toLocaleTimeString([], {
@@ -368,7 +411,7 @@ const TrackOrder = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen w-full flex items-center justify-center font-medium text-slate-500 bg-slate-50">
+      <div className="min-h-screen w-full flex items-center justify-center font-medium text-slate-500 dark:text-zinc-400 bg-slate-50 dark:bg-[#0c0c0e]">
         Loading live tracking details...
       </div>
     );
@@ -376,46 +419,44 @@ const TrackOrder = () => {
 
   if (!order) {
     return (
-      <div className="min-h-screen w-full flex items-center justify-center text-red-500 font-medium bg-slate-50">
+      <div className="min-h-screen w-full flex items-center justify-center text-red-500 font-medium bg-slate-50 dark:bg-[#0c0c0e]">
         Order tracking information unavailable.
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen w-full bg-slate-50 font-sans pb-8 overflow-x-hidden flex flex-col">
-
-      <div className="sticky top-0 z-50 w-full bg-white/90 backdrop-blur-md border-b border-slate-200 px-4 py-3 sm:py-4 flex items-center justify-between shadow-sm">
+    <div className="min-h-screen w-full bg-slate-50 dark:bg-[#0c0c0e] font-sans pb-8 overflow-x-hidden flex flex-col text-slate-800 dark:text-zinc-100 transition-colors duration-200">
+      <div className="sticky top-0 z-50 w-full bg-white/90 dark:bg-[#0c0c0e]/90 backdrop-blur-md border-b border-slate-200 dark:border-zinc-800 px-4 py-3 sm:py-4 flex items-center justify-between shadow-sm dark:shadow-none">
         <div className="flex items-center gap-3 overflow-hidden">
           <button
             onClick={() => navigate("/")}
             aria-label="Go back"
-            className="p-2 bg-slate-100 text-slate-700 rounded-full hover:bg-slate-200 transition-colors cursor-pointer shrink-0"
+            className="p-2 bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 rounded-full hover:bg-slate-200 dark:hover:bg-zinc-700 transition-colors cursor-pointer shrink-0"
           >
             <FiArrowLeft size={20} />
           </button>
           <div className="min-w-0">
-            <h1 className="text-lg font-black text-slate-800 tracking-tight truncate">
+            <h1 className="text-lg font-black text-slate-800 dark:text-white tracking-tight truncate">
               Track Order
             </h1>
-            <p className="text-[10px] sm:text-xs text-slate-400 font-medium uppercase tracking-wider">
+            <p className="text-[10px] sm:text-xs text-slate-400 dark:text-zinc-500 font-medium uppercase tracking-wider">
               ID: {orderId?.slice(-8)}
             </p>
           </div>
         </div>
         <div className="flex flex-col items-end shrink-0 pl-2">
-          <span className="text-[9px] sm:text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+          <span className="text-[9px] sm:text-[10px] font-bold text-slate-400 dark:text-zinc-500 uppercase tracking-widest">
             Status
           </span>
-          <span className="text-xs sm:text-sm font-black text-orange-600 uppercase">
+          <span className="text-xs sm:text-sm font-black text-orange-600 dark:text-orange-400 uppercase">
             {currentStatus}
           </span>
         </div>
       </div>
 
       <div className="w-full max-w-xl mx-auto px-3 sm:px-4 pt-4 pb-6 flex flex-col gap-4 sm:gap-5 flex-1">
-
-        <div className="w-full bg-gradient-to-br from-orange-500 to-rose-600 rounded-[1.5rem] sm:rounded-[2rem] p-5 sm:p-6 text-white shadow-xl shadow-orange-200/50 relative overflow-hidden shrink-0">
+        <div className="w-full bg-gradient-to-br from-orange-500 to-rose-600 rounded-[1.5rem] sm:rounded-[2rem] p-5 sm:p-6 text-white shadow-xl shadow-orange-200/50 dark:shadow-none relative overflow-hidden shrink-0">
           <div className="absolute top-0 right-0 w-32 h-32 sm:w-40 sm:h-40 bg-white/10 rounded-full blur-3xl -mr-10 -mt-10 pointer-events-none"></div>
 
           <div className="relative z-10">
@@ -545,16 +586,16 @@ const TrackOrder = () => {
         </div>
 
         {order?.deliveryOtp && currentStatus !== "delivered" && (
-          <div className="w-full bg-[#FFF5F6] border border-[#E23744]/30 rounded-2xl p-4 flex items-center justify-between shadow-sm">
+          <div className="w-full bg-[#FFF5F6] dark:bg-red-950/30 border border-[#E23744]/30 dark:border-red-900/40 rounded-2xl p-4 flex items-center justify-between shadow-sm">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-[#E23744]/10 text-[#E23744] flex items-center justify-center font-bold text-lg">
+              <div className="w-10 h-10 rounded-full bg-[#E23744]/10 dark:bg-red-950/60 text-[#E23744] flex items-center justify-center font-bold text-lg">
                 🔐
               </div>
               <div>
-                <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider block">
+                <span className="text-[11px] font-bold text-gray-500 dark:text-zinc-400 uppercase tracking-wider block">
                   Delivery PIN / OTP
                 </span>
-                <p className="text-xs text-gray-600 font-medium mt-0.5">
+                <p className="text-xs text-gray-600 dark:text-zinc-300 font-medium mt-0.5">
                   Share this code with your delivery partner only at doorstep
                 </p>
               </div>
@@ -565,7 +606,7 @@ const TrackOrder = () => {
           </div>
         )}
 
-        <div className="w-full h-[35vh] min-h-[250px] sm:h-[400px] bg-slate-200 relative rounded-2xl sm:rounded-3xl overflow-hidden shadow-sm border border-slate-200 shrink-0 z-0">
+        <div className="w-full h-[35vh] min-h-[250px] sm:h-[400px] bg-slate-200 dark:bg-zinc-800 relative rounded-2xl sm:rounded-3xl overflow-hidden shadow-sm border border-slate-200 dark:border-zinc-800 shrink-0 z-0">
           <MapContainer
             center={startLat !== 0 ? startPosition : [22.5726, 88.3639]}
             zoom={14}
@@ -615,32 +656,32 @@ const TrackOrder = () => {
 
         <div className="w-full space-y-4 relative z-10 flex-1">
           {isAssigningPartner ? (
-            <div className="bg-white rounded-2xl p-5 shadow-sm border border-orange-100 flex flex-col items-center justify-center text-center relative overflow-hidden">
-              <div className="absolute inset-0 bg-orange-50/40"></div>
+            <div className="bg-white dark:bg-zinc-900 rounded-2xl p-5 shadow-sm border border-orange-100 dark:border-zinc-800 flex flex-col items-center justify-center text-center relative overflow-hidden">
+              <div className="absolute inset-0 bg-orange-50/40 dark:bg-orange-950/20"></div>
               <div className="relative z-10 flex flex-col items-center">
                 <div className="relative w-14 h-14 mb-3">
-                  <div className="absolute inset-0 bg-orange-200 rounded-full animate-ping opacity-60"></div>
+                  <div className="absolute inset-0 bg-orange-200 dark:bg-orange-800 rounded-full animate-ping opacity-60"></div>
                   <div
-                    className="absolute inset-2 bg-orange-300 rounded-full animate-ping opacity-60"
+                    className="absolute inset-2 bg-orange-300 dark:bg-orange-700 rounded-full animate-ping opacity-60"
                     style={{ animationDelay: "0.5s" }}
                   ></div>
                   <div className="absolute inset-0 m-auto w-10 h-10 flex items-center justify-center bg-orange-500 rounded-full z-10 shadow-lg shadow-orange-500/30">
                     <FaMotorcycle size={18} className="text-white" />
                   </div>
                 </div>
-                <h3 className="font-bold text-slate-800 text-base">
+                <h3 className="font-bold text-slate-800 dark:text-zinc-100 text-base">
                   Assigning Delivery Partner...
                 </h3>
-                <p className="text-slate-500 text-xs mt-1 px-4 leading-relaxed">
+                <p className="text-slate-500 dark:text-zinc-400 text-xs mt-1 px-4 leading-relaxed">
                   Hang tight! We are looking for the best delivery partner
                   nearby to pick up your order.
                 </p>
               </div>
             </div>
           ) : showDeliveryBoyDetails ? (
-            <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 flex items-center justify-between">
+            <div className="bg-white dark:bg-zinc-900 rounded-2xl p-4 shadow-sm border border-slate-100 dark:border-zinc-800 flex items-center justify-between">
               <div className="flex items-center gap-3 sm:gap-4 overflow-hidden">
-                <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400 shrink-0 overflow-hidden">
+                <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 flex items-center justify-center text-slate-400 dark:text-zinc-400 shrink-0 overflow-hidden">
                   {deliveryBoy.profilePic ? (
                     <img
                       src={deliveryBoy.profilePic}
@@ -652,12 +693,12 @@ const TrackOrder = () => {
                   )}
                 </div>
                 <div className="min-w-0">
-                  <h3 className="font-bold text-slate-900 text-base sm:text-lg leading-tight capitalize truncate">
+                  <h3 className="font-bold text-slate-900 dark:text-white text-base sm:text-lg leading-tight capitalize truncate">
                     Assigned Partner
                   </h3>
-                  <p className="font-mono font-semibold text-slate-500 text-[10px] sm:text-[11px] bg-slate-100 px-2 py-0.5 rounded uppercase mt-1 inline-block truncate">
+                  <p className="font-mono font-semibold text-slate-500 dark:text-zinc-400 text-[10px] sm:text-[11px] bg-slate-100 dark:bg-zinc-800 px-2 py-0.5 rounded uppercase mt-1 inline-block truncate">
                     Name:{" "}
-                    <span className="text-orange-600 capitalize">
+                    <span className="text-orange-600 dark:text-orange-400 capitalize">
                       {deliveryBoy.fullName || "Delivery Partner"}
                     </span>
                   </p>
@@ -668,7 +709,7 @@ const TrackOrder = () => {
                 <a
                   href={`tel:${deliveryBoy.mobile}`}
                   aria-label="Call delivery partner"
-                  className="w-10 h-10 shrink-0 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center hover:bg-emerald-100 transition-colors"
+                  className="w-10 h-10 shrink-0 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors"
                 >
                   <FiPhone size={18} />
                 </a>
@@ -677,62 +718,62 @@ const TrackOrder = () => {
           ) : null}
 
           {isAddressObject ? (
-            <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-100 flex items-start gap-3 sm:gap-4">
-              <div className="w-10 h-10 bg-rose-50 text-rose-500 rounded-xl flex items-center justify-center shrink-0">
+            <div className="bg-white dark:bg-zinc-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-100 dark:border-zinc-800 flex items-start gap-3 sm:gap-4">
+              <div className="w-10 h-10 bg-rose-50 dark:bg-rose-950/50 text-rose-500 dark:text-rose-400 rounded-xl flex items-center justify-center shrink-0">
                 <FiMapPin size={20} />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex justify-between items-center mb-1">
-                  <h4 className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider">
+                  <h4 className="text-[10px] sm:text-xs font-bold text-slate-400 dark:text-zinc-500 uppercase tracking-wider">
                     Delivery Address
                   </h4>
                   {deliveryAddress.addressType && (
-                    <span className="text-[9px] sm:text-[10px] font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded uppercase">
+                    <span className="text-[9px] sm:text-[10px] font-bold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/60 px-2 py-0.5 rounded uppercase">
                       {deliveryAddress.addressType}
                     </span>
                   )}
                 </div>
 
-                <p className="font-bold text-slate-800 text-sm sm:text-base capitalize mb-0.5 truncate">
+                <p className="font-bold text-slate-800 dark:text-zinc-100 text-sm sm:text-base capitalize mb-0.5 truncate">
                   {deliveryAddress.receiverName}
                 </p>
-                <p className="text-xs sm:text-sm font-medium text-slate-500 leading-snug break-words">
+                <p className="text-xs sm:text-sm font-medium text-slate-500 dark:text-zinc-400 leading-snug break-words">
                   {deliveryAddress.flatNo && `${deliveryAddress.flatNo}, `}
                   {deliveryAddress.buildingName &&
                     `${deliveryAddress.buildingName}, `}
                   {deliveryAddress.streetArea || deliveryAddress.address}
                 </p>
                 {deliveryAddress.mobileNumber && (
-                  <p className="text-xs sm:text-sm font-semibold text-slate-600 mt-2 flex items-center gap-1.5">
+                  <p className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-zinc-300 mt-2 flex items-center gap-1.5">
                     <FiPhone size={12} /> +91 {deliveryAddress.mobileNumber}
                   </p>
                 )}
               </div>
             </div>
           ) : order?.user ? (
-            <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-100 flex items-start gap-3 sm:gap-4">
-              <div className="w-10 h-10 bg-rose-50 text-rose-500 rounded-xl flex items-center justify-center shrink-0">
+            <div className="bg-white dark:bg-zinc-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-100 dark:border-zinc-800 flex items-start gap-3 sm:gap-4">
+              <div className="w-10 h-10 bg-rose-50 dark:bg-rose-950/50 text-rose-500 dark:text-rose-400 rounded-xl flex items-center justify-center shrink-0">
                 <FiMapPin size={20} />
               </div>
 
               <div className="flex-1 min-w-0">
                 <div className="flex justify-between items-center mb-1">
-                  <h4 className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider">
+                  <h4 className="text-[10px] sm:text-xs font-bold text-slate-400 dark:text-zinc-500 uppercase tracking-wider">
                     Delivery Address
                   </h4>
 
                   {deliveryAddress?.addressType && (
-                    <span className="text-[9px] sm:text-[10px] font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded uppercase">
+                    <span className="text-[9px] sm:text-[10px] font-bold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/60 px-2 py-0.5 rounded uppercase">
                       {deliveryAddress.addressType}
                     </span>
                   )}
                 </div>
 
-                <p className="font-bold text-slate-800 text-sm sm:text-base capitalize mb-0.5">
+                <p className="font-bold text-slate-800 dark:text-zinc-100 text-sm sm:text-base capitalize mb-0.5">
                   {deliveryAddress?.receiverName || "Delivery Location"}
                 </p>
 
-                <p className="text-xs sm:text-sm font-medium text-slate-500 leading-snug">
+                <p className="text-xs sm:text-sm font-medium text-slate-500 dark:text-zinc-400 leading-snug">
                   {deliveryAddress?.flatNo && `${deliveryAddress.flatNo}, `}
 
                   {deliveryAddress?.buildingName &&
@@ -746,7 +787,7 @@ const TrackOrder = () => {
                 </p>
 
                 {deliveryAddress?.mobileNumber && (
-                  <p className="text-xs sm:text-sm font-semibold text-slate-600 mt-2 flex items-center gap-1.5">
+                  <p className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-zinc-300 mt-2 flex items-center gap-1.5">
                     <FiPhone size={12} />
                     +91 {deliveryAddress.mobileNumber}
                   </p>
@@ -755,9 +796,9 @@ const TrackOrder = () => {
             </div>
           ) : null}
 
-          <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-100">
-            <div className="flex items-center gap-3 mb-4 pb-4 border-b border-slate-100 w-full">
-              <div className="w-10 h-10 sm:w-12 sm:h-12 bg-slate-50 rounded-xl overflow-hidden border border-slate-100 shrink-0 flex items-center justify-center">
+          <div className="bg-white dark:bg-zinc-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-100 dark:border-zinc-800">
+            <div className="flex items-center gap-3 mb-4 pb-4 border-b border-slate-100 dark:border-zinc-800 w-full">
+              <div className="w-10 h-10 sm:w-12 sm:h-12 bg-slate-50 dark:bg-zinc-800 rounded-xl overflow-hidden border border-slate-100 dark:border-zinc-800 shrink-0 flex items-center justify-center">
                 {shop?.image ? (
                   <img
                     src={shop.image}
@@ -773,11 +814,11 @@ const TrackOrder = () => {
               </div>
 
               <div className="flex-1 min-w-0">
-                <h3 className="font-bold text-slate-900 text-base sm:text-lg capitalize truncate">
+                <h3 className="font-bold text-slate-900 dark:text-white text-base sm:text-lg capitalize truncate">
                   {shop?.name || "Store"}
                 </h3>
 
-                <p className="text-[10px] sm:text-xs font-mono text-slate-500 mt-0.5 uppercase tracking-wider">
+                <p className="text-[10px] sm:text-xs font-mono text-slate-500 dark:text-zinc-400 mt-0.5 uppercase tracking-wider">
                   Order #{orderId?.slice(-8)}
                 </p>
               </div>
@@ -786,7 +827,7 @@ const TrackOrder = () => {
                 <a
                   href={`tel:${shopOrder.owner.mobile}`}
                   aria-label="Call shop owner"
-                  className="w-10 h-10 shrink-0 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center hover:bg-emerald-100 transition-colors"
+                  className="w-10 h-10 shrink-0 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors"
                 >
                   <FiPhone size={18} />
                 </a>
@@ -794,18 +835,18 @@ const TrackOrder = () => {
             </div>
 
             <div className="space-y-3 mb-4">
-              <h4 className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-2">
+              <h4 className="text-[10px] sm:text-xs font-bold text-slate-400 dark:text-zinc-500 uppercase tracking-wider mb-2 flex items-center gap-2">
                 <FiBox /> Ordered Items
               </h4>
 
               {shopOrder?.items?.map((item, index) => (
                 <div
                   key={index}
-                  className="flex justify-between items-center border-b border-dashed border-slate-100 pb-3 mb-3 last:border-0 last:pb-0 last:mb-0 gap-2"
+                  className="flex justify-between items-center border-b border-dashed border-slate-100 dark:border-zinc-800 pb-3 mb-3 last:border-0 last:pb-0 last:mb-0 gap-2"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     {item.image && (
-                      <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0 bg-slate-50 border border-slate-100">
+                      <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0 bg-slate-50 dark:bg-zinc-800 border border-slate-100 dark:border-zinc-800">
                         <img
                           src={item.image}
                           alt={item.name}
@@ -814,16 +855,16 @@ const TrackOrder = () => {
                       </div>
                     )}
                     <div className="flex flex-col min-w-0">
-                      <span className="font-semibold text-sm text-slate-700 capitalize truncate">
+                      <span className="font-semibold text-sm text-slate-700 dark:text-zinc-200 capitalize truncate">
                         {item.name}
                       </span>
-                      <span className="text-xs text-slate-400 font-medium">
+                      <span className="text-xs text-slate-400 dark:text-zinc-500 font-medium">
                         ₹{item.price}
                       </span>
                     </div>
                   </div>
 
-                  <span className="font-bold text-slate-900 bg-slate-50 px-2 py-1 sm:px-2.5 sm:py-1 rounded-lg text-xs sm:text-sm border border-slate-100 shrink-0">
+                  <span className="font-bold text-slate-900 dark:text-zinc-100 bg-slate-50 dark:bg-zinc-800 px-2 py-1 sm:px-2.5 sm:py-1 rounded-lg text-xs sm:text-sm border border-slate-100 dark:border-zinc-700 shrink-0">
                     ×{item.quantity}
                   </span>
                 </div>
@@ -831,14 +872,14 @@ const TrackOrder = () => {
             </div>
 
             <div
-              className="relative w-full overflow-hidden bg-white border border-gray-200 rounded-2xl shadow-sm"
+              className="relative w-full overflow-hidden bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-2xl shadow-sm"
               ref={billRef}
             >
               <button
                 onClick={() => setShowBill(!showBill)}
-                className="w-full flex items-center justify-between px-5 py-4 hover:bg-gray-50 transition-colors z-10 relative bg-white"
+                className="w-full flex items-center justify-between px-5 py-4 hover:bg-gray-50 dark:hover:bg-zinc-800/60 transition-colors z-10 relative bg-white dark:bg-zinc-900 cursor-pointer"
               >
-                <span className="font-semibold text-gray-800 tracking-wide">
+                <span className="font-semibold text-gray-800 dark:text-zinc-100 tracking-wide">
                   View Bill Details
                 </span>
                 <div className="flex items-center gap-2">
@@ -848,7 +889,7 @@ const TrackOrder = () => {
                     </span>
                   )}
                   <IoIosArrowUp
-                    className={`text-gray-500 transition-transform duration-300 ${showBill ? "rotate-180" : ""
+                    className={`text-gray-500 dark:text-zinc-400 transition-transform duration-300 ${showBill ? "rotate-180" : ""
                       }`}
                   />
                 </div>
@@ -860,17 +901,16 @@ const TrackOrder = () => {
                     initial={{ height: 0, opacity: 0 }}
                     animate={{ height: "auto", opacity: 1 }}
                     exit={{ height: 0, opacity: 0 }}
-                    className="border-t border-gray-100 bg-white"
+                    className="border-t border-gray-100 dark:border-zinc-800 bg-white dark:bg-zinc-900"
                   >
                     <div className="p-4 space-y-3 text-sm">
-
-                      <div className="flex justify-between text-gray-600">
+                      <div className="flex justify-between text-gray-600 dark:text-zinc-400">
                         <span>Item Total</span>
                         <span>₹{itemTotal.toLocaleString("en-IN")}</span>
                       </div>
 
                       {gstTotal > 0 && (
-                        <div className="flex justify-between text-gray-600">
+                        <div className="flex justify-between text-gray-600 dark:text-zinc-400">
                           <span>GST</span>
                           <span>
                             ₹{Math.round(gstTotal).toLocaleString("en-IN")}
@@ -879,7 +919,7 @@ const TrackOrder = () => {
                       )}
 
                       {packingFeeTotal > 0 && (
-                        <div className="flex justify-between text-gray-600">
+                        <div className="flex justify-between text-gray-600 dark:text-zinc-400">
                           <span>Packing</span>
                           <span>
                             ₹{packingFeeTotal.toLocaleString("en-IN")}
@@ -887,15 +927,15 @@ const TrackOrder = () => {
                         </div>
                       )}
 
-                      <div className="flex justify-between text-gray-600">
+                      <div className="flex justify-between text-gray-600 dark:text-zinc-400">
                         <span>Platform Fee</span>
                         <span>₹{platformFee.toLocaleString("en-IN")}</span>
                       </div>
 
-                      <div className="flex justify-between text-gray-600">
+                      <div className="flex justify-between text-gray-600 dark:text-zinc-400">
                         <span>Delivery Fee</span>
 
-                        <span className="text-blue-600 font-bold">
+                        <span className="text-blue-600 dark:text-blue-400 font-bold">
                           {deliveryFee > 0
                             ? `₹${deliveryFee.toLocaleString("en-IN")}`
                             : "FREE"}
@@ -903,14 +943,14 @@ const TrackOrder = () => {
                       </div>
 
                       {tipAmount > 0 && (
-                        <div className="flex justify-between text-gray-600">
+                        <div className="flex justify-between text-gray-600 dark:text-zinc-400">
                           <span>Delivery Tip</span>
                           <span>₹{tipAmount.toLocaleString("en-IN")}</span>
                         </div>
                       )}
 
                       {couponDiscount > 0 && (
-                        <div className="flex justify-between text-green-600">
+                        <div className="flex justify-between text-green-600 dark:text-green-400">
                           <span>Coupon Discount</span>
                           <span>
                             -₹{couponDiscount.toLocaleString("en-IN")}
@@ -918,12 +958,12 @@ const TrackOrder = () => {
                         </div>
                       )}
 
-                      <div className="border-t border-dashed border-gray-200 mt-4 pt-4 flex justify-between items-center">
-                        <span className="font-black text-gray-900 text-base">
+                      <div className="border-t border-dashed border-gray-200 dark:border-zinc-800 mt-4 pt-4 flex justify-between items-center">
+                        <span className="font-black text-gray-900 dark:text-white text-base">
                           Total
                         </span>
 
-                        <span className="font-black text-xl text-red-600">
+                        <span className="font-black text-xl text-red-600 dark:text-red-400">
                           ₹{grandTotal.toLocaleString("en-IN")}
                         </span>
                       </div>
@@ -934,7 +974,7 @@ const TrackOrder = () => {
             </div>
           </div>
 
-          <div className="flex items-center justify-between bg-slate-900 text-white rounded-2xl p-4 shadow-lg mt-2">
+          <div className="flex items-center justify-between bg-slate-900 dark:bg-zinc-850 text-white rounded-2xl p-4 shadow-lg border border-transparent dark:border-zinc-800 mt-2">
             <div className="flex items-center gap-3">
               <FiHelpCircle
                 size={22}

@@ -6,15 +6,15 @@ import { MdLogout, MdOutlineDeliveryDining } from "react-icons/md";
 import { motion, AnimatePresence } from "framer-motion";
 import { useDispatch, useSelector } from "react-redux";
 import { serverUrl } from "../config";
-import { setUserData } from "../redux/userSlice";
+import { setUserData, toggleTheme } from "../redux/userSlice";
 import { FaPlus, FaUserCircle } from "react-icons/fa";
 import { TbReceipt2 } from "react-icons/tb";
-import { FiMic } from "react-icons/fi";
+import { FiMic, FiSun, FiMoon } from "react-icons/fi";
 import { useNavigate } from "react-router-dom";
 import { RiEBikeLine } from "react-icons/ri";
 
 const Nav = () => {
-  const { userData, city, myOrders } = useSelector((state) => state.user);
+  const { userData, city, myOrders, theme } = useSelector((state) => state.user);
   const { myShopData } = useSelector((state) => state.owner);
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -318,17 +318,17 @@ const Nav = () => {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 10 }}
-          className="absolute top-14 left-0 w-full bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden z-[100]">
+          className="absolute top-14 left-0 w-full bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl border border-gray-100 dark:border-zinc-800 overflow-hidden z-[100]">
           {searchLoading ? (
             <div className="p-5 space-y-4">
               {[1, 2, 3].map((item) => (
                 <div
                   key={item}
                   className="flex items-center gap-3 animate-pulse">
-                  <div className="w-12 h-12 rounded-xl bg-gray-200" />
+                  <div className="w-12 h-12 rounded-xl bg-gray-200 dark:bg-zinc-800" />
                   <div className="flex-1 space-y-2">
-                    <div className="h-3 bg-gray-200 rounded w-1/2" />
-                    <div className="h-2 bg-gray-100 rounded w-1/3" />
+                    <div className="h-3 bg-gray-200 dark:bg-zinc-800 rounded w-1/2" />
+                    <div className="h-2 bg-gray-100 dark:bg-zinc-800/60 rounded w-1/3" />
                   </div>
                 </div>
               ))}
@@ -337,7 +337,7 @@ const Nav = () => {
             <div className="max-h-[500px] overflow-y-auto">
               {searchResults.items?.length > 0 && (
                 <div className="p-3">
-                  <p className="px-3 py-2 text-xs font-bold text-gray-400 uppercase">
+                  <p className="px-3 py-2 text-xs font-bold text-gray-400 dark:text-zinc-500 uppercase">
                     Food
                   </p>
                   {searchResults.items.map((item) => (
@@ -348,26 +348,26 @@ const Nav = () => {
                         setShowSearch(false);
                         navigate(`/menu/${item.shop?._id}`);
                       }}
-                      className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-orange-50 text-left transition cursor-pointer">
+                      className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-orange-50 dark:hover:bg-zinc-800/70 text-left transition cursor-pointer">
                       <img
                         src={item.image}
                         alt={item.name}
                         className="w-12 h-12 rounded-xl object-cover" />
                       <div className="flex-1 min-w-0">
-                        <p className="font-semibold text-gray-800 truncate">
+                        <p className="font-semibold text-gray-800 dark:text-zinc-100 truncate">
                           {item.name}
                         </p>
-                        <p className="text-xs text-gray-400 truncate">
+                        <p className="text-xs text-gray-400 dark:text-zinc-400 truncate">
                           {item.shop?.name}
                         </p>
-                        <p className="flex items-center gap-1 text-xs text-green-600 font-medium mt-1">
+                        <p className="flex items-center gap-1 text-xs text-green-600 dark:text-green-400 font-medium mt-1">
                           <RiEBikeLine size={16} className="shrink-0" />
                           {Number(item.distance) < 1
                             ? `${Math.round(Number(item.distance) * 1000)} m away`
                             : `${Number(item.distance).toFixed(1)} km away`}
                         </p>
                       </div>
-                      <span className="text-sm font-bold text-gray-700">
+                      <span className="text-sm font-bold text-gray-700 dark:text-zinc-200">
                         ₹{item.price}
                       </span>
                     </button>
@@ -376,8 +376,8 @@ const Nav = () => {
               )}
 
               {searchResults.restaurants?.length > 0 && (
-                <div className="p-3 border-t-2 border-dashed border-gray-300">
-                  <p className="px-3 py-2 text-xs font-bold text-gray-400 uppercase">
+                <div className="p-3 border-t-2 border-dashed border-gray-200 dark:border-zinc-800">
+                  <p className="px-3 py-2 text-xs font-bold text-gray-400 dark:text-zinc-500 uppercase">
                     Restaurants
                   </p>
                   {searchResults.restaurants.map((shop) => (
@@ -388,20 +388,20 @@ const Nav = () => {
                         setShowSearch(false);
                         navigate(`/menu/${shop._id}`);
                       }}
-                      className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-orange-50 text-left transition cursor-pointer">
+                      className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-orange-50 dark:hover:bg-zinc-800/70 text-left transition cursor-pointer">
                       <img
                         src={shop.image}
                         alt={shop.name}
                         className="w-12 h-12 rounded-xl object-cover" />
                       <div>
-                        <p className="font-semibold text-gray-800">
+                        <p className="font-semibold text-gray-800 dark:text-zinc-100">
                           {shop.name}
                         </p>
-                        <p className="text-xs text-gray-400">
+                        <p className="text-xs text-gray-400 dark:text-zinc-400">
                           {shop.description}
                         </p>
                         {shop.distance != null && (
-                          <p className="flex items-center gap-1 text-xs text-green-600 font-medium mt-1">
+                          <p className="flex items-center gap-1 text-xs text-green-600 dark:text-green-400 font-medium mt-1">
                             <RiEBikeLine size={16} className="shrink-0" />{" "}
                             {Number(shop.distance) < 1
                               ? `${Math.round(Number(shop.distance) * 1000)} m away`
@@ -417,11 +417,11 @@ const Nav = () => {
               {!searchResults.items?.length &&
                 !searchResults.restaurants?.length && (
                   <div className="py-10 text-center">
-                    <IoIosSearch className="mx-auto text-4xl text-gray-300" />
-                    <p className="mt-2 font-semibold text-gray-600">
+                    <IoIosSearch className="mx-auto text-4xl text-gray-300 dark:text-zinc-600" />
+                    <p className="mt-2 font-semibold text-gray-600 dark:text-zinc-300">
                       No results found
                     </p>
-                    <p className="text-sm text-gray-400">
+                    <p className="text-sm text-gray-400 dark:text-zinc-500">
                       Try searching for another food or restaurant
                     </p>
                   </div>
@@ -435,7 +435,7 @@ const Nav = () => {
 
   return (
     <>
-      <nav className="fixed top-0 left-0 w-full z-50 border-b border-white/20 bg-white/70 backdrop-blur-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
+      <nav className="fixed top-0 left-0 w-full z-50 border-b border-gray-100 dark:border-zinc-800/80 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none transition-colors duration-200">
         <div className="max-w-7xl mx-auto px-4 md:px-8 h-20 flex items-center justify-between">
           <div className="flex items-center gap-8">
             <motion.div
@@ -443,7 +443,7 @@ const Nav = () => {
               whileTap={{ scale: 0.98 }}
               className="flex items-center gap-2 cursor-pointer select-none"
               onClick={() => navigate("/")}>
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#E23744] to-rose-600 flex items-center justify-center shadow-lg shadow-red-200">
+              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#E23744] to-rose-600 flex items-center justify-center shadow-lg shadow-red-200 dark:shadow-none">
                 <MdOutlineDeliveryDining className="text-white text-2xl" />
               </div>
               <h1 className="text-2xl md:text-3xl font-black tracking-tight">
@@ -455,39 +455,39 @@ const Nav = () => {
               <button
                 type="button"
                 onClick={() => navigate("/change-location")}
-                className="flex lg:hidden items-center gap-1.5 max-w-[130px] sm:max-w-[180px] cursor-pointer hover:bg-orange-50 rounded-xl px-2 py-1 transition-all group"
+                className="flex lg:hidden items-center gap-1.5 max-w-[130px] sm:max-w-[180px] cursor-pointer hover:bg-orange-50 dark:hover:bg-zinc-800/70 rounded-xl px-2 py-1 transition-all group"
                 title={selectedLocation?.address || city?.formatted || locationString}
               >
                 <FaLocationDot className="text-[#ff4d2d] shrink-0 text-xs" />
-                <span className="truncate text-xs font-bold uppercase tracking-wider text-gray-600">
+                <span className="truncate text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-zinc-300">
                   {locationString}
                 </span>
-                <FaChevronDown className="text-gray-400 text-[9px] shrink-0 ml-0.5 transition-transform group-hover:text-[#ff4d2d]" />
+                <FaChevronDown className="text-gray-400 dark:text-zinc-500 text-[9px] shrink-0 ml-0.5 transition-transform group-hover:text-[#ff4d2d]" />
               </button>
             )}
 
             {userData?.role === "user" && (
               <div
                 ref={searchPanelRef}
-                className="hidden relative lg:flex items-center w-[450px] h-12 rounded-2xl bg-white border border-gray-200 px-4 shadow-sm hover:shadow-md transition-all duration-300 focus-within:border-[#ff4d2d]"
+                className="hidden relative lg:flex items-center w-[450px] h-12 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 px-4 shadow-sm hover:shadow-md transition-all duration-300 focus-within:border-[#ff4d2d] dark:focus-within:border-[#ff4d2d]"
               >
                 <button
                   type="button"
                   onClick={() => navigate("/change-location")}
-                  className="flex items-center gap-2 border-r border-gray-200 pr-3 max-w-[38%] cursor-pointer hover:bg-orange-50 rounded-xl px-2 py-1 transition-all group"
+                  className="flex items-center gap-2 border-r border-gray-200 dark:border-zinc-800 pr-3 max-w-[38%] cursor-pointer hover:bg-orange-50 dark:hover:bg-zinc-800/70 rounded-xl px-2 py-1 transition-all group"
                 >
                   <FaLocationDot className="text-[#ff4d2d] shrink-0" />
                   <span
-                    className="truncate text-xs font-bold uppercase tracking-wider text-gray-500"
+                    className="truncate text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-zinc-300"
                     title={selectedLocation?.address || city?.formatted || locationString}
                   >
                     {locationString}
                   </span>
-                  <FaChevronDown className="text-gray-400 text-[10px] shrink-0 ml-0.5 transition-transform group-hover:text-[#ff4d2d] group-hover:translate-y-[1px]" />
+                  <FaChevronDown className="text-gray-400 dark:text-zinc-500 text-[10px] shrink-0 ml-0.5 transition-transform group-hover:text-[#ff4d2d] group-hover:translate-y-[1px]" />
                 </button>
 
                 <div className="flex items-center gap-2 flex-1 pl-3 pr-1">
-                  <IoIosSearch className="text-gray-400 text-xl shrink-0" />
+                  <IoIosSearch className="text-gray-400 dark:text-zinc-400 text-xl shrink-0" />
                   <input
                     ref={desktopSearchRef}
                     type="text"
@@ -495,7 +495,7 @@ const Nav = () => {
                     onChange={(e) => setSearch(e.target.value)}
                     onKeyDown={handleKeyDown}
                     placeholder="Search restaurants, food..."
-                    className="w-full bg-transparent outline-none text-sm text-gray-700 placeholder:text-gray-400"
+                    className="w-full bg-transparent outline-none text-sm text-gray-700 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500"
                   />
                   {hasVoiceSupport && (
                     <button
@@ -505,7 +505,7 @@ const Nav = () => {
                       }
                       className={`p-1.5 rounded-full transition-all duration-300 ${isListening
                         ? "bg-[#ff4d2d]/10 text-[#ff4d2d]"
-                        : "text-gray-400 hover:text-[#ff4d2d] hover:bg-gray-50"
+                        : "text-gray-400 dark:text-zinc-400 hover:text-[#ff4d2d] hover:bg-gray-50 dark:hover:bg-zinc-800"
                         }`}
                     >
                       <FiMic
@@ -519,19 +519,35 @@ const Nav = () => {
             )}
           </div>
 
-          <div className="flex items-center gap-3 md:gap-5">
+          <div className="flex items-center gap-3 md:gap-4">
+            {/* Theme Toggle Button */}
+            <motion.button
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+              onClick={() => dispatch(toggleTheme())}
+              aria-label="Toggle dark mode"
+              title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+              className="w-11 h-11 rounded-full flex items-center justify-center bg-gray-100 dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 text-gray-700 dark:text-amber-400 hover:bg-orange-50 dark:hover:bg-zinc-800 transition-all cursor-pointer shadow-sm"
+            >
+              {theme === "dark" ? (
+                <FiSun className="text-xl text-amber-400" />
+              ) : (
+                <FiMoon className="text-xl text-zinc-700" />
+              )}
+            </motion.button>
+
             {userData?.role === "user" && (
               <motion.button
                 ref={searchToggleRef}
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 onClick={() => setShowSearch(!showSearch)}
-                className="lg:hidden w-11 h-11 rounded-full flex items-center justify-center bg-gray-100 hover:bg-[#ff4d2d]/10 transition-all"
+                className="lg:hidden w-11 h-11 rounded-full flex items-center justify-center bg-gray-100 dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 hover:bg-[#ff4d2d]/10 transition-all"
               >
                 {showSearch ? (
                   <FaXmark className="text-xl text-[#ff4d2d]" />
                 ) : (
-                  <IoIosSearch className="text-2xl text-gray-700" />
+                  <IoIosSearch className="text-2xl text-gray-700 dark:text-zinc-200" />
                 )}
               </motion.button>
             )}
@@ -542,7 +558,7 @@ const Nav = () => {
                   <motion.button
                     whileHover={{ scale: 1.05 }}
                     whileTap={{ scale: 0.95 }}
-                    className="flex items-center gap-2 px-4 h-11 bg-[#ff4d2d]/10 border border-gray-200 hover:border-[#ff4d2d] rounded-3xl text-xs font-bold tracking-wider text-[#ff4d2d] shadow-sm transition-all duration-200 cursor-pointer"
+                    className="flex items-center gap-2 px-4 h-11 bg-[#ff4d2d]/10 dark:bg-[#ff4d2d]/15 border border-gray-200 dark:border-zinc-800 hover:border-[#ff4d2d] rounded-3xl text-xs font-bold tracking-wider text-[#ff4d2d] shadow-sm transition-all duration-200 cursor-pointer"
                     onClick={() => navigate("/add-item")}
                   >
                     <span className="font-semibold text-sm">Add Food</span>
@@ -553,7 +569,7 @@ const Nav = () => {
                 <motion.button
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
-                  className="relative hidden lg:flex items-center gap-2 h-11 px-5 rounded-3xl border border-gray-200 bg-[#ff4d2d]/10 hover:border-[#ff4d2d] text-[#ff4d2d] transition-all duration-300 font-semibold text-sm cursor-pointer"
+                  className="relative hidden lg:flex items-center gap-2 h-11 px-5 rounded-3xl border border-gray-200 dark:border-zinc-800 bg-[#ff4d2d]/10 dark:bg-[#ff4d2d]/15 hover:border-[#ff4d2d] text-[#ff4d2d] transition-all duration-300 font-semibold text-sm cursor-pointer"
                   onClick={() => navigate("/my-order")}
                 >
                   <TbReceipt2 size={20} className="shrink-0" />
@@ -571,7 +587,7 @@ const Nav = () => {
               <motion.button
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
-                className="relative hidden lg:flex items-center gap-2 h-11 px-5 rounded-3xl border border-gray-200 bg-[#ff4d2d]/10 hover:border-[#ff4d2d] text-[#ff4d2d] transition-all duration-300 font-semibold text-sm cursor-pointer"
+                className="relative hidden lg:flex items-center gap-2 h-11 px-5 rounded-3xl border border-gray-200 dark:border-zinc-800 bg-[#ff4d2d]/10 dark:bg-[#ff4d2d]/15 hover:border-[#ff4d2d] text-[#ff4d2d] transition-all duration-300 font-semibold text-sm cursor-pointer"
                 onClick={() => navigate("/my-order")}
               >
                 <TbReceipt2 size={20} className="shrink-0" />
@@ -588,7 +604,7 @@ const Nav = () => {
               <motion.button
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
-                className="relative hidden lg:flex items-center gap-2 h-11 px-5 rounded-3xl border border-gray-200 bg-[#ff4d2d]/10 hover:border-[#ff4d2d] text-[#ff4d2d] transition-all duration-300 font-semibold text-sm cursor-pointer"
+                className="relative hidden lg:flex items-center gap-2 h-11 px-5 rounded-3xl border border-gray-200 dark:border-zinc-800 bg-[#ff4d2d]/10 dark:bg-[#ff4d2d]/15 hover:border-[#ff4d2d] text-[#ff4d2d] transition-all duration-300 font-semibold text-sm cursor-pointer"
                 onClick={() => navigate("/")}
               >
                 <MdOutlineDeliveryDining size={22} className="shrink-0" />
@@ -606,10 +622,10 @@ const Nav = () => {
                 whileHover={{ scale: 1.03 }}
                 whileTap={{ scale: 0.97 }}
                 onClick={() => setShowInfo(!showInfo)}
-                className="relative w-12 h-12 rounded-full bg-gradient-to-br from-gray-100 to-gray-200 overflow-hidden border-2 border-transparent hover:border-[#ff4d2d]/30 transition-all duration-300 shadow-sm flex items-center justify-center cursor-pointer"
+                className="relative w-12 h-12 rounded-full bg-gradient-to-br from-gray-100 to-gray-200 dark:from-zinc-800 dark:to-zinc-700 overflow-hidden border-2 border-transparent hover:border-[#ff4d2d]/30 transition-all duration-300 shadow-sm flex items-center justify-center cursor-pointer"
               >
                 {!userData?.profilePic ? (
-                  <span className="font-bold text-gray-700 text-sm">
+                  <span className="font-bold text-gray-700 dark:text-zinc-200 text-sm">
                     {getInitials(userData?.fullName)}
                   </span>
                 ) : (
@@ -629,28 +645,28 @@ const Nav = () => {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: 15 }}
                     transition={{ duration: 0.2 }}
-                    className="absolute right-0 top-16 w-64 bg-white border border-gray-100 rounded-3xl shadow-2xl overflow-hidden z-50"
+                    className="absolute right-0 top-16 w-64 bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-3xl shadow-2xl overflow-hidden z-50"
                   >
                     <div>
-                      <div className="px-5 py-5 bg-gradient-to-r from-orange-50 to-red-50 border-b border-gray-100 flex justify-between items-center gap-3">
+                      <div className="px-5 py-5 bg-gradient-to-r from-orange-50 to-red-50 dark:from-zinc-800/80 dark:to-zinc-900 border-b border-gray-100 dark:border-zinc-800 flex justify-between items-center gap-3">
                         <div className="truncate flex-1">
-                          <p className="text-xs text-gray-500 font-medium">
+                          <p className="text-xs text-gray-500 dark:text-zinc-400 font-medium">
                             Signed in as
                           </p>
                           <h3
-                            className="text-sm font-bold text-gray-800 mt-0.5 truncate uppercase"
+                            className="text-sm font-bold text-gray-800 dark:text-zinc-100 mt-0.5 truncate uppercase"
                             title={userData?.fullName || "Guest User"}
                           >
                             {userData?.fullName || "Guest User"}
                           </h3>
                           {userData?.role && (
-                            <span className="inline-block mt-1 px-2 py-0.5 bg-orange-100 text-[#ff4d2d] text-[10px] font-bold uppercase tracking-wider rounded-md">
+                            <span className="inline-block mt-1 px-2 py-0.5 bg-orange-100 dark:bg-orange-950/60 text-[#ff4d2d] text-[10px] font-bold uppercase tracking-wider rounded-md">
                               {userData.role}
                             </span>
                           )}
                         </div>
 
-                        <div className="w-12 h-12 rounded-full overflow-hidden border border-gray-200 bg-gray-100 flex items-center justify-center shrink-0 shadow-sm">
+                        <div className="w-12 h-12 rounded-full overflow-hidden border border-gray-200 dark:border-zinc-700 bg-gray-100 dark:bg-zinc-800 flex items-center justify-center shrink-0 shadow-sm">
                           {userData?.profilePic ? (
                             <img
                               src={userData.profilePic}
@@ -669,7 +685,7 @@ const Nav = () => {
                       <motion.button
                         whileHover="hover"
                         style={{ backgroundColor: "transparent" }}
-                        className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-medium text-gray-700 cursor-pointer hover:bg-gray-50"
+                        className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-medium text-gray-700 dark:text-zinc-200 cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800"
                       >
                         <motion.div
                           variants={{ hover: { rotate: 45 } }}
@@ -678,7 +694,7 @@ const Nav = () => {
                             stiffness: 200,
                             damping: 15,
                           }}
-                          className="flex items-center justify-center text-lg"
+                          className="flex items-center justify-center text-lg text-gray-500 dark:text-zinc-400"
                         >
                           <FaGear />
                         </motion.div>
@@ -689,7 +705,7 @@ const Nav = () => {
                         <motion.button
                           whileHover="hover"
                           style={{ backgroundColor: "transparent" }}
-                          className="w-full flex lg:hidden items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-medium text-gray-700 cursor-pointer hover:bg-gray-50"
+                          className="w-full flex lg:hidden items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-medium text-gray-700 dark:text-zinc-200 cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800"
                           onClick={() => navigate("/my-order")}
                         >
                           <motion.div
@@ -699,7 +715,7 @@ const Nav = () => {
                               stiffness: 300,
                               damping: 15,
                             }}
-                            className="flex items-center justify-center text-lg"
+                            className="flex items-center justify-center text-lg text-gray-500 dark:text-zinc-400"
                           >
                             <TbReceipt2 />
                           </motion.div>
@@ -711,7 +727,7 @@ const Nav = () => {
                         <motion.button
                           whileHover="hover"
                           style={{ backgroundColor: "transparent" }}
-                          className="lg:hidden w-full flex items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-medium text-gray-700 cursor-pointer hover:bg-gray-50"
+                          className="lg:hidden w-full flex items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-medium text-gray-700 dark:text-zinc-200 cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800"
                           onClick={() => navigate("/my-order")}
                         >
                           <motion.div
@@ -721,7 +737,7 @@ const Nav = () => {
                               stiffness: 300,
                               damping: 15,
                             }}
-                            className="flex items-center justify-center text-lg"
+                            className="flex items-center justify-center text-lg text-gray-500 dark:text-zinc-400"
                           >
                             <TbReceipt2 />
                           </motion.div>
@@ -733,7 +749,7 @@ const Nav = () => {
                         <motion.button
                           whileHover="hover"
                           style={{ backgroundColor: "transparent" }}
-                          className="lg:hidden w-full flex items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-medium text-gray-700 cursor-pointer hover:bg-gray-50"
+                          className="lg:hidden w-full flex items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-medium text-gray-700 dark:text-zinc-200 cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800"
                           onClick={() => navigate("/")}
                         >
                           <motion.div
@@ -743,7 +759,7 @@ const Nav = () => {
                               stiffness: 300,
                               damping: 15,
                             }}
-                            className="flex items-center justify-center text-lg"
+                            className="flex items-center justify-center text-lg text-gray-500 dark:text-zinc-400"
                           >
                             <MdOutlineDeliveryDining />
                           </motion.div>
@@ -754,7 +770,7 @@ const Nav = () => {
                       <motion.button
                         whileHover="hover"
                         onClick={handleLogout}
-                        className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl hover:bg-red-50 transition-all text-sm font-semibold text-red-500 cursor-pointer"
+                        className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl hover:bg-red-50 dark:hover:bg-red-950/30 transition-all text-sm font-semibold text-red-500 cursor-pointer"
                       >
                         <motion.div
                           variants={{ hover: { x: 4 } }}
@@ -788,20 +804,20 @@ const Nav = () => {
             transition={{ duration: 0.25 }}
             className="lg:hidden fixed top-20 left-0 w-full z-40 px-4"
           >
-            <div className="bg-white rounded-3xl shadow-2xl border border-gray-100 p-4 space-y-3">
+            <div className="bg-white dark:bg-zinc-900 rounded-3xl shadow-2xl border border-gray-100 dark:border-zinc-800 p-4 space-y-3">
               <button
                 onClick={() => navigate("/change-location")}
                 className="flex items-center gap-2 hover:opacity-80 transition-opacity w-full text-left"
               >
                 <FaLocationDot className="text-[#ff4d2d] text-sm shrink-0" />
-                <span className="truncate text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                <span className="truncate text-xs font-semibold text-gray-500 dark:text-zinc-300 uppercase tracking-wider">
                   {locationString}
                 </span>
-                <FaChevronDown className="text-gray-400 text-[10px] shrink-0" />
+                <FaChevronDown className="text-gray-400 dark:text-zinc-500 text-[10px] shrink-0" />
               </button>
 
-              <div className="relative flex items-center h-12 rounded-2xl bg-gray-50 border border-gray-200 px-3 focus-within:border-[#ff4d2d] focus-within:bg-white transition-all duration-300">
-                <IoIosSearch className="text-gray-400 text-xl shrink-0 ml-1" />
+              <div className="relative flex items-center h-12 rounded-2xl bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 px-3 focus-within:border-[#ff4d2d] focus-within:bg-white dark:focus-within:bg-zinc-850 transition-all duration-300">
+                <IoIosSearch className="text-gray-400 dark:text-zinc-400 text-xl shrink-0 ml-1" />
                 <input
                   ref={mobileSearchRef}
                   type="text"
@@ -809,7 +825,7 @@ const Nav = () => {
                   onKeyDown={handleKeyDown}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search your favourite food..."
-                  className="w-full h-full px-3 bg-transparent outline-none text-sm text-gray-700 placeholder:text-gray-400"
+                  className="w-full h-full px-3 bg-transparent outline-none text-sm text-gray-700 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500"
                 />
 
                 {hasVoiceSupport && (
@@ -820,7 +836,7 @@ const Nav = () => {
                     }
                     className={`p-1.5 rounded-full transition-all duration-300 shrink-0 ${isListening
                       ? "bg-[#ff4d2d]/10 text-[#ff4d2d]"
-                      : "text-gray-400 hover:text-[#ff4d2d] hover:bg-gray-100"
+                      : "text-gray-400 dark:text-zinc-400 hover:text-[#ff4d2d] hover:bg-gray-100 dark:hover:bg-zinc-700"
                       }`}
                   >
                     <FiMic

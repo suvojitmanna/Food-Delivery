@@ -165,9 +165,9 @@ const AllRestaurantCard = () => {
   }, [shops, search, activeFilter]);
 
   return (
-    <div className="min-h-screen bg-[#faf9f6] px-4 sm:px-6 lg:px-12 py-8 antialiased">
+    <div className="min-h-screen bg-[#faf9f6] dark:bg-[#0c0c0e] px-4 sm:px-6 lg:px-12 py-8 antialiased text-gray-800 dark:text-zinc-200 transition-colors duration-200">
 
-      <div className="relative overflow-hidden rounded-[32px] bg-gradient-to-br from-slate-900 via-slate-800 to-black p-8 md:p-14 text-white mb-12 shadow-xl">
+      <div className="relative overflow-hidden rounded-[32px] bg-gradient-to-br from-zinc-950 via-zinc-900 to-black p-8 md:p-14 text-white mb-12 shadow-2xl border border-zinc-800">
         <div className="flex items-center gap-3 sm:gap-4 relative z-20">
           <button
             onClick={() => navigate(-1)}
@@ -176,39 +176,39 @@ const AllRestaurantCard = () => {
             <FiArrowLeft className="text-lg sm:text-xl" />
           </button>
 
-          <span className="px-4 py-1.5 sm:py-2 rounded-full bg-white/10 border border-white/10 text-[9px] sm:text-[10px] tracking-[0.2em] uppercase font-bold text-orange-400 backdrop-blur-md whitespace-nowrap shadow-sm">
-            Premium Food Discovery
+          <span className="px-4 py-1.5 sm:py-2 rounded-full bg-[#E23744]/20 border border-[#E23744]/40 text-[9px] sm:text-[10px] tracking-[0.2em] uppercase font-bold text-[#FF5A60] backdrop-blur-md whitespace-nowrap shadow-sm">
+            Zomato Food Discovery
           </span>
         </div>
 
-        <div className="absolute top-0 right-0 w-80 h-80 bg-orange-500/15 blur-[120px] rounded-full pointer-events-none" />
+        <div className="absolute top-0 right-0 w-80 h-80 bg-[#E23744]/15 blur-[120px] rounded-full pointer-events-none" />
 
         <div className="relative z-10 flex flex-col gap-6 max-w-4xl mt-8 md:mt-10">
           <h1 className="text-4xl md:text-6xl font-black tracking-tight leading-[1.1]">
             Explore the best <br className="hidden sm:inline" />
             restaurants in{" "}
-            <span className="text-orange-400">{municipality}</span>
+            <span className="text-[#FF5A60]">{municipality}</span>
           </h1>
 
-          <p className="text-slate-300 max-w-xl text-base md:text-lg leading-relaxed font-normal">
+          <p className="text-zinc-300 max-w-xl text-base md:text-lg leading-relaxed font-normal">
             Discover premium dining experiences, lightning-fast delivery,
             trending cafés, and handpicked local favorites.
           </p>
 
           <div className="relative w-full max-w-xl mt-2 group flex items-center">
-            <FaSearch className="absolute left-5 text-slate-400 transition-colors group-focus-within:text-orange-500 z-10" />
+            <FaSearch className="absolute left-5 text-zinc-400 transition-colors group-focus-within:text-[#E23744] z-10" />
             <input
               type="text"
-              placeholder="Search restaurants..."
+              placeholder="Search restaurants, cuisines or dishes..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full h-14 rounded-2xl bg-white text-slate-900 pl-14 pr-16 outline-none transition-all duration-300 focus:ring-4 focus:ring-orange-500/20 shadow-lg font-medium placeholder:text-slate-400"
+              className="w-full h-14 rounded-2xl bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white pl-14 pr-16 outline-none transition-all duration-300 focus:ring-4 focus:ring-[#E23744]/20 shadow-lg font-medium placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-transparent dark:border-zinc-700"
             />
             <button
               onClick={toggleListening}
-              className={`absolute right-3 p-2.5 rounded-xl transition-all duration-300 flex items-center justify-center z-10 ${isListening
-                ? "bg-orange-100 text-orange-600"
-                : "text-slate-400 hover:text-orange-500 hover:bg-slate-50"
+              className={`absolute right-3 p-2.5 rounded-xl transition-all duration-300 flex items-center justify-center z-10 cursor-pointer ${isListening
+                ? "bg-red-100 dark:bg-red-950/60 text-[#E23744]"
+                : "text-zinc-400 hover:text-[#E23744] hover:bg-zinc-100 dark:hover:bg-zinc-700"
                 }`}
             >
               <FiMic
@@ -235,11 +235,11 @@ const AllRestaurantCard = () => {
               onClick={() => {
                 if (!isDragging) setActiveFilter(filter);
               }}
-              className={`whitespace-nowrap px-5 py-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all duration-300 snap-center ${isDragging ? "pointer-events-none" : ""
+              className={`whitespace-nowrap px-5 py-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all duration-300 snap-center cursor-pointer ${isDragging ? "pointer-events-none" : ""
                 }
               ${activeFilter === filter
-                  ? "bg-orange-500 text-white shadow-lg shadow-orange-500/20"
-                  : "bg-white text-slate-600 border border-slate-200/60 hover:bg-slate-50 hover:border-slate-300"
+                  ? "bg-[#E23744] text-white shadow-lg shadow-[#E23744]/25"
+                  : "bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 border border-zinc-200/60 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800"
                 }`}
             >
               {filter}
@@ -247,7 +247,7 @@ const AllRestaurantCard = () => {
           ))}
         </div>
 
-        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-400">
+        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
           <FiGrid className="text-sm" />
           <span>
             {isLoading ? "..." : filteredRestaurants.length} Restaurants Found
@@ -259,14 +259,14 @@ const AllRestaurantCard = () => {
         {CATEGORY_STRIP.map((item, idx) => (
           <div
             key={idx}
-            className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm hover:shadow-md transition-shadow duration-300 flex flex-col sm:flex-row sm:items-center gap-4"
+            className="bg-white dark:bg-zinc-900 rounded-2xl p-5 border border-zinc-100 dark:border-zinc-800 shadow-sm hover:shadow-md transition-shadow duration-300 flex flex-col sm:flex-row sm:items-center gap-4"
           >
-            <div className="w-12 h-12 rounded-xl bg-orange-50 text-orange-500 flex items-center justify-center text-lg shrink-0">
+            <div className="w-12 h-12 rounded-xl bg-red-50 dark:bg-red-950/40 text-[#E23744] flex items-center justify-center text-lg shrink-0">
               {item.icon}
             </div>
             <div>
-              <h3 className="font-bold text-slate-900 text-sm">{item.title}</h3>
-              <p className="text-xs text-slate-400 mt-0.5">{item.desc}</p>
+              <h3 className="font-bold text-zinc-900 dark:text-white text-sm">{item.title}</h3>
+              <p className="text-xs text-zinc-400 dark:text-zinc-500 mt-0.5">{item.desc}</p>
             </div>
           </div>
         ))}
@@ -297,13 +297,13 @@ const AllRestaurantCard = () => {
           animate={{ opacity: 1, y: 0 }}
           className="flex flex-col items-center justify-center py-20 text-center max-w-sm mx-auto"
         >
-          <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 mb-4 text-xl">
+          <div className="w-16 h-16 rounded-full bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-zinc-400 dark:text-zinc-500 mb-4 text-xl">
             <FiFilter />
           </div>
-          <h2 className="text-xl font-bold text-slate-900">
+          <h2 className="text-xl font-bold text-zinc-900 dark:text-white">
             No restaurants match
           </h2>
-          <p className="text-slate-400 text-sm mt-1">
+          <p className="text-zinc-400 dark:text-zinc-500 text-sm mt-1">
             We couldn't find anything matching your filters. Try adjusting your
             search query or criteria.
           </p>
@@ -320,24 +320,24 @@ const SkeletonCard = () => {
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.95 }}
       transition={{ duration: 0.3 }}
-      className="bg-white rounded-3xl overflow-hidden border border-slate-100 shadow-sm flex flex-col h-full animate-pulse"
+      className="bg-white dark:bg-zinc-900 rounded-3xl overflow-hidden border border-zinc-100 dark:border-zinc-800 shadow-sm flex flex-col h-full animate-pulse"
     >
-      <div className="h-52 bg-slate-200 shrink-0 w-full"></div>
+      <div className="h-52 bg-zinc-200 dark:bg-zinc-800 shrink-0 w-full"></div>
       <div className="p-4 flex flex-col flex-grow justify-between gap-3">
-        <div className="flex flex-col gap-2.5 border-b border-slate-100 pb-3">
+        <div className="flex flex-col gap-2.5 border-b border-zinc-100 dark:border-zinc-800 pb-3">
           <div className="flex gap-2">
-            <div className="h-5 w-16 bg-slate-200 rounded-lg"></div>
-            <div className="h-5 w-16 bg-slate-200 rounded-lg"></div>
+            <div className="h-5 w-16 bg-zinc-200 dark:bg-zinc-800 rounded-lg"></div>
+            <div className="h-5 w-16 bg-zinc-200 dark:bg-zinc-800 rounded-lg"></div>
           </div>
-          <div className="h-4 w-full bg-slate-200 rounded mt-2"></div>
-          <div className="h-4 w-2/3 bg-slate-200 rounded"></div>
+          <div className="h-4 w-full bg-zinc-200 dark:bg-zinc-800 rounded mt-2"></div>
+          <div className="h-4 w-2/3 bg-zinc-200 dark:bg-zinc-800 rounded"></div>
         </div>
         <div className="flex items-center justify-between pt-1">
           <div className="flex flex-col gap-2">
-            <div className="h-3 w-16 bg-slate-200 rounded"></div>
-            <div className="h-3 w-12 bg-slate-200 rounded"></div>
+            <div className="h-3 w-16 bg-zinc-200 dark:bg-zinc-800 rounded"></div>
+            <div className="h-3 w-12 bg-zinc-200 dark:bg-zinc-800 rounded"></div>
           </div>
-          <div className="h-9 w-24 bg-slate-200 rounded-xl"></div>
+          <div className="h-9 w-24 bg-zinc-200 dark:bg-zinc-800 rounded-xl"></div>
         </div>
       </div>
     </motion.div>
@@ -372,10 +372,10 @@ const RestaurantCard = ({
         layout: { type: "spring", stiffness: 500, damping: 40 },
       }}
       whileHover={{ y: -6 }}
-      className="group bg-white rounded-3xl overflow-hidden border border-slate-100 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col h-full"
+      className="group bg-white dark:bg-zinc-900 rounded-3xl overflow-hidden border border-zinc-100 dark:border-zinc-800 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col h-full"
     >
       <div
-        className="relative h-52 overflow-hidden bg-slate-100 shrink-0 cursor-pointer"
+        className="relative h-52 overflow-hidden bg-zinc-100 dark:bg-zinc-800 shrink-0 cursor-pointer"
         onClick={() => navigate(`/menu/${shop._id}`)}
       >
         <img
@@ -387,7 +387,7 @@ const RestaurantCard = ({
           loading="lazy"
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
 
         <button
           onClick={(e) => {
@@ -395,19 +395,19 @@ const RestaurantCard = ({
             e.stopPropagation();
             onToggleFavorite();
           }}
-          className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/80 backdrop-blur-md flex items-center justify-center shadow-sm active:scale-90 transition-transform"
+          className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md flex items-center justify-center shadow-sm active:scale-90 transition-transform cursor-pointer"
         >
           <FaHeart
-            className={`text-sm transition-colors ${isFavorite ? "text-red-500" : "text-slate-500 hover:text-red-400"}`}
+            className={`text-sm transition-colors ${isFavorite ? "text-[#E23744]" : "text-zinc-500 hover:text-red-400"}`}
           />
         </button>
 
-        <div className="absolute top-4 left-4 bg-white/90 backdrop-blur-md px-2.5 py-1.5 rounded-xl flex items-center gap-1.5 shadow-sm">
+        <div className="absolute top-4 left-4 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md px-2.5 py-1.5 rounded-xl flex items-center gap-1.5 shadow-sm border border-black/5 dark:border-white/10">
           <FaStar className="text-amber-500 text-xs" />
-          <span className="font-bold text-xs text-slate-800">
+          <span className="font-bold text-xs text-zinc-800 dark:text-zinc-100">
             {shop.rating || "4.5"}
           </span>
-          <span className="text-[10px] text-slate-500 font-medium border-l border-slate-300 pl-1.5">
+          <span className="text-[10px] text-zinc-500 dark:text-zinc-400 font-medium border-l border-zinc-300 dark:border-zinc-700 pl-1.5">
             {shop.totalReviews >= 1000
               ? `${(shop.totalReviews / 1000).toFixed(1).replace(/\.0$/, "")}k`
               : shop.totalReviews}
@@ -415,7 +415,7 @@ const RestaurantCard = ({
         </div>
 
         <div className="absolute bottom-4 left-4 right-4 text-white">
-          <span className="text-[9px] uppercase tracking-wider text-orange-400 font-bold">
+          <span className="text-[9px] uppercase tracking-wider text-[#FF5A60] font-bold">
             {shop.city || municipality}
           </span>
           <h2 className="text-xl font-bold tracking-tight mt-0.5 line-clamp-1">
@@ -425,44 +425,45 @@ const RestaurantCard = ({
       </div>
 
       <div className="p-4 flex flex-col flex-grow justify-between gap-3">
-        <div className="flex flex-col gap-2.5 border-b border-slate-100 pb-3">
+        <div className="flex flex-col gap-2.5 border-b border-zinc-100 dark:border-zinc-800 pb-3">
           <div className="flex flex-wrap gap-1.5">
             {(shop.categories || ["Chinese", "Biryani", "Burgers"])
               .slice(0, 3)
               .map((cat, i) => (
                 <span
                   key={i}
-                  className="px-2.5 py-0.5 rounded-lg bg-slate-50 text-slate-600 text-[11px] font-medium border border-slate-100"
+                  className="px-2.5 py-0.5 rounded-lg bg-zinc-50 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 text-[11px] font-medium border border-zinc-100 dark:border-zinc-700"
                 >
                   {cat}
                 </span>
               ))}
           </div>
 
-          <p className="text-xs text-slate-500 leading-relaxed line-clamp-2 font-medium">
-            {shop.description ||
-              "Premium handcrafted meals with fast delivery and signature culinary experiences."}
+          <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed line-clamp-1 font-medium">
+            {shop.address ||
+              [shop.city, shop.state].filter(Boolean).join(", ") ||
+              "Signature dishes & fresh meals"}
           </p>
         </div>
 
         <div className="flex items-center justify-between pt-1">
           <div className="flex flex-col gap-1.5">
             {shop.distance && (
-              <div className="flex items-center gap-1.5 text-slate-500">
-                <FiMapPin className="text-orange-400 text-xs" />
+              <div className="flex items-center gap-1.5 text-zinc-500 dark:text-zinc-400">
+                <FiMapPin className="text-[#E23744] text-xs" />
                 <span className="text-[11px] font-medium">
                   {shop.distance} away
                 </span>
               </div>
             )}
-            <div className="flex items-center gap-1.5 text-slate-600">
-              <MdOutlineDirectionsBike className="text-green-600 text-xs" />
+            <div className="flex items-center gap-1.5 text-zinc-600 dark:text-zinc-300">
+              <MdOutlineDirectionsBike className="text-green-600 dark:text-green-400 text-xs" />
               <span className="text-xs font-semibold">{displayTime} mins</span>
             </div>
           </div>
 
           <button
-            className="inline-flex items-center gap-1.5 bg-slate-900 hover:bg-orange-600 text-white rounded-xl px-4 py-2.5 text-xs font-semibold transition-colors duration-300 group/btn"
+            className="inline-flex items-center gap-1.5 bg-[#E23744] hover:bg-[#d02835] text-white rounded-xl px-4 py-2.5 text-xs font-semibold transition-all duration-300 shadow-md shadow-[#E23744]/20 group/btn cursor-pointer"
             onClick={() => navigate(`/menu/${shop._id}`)}
           >
             View Menu
