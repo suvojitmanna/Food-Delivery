@@ -2,37 +2,27 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSelector, useDispatch } from "react-redux";
 import axios from "axios";
-import { motion, AnimatePresence } from "framer-motion";
 import {
   FiTrendingUp,
   FiShoppingBag,
-  FiTruck,
   FiUsers,
   FiDollarSign,
-  FiCheckCircle,
-  FiXCircle,
-  FiClock,
   FiSearch,
-  FiEdit,
   FiTrash2,
   FiPlus,
   FiRefreshCw,
-  FiMapPin,
-  FiPhone,
-  FiMail,
-  FiLayers,
-  FiShield,
-  FiSliders,
   FiChevronRight,
   FiEye,
   FiAlertCircle,
   FiArrowLeft,
   FiSun,
   FiMoon,
+  FiTag,
 } from "react-icons/fi";
-import { MdStorefront, MdOutlineDeliveryDining, MdOutlineRestaurantMenu } from "react-icons/md";
-import { FaCrown, FaMotorcycle, FaUtensils } from "react-icons/fa6";
+import { MdStorefront, MdOutlineDeliveryDining } from "react-icons/md";
+import { FaCrown, FaUtensils, FaMotorcycle } from "react-icons/fa6";
 import { serverUrl, glassToast, playNotificationSound } from "../config";
+import AdminCouponsTab from "../components/AdminCouponsTab";
 import { setUserData, toggleTheme } from "../redux/userSlice";
 import socket from "../socket";
 
@@ -42,10 +32,8 @@ const VingoOwner = () => {
   const { userData, theme } = useSelector((state) => state.user);
 
   const [activeTab, setActiveTab] = useState("overview");
-  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  // Data states
   const [stats, setStats] = useState({
     totalUsers: 0,
     totalOwners: 0,
@@ -63,23 +51,18 @@ const VingoOwner = () => {
   });
   const [recentOrders, setRecentOrders] = useState([]);
   const [recentShops, setRecentShops] = useState([]);
-  const [recentDeliveryBoys, setRecentDeliveryBoys] = useState([]);
 
-  // Tab specific data
   const [shops, setShops] = useState([]);
   const [deliveryBoys, setDeliveryBoys] = useState([]);
   const [allOrders, setAllOrders] = useState([]);
   const [menuItems, setMenuItems] = useState([]);
   const [usersList, setUsersList] = useState([]);
 
-  // Search & Filter states
   const [searchQuery, setSearchQuery] = useState("");
   const [orderStatusFilter, setOrderStatusFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [userRoleFilter, setUserRoleFilter] = useState("all");
 
-  // Modals & Drawers
-  const [selectedOrder, setSelectedOrder] = useState(null);
   const [showAddItemModal, setShowAddItemModal] = useState(false);
   const [newItemData, setNewItemData] = useState({
     shopId: "",
@@ -92,10 +75,6 @@ const VingoOwner = () => {
     image: "",
   });
 
-  // Edit Item modal
-  const [editingItem, setEditingItem] = useState(null);
-
-  // Fetch Overview Stats
   const fetchOverview = useCallback(async () => {
     try {
       setRefreshing(true);
@@ -106,17 +85,14 @@ const VingoOwner = () => {
         setStats(data.stats);
         setRecentOrders(data.recentOrders || []);
         setRecentShops(data.recentShops || []);
-        setRecentDeliveryBoys(data.recentDeliveryBoys || []);
       }
     } catch (error) {
       console.error("Failed to fetch admin overview:", error);
     } finally {
-      setLoading(false);
       setRefreshing(false);
     }
   }, []);
 
-  // Fetch Shops
   const fetchShops = useCallback(async () => {
     try {
       const { data } = await axios.get(`${serverUrl}/api/admin/shops`, {
@@ -130,7 +106,6 @@ const VingoOwner = () => {
     }
   }, []);
 
-  // Fetch Delivery Boys
   const fetchDeliveryBoys = useCallback(async () => {
     try {
       const { data } = await axios.get(`${serverUrl}/api/admin/delivery-boys`, {
@@ -144,7 +119,6 @@ const VingoOwner = () => {
     }
   }, []);
 
-  // Fetch Orders
   const fetchOrders = useCallback(async () => {
     try {
       const { data } = await axios.get(`${serverUrl}/api/admin/orders`, {
@@ -159,7 +133,6 @@ const VingoOwner = () => {
     }
   }, [orderStatusFilter, searchQuery]);
 
-  // Fetch Menu Items
   const fetchMenuItems = useCallback(async () => {
     try {
       const { data } = await axios.get(`${serverUrl}/api/admin/items`, {
@@ -173,7 +146,6 @@ const VingoOwner = () => {
     }
   }, []);
 
-  // Fetch Users
   const fetchUsers = useCallback(async () => {
     try {
       const { data } = await axios.get(`${serverUrl}/api/admin/users`, {
@@ -187,18 +159,60 @@ const VingoOwner = () => {
     }
   }, []);
 
-  // Load initial data and tab specific data
   useEffect(() => {
-    fetchOverview();
-  }, [fetchOverview]);
+    let ignore = false;
+    const init = async () => {
+      try {
+        const { data } = await axios.get(`${serverUrl}/api/admin/overview`, {
+          withCredentials: true,
+        });
+        if (!ignore && data.success) {
+          setStats(data.stats);
+          setRecentOrders(data.recentOrders || []);
+          setRecentShops(data.recentShops || []);
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    };
+    init();
+    return () => {
+      ignore = true;
+    };
+  }, []);
 
   useEffect(() => {
-    if (activeTab === "shops") fetchShops();
-    if (activeTab === "delivery") fetchDeliveryBoys();
-    if (activeTab === "orders") fetchOrders();
-    if (activeTab === "menu") fetchMenuItems();
-    if (activeTab === "users") fetchUsers();
-  }, [activeTab, fetchShops, fetchDeliveryBoys, fetchOrders, fetchMenuItems, fetchUsers]);
+    let ignore = false;
+    const loadTab = async () => {
+      try {
+        if (activeTab === "shops") {
+          const { data } = await axios.get(`${serverUrl}/api/admin/shops`, { withCredentials: true });
+          if (!ignore && data.success) setShops(data.shops || []);
+        } else if (activeTab === "delivery") {
+          const { data } = await axios.get(`${serverUrl}/api/admin/delivery-boys`, { withCredentials: true });
+          if (!ignore && data.success) setDeliveryBoys(data.deliveryBoys || []);
+        } else if (activeTab === "orders") {
+          const { data } = await axios.get(`${serverUrl}/api/admin/orders`, {
+            params: { status: orderStatusFilter, search: searchQuery },
+            withCredentials: true,
+          });
+          if (!ignore && data.success) setAllOrders(data.orders || []);
+        } else if (activeTab === "menu") {
+          const { data } = await axios.get(`${serverUrl}/api/admin/items`, { withCredentials: true });
+          if (!ignore && data.success) setMenuItems(data.items || []);
+        } else if (activeTab === "users") {
+          const { data } = await axios.get(`${serverUrl}/api/admin/users`, { withCredentials: true });
+          if (!ignore && data.success) setUsersList(data.users || []);
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    };
+    loadTab();
+    return () => {
+      ignore = true;
+    };
+  }, [activeTab, orderStatusFilter, searchQuery]);
 
   // Real-time Socket Synchronization for Platform Owner
   useEffect(() => {
@@ -243,7 +257,6 @@ const VingoOwner = () => {
     };
   }, []);
 
-  // Claim Admin Privileges
   const handleClaimAdmin = async () => {
     try {
       const { data } = await axios.post(
@@ -261,7 +274,6 @@ const VingoOwner = () => {
     }
   };
 
-  // Toggle Shop Open/Closed Status
   const handleToggleShopStatus = async (shop) => {
     try {
       const updatedStatus = !shop.isOpen;
@@ -276,12 +288,11 @@ const VingoOwner = () => {
         );
         glassToast(`${shop.name} is now ${updatedStatus ? "OPEN" : "CLOSED"}`);
       }
-    } catch (error) {
+    } catch {
       glassToast("Failed to update shop status", "error");
     }
   };
 
-  // Delete Shop
   const handleDeleteShop = async (shopId) => {
     if (!window.confirm("Are you sure you want to permanently delete this restaurant and all its dishes?")) return;
     try {
@@ -292,12 +303,11 @@ const VingoOwner = () => {
         setShops((prev) => prev.filter((s) => s._id !== shopId));
         glassToast("Restaurant deleted successfully", "success");
       }
-    } catch (error) {
+    } catch {
       glassToast("Failed to delete restaurant", "error");
     }
   };
 
-  // Toggle Delivery Boy Online Status
   const handleToggleBoyOnline = async (boy) => {
     try {
       const updatedOnline = !boy.isOnline;
@@ -312,12 +322,11 @@ const VingoOwner = () => {
         );
         glassToast(`${boy.fullName} marked as ${updatedOnline ? "ONLINE" : "OFFLINE"}`);
       }
-    } catch (error) {
+    } catch {
       glassToast("Failed to update status", "error");
     }
   };
 
-  // Remove Delivery Partner
   const handleDeleteDeliveryBoy = async (boyId) => {
     if (!window.confirm("Are you sure you want to delete this delivery partner account?")) return;
     try {
@@ -328,12 +337,11 @@ const VingoOwner = () => {
         setDeliveryBoys((prev) => prev.filter((b) => b._id !== boyId));
         glassToast("Delivery partner removed", "success");
       }
-    } catch (error) {
+    } catch {
       glassToast("Failed to delete delivery partner", "error");
     }
   };
 
-  // Update Order Status by Admin
   const handleUpdateOrderStatus = async (orderId, newStatus) => {
     try {
       const { data } = await axios.put(
@@ -347,12 +355,11 @@ const VingoOwner = () => {
         );
         glassToast(`Order status updated to ${newStatus}`, "success");
       }
-    } catch (error) {
+    } catch {
       glassToast("Failed to update order status", "error");
     }
   };
 
-  // Toggle Dish Availability
   const handleToggleItemAvailability = async (item) => {
     try {
       const updated = !item.isAvailable;
@@ -367,12 +374,11 @@ const VingoOwner = () => {
         );
         glassToast(`${item.name} is now ${updated ? "IN STOCK" : "OUT OF STOCK"}`);
       }
-    } catch (error) {
+    } catch {
       glassToast("Failed to update item availability", "error");
     }
   };
 
-  // Delete Dish
   const handleDeleteItem = async (itemId) => {
     if (!window.confirm("Are you sure you want to delete this dish from the menu?")) return;
     try {
@@ -383,12 +389,11 @@ const VingoOwner = () => {
         setMenuItems((prev) => prev.filter((i) => i._id !== itemId));
         glassToast("Dish removed from menu", "success");
       }
-    } catch (error) {
+    } catch {
       glassToast("Failed to delete dish", "error");
     }
   };
 
-  // Add Item to Shop
   const handleAddItem = async (e) => {
     e.preventDefault();
     try {
@@ -415,7 +420,6 @@ const VingoOwner = () => {
     }
   };
 
-  // Update User Role
   const handleUpdateUserRole = async (userId, newRole) => {
     try {
       const { data } = await axios.put(
@@ -429,12 +433,11 @@ const VingoOwner = () => {
         );
         glassToast(`User role updated to ${newRole}`, "success");
       }
-    } catch (error) {
+    } catch {
       glassToast("Failed to update user role", "error");
     }
   };
 
-  // Delete User
   const handleDeleteUser = async (userId) => {
     if (!window.confirm("Are you sure you want to delete this user?")) return;
     try {
@@ -445,7 +448,7 @@ const VingoOwner = () => {
         setUsersList((prev) => prev.filter((u) => u._id !== userId));
         glassToast("User deleted successfully", "success");
       }
-    } catch (error) {
+    } catch {
       glassToast("Failed to delete user", "error");
     }
   };
@@ -621,6 +624,7 @@ const VingoOwner = () => {
             { id: "delivery", label: "Delivery Partners", icon: MdOutlineDeliveryDining, count: stats.totalDeliveryBoys },
             { id: "menu", label: "Food Dishes & Menus", icon: FaUtensils, count: stats.totalMenuItems },
             { id: "users", label: "Registered Customers", icon: FiUsers, count: stats.totalUsers },
+            { id: "coupons", label: "Coupons & Offers", icon: FiTag },
           ].map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
@@ -1555,9 +1559,12 @@ const VingoOwner = () => {
             </div>
           </div>
         )}
+
+        {activeTab === "coupons" && (
+          <AdminCouponsTab shops={shops} />
+        )}
       </div>
 
-      {/* MODAL: ADD DISH TO SHOP */}
       {showAddItemModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
           <div className="w-full max-w-lg bg-white dark:bg-zinc-900 rounded-3xl p-6 shadow-2xl border border-gray-100 dark:border-zinc-800 space-y-4 max-h-[90vh] overflow-y-auto">

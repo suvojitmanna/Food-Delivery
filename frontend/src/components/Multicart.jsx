@@ -156,6 +156,64 @@ const MultiCart = () => {
   const allShopsDeliverable =
     deliveryStatus.length > 0 && deliveryStatus.every((shop) => shop.available);
 
+  const { globalItemTotal, globalGstTotal, globalPackingFeeTotal, orderItems } = useMemo(() => {
+    let itemTotal = 0;
+    let gstTotal = 0;
+    let packingFeeTotal = 0;
+    const items = [];
+
+    activeCarts.forEach(([shopId, cart]) => {
+      Object.values(cart.items || {}).forEach((item) => {
+        itemTotal += item.price * item.quantity;
+        gstTotal += (item.price * item.quantity * (Number(item.gst) || 0)) / 100;
+        packingFeeTotal += item.hasPackingFee ? 10 * item.quantity : 0;
+
+        items.push({
+          _id: item._id,
+          shop: shopId,
+          name: item.name,
+          image: item.image,
+          price: item.price,
+          quantity: item.quantity,
+        });
+      });
+    });
+
+    return {
+      globalItemTotal: itemTotal,
+      globalGstTotal: gstTotal,
+      globalPackingFeeTotal: packingFeeTotal,
+      orderItems: items,
+    };
+  }, [activeCarts]);
+
+  const couponDiscount = calculateCouponDiscount(appliedCoupon, globalItemTotal);
+
+  const handleApplyCoupon = (coupon) => {
+    setAppliedCoupon(coupon);
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    glassToast("Coupon removed.", "info");
+  };
+
+  const platformFee = 8 * activeCarts.length;
+  const deliveryFee = 0;
+
+  const grandTotal = Math.max(
+    0,
+    Math.round(
+      globalItemTotal +
+      platformFee +
+      globalGstTotal +
+      globalPackingFeeTotal +
+      deliveryFee +
+      tipAmount -
+      couponDiscount,
+    ),
+  );
+
   if (activeCarts.length === 0) {
     return (
       <div className="min-h-screen bg-[#f8f8f8] dark:bg-[#0c0c0e] flex flex-col items-center justify-center p-6 text-center font-sans text-slate-800 dark:text-zinc-100 transition-colors duration-200">
@@ -181,57 +239,6 @@ const MultiCart = () => {
       </div>
     );
   }
-
-  let globalItemTotal = 0;
-  let globalGstTotal = 0;
-  let globalPackingFeeTotal = 0;
-  const orderItems = [];
-
-  activeCarts.forEach(([shopId, cart]) => {
-    Object.values(cart.items).forEach((item) => {
-      globalItemTotal += item.price * item.quantity;
-      globalGstTotal += (item.price * item.quantity * (Number(item.gst) || 0)) / 100;
-      globalPackingFeeTotal += item.hasPackingFee ? 10 * item.quantity : 0;
-
-      orderItems.push({
-        _id: item._id,
-        shop: shopId,
-        name: item.name,
-        image: item.image,
-        price: item.price,
-        quantity: item.quantity,
-      });
-    });
-  });
-
-  const platformFee = 8 * activeCarts.length;
-  const deliveryFee = 0;
-  const couponDiscount = useMemo(
-    () => calculateCouponDiscount(appliedCoupon, globalItemTotal),
-    [appliedCoupon, globalItemTotal],
-  );
-
-  const handleApplyCoupon = (coupon) => {
-    setAppliedCoupon(coupon);
-  };
-
-  const handleRemoveCoupon = () => {
-    setAppliedCoupon(null);
-    glassToast("Coupon removed.", "info");
-  };
-
-  const grandTotal = Math.max(
-    0,
-    Math.round(
-      globalItemTotal +
-      platformFee +
-      globalGstTotal +
-      globalPackingFeeTotal +
-      deliveryFee +
-      tipAmount -
-      couponDiscount,
-    ),
-  );
 
   const handlePlaceOrder = async () => {
     try {

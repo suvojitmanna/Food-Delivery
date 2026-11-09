@@ -162,6 +162,58 @@ const Cart = () => {
 
   const deliveryAvailable = shopDistance !== null && shopDistance <= 7;
 
+  const items = useMemo(() => Object.values(cart?.items || {}), [cart?.items]);
+
+  const itemTotal = useMemo(
+    () => items.reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.quantity) || 0), 0),
+    [items],
+  );
+
+  const gstTotal = useMemo(
+    () =>
+      items.reduce(
+        (sum, item) =>
+          sum + ((Number(item.price) || 0) * (Number(item.quantity) || 0) * (Number(item.gst) || 0)) / 100,
+        0,
+      ),
+    [items],
+  );
+
+  const packingFeeTotal = useMemo(
+    () =>
+      items.reduce(
+        (sum, item) => sum + (item.hasPackingFee ? 10 * (Number(item.quantity) || 0) : 0),
+        0,
+      ),
+    [items],
+  );
+
+  const platformFee = 8;
+  const deliveryFee = 0;
+  const couponDiscount = calculateCouponDiscount(appliedCoupon, itemTotal);
+
+  const handleApplyCoupon = (coupon) => {
+    setAppliedCoupon(coupon);
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    glassToast("Coupon removed.", "info");
+  };
+
+  const grandTotal = Math.max(
+    0,
+    Math.round(
+      itemTotal +
+      platformFee +
+      gstTotal +
+      packingFeeTotal +
+      deliveryFee +
+      tipAmount -
+      couponDiscount,
+    ),
+  );
+
   if (!cart || !cart.items || Object.keys(cart.items).length === 0) {
     return (
       <div className="min-h-screen bg-[#f8f8f8] dark:bg-[#0c0c0e] flex flex-col items-center justify-center p-6 text-center font-sans text-slate-800 dark:text-zinc-100 transition-colors duration-200">
@@ -215,53 +267,6 @@ const Cart = () => {
       );
     }
   };
-
-  const items = Object.values(cart.items);
-
-  const itemTotal = items.reduce(
-    (sum, item) => sum + item.price * item.quantity,
-    0,
-  );
-
-  const gstTotal = items.reduce(
-    (sum, item) =>
-      sum + (item.price * item.quantity * (Number(item.gst) || 0)) / 100,
-    0,
-  );
-
-  const packingFeeTotal = items.reduce(
-    (sum, item) => sum + (item.hasPackingFee ? 10 * item.quantity : 0),
-    0,
-  );
-
-  const platformFee = 8;
-  const deliveryFee = 0;
-  const couponDiscount = useMemo(
-    () => calculateCouponDiscount(appliedCoupon, itemTotal),
-    [appliedCoupon, itemTotal],
-  );
-
-  const handleApplyCoupon = (coupon) => {
-    setAppliedCoupon(coupon);
-  };
-
-  const handleRemoveCoupon = () => {
-    setAppliedCoupon(null);
-    glassToast("Coupon removed.", "info");
-  };
-
-  const grandTotal = Math.max(
-    0,
-    Math.round(
-      itemTotal +
-      platformFee +
-      gstTotal +
-      packingFeeTotal +
-      deliveryFee +
-      tipAmount -
-      couponDiscount,
-    ),
-  );
 
   const handlePlaceOrder = async () => {
     try {
@@ -1018,6 +1023,7 @@ const Cart = () => {
       <CouponModal
         isOpen={showCouponModal}
         onClose={() => setShowCouponModal(false)}
+        shopId={id || shopId}
         cartTotal={itemTotal}
         appliedCoupon={appliedCoupon}
         onApplyCoupon={handleApplyCoupon}

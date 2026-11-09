@@ -152,3 +152,4 @@ export const findCouponByCode = (code) => {
   const cleanCode = code.trim().toUpperCase();
   return DUMMY_COUPONS.find((c) => c.code.toUpperCase() === cleanCode) || null;
 };
+

@@ -4,8 +4,9 @@ import { useSelector, useDispatch } from "react-redux";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import OwnerItemCard from "../components/ownerItemCard";
+import OwnerCouponModal from "./OwnerCouponModal";
 import { BiSortAlt2 } from "react-icons/bi";
-import { FiClock, FiPlus, FiCheck, FiMapPin } from "react-icons/fi";
+import { FiClock, FiPlus, FiCheck, FiMapPin, FiTag } from "react-icons/fi";
 import { switchActiveShop } from "../redux/ownerSlice";
 import { category } from "../category";
 
@@ -125,6 +126,7 @@ const Dashboard = ({ shopData, onNavigate }) => {
   const [activeTab, setActiveTab] = React.useState("All");
   const [sortBy, setSortBy] = React.useState("newest");
   const [isAscending, setIsAscending] = useState(false);
+  const [showCouponModal, setShowCouponModal] = useState(false);
 
   const toggleSortDirection = () => {
     if (sortBy === "priceLow") {
@@ -227,6 +229,15 @@ const Dashboard = ({ shopData, onNavigate }) => {
             className="inline-flex items-center gap-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-full px-4 py-1.5 text-xs font-bold shadow-md shadow-emerald-500/20 cursor-pointer transition"
           >
             💰 View Earnings →
+          </motion.button>
+          <motion.button
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+            onClick={() => setShowCouponModal(true)}
+            className="inline-flex items-center gap-1.5 bg-gradient-to-r from-orange-500 to-rose-500 text-white rounded-full px-4 py-1.5 text-xs font-bold shadow-md shadow-orange-500/20 cursor-pointer transition"
+          >
+            <FiTag size={13} />
+            <span>Offers & Coupons</span>
           </motion.button>
           <div className="inline-flex items-center gap-2 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-100/80 dark:border-emerald-900/40 rounded-full px-3.5 py-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-semibold shadow-sm">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block animate-pulse" />
@@ -540,6 +551,12 @@ const Dashboard = ({ shopData, onNavigate }) => {
           )}
         </AnimatePresence>
       </motion.div>
+
+      <OwnerCouponModal
+        isOpen={showCouponModal}
+        onClose={() => setShowCouponModal(false)}
+        shopData={shopData}
+      />
     </motion.div>
   );
 };

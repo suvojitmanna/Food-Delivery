@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import axios from "axios";
 import {
   FiTag,
   FiX,
@@ -13,11 +14,12 @@ import {
   calculateCouponDiscount,
   findCouponByCode,
 } from "../utils/dummyCoupons";
-import { glassToast } from "../config";
+import { serverUrl, glassToast } from "../config";
 
 const CouponModal = ({
   isOpen,
   onClose,
+  shopId = null,
   cartTotal = 0,
   appliedCoupon = null,
   onApplyCoupon,
@@ -27,10 +29,39 @@ const CouponModal = ({
   const [filter, setFilter] = useState("all");
   const [copiedCode, setCopiedCode] = useState("");
   const [expandedTerms, setExpandedTerms] = useState({});
+  const [serverCoupons, setServerCoupons] = useState([]);
+  const [applying, setApplying] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let ignore = false;
+    const fetchLiveCoupons = async () => {
+      try {
+        const { data } = await axios.get(
+          `${serverUrl}/api/coupon/available`,
+          {
+            params: { shopId: shopId || "", cartTotal: cartTotal || 0 },
+            withCredentials: true,
+          }
+        );
+        if (!ignore && data.success && data.coupons) {
+          setServerCoupons(data.coupons);
+        }
+      } catch {
+        if (!ignore) {
+          setServerCoupons([]);
+        }
+      }
+    };
+    fetchLiveCoupons();
+    return () => {
+      ignore = true;
+    };
+  }, [isOpen, shopId, cartTotal]);
 
   if (!isOpen) return null;
 
-  const handleManualApply = (e) => {
+  const handleManualApply = async (e) => {
     e?.preventDefault();
     const code = inputCode.trim().toUpperCase();
     if (!code) {
@@ -38,42 +69,80 @@ const CouponModal = ({
       return;
     }
 
-    const matchedCoupon = findCouponByCode(code);
-    if (!matchedCoupon) {
-      glassToast(`"${code}" is not a valid coupon. Try VINGO50 or FLAT100.`, "error");
-      return;
-    }
-
-    if (cartTotal < matchedCoupon.minOrderValue) {
-      const shortfall = matchedCoupon.minOrderValue - cartTotal;
-      glassToast(
-        `Add items worth ₹${shortfall} more to apply ${matchedCoupon.code}.`,
-        "error"
+    try {
+      setApplying(true);
+      const { data } = await axios.post(
+        `${serverUrl}/api/coupon/apply`,
+        { code, cartTotal, shopId },
+        { withCredentials: true }
       );
-      return;
-    }
 
-    const discount = calculateCouponDiscount(matchedCoupon, cartTotal);
-    onApplyCoupon(matchedCoupon, discount);
-    glassToast(`🎉 "${matchedCoupon.code}" applied! You saved ₹${discount}!`, "success");
-    setInputCode("");
-    onClose();
+      if (data.success && data.coupon) {
+        onApplyCoupon(data.coupon, data.coupon.discount);
+        glassToast(data.message || `🎉 "${data.coupon.code}" applied!`, "success");
+        setInputCode("");
+        onClose();
+        return;
+      }
+    } catch (error) {
+      const serverMsg = error.response?.data?.message;
+      const matchedCoupon = findCouponByCode(code);
+      if (!matchedCoupon) {
+        glassToast(serverMsg || `"${code}" is not a valid coupon.`, "error");
+        return;
+      }
+
+      if (cartTotal < matchedCoupon.minOrderValue) {
+        const shortfall = matchedCoupon.minOrderValue - cartTotal;
+        glassToast(
+          `Add items worth ₹${shortfall} more to apply ${matchedCoupon.code}.`,
+          "error"
+        );
+        return;
+      }
+
+      const discount = calculateCouponDiscount(matchedCoupon, cartTotal);
+      onApplyCoupon(matchedCoupon, discount);
+      glassToast(`🎉 "${matchedCoupon.code}" applied! You saved ₹${discount}!`, "success");
+      setInputCode("");
+      onClose();
+    } finally {
+      setApplying(false);
+    }
   };
 
-  const handleApplyCard = (coupon) => {
-    if (cartTotal < coupon.minOrderValue) {
-      const shortfall = coupon.minOrderValue - cartTotal;
-      glassToast(
-        `Add items worth ₹${shortfall} more to unlock "${coupon.code}".`,
-        "error"
+  const handleApplyCard = async (coupon) => {
+    try {
+      setApplying(true);
+      const { data } = await axios.post(
+        `${serverUrl}/api/coupon/apply`,
+        { code: coupon.code, cartTotal, shopId },
+        { withCredentials: true }
       );
-      return;
-    }
 
-    const discount = calculateCouponDiscount(coupon, cartTotal);
-    onApplyCoupon(coupon, discount);
-    glassToast(`🎉 "${coupon.code}" applied! You saved ₹${discount}!`, "success");
-    onClose();
+      if (data.success && data.coupon) {
+        onApplyCoupon(data.coupon, data.coupon.discount);
+        glassToast(data.message || `🎉 "${data.coupon.code}" applied!`, "success");
+        onClose();
+        return;
+      }
+    } catch {
+      if (cartTotal < coupon.minOrderValue) {
+        const shortfall = coupon.minOrderValue - cartTotal;
+        glassToast(
+          `Add items worth ₹${shortfall} more to unlock "${coupon.code}".`,
+          "error"
+        );
+        return;
+      }
+
+      const discount = calculateCouponDiscount(coupon, cartTotal);
+      onApplyCoupon(coupon, discount);
+      glassToast(`🎉 "${coupon.code}" applied! You saved ₹${discount}!`, "success");
+      onClose();
+    } finally {
+      setApplying(false);
+    }
   };
 
   const handleCopy = (code, e) => {
@@ -89,7 +158,26 @@ const CouponModal = ({
     setExpandedTerms((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
-  const filteredCoupons = DUMMY_COUPONS.filter((coupon) => {
+  const combinedCoupons = [
+    ...serverCoupons.map((c) => ({
+      id: c._id || c.code,
+      code: c.code,
+      title: c.title,
+      description: c.description || (c.discountType === "percentage" ? `${c.discountValue}% OFF up to ₹${c.maxDiscount || "no cap"}` : `Flat ₹${c.discountValue} OFF`),
+      discountType: c.discountType,
+      discountValue: c.discountValue,
+      maxDiscount: c.maxDiscount,
+      minOrderValue: c.minOrderValue,
+      tag: c.scope === "global" ? "GLOBAL DEAL" : "RESTAURANT OFFER",
+      expiry: `Valid till ${new Date(c.expiryDate).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}`,
+      icon: c.scope === "global" ? "🌐" : "🍽️",
+      terms: `Valid on orders above ₹${c.minOrderValue}. Maximum discount: ₹${c.maxDiscount || c.discountValue}.`,
+      isServer: true,
+    })),
+    ...DUMMY_COUPONS.filter((d) => !serverCoupons.some((s) => s.code.toUpperCase() === d.code.toUpperCase())),
+  ];
+
+  const filteredCoupons = combinedCoupons.filter((coupon) => {
     if (filter === "percentage") return coupon.discountType === "percentage";
     if (filter === "flat") return coupon.discountType === "flat";
     if (filter === "freedel") return coupon.id === "freedel";
@@ -105,7 +193,6 @@ const CouponModal = ({
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-xl max-h-[90vh] bg-white dark:bg-zinc-900 rounded-3xl shadow-2xl border border-gray-100 dark:border-zinc-800 flex flex-col overflow-hidden transition-all duration-300"
       >
-        {/* Modal Header */}
         <div className="p-5 sm:p-6 pb-4 border-b border-gray-100 dark:border-zinc-800 flex items-center justify-between bg-gradient-to-r from-red-50/50 via-white to-orange-50/50 dark:from-red-950/20 dark:via-zinc-900 dark:to-orange-950/20">
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-[#E23744] to-[#ff6b6b] text-white flex items-center justify-center shadow-lg shadow-red-500/20">
@@ -132,9 +219,7 @@ const CouponModal = ({
           </button>
         </div>
 
-        {/* Input & Active Section */}
         <div className="p-5 sm:p-6 pb-2 space-y-4">
-          {/* Coupon Input Form */}
           <form
             onSubmit={handleManualApply}
             className="flex items-center gap-2 bg-gray-50 dark:bg-zinc-800/60 p-1.5 rounded-2xl border border-gray-200 dark:border-zinc-700/80 focus-within:border-[#E23744] focus-within:ring-2 focus-within:ring-[#E23744]/20 transition-all"
@@ -151,18 +236,17 @@ const CouponModal = ({
             />
             <button
               type="submit"
-              disabled={!inputCode.trim()}
+              disabled={!inputCode.trim() || applying}
               className={`px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-200 shrink-0 ${
-                inputCode.trim()
+                inputCode.trim() && !applying
                   ? "bg-[#E23744] text-white hover:bg-red-700 shadow-md shadow-red-500/20 active:scale-95 cursor-pointer"
                   : "bg-gray-200 dark:bg-zinc-700 text-gray-400 dark:text-zinc-500 cursor-not-allowed"
               }`}
             >
-              Apply
+              {applying ? "..." : "Apply"}
             </button>
           </form>
 
-          {/* Currently Applied Banner */}
           {appliedCoupon && (
             <div className="p-3.5 rounded-2xl bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-950/40 dark:to-teal-950/30 border border-emerald-200 dark:border-emerald-800/60 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
@@ -193,7 +277,6 @@ const CouponModal = ({
             </div>
           )}
 
-          {/* Filter Pills */}
           <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-1">
             {[
               { id: "all", label: "All Coupons" },
@@ -217,7 +300,6 @@ const CouponModal = ({
           </div>
         </div>
 
-        {/* Scrollable Coupons List */}
         <div className="p-5 sm:p-6 pt-2 overflow-y-auto space-y-4 flex-1">
           {filteredCoupons.map((coupon) => {
             const isApplied = appliedCoupon?.code === coupon.code;
@@ -237,12 +319,10 @@ const CouponModal = ({
                     : "border-gray-200/70 dark:border-zinc-800/60 bg-gray-50/60 dark:bg-zinc-850/40 opacity-80"
                 }`}
               >
-                {/* Decorative Ticket Perforations */}
                 <div className="absolute -left-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-white dark:bg-zinc-900 border-r border-gray-200 dark:border-zinc-800 pointer-events-none" />
                 <div className="absolute -right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-white dark:bg-zinc-900 border-l border-gray-200 dark:border-zinc-800 pointer-events-none" />
 
                 <div className="p-4 sm:p-5">
-                  {/* Top Bar: Code Tag + Tag + Apply button */}
                   <div className="flex items-center justify-between gap-3 mb-2.5">
                     <div className="flex items-center gap-2 flex-wrap">
                       <div className="flex items-center gap-1.5 px-3 py-1 rounded-lg border-2 border-dashed border-[#E23744]/70 dark:border-red-500/60 bg-red-50/80 dark:bg-red-950/40 text-[#E23744] dark:text-red-400 font-black text-xs tracking-wider uppercase">
@@ -292,7 +372,6 @@ const CouponModal = ({
                     )}
                   </div>
 
-                  {/* Coupon Title & Description */}
                   <h3 className="text-sm sm:text-base font-black text-gray-900 dark:text-white tracking-tight">
                     {coupon.title}
                   </h3>
@@ -300,7 +379,6 @@ const CouponModal = ({
                     {coupon.description}
                   </p>
 
-                  {/* Requirements / Shortfall Alert */}
                   {!canApply && (
                     <div className="mt-2.5 p-2 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 flex items-center gap-1.5 text-xs text-amber-800 dark:text-amber-200 font-semibold">
                       <FiAlertCircle size={14} className="shrink-0 text-amber-600 dark:text-amber-400" />
@@ -310,7 +388,6 @@ const CouponModal = ({
                     </div>
                   )}
 
-                  {/* Footer Bar: Expiry & Terms */}
                   <div className="mt-3 pt-2.5 border-t border-gray-100 dark:border-zinc-800 flex items-center justify-between text-[11px] text-gray-500 dark:text-zinc-400">
                     <span className="font-medium">{coupon.expiry}</span>
                     <button
@@ -334,7 +411,6 @@ const CouponModal = ({
           })}
         </div>
 
-        {/* Modal Footer */}
         <div className="p-4 bg-gray-50 dark:bg-zinc-950 border-t border-gray-100 dark:border-zinc-800 flex items-center justify-between text-xs text-gray-500 dark:text-zinc-400">
           <span>
             Current Cart Total:{" "}

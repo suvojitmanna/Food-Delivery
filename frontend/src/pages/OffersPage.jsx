@@ -8,7 +8,6 @@ import {
   FiArrowRight,
   FiInfo,
   FiShoppingBag,
-  FiPercent,
   FiZap,
 } from "react-icons/fi";
 import Nav from "../components/Nav";
@@ -50,7 +49,6 @@ const OffersPage = () => {
       <Nav />
 
       <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
-        {/* Hero Banner */}
         <div className="relative overflow-hidden rounded-[32px] bg-gradient-to-r from-[#E23744] via-[#ff5f6d] to-[#ff7a18] p-8 sm:p-12 text-white shadow-xl shadow-red-500/15">
           <div className="relative z-10 max-w-2xl space-y-3">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/20 backdrop-blur-md text-white text-xs font-black tracking-wider uppercase">
@@ -76,14 +74,12 @@ const OffersPage = () => {
             </div>
           </div>
 
-          {/* Decorative Background Elements */}
           <div className="absolute -right-10 -bottom-10 w-72 h-72 rounded-full bg-white/10 blur-2xl pointer-events-none" />
           <div className="absolute right-10 top-1/2 -translate-y-1/2 hidden md:block text-8xl opacity-30 select-none">
             🏷️
           </div>
         </div>
 
-        {/* Campaign Specials (Horizontal Carousel) */}
         <section className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
@@ -132,7 +128,6 @@ const OffersPage = () => {
           </div>
         </section>
 
-        {/* Coupons List Section */}
         <section className="space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
@@ -145,7 +140,6 @@ const OffersPage = () => {
               </p>
             </div>
 
-            {/* Filter Pills */}
             <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-1">
               {[
                 { id: "all", label: "All Coupons" },
@@ -168,7 +162,6 @@ const OffersPage = () => {
             </div>
           </div>
 
-          {/* Coupons Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             {filteredCoupons.map((coupon) => {
               const isCopied = copiedCode === coupon.code;
@@ -179,12 +172,10 @@ const OffersPage = () => {
                   key={coupon.id}
                   className="relative rounded-2xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 shadow-sm hover:shadow-md transition-all overflow-hidden p-5 flex flex-col justify-between"
                 >
-                  {/* Decorative Ticket Semicircles */}
                   <div className="absolute -left-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[#F8F9FA] dark:bg-[#0c0c0e] border-r border-gray-200 dark:border-zinc-800 pointer-events-none" />
                   <div className="absolute -right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[#F8F9FA] dark:bg-[#0c0c0e] border-l border-gray-200 dark:border-zinc-800 pointer-events-none" />
 
                   <div>
-                    {/* Header: Tag + Badge */}
                     <div className="flex items-center justify-between gap-2 mb-3">
                       <div className="flex items-center gap-2">
                         <span className="text-xl">{coupon.icon}</span>
@@ -211,7 +202,6 @@ const OffersPage = () => {
                     </p>
                   </div>
 
-                  {/* Actions & Footer */}
                   <div className="mt-4 pt-3 border-t border-gray-100 dark:border-zinc-800 space-y-2">
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-gray-500 dark:text-zinc-400 font-medium text-[11px]">
