@@ -1,9 +1,9 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { roles } from "../assets/role";
 import { motion, AnimatePresence } from "framer-motion";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
-import { serverUrl } from "../App";
+import { serverUrl } from "../config";
 import { useDispatch, useSelector } from "react-redux";
 import { setUserData } from "../redux/userSlice";
 
@@ -92,7 +92,7 @@ export default function RoleSelection() {
         className="bg-white rounded-3xl shadow-[0_20px_50px_rgba(26,26,36,0.04)] w-full max-w-[440px] p-6 sm:p-8 border border-[#1a1a24]/[0.06] flex flex-col justify-between"
       >
         <div>
-          {/* Header */}
+
           <motion.div variants={elementVariants} className="mb-8">
             <h1 className="text-[28px] sm:text-[32px] font-extrabold m-0 mb-2 text-[#1a1a24] tracking-tight">
               Choose Your Role
@@ -102,7 +102,6 @@ export default function RoleSelection() {
             </p>
           </motion.div>
 
-          {/* Roles Options Stack */}
           <div className="flex flex-col gap-3.5 mb-8">
             {roles.map((role) => {
               const isSelected = selectedRole === role.key;
@@ -126,7 +125,7 @@ export default function RoleSelection() {
                     padding: "1.125rem",
                   }}
                 >
-                  {/* Dynamic Layout morph background layer */}
+
                   <AnimatePresence>
                     {isSelected && (
                       <motion.div
@@ -145,7 +144,6 @@ export default function RoleSelection() {
                     )}
                   </AnimatePresence>
 
-                  {/* Component Core Content Wrapper */}
                   <div className="relative z-10 flex items-center gap-4 w-full">
                     <motion.span
                       animate={{
@@ -170,7 +168,6 @@ export default function RoleSelection() {
                       </div>
                     </div>
 
-                    {/* Premium Circle Dot Selector */}
                     <div className="flex items-center justify-center w-5 h-5 rounded-full border border-[#1a1a24]/12 bg-white flex-shrink-0">
                       {isSelected && (
                         <motion.div
@@ -219,7 +216,6 @@ export default function RoleSelection() {
           </motion.div>
         )}
 
-        {/* Action Call to Action Button */}
         <motion.button
           variants={elementVariants}
           onClick={handleSubmit}

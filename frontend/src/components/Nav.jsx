@@ -5,7 +5,7 @@ import { IoIosSearch } from "react-icons/io";
 import { MdLogout, MdOutlineDeliveryDining } from "react-icons/md";
 import { motion, AnimatePresence } from "framer-motion";
 import { useDispatch, useSelector } from "react-redux";
-import { serverUrl } from "../App";
+import { serverUrl } from "../config";
 import { setUserData } from "../redux/userSlice";
 import { FaPlus, FaUserCircle } from "react-icons/fa";
 import { TbReceipt2 } from "react-icons/tb";
@@ -18,7 +18,6 @@ const Nav = () => {
   const { myShopData } = useSelector((state) => state.owner);
   const dispatch = useDispatch();
   const navigate = useNavigate();
-
   const [showInfo, setShowInfo] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
   const [search, setSearch] = useState("");
@@ -27,17 +26,15 @@ const Nav = () => {
     items: [],
     categories: [],
   });
-
   const [searchLoading, setSearchLoading] = useState(false);
-
   const [selectedLocation, setSelectedLocation] = useState(() => {
     const saved = localStorage.getItem("selectedLocation");
     return saved ? JSON.parse(saved) : null;
   });
-
   const [isListening, setIsListening] = useState(false);
-  const [hasVoiceSupport, setHasVoiceSupport] = useState(false);
-
+  const hasVoiceSupport =
+    typeof window !== "undefined" &&
+    !!(window.SpeechRecognition || window.webkitSpeechRecognition);
   const dropdownRef = useRef();
   const recognitionRef = useRef(null);
   const desktopSearchRef = useRef(null);
@@ -58,7 +55,6 @@ const Nav = () => {
       ) {
         setShowSearch(false);
         setSearch("");
-
         setSearchResults({
           restaurants: [],
           items: [],
@@ -68,17 +64,13 @@ const Nav = () => {
     };
 
     document.addEventListener("mousedown", handleClick);
-
-    return () => {
-      document.removeEventListener("mousedown", handleClick);
-    };
+    return () => { document.removeEventListener("mousedown", handleClick); };
   }, []);
 
   useEffect(() => {
     const loadLocation = () => {
       try {
         const saved = localStorage.getItem("selectedLocation");
-
         if (saved) {
           const location = JSON.parse(saved);
           setSelectedLocation(location);
@@ -93,9 +85,7 @@ const Nav = () => {
     };
     window.addEventListener("locationChanged", handleLocationChanged);
     window.addEventListener("focus", loadLocation);
-
     loadLocation();
-
     return () => {
       window.removeEventListener("locationChanged", handleLocationChanged);
       window.removeEventListener("focus", loadLocation);
@@ -104,14 +94,15 @@ const Nav = () => {
 
   useEffect(() => {
     const query = search.trim();
-
     if (!query) {
-      setSearchResults({
-        restaurants: [],
-        items: [],
-        categories: [],
-      });
-      return;
+      const resetTimer = setTimeout(() => {
+        setSearchResults({
+          restaurants: [],
+          items: [],
+          categories: [],
+        });
+      }, 0);
+      return () => clearTimeout(resetTimer);
     }
 
     const timer = setTimeout(async () => {
@@ -200,39 +191,32 @@ const Nav = () => {
     }
   }, [showSearch]);
 
-  // speech recognization
   useEffect(() => {
     const SpeechRecognition =
       window.SpeechRecognition || window.webkitSpeechRecognition;
 
     if (SpeechRecognition) {
-      setHasVoiceSupport(true);
       const recognition = new SpeechRecognition();
       recognition.continuous = false;
       recognition.interimResults = false;
       recognition.lang = "en-US";
-
       recognition.onstart = () => setIsListening(true);
-
       recognition.onresult = (event) => {
         const transcript = event.results[0][0].transcript;
         setSearch(transcript.replace(/[.]$/, ""));
       };
 
       recognition.onend = () => setIsListening(false);
-
       recognition.onerror = (event) => {
         console.error("Speech recognition error:", event.error);
         setIsListening(false);
       };
-
       recognitionRef.current = recognition;
     }
   }, []);
 
   const toggleListening = () => {
     if (!recognitionRef.current) return;
-
     if (isListening) {
       recognitionRef.current.stop();
     } else {
@@ -270,23 +254,31 @@ const Nav = () => {
   }, []);
 
   const locationString = useMemo(() => {
-    if (selectedLocation?.city) {
-      return selectedLocation.city;
+    if (selectedLocation) {
+      const cityName = selectedLocation.city || selectedLocation.cityName || selectedLocation.areaName;
+      const area = selectedLocation.areaName && selectedLocation.areaName !== cityName ? selectedLocation.areaName : selectedLocation.buildingName;
+      if (cityName && area && area !== "Current Location") {
+        return `${cityName}, ${area}`;
+      }
+      if (cityName) return cityName;
+      if (selectedLocation.address) return selectedLocation.address;
     }
-    if (selectedLocation?.address) {
-      return selectedLocation.address;
+
+    if (city) {
+      const cityName = city.city || city.town || city.village || city.municipality || city.county;
+      const subArea = city.suburb || city.district || city.neighbourhood || city.state_district;
+
+      if (cityName && subArea && cityName !== subArea) {
+        return `${cityName}, ${subArea}`;
+      }
+      if (cityName) return cityName;
+      if (city.formatted) return city.formatted;
+      if (city.address_line1 || city.address_line2) {
+        return [city.address_line1, city.address_line2].filter(Boolean).join(", ");
+      }
     }
-    return (
-      [
-        city?.county,
-        city?.suburb,
-        city?.street,
-        city?.state_district,
-        city?.state,
-      ]
-        .filter(Boolean)
-        .join(", ") || "Set Location"
-    );
+
+    return "Set Location";
   }, [selectedLocation, city]);
 
   const activeOrders = useMemo(() => {
@@ -319,7 +311,6 @@ const Nav = () => {
     );
   }, [myOrders]);
 
-  // Reusable search results dropdown for both desktop and mobile
   const searchResultsDropdown = (
     <AnimatePresence>
       {search.trim() && (
@@ -327,15 +318,13 @@ const Nav = () => {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 10 }}
-          className="absolute top-14 left-0 w-full bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden z-[100]"
-        >
+          className="absolute top-14 left-0 w-full bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden z-[100]">
           {searchLoading ? (
             <div className="p-5 space-y-4">
               {[1, 2, 3].map((item) => (
                 <div
                   key={item}
-                  className="flex items-center gap-3 animate-pulse"
-                >
+                  className="flex items-center gap-3 animate-pulse">
                   <div className="w-12 h-12 rounded-xl bg-gray-200" />
                   <div className="flex-1 space-y-2">
                     <div className="h-3 bg-gray-200 rounded w-1/2" />
@@ -346,7 +335,6 @@ const Nav = () => {
             </div>
           ) : (
             <div className="max-h-[500px] overflow-y-auto">
-              {/* FOOD */}
               {searchResults.items?.length > 0 && (
                 <div className="p-3">
                   <p className="px-3 py-2 text-xs font-bold text-gray-400 uppercase">
@@ -360,13 +348,11 @@ const Nav = () => {
                         setShowSearch(false);
                         navigate(`/menu/${item.shop?._id}`);
                       }}
-                      className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-orange-50 text-left transition cursor-pointer"
-                    >
+                      className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-orange-50 text-left transition cursor-pointer">
                       <img
                         src={item.image}
                         alt={item.name}
-                        className="w-12 h-12 rounded-xl object-cover"
-                      />
+                        className="w-12 h-12 rounded-xl object-cover" />
                       <div className="flex-1 min-w-0">
                         <p className="font-semibold text-gray-800 truncate">
                           {item.name}
@@ -389,7 +375,6 @@ const Nav = () => {
                 </div>
               )}
 
-              {/* RESTAURANTS */}
               {searchResults.restaurants?.length > 0 && (
                 <div className="p-3 border-t-2 border-dashed border-gray-300">
                   <p className="px-3 py-2 text-xs font-bold text-gray-400 uppercase">
@@ -403,13 +388,11 @@ const Nav = () => {
                         setShowSearch(false);
                         navigate(`/menu/${shop._id}`);
                       }}
-                      className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-orange-50 text-left transition cursor-pointer"
-                    >
+                      className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-orange-50 text-left transition cursor-pointer">
                       <img
                         src={shop.image}
                         alt={shop.name}
-                        className="w-12 h-12 rounded-xl object-cover"
-                      />
+                        className="w-12 h-12 rounded-xl object-cover" />
                       <div>
                         <p className="font-semibold text-gray-800">
                           {shop.name}
@@ -431,7 +414,6 @@ const Nav = () => {
                 </div>
               )}
 
-              {/* NO RESULT */}
               {!searchResults.items?.length &&
                 !searchResults.restaurants?.length && (
                   <div className="py-10 text-center">
@@ -460,16 +442,29 @@ const Nav = () => {
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
               className="flex items-center gap-2 cursor-pointer select-none"
-              onClick={() => navigate("/")}
-            >
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#ff4d2d] to-orange-400 flex items-center justify-center shadow-lg shadow-orange-200">
+              onClick={() => navigate("/")}>
+              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#E23744] to-rose-600 flex items-center justify-center shadow-lg shadow-red-200">
                 <MdOutlineDeliveryDining className="text-white text-2xl" />
               </div>
               <h1 className="text-2xl md:text-3xl font-black tracking-tight">
-                <span className="text-[#ff4d2d]">vin</span>
-                <span className="text-gray-800">go</span>
+                <span className="text-[#E23744] italic font-black text-3xl tracking-tighter">Vingo</span>
               </h1>
             </motion.div>
+
+            {userData?.role === "user" && (
+              <button
+                type="button"
+                onClick={() => navigate("/change-location")}
+                className="flex lg:hidden items-center gap-1.5 max-w-[130px] sm:max-w-[180px] cursor-pointer hover:bg-orange-50 rounded-xl px-2 py-1 transition-all group"
+                title={selectedLocation?.address || city?.formatted || locationString}
+              >
+                <FaLocationDot className="text-[#ff4d2d] shrink-0 text-xs" />
+                <span className="truncate text-xs font-bold uppercase tracking-wider text-gray-600">
+                  {locationString}
+                </span>
+                <FaChevronDown className="text-gray-400 text-[9px] shrink-0 ml-0.5 transition-transform group-hover:text-[#ff4d2d]" />
+              </button>
+            )}
 
             {userData?.role === "user" && (
               <div
@@ -482,16 +477,12 @@ const Nav = () => {
                   className="flex items-center gap-2 border-r border-gray-200 pr-3 max-w-[38%] cursor-pointer hover:bg-orange-50 rounded-xl px-2 py-1 transition-all group"
                 >
                   <FaLocationDot className="text-[#ff4d2d] shrink-0" />
-
                   <span
                     className="truncate text-xs font-bold uppercase tracking-wider text-gray-500"
-                    title={selectedLocation?.address || "Set Location"}
+                    title={selectedLocation?.address || city?.formatted || locationString}
                   >
-                    {selectedLocation?.city ||
-                      selectedLocation?.areaName ||
-                      locationString}
+                    {locationString}
                   </span>
-
                   <FaChevronDown className="text-gray-400 text-[10px] shrink-0 ml-0.5 transition-transform group-hover:text-[#ff4d2d] group-hover:translate-y-[1px]" />
                 </button>
 
@@ -512,11 +503,10 @@ const Nav = () => {
                       aria-label={
                         isListening ? "Stop listening" : "Start voice search"
                       }
-                      className={`p-1.5 rounded-full transition-all duration-300 ${
-                        isListening
-                          ? "bg-[#ff4d2d]/10 text-[#ff4d2d]"
-                          : "text-gray-400 hover:text-[#ff4d2d] hover:bg-gray-50"
-                      }`}
+                      className={`p-1.5 rounded-full transition-all duration-300 ${isListening
+                        ? "bg-[#ff4d2d]/10 text-[#ff4d2d]"
+                        : "text-gray-400 hover:text-[#ff4d2d] hover:bg-gray-50"
+                        }`}
                     >
                       <FiMic
                         className={`text-lg ${isListening ? "animate-pulse scale-110" : ""}`}
@@ -810,7 +800,6 @@ const Nav = () => {
                 <FaChevronDown className="text-gray-400 text-[10px] shrink-0" />
               </button>
 
-              {/* Added relative class here to contain the dropdown */}
               <div className="relative flex items-center h-12 rounded-2xl bg-gray-50 border border-gray-200 px-3 focus-within:border-[#ff4d2d] focus-within:bg-white transition-all duration-300">
                 <IoIosSearch className="text-gray-400 text-xl shrink-0 ml-1" />
                 <input
@@ -829,11 +818,10 @@ const Nav = () => {
                     aria-label={
                       isListening ? "Stop listening" : "Start voice search"
                     }
-                    className={`p-1.5 rounded-full transition-all duration-300 shrink-0 ${
-                      isListening
-                        ? "bg-[#ff4d2d]/10 text-[#ff4d2d]"
-                        : "text-gray-400 hover:text-[#ff4d2d] hover:bg-gray-100"
-                    }`}
+                    className={`p-1.5 rounded-full transition-all duration-300 shrink-0 ${isListening
+                      ? "bg-[#ff4d2d]/10 text-[#ff4d2d]"
+                      : "text-gray-400 hover:text-[#ff4d2d] hover:bg-gray-100"
+                      }`}
                   >
                     <FiMic
                       className={`text-lg ${isListening ? "animate-pulse scale-110" : ""}`}

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import {
@@ -25,12 +25,10 @@ const OrderDeliveredPopup = ({
   const [selectedDeliveryTags, setSelectedDeliveryTags] = useState([]);
   const [deliveryComment, setDeliveryComment] = useState("");
   const [selectedTip, setSelectedTip] = useState(0);
-
   const [restaurantRating, setRestaurantRating] = useState(0);
   const [hoverRestaurantRating, setHoverRestaurantRating] = useState(0);
   const [selectedRestaurantTags, setSelectedRestaurantTags] = useState([]);
   const [restaurantComment, setRestaurantComment] = useState("");
-
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [msgIndex, setMsgIndex] = useState(0);
@@ -45,32 +43,33 @@ const OrderDeliveredPopup = ({
   ];
 
   useEffect(() => {
+    let resetTimer;
     if (isOpen) {
-      setDeliveryRating(0);
-      setSelectedDeliveryTags([]);
-      setDeliveryComment("");
-      setSelectedTip(0);
-
-      setRestaurantRating(0);
-      setSelectedRestaurantTags([]);
-      setRestaurantComment("");
-
-      setIsSuccess(false);
-      setMsgIndex(0);
       document.body.style.overflow = "hidden";
+      resetTimer = setTimeout(() => {
+        setDeliveryRating(0);
+        setSelectedDeliveryTags([]);
+        setDeliveryComment("");
+        setSelectedTip(0);
+        setRestaurantRating(0);
+        setSelectedRestaurantTags([]);
+        setRestaurantComment("");
+        setIsSuccess(false);
+        setMsgIndex(0);
+      }, 0);
     } else {
       document.body.style.overflow = "";
     }
 
     return () => {
       document.body.style.overflow = "";
+      if (resetTimer) clearTimeout(resetTimer);
       if (redirectTimeoutRef.current) {
         clearTimeout(redirectTimeoutRef.current);
       }
     };
   }, [isOpen]);
 
-  // Rotate success messages
   useEffect(() => {
     let interval;
     if (isSuccess) {
@@ -81,7 +80,6 @@ const OrderDeliveredPopup = ({
     return () => clearInterval(interval);
   }, [isSuccess, successMessages.length]);
 
-  // Delivery Tags
   const posDeliveryTags = [
     "Polite & Professional",
     "Lightning Fast",
@@ -94,10 +92,7 @@ const OrderDeliveredPopup = ({
     "Unprofessional",
     "Missing Items",
   ];
-  const currentDeliveryTags =
-    deliveryRating >= 4 ? posDeliveryTags : negDeliveryTags;
-
-  // Restaurant Tags
+  const currentDeliveryTags = deliveryRating >= 4 ? posDeliveryTags : negDeliveryTags;
   const posRestaurantTags = [
     "Delicious Taste",
     "Good Portion Size",
@@ -110,31 +105,24 @@ const OrderDeliveredPopup = ({
     "Bad Taste",
     "Wrong Item",
   ];
-  const currentRestaurantTags =
-    restaurantRating >= 4 ? posRestaurantTags : negRestaurantTags;
-
+  const currentRestaurantTags = restaurantRating >= 4 ? posRestaurantTags : negRestaurantTags;
   const tipOptions = [10, 20, 50, 100];
-
   const toggleDeliveryTag = (tag) => {
     setSelectedDeliveryTags((prev) =>
       prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag],
     );
   };
-
   const toggleRestaurantTag = (tag) => {
     setSelectedRestaurantTags((prev) =>
       prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag],
     );
   };
-
   const handleSkip = () => {
     onClose();
     navigate("/");
   };
-
   const handleSubmit = async () => {
     setIsSubmitting(true);
-    // Simulate API Call
     await new Promise((resolve) => setTimeout(resolve, 1500));
 
     console.log("Submission Data:", {
@@ -155,7 +143,6 @@ const OrderDeliveredPopup = ({
 
     setIsSubmitting(false);
     setIsSuccess(true);
-
     redirectTimeoutRef.current = setTimeout(() => {
       onClose();
       navigate("/");
@@ -166,14 +153,12 @@ const OrderDeliveredPopup = ({
     hour: "2-digit",
     minute: "2-digit",
   });
-
   const canSubmit = deliveryRating > 0 || restaurantRating > 0;
 
   return (
     <AnimatePresence>
       {isOpen && (
         <div className="fixed inset-0 z-[100] flex items-end justify-center md:items-center sm:p-4">
-          {/* Glassmorphic Backdrop */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -182,8 +167,6 @@ const OrderDeliveredPopup = ({
             onClick={!isSubmitting && !isSuccess ? onClose : undefined}
             className="absolute inset-0 bg-zinc-900/60 backdrop-blur-md"
           />
-
-          {/* Modal Container */}
           <motion.div
             initial={{ y: "100%", opacity: 0.5 }}
             animate={{ y: 0, opacity: 1 }}
@@ -228,9 +211,7 @@ const OrderDeliveredPopup = ({
                   exit={{ opacity: 0, x: -20 }}
                   className="flex flex-col flex-1 min-h-0 w-full"
                 >
-                  {/* Scrollable Area */}
                   <div className="flex-1 overflow-y-auto no-scrollbar pt-10 md:pt-8 pb-6">
-                    {/* Header */}
                     <div className="px-6 md:px-8 flex flex-col items-center text-center mb-6">
                       <motion.div
                         initial={{ scale: 0.8, opacity: 0 }}
@@ -254,7 +235,6 @@ const OrderDeliveredPopup = ({
                     </div>
 
                     <div className="px-6 md:px-8 space-y-8">
-                      {/*SECTION 1: DELIVERY PARTNER*/}
                       <div className="border-b border-zinc-100 pb-8 space-y-5">
                         <div className="bg-zinc-50 rounded-2xl p-4 flex items-center gap-4 border border-zinc-100">
                           <div className="w-12 h-12 rounded-full bg-zinc-200 border border-black/5 overflow-hidden shrink-0">
@@ -280,7 +260,6 @@ const OrderDeliveredPopup = ({
                           </div>
                         </div>
 
-                        {/* Stars */}
                         <div className="flex justify-center gap-2">
                           {[1, 2, 3, 4, 5].map((star) => (
                             <button
@@ -308,7 +287,6 @@ const OrderDeliveredPopup = ({
                           ))}
                         </div>
 
-                        {/* Expandable Delivery Details */}
                         <AnimatePresence>
                           {deliveryRating > 0 && (
                             <motion.div
@@ -317,7 +295,6 @@ const OrderDeliveredPopup = ({
                               exit={{ opacity: 0, height: 0 }}
                               className="space-y-5 overflow-hidden pt-2"
                             >
-                              {/* Tags */}
                               <div>
                                 <p className="text-xs font-semibold text-zinc-800 mb-2.5">
                                   {deliveryRating >= 4
@@ -345,7 +322,6 @@ const OrderDeliveredPopup = ({
                                 </div>
                               </div>
 
-                              {/* Delivery Comment */}
                               <div className="relative">
                                 <FiMessageSquare className="absolute top-3 left-3.5 text-zinc-400" />
                                 <textarea
@@ -358,7 +334,6 @@ const OrderDeliveredPopup = ({
                                 />
                               </div>
 
-                              {/* Tip Section */}
                               {deliveryRating >= 4 && (
                                 <div className="bg-gradient-to-br from-amber-50 to-orange-50 rounded-2xl p-4 border border-amber-100/60">
                                   <div className="flex items-center gap-1.5 mb-3">
@@ -396,7 +371,6 @@ const OrderDeliveredPopup = ({
                         </AnimatePresence>
                       </div>
 
-                      {/*SECTION 2: RESTAURANT*/}
                       <div className="space-y-5">
                         <div className="bg-zinc-50 rounded-2xl p-4 flex items-center gap-4 border border-zinc-100">
                           <div className="w-12 h-12 rounded-full bg-amber-100 border border-amber-200/50 flex items-center justify-center text-amber-600 shrink-0 overflow-hidden">
@@ -420,7 +394,6 @@ const OrderDeliveredPopup = ({
                           </div>
                         </div>
 
-                        {/* Stars */}
                         <div className="flex justify-center gap-2">
                           {[1, 2, 3, 4, 5].map((star) => (
                             <button
@@ -450,7 +423,6 @@ const OrderDeliveredPopup = ({
                           ))}
                         </div>
 
-                        {/* Expandable Restaurant Details */}
                         <AnimatePresence>
                           {restaurantRating > 0 && (
                             <motion.div
@@ -459,7 +431,6 @@ const OrderDeliveredPopup = ({
                               exit={{ opacity: 0, height: 0 }}
                               className="space-y-5 overflow-hidden pt-2"
                             >
-                              {/* Tags */}
                               <div>
                                 <p className="text-xs font-semibold text-zinc-800 mb-2.5">
                                   {restaurantRating >= 4
@@ -487,7 +458,6 @@ const OrderDeliveredPopup = ({
                                 </div>
                               </div>
 
-                              {/* Restaurant Comment */}
                               <div className="relative">
                                 <FiMessageSquare className="absolute top-3 left-3.5 text-zinc-400" />
                                 <textarea
@@ -506,7 +476,6 @@ const OrderDeliveredPopup = ({
                     </div>
                   </div>
 
-                  {/* Sticky Bottom Action Bar */}
                   <div className="shrink-0 w-full p-4 md:p-5 bg-white/90 backdrop-blur-xl border-t border-zinc-100 z-20">
                     <div className="flex gap-3">
                       <button
@@ -541,7 +510,6 @@ const OrderDeliveredPopup = ({
                   </div>
                 </motion.div>
               ) : (
-                /* --- SUCCESS VIEW --- */
                 <motion.div
                   key="success"
                   initial={{ opacity: 0, scale: 0.95 }}

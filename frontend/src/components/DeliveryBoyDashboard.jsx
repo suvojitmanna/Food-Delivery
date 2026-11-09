@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useSelector } from "react-redux";
 import axios from "axios";
 import Nav from "./Nav";
-import { serverUrl } from "../App";
+import { serverUrl } from "../config";
 import {
   FiClock,
   FiMapPin,
@@ -14,8 +14,8 @@ import DeliveryBoyTrackOrder from "./deliveryBoyTrackOrder";
 import { MdOutlineMarkEmailUnread } from "react-icons/md";
 import toast from "react-hot-toast";
 import socket from "../socket";
+import useUpdateLocation from "../hooks/useUpdateLocation";
 
-// Calculate Distance in KM
 const calculateDistance = (lat1, lon1, lat2, lon2) => {
   if (!lat1 || !lon1 || !lat2 || !lon2) return 0;
   const R = 6371;
@@ -24,35 +24,30 @@ const calculateDistance = (lat1, lon1, lat2, lon2) => {
   const a =
     Math.sin(dLat / 2) * Math.sin(dLat / 2) +
     Math.cos(lat1 * (Math.PI / 180)) *
-      Math.cos(lat2 * (Math.PI / 180)) *
-      Math.sin(dLon / 2) *
-      Math.sin(dLon / 2);
+    Math.cos(lat2 * (Math.PI / 180)) *
+    Math.sin(dLon / 2) *
+    Math.sin(dLon / 2);
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   return parseFloat((R * c).toFixed(1));
 };
 
 const DeliveryBoyDashboard = () => {
+  useUpdateLocation();
   const { userData } = useSelector((state) => state.user);
   const [locationName, setLocationName] = useState("Locating...");
   const [currentOrder, setCurrentOrder] = useState(null);
-
   const lon = userData?.location?.coordinates?.[0];
   const lat = userData?.location?.coordinates?.[1];
-
   const [availableAssignments, setAvailableAssignments] = useState([]);
   const [loadingAssignments, setLoadingAssignments] = useState(true);
   const [acceptingId, setAcceptingId] = useState(null);
-
-  // OTP States
   const [showOtpBox, setShowOtpBox] = useState(false);
-
   const [otp, setOtp] = useState("");
   const [isSendingOtp, setIsSendingOtp] = useState(false);
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
-
     const fetchLocationName = async () => {
       if (lat == null || lon == null) {
         if (isMounted) setLocationName("Location unavailable");
@@ -156,11 +151,51 @@ const DeliveryBoyDashboard = () => {
   };
 
   useEffect(() => {
-    getAssignments();
-    getCurrentOrder();
-  }, [getAssignments, getCurrentOrder]);
+    let ignore = false;
+    const fetchInitialData = async () => {
+      try {
+        const result = await axios.get(`${serverUrl}/api/order/get-assignment`, {
+          withCredentials: true,
+        });
+        const assignments = result.data.assignments || result.data || [];
+        const activeAssignments = assignments.filter((assignment) => {
+          const status = assignment.status?.toLowerCase();
+          return (
+            status !== "delivered" &&
+            status !== "completed" &&
+            status !== "cancelled"
+          );
+        });
+        if (!ignore) setAvailableAssignments(activeAssignments);
+      } catch (error) {
+        if (!ignore) console.error("Failed to fetch assignments:", error);
+      } finally {
+        if (!ignore) setLoadingAssignments(false);
+      }
 
-  // Socket io add
+      try {
+        const { data } = await axios.get(
+          `${serverUrl}/api/order/get-current-order`,
+          { withCredentials: true },
+        );
+        if (!ignore) setCurrentOrder(data);
+      } catch (error) {
+        if (!ignore) {
+          setCurrentOrder(null);
+          console.error(
+            "No current order or failed to fetch:",
+            error.response?.status,
+          );
+        }
+      }
+    };
+
+    fetchInitialData();
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
   useEffect(() => {
     if (!userData?._id) return;
     if (!socket.connected) {
@@ -212,7 +247,7 @@ const DeliveryBoyDashboard = () => {
     }
     setIsVerifyingOtp(true);
     try {
-      const result = await axios.post(
+      await axios.post(
         `${serverUrl}/api/order/send-verify-otp`,
         {
           orderId: currentOrder.orderId,
@@ -242,8 +277,6 @@ const DeliveryBoyDashboard = () => {
   return (
     <div className="w-screen min-h-screen bg-[#F4F4F2] overflow-y-auto pb-12 font-sans">
       <Nav />
-
-      {/* Main Container*/}
       <div className="w-full max-w-[600px] mx-auto pt-6 px-4 flex flex-col gap-4">
         {!currentOrder ? (
           <>
@@ -266,8 +299,6 @@ const DeliveryBoyDashboard = () => {
                 {availableAssignments.length} Requests
               </div>
             </div>
-
-            {/* Incoming Orders Feed */}
             <div className="flex flex-col gap-4 w-full mt-2">
               {loadingAssignments ? (
                 [1, 2, 3].map((skeleton) => (
@@ -275,7 +306,6 @@ const DeliveryBoyDashboard = () => {
                     key={skeleton}
                     className="bg-white rounded-2xl shadow-sm overflow-hidden flex flex-col border border-gray-200 animate-pulse"
                   >
-                    {/* Skeleton Top Bar */}
                     <div className="bg-gray-800 p-4 flex justify-between items-center">
                       <div>
                         <div className="h-2 w-16 bg-gray-600 rounded mb-2"></div>
@@ -300,7 +330,6 @@ const DeliveryBoyDashboard = () => {
                       </div>
 
                       <div className="h-px w-full bg-gray-100"></div>
-
                       <div className="flex items-start gap-3">
                         <div className="mt-1 h-10 w-10 bg-gray-200 rounded-full shrink-0"></div>
                         <div className="w-full">
@@ -312,11 +341,9 @@ const DeliveryBoyDashboard = () => {
                         </div>
                       </div>
                     </div>
-
                     <div className="bg-gray-50 px-4 py-3 border-t border-b border-gray-100">
                       <div className="h-3 w-1/2 bg-gray-200 rounded"></div>
                     </div>
-
                     <div className="p-4 bg-white">
                       <div className="w-full h-14 bg-gray-200 rounded-xl"></div>
                     </div>
@@ -336,11 +363,7 @@ const DeliveryBoyDashboard = () => {
                     assignment.deliveryAddress?.latitude,
                     assignment.deliveryAddress?.longitude,
                   );
-                  const totalDistance = (distToShop + distToCustomer).toFixed(
-                    1,
-                  );
-
-                  // Ensure items exist before attempting to map
+                  const totalDistance = (distToShop + distToCustomer).toFixed(1);
                   const itemsList = assignment.items || [];
                   const isAccepting = acceptingId === assignment.assignmentId;
 
@@ -380,8 +403,6 @@ const DeliveryBoyDashboard = () => {
                               ₹{assignment.totalAmount}
                             </h2>
                           </div>
-
-                          {/* Distance */}
                           <div className="flex flex-col items-end">
                             <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest mb-1">
                               Total Distance
@@ -424,7 +445,6 @@ const DeliveryBoyDashboard = () => {
                         </div>
 
                         <div className="h-px w-full bg-gray-100"></div>
-
                         <div className="flex items-start gap-3">
                           <div className="mt-1 bg-green-50 p-2.5 rounded-full text-green-600 shrink-0">
                             <FiNavigation size={18} />
@@ -471,11 +491,10 @@ const DeliveryBoyDashboard = () => {
                             handleAcceptOrder(assignment.assignmentId)
                           }
                           disabled={isAccepting}
-                          className={`w-full font-black py-4 rounded-xl shadow-md flex justify-center items-center gap-2 text-lg transition-transform uppercase tracking-wide ${
-                            isAccepting
-                              ? "bg-gray-300 text-gray-500 cursor-not-allowed"
-                              : "bg-green-600 hover:bg-green-700 text-white active:scale-95 cursor-pointer"
-                          }`}
+                          className={`w-full font-black py-4 rounded-xl shadow-md flex justify-center items-center gap-2 text-lg transition-transform uppercase tracking-wide ${isAccepting
+                            ? "bg-gray-300 text-gray-500 cursor-not-allowed"
+                            : "bg-green-600 hover:bg-green-700 text-white active:scale-95 cursor-pointer"
+                            }`}
                         >
                           {isAccepting ? (
                             <>

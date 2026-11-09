@@ -38,27 +38,19 @@ const AllRestaurantCard = () => {
   const userState = useSelector((state) => state.user);
   const { userData } = useSelector((state) => state.user);
   const municipality = userState?.city?.municipality || "your city";
-
-  const rawShops = userState?.shopInMyCity || [];
+  const rawShops = useMemo(() => userState?.shopInMyCity || [], [userState?.shopInMyCity]);
   const userCoordinates = userData?.location?.coordinates;
-
-  // 1. Properly calculate metrics for all shops FIRST
   const shops = useMemo(() => {
     return calculateShopsDeliveryMetrics(rawShops, userCoordinates);
   }, [rawShops, userCoordinates]);
-
   const [search, setSearch] = useState("");
   const [activeFilter, setActiveFilter] = useState("All");
   const [isListening, setIsListening] = useState(false);
-
   const [isLoading, setIsLoading] = useState(true);
-
   const filterScrollRef = useRef(null);
   const [isDragging, setIsDragging] = useState(false);
   const [startX, setStartX] = useState(0);
   const [scrollLeft, setScrollLeft] = useState(0);
-
-  // Initialize favorites from Local Storage
   const [favorites, setFavorites] = useState(() => {
     try {
       const savedFavs = localStorage.getItem("userFavorites");
@@ -70,16 +62,13 @@ const AllRestaurantCard = () => {
   });
 
   const recognitionRef = useRef(null);
-
-  // Handle Loading Simulation/Resolution
   useEffect(() => {
-    if (shops.length > 0) {
-      setIsLoading(false);
-    } else {
-      const timer = setTimeout(() => setIsLoading(false), 2000);
-      return () => clearTimeout(timer);
-    }
-  }, [shops]);
+    const timer = setTimeout(
+      () => setIsLoading(false),
+      shops.length > 0 ? 100 : 2000
+    );
+    return () => clearTimeout(timer);
+  }, [shops.length]);
 
   useEffect(() => {
     try {
@@ -92,8 +81,6 @@ const AllRestaurantCard = () => {
   const toggleFavorite = (id) => {
     setFavorites((prev) => ({ ...prev, [id]: !prev[id] }));
   };
-
-  // Initialize Speech Recognition
   useEffect(() => {
     const SpeechRecognition =
       window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -109,9 +96,7 @@ const AllRestaurantCard = () => {
         const transcript = event.results[0][0].transcript;
         setSearch(transcript.replace(/[.]$/, ""));
       };
-
       recognition.onend = () => setIsListening(false);
-
       recognition.onerror = (event) => {
         console.error("Speech recognition error:", event.error);
         setIsListening(false);
@@ -140,10 +125,8 @@ const AllRestaurantCard = () => {
     setStartX(e.pageX - filterScrollRef.current.offsetLeft);
     setScrollLeft(filterScrollRef.current.scrollLeft);
   };
-
   const handleMouseLeave = () => setIsDragging(false);
   const handleMouseUp = () => setIsDragging(false);
-
   const handleMouseMove = (e) => {
     if (!isDragging) return;
     e.preventDefault();
@@ -151,8 +134,6 @@ const AllRestaurantCard = () => {
     const walk = (x - startX) * 2;
     filterScrollRef.current.scrollLeft = scrollLeft - walk;
   };
-
-  // FILTER & SEARCH LOGIC
   const filteredRestaurants = useMemo(() => {
     let data = [...shops];
 
@@ -185,7 +166,7 @@ const AllRestaurantCard = () => {
 
   return (
     <div className="min-h-screen bg-[#faf9f6] px-4 sm:px-6 lg:px-12 py-8 antialiased">
-      {/* HERO SECTION */}
+
       <div className="relative overflow-hidden rounded-[32px] bg-gradient-to-br from-slate-900 via-slate-800 to-black p-8 md:p-14 text-white mb-12 shadow-xl">
         <div className="flex items-center gap-3 sm:gap-4 relative z-20">
           <button
@@ -195,16 +176,13 @@ const AllRestaurantCard = () => {
             <FiArrowLeft className="text-lg sm:text-xl" />
           </button>
 
-          {/* PREMIUM BADGE */}
           <span className="px-4 py-1.5 sm:py-2 rounded-full bg-white/10 border border-white/10 text-[9px] sm:text-[10px] tracking-[0.2em] uppercase font-bold text-orange-400 backdrop-blur-md whitespace-nowrap shadow-sm">
             Premium Food Discovery
           </span>
         </div>
 
-        {/* BACKGROUND GLOW */}
         <div className="absolute top-0 right-0 w-80 h-80 bg-orange-500/15 blur-[120px] rounded-full pointer-events-none" />
 
-        {/* MAIN CONTENT WRAPPER*/}
         <div className="relative z-10 flex flex-col gap-6 max-w-4xl mt-8 md:mt-10">
           <h1 className="text-4xl md:text-6xl font-black tracking-tight leading-[1.1]">
             Explore the best <br className="hidden sm:inline" />
@@ -217,7 +195,6 @@ const AllRestaurantCard = () => {
             trending cafés, and handpicked local favorites.
           </p>
 
-          {/* SEARCH BAR WITH VOICE TYPING */}
           <div className="relative w-full max-w-xl mt-2 group flex items-center">
             <FaSearch className="absolute left-5 text-slate-400 transition-colors group-focus-within:text-orange-500 z-10" />
             <input
@@ -229,11 +206,10 @@ const AllRestaurantCard = () => {
             />
             <button
               onClick={toggleListening}
-              className={`absolute right-3 p-2.5 rounded-xl transition-all duration-300 flex items-center justify-center z-10 ${
-                isListening
-                  ? "bg-orange-100 text-orange-600"
-                  : "text-slate-400 hover:text-orange-500 hover:bg-slate-50"
-              }`}
+              className={`absolute right-3 p-2.5 rounded-xl transition-all duration-300 flex items-center justify-center z-10 ${isListening
+                ? "bg-orange-100 text-orange-600"
+                : "text-slate-400 hover:text-orange-500 hover:bg-slate-50"
+                }`}
             >
               <FiMic
                 className={`text-lg ${isListening ? "animate-pulse scale-110" : ""}`}
@@ -243,7 +219,6 @@ const AllRestaurantCard = () => {
         </div>
       </div>
 
-      {/* FILTER CONTROLS */}
       <div className="flex items-center justify-between gap-4 flex-wrap mb-8">
         <div
           ref={filterScrollRef}
@@ -251,9 +226,8 @@ const AllRestaurantCard = () => {
           onMouseLeave={handleMouseLeave}
           onMouseUp={handleMouseUp}
           onMouseMove={handleMouseMove}
-          className={`flex gap-2.5 overflow-x-auto pb-2 -mb-2 scrollbar-none snap-x mask-gradient transition-all ${
-            isDragging ? "cursor-grabbing select-none" : "cursor-grab"
-          }`}
+          className={`flex gap-2.5 overflow-x-auto pb-2 -mb-2 scrollbar-none snap-x mask-gradient transition-all ${isDragging ? "cursor-grabbing select-none" : "cursor-grab"
+            }`}
         >
           {FILTER_OPTIONS.map((filter, index) => (
             <button
@@ -261,14 +235,12 @@ const AllRestaurantCard = () => {
               onClick={() => {
                 if (!isDragging) setActiveFilter(filter);
               }}
-              className={`whitespace-nowrap px-5 py-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all duration-300 snap-center ${
-                isDragging ? "pointer-events-none" : ""
-              }
-              ${
-                activeFilter === filter
+              className={`whitespace-nowrap px-5 py-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all duration-300 snap-center ${isDragging ? "pointer-events-none" : ""
+                }
+              ${activeFilter === filter
                   ? "bg-orange-500 text-white shadow-lg shadow-orange-500/20"
                   : "bg-white text-slate-600 border border-slate-200/60 hover:bg-slate-50 hover:border-slate-300"
-              }`}
+                }`}
             >
               {filter}
             </button>
@@ -283,7 +255,6 @@ const AllRestaurantCard = () => {
         </div>
       </div>
 
-      {/* MARKETING STRIP */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-14">
         {CATEGORY_STRIP.map((item, idx) => (
           <div
@@ -301,27 +272,25 @@ const AllRestaurantCard = () => {
         ))}
       </div>
 
-      {/* RESTAURANT GRID */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 ">
         <AnimatePresence mode="popLayout">
           {isLoading
             ? Array.from({ length: 8 }).map((_, idx) => (
-                <SkeletonCard key={`skeleton-${idx}`} />
-              ))
+              <SkeletonCard key={`skeleton-${idx}`} />
+            ))
             : filteredRestaurants.map((shop, index) => (
-                <RestaurantCard
-                  key={shop._id || index}
-                  shop={shop}
-                  index={index}
-                  municipality={municipality}
-                  isFavorite={!!favorites[shop._id || index]}
-                  onToggleFavorite={() => toggleFavorite(shop._id || index)}
-                />
-              ))}
+              <RestaurantCard
+                key={shop._id || index}
+                shop={shop}
+                index={index}
+                municipality={municipality}
+                isFavorite={!!favorites[shop._id || index]}
+                onToggleFavorite={() => toggleFavorite(shop._id || index)}
+              />
+            ))}
         </AnimatePresence>
       </div>
 
-      {/* EMPTY STATE */}
       {!isLoading && filteredRestaurants.length === 0 && (
         <motion.div
           initial={{ opacity: 0, y: 10 }}
@@ -375,10 +344,8 @@ const SkeletonCard = () => {
   );
 };
 
-/* EXTRACTED CARD SUB-COMPONENT */
 const RestaurantCard = ({
   shop,
-  index,
   municipality,
   isFavorite,
   onToggleFavorite,
@@ -407,7 +374,6 @@ const RestaurantCard = ({
       whileHover={{ y: -6 }}
       className="group bg-white rounded-3xl overflow-hidden border border-slate-100 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col h-full"
     >
-      {/* IMAGE MEDIA COVER */}
       <div
         className="relative h-52 overflow-hidden bg-slate-100 shrink-0 cursor-pointer"
         onClick={() => navigate(`/menu/${shop._id}`)}
@@ -423,7 +389,6 @@ const RestaurantCard = ({
         />
         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent" />
 
-        {/* TOP LEVEL FLOATING BADGES */}
         <button
           onClick={(e) => {
             e.preventDefault();
@@ -437,7 +402,6 @@ const RestaurantCard = ({
           />
         </button>
 
-        {/* RATING & REVIEWS */}
         <div className="absolute top-4 left-4 bg-white/90 backdrop-blur-md px-2.5 py-1.5 rounded-xl flex items-center gap-1.5 shadow-sm">
           <FaStar className="text-amber-500 text-xs" />
           <span className="font-bold text-xs text-slate-800">
@@ -450,7 +414,6 @@ const RestaurantCard = ({
           </span>
         </div>
 
-        {/* GEOLOCATION TEXTS */}
         <div className="absolute bottom-4 left-4 right-4 text-white">
           <span className="text-[9px] uppercase tracking-wider text-orange-400 font-bold">
             {shop.city || municipality}
@@ -461,9 +424,7 @@ const RestaurantCard = ({
         </div>
       </div>
 
-      {/* METADATA WRAPPERS */}
       <div className="p-4 flex flex-col flex-grow justify-between gap-3">
-        {/* TOP: Categories & Description */}
         <div className="flex flex-col gap-2.5 border-b border-slate-100 pb-3">
           <div className="flex flex-wrap gap-1.5">
             {(shop.categories || ["Chinese", "Biryani", "Burgers"])

@@ -23,6 +23,11 @@ const userSlice = createSlice({
             state.userData = action.payload;
         },
 
+        setUserLocation: (state, action) => {
+            if (state.userData) {
+                state.userData.location = action.payload;
+            }
+        },
         setUserLoading: (state, action) => {
             state.userLoading = action.payload;
         },
@@ -104,7 +109,8 @@ export const {
     addMyOrder,
     updateOrderStatus,
     setSocket,
-    updateRealtimeOrderStatus
+    updateRealtimeOrderStatus,
+    setUserLocation
 } = userSlice.actions;
 
 export default userSlice.reducer;

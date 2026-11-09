@@ -1,10 +1,10 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { IoEyeOutline, IoEyeOffOutline } from "react-icons/io5";
 import { FcGoogle } from "react-icons/fc";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
-import { serverUrl } from "../App";
+import { serverUrl } from "../config";
 import { FiLogIn } from "react-icons/fi";
 import toast from "react-hot-toast";
 import { useDispatch } from "react-redux";
@@ -81,7 +81,7 @@ const Signin = () => {
         className="bg-white rounded-2xl shadow-xl w-full max-w-md p-5"
         style={{ border: `1px solid ${borderColor}` }}
       >
-        {/* Heading */}
+
         <motion.h1
           initial={{ x: -30, opacity: 0 }}
           animate={{ x: 0, opacity: 1 }}
@@ -106,7 +106,7 @@ const Signin = () => {
           animate={{ opacity: 1 }}
           transition={{ delay: 0.4 }}
         >
-          {/* Email */}
+
           <motion.div
             initial={{ x: -20, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
@@ -131,7 +131,6 @@ const Signin = () => {
             />
           </motion.div>
 
-          {/* Password */}
           <motion.div
             initial={{ x: 20, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
@@ -173,7 +172,6 @@ const Signin = () => {
             </div>
           </motion.div>
 
-          {/* Forgot Password */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -188,7 +186,6 @@ const Signin = () => {
             </span>
           </motion.div>
 
-          {/* Sign In Button */}
           <motion.button
             whileHover={isFormValid ? { scale: 1.03 } : {}}
             whileTap={isFormValid ? { scale: 0.95 } : {}}
@@ -225,7 +222,6 @@ const Signin = () => {
             </motion.span>
           </motion.button>
 
-          {/* Google Button */}
           <motion.button
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.95 }}
@@ -256,7 +252,6 @@ const Signin = () => {
             </motion.span>
           </motion.button>
 
-          {/* Signup Redirect */}
           <motion.p
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}

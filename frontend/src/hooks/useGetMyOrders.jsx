@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import axios from "axios";
 import { useDispatch, useSelector } from "react-redux";
-import { serverUrl } from "../App";
+import { serverUrl } from "../config";
 import { setMyOrders } from "../redux/userSlice";
 import { setLoading } from "../redux/ownerSlice";
 

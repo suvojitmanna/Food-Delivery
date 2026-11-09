@@ -43,16 +43,15 @@ const MapUpdater = ({ center }) => {
 const calculateDistance = (lat1, lon1, lat2, lon2) => {
   if (!lat1 || !lon1 || !lat2 || !lon2) return null;
   if (lat1 === lat2 && lon1 === lon2) return 0;
-
   const R = 6371;
   const dLat = (lat2 - lat1) * (Math.PI / 180);
   const dLon = (lon2 - lon1) * (Math.PI / 180);
   const a =
     Math.sin(dLat / 2) * Math.sin(dLat / 2) +
     Math.cos(lat1 * (Math.PI / 180)) *
-      Math.cos(lat2 * (Math.PI / 180)) *
-      Math.sin(dLon / 2) *
-      Math.sin(dLon / 2);
+    Math.cos(lat2 * (Math.PI / 180)) *
+    Math.sin(dLon / 2) *
+    Math.sin(dLon / 2);
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   return R * c;
 };
@@ -65,74 +64,27 @@ const DeliveryBoyTrackOrder = ({ currentOrder }) => {
     duration: 0,
   });
 
-  // Time Updates
   useEffect(() => {
     const timer = setInterval(() => setCurrentTime(new Date()), 1000);
     return () => clearInterval(timer);
   }, []);
-  if (!currentOrder) {
-    return (
-      <div className="min-h-[100dvh] w-full flex items-center justify-center font-medium text-slate-500 bg-slate-50">
-        Loading order details...
-      </div>
-    );
-  }
 
-  const deliveryBoyLat = Number(currentOrder.deliveryBoyLocation?.lat);
-  const deliveryBoyLon = Number(currentOrder.deliveryBoyLocation?.lon);
-  const customerLat = Number(currentOrder.customerLocation?.lat);
-  const customerLon = Number(currentOrder.customerLocation?.lon);
+  const deliveryBoyLat = Number(currentOrder?.deliveryBoyLocation?.lat);
+  const deliveryBoyLon = Number(currentOrder?.deliveryBoyLocation?.lon);
+  const customerLat = Number(currentOrder?.customerLocation?.lat);
+  const customerLon = Number(currentOrder?.customerLocation?.lon);
 
-  if (
-    isNaN(deliveryBoyLat) ||
-    isNaN(deliveryBoyLon) ||
-    isNaN(customerLat) ||
-    isNaN(customerLon)
-  ) {
-    return (
-      <div className="min-h-[100dvh] w-full flex items-center justify-center text-red-500 font-medium bg-slate-50">
-        Location data is currently unavailable
-      </div>
-    );
-  }
+  const isLocationValid =
+    !isNaN(deliveryBoyLat) &&
+    !isNaN(deliveryBoyLon) &&
+    !isNaN(customerLat) &&
+    !isNaN(customerLon);
 
-  const { shop, shopOrder, deliveryAddress, deliveryBoy, orderId } =
-    currentOrder;
-  const boyPosition = [deliveryBoyLat, deliveryBoyLon];
-  const customerPosition = [customerLat, customerLon];
-
-  const getProgressDetails = (status) => {
-    const stat = status?.toLowerCase() || "processing";
-
-    if (stat.includes("place") || stat === "pending") {
-      return { width: 15, label: "Order Placed" };
-    }
-    if (stat.includes("accept")) {
-      return { width: 45, label: "Order Accepted" };
-    }
-    if (stat.includes("prepar")) {
-      return { width: 45, label: "Order preparing" };
-    }
-    if (stat.includes("out") || stat.includes("pick") || stat.includes("way")) {
-      return { width: 75, label: "Out for Delivery" };
-    }
-    if (stat.includes("deliver") || stat.includes("complet")) {
-      return { width: 100, label: "Delivered", isComplete: true };
-    }
-    if (stat.includes("cancel")) {
-      return { width: 100, label: "Cancelled", isCancelled: true };
-    }
-
-    return { width: 25, label: "Processing" };
-  };
-
-  const {
-    label: statusLabel,
-    isComplete,
-    isCancelled,
-  } = getProgressDetails(shopOrder?.status);
+  const shopOrder = currentOrder?.shopOrder;
+  const shopOrderStatus = shopOrder?.status;
 
   const estimatedTime = useMemo(() => {
+    if (!isLocationValid) return "--";
     const minsPerKm = 3;
     const distanceKm = calculateDistance(
       deliveryBoyLat,
@@ -145,32 +97,10 @@ const DeliveryBoyTrackOrder = ({ currentOrder }) => {
       return mins <= 0 ? 1 : mins;
     }
     return "--";
-  }, [deliveryBoyLat, deliveryBoyLon, customerLat, customerLon]);
-
-  const durationInMinutes =
-    routeInfo?.duration > 0
-      ? Math.ceil(routeInfo.duration)
-      : estimatedTime || 0;
-
-  const expectedDeliveryTime = new Date(
-    currentTime.getTime() +
-      (durationInMinutes === "--" ? 0 : durationInMinutes) * 60000,
-  );
-
-  const formatTime = (date) => {
-    return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  };
-
-  const formatTimeWithSeconds = (date) => {
-    return date.toLocaleTimeString([], {
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-    });
-  };
+  }, [isLocationValid, deliveryBoyLat, deliveryBoyLon, customerLat, customerLon]);
 
   const timeline = useMemo(() => {
-    const currentStatus = (shopOrder?.status || "pending").toLowerCase();
+    const currentStatus = (shopOrderStatus || "pending").toLowerCase();
     const steps = [
       { id: "pending", label: "Order Placed" },
       { id: "accepted", label: "Accepted" },
@@ -192,7 +122,7 @@ const DeliveryBoyTrackOrder = ({ currentOrder }) => {
       completed: index < currentIndex,
       active: index === currentIndex,
     }));
-  }, [shopOrder?.status]);
+  }, [shopOrderStatus]);
 
   useEffect(() => {
     const updateProgress = () => {
@@ -233,9 +163,77 @@ const DeliveryBoyTrackOrder = ({ currentOrder }) => {
     return () => clearInterval(interval);
   }, [shopOrder, timeline, estimatedTime]);
 
+  if (!currentOrder) {
+    return (
+      <div className="min-h-[100dvh] w-full flex items-center justify-center font-medium text-slate-500 bg-slate-50">
+        Loading order details...
+      </div>
+    );
+  }
+
+  if (!isLocationValid) {
+    return (
+      <div className="min-h-[100dvh] w-full flex items-center justify-center text-red-500 font-medium bg-slate-50">
+        Location data is currently unavailable
+      </div>
+    );
+  }
+
+  const { shop, deliveryAddress, deliveryBoy, orderId } = currentOrder;
+  const boyPosition = [deliveryBoyLat, deliveryBoyLon];
+  const customerPosition = [customerLat, customerLon];
+
+  const getProgressDetails = (status) => {
+    const stat = status?.toLowerCase() || "processing";
+
+    if (stat.includes("place") || stat === "pending") {
+      return { width: 15, label: "Order Placed" };
+    }
+    if (stat.includes("accept")) {
+      return { width: 45, label: "Order Accepted" };
+    }
+    if (stat.includes("prepar")) {
+      return { width: 45, label: "Order preparing" };
+    }
+    if (stat.includes("out") || stat.includes("pick") || stat.includes("way")) {
+      return { width: 75, label: "Out for Delivery" };
+    }
+    if (stat.includes("deliver") || stat.includes("complet")) {
+      return { width: 100, label: "Delivered", isComplete: true };
+    }
+    if (stat.includes("cancel")) {
+      return { width: 100, label: "Cancelled", isCancelled: true };
+    }
+
+    return { width: 25, label: "Processing" };
+  };
+
+  const { label: statusLabel } = getProgressDetails(shopOrder?.status);
+
+  const durationInMinutes =
+    routeInfo?.duration > 0
+      ? Math.ceil(routeInfo.duration)
+      : estimatedTime || 0;
+
+  const expectedDeliveryTime = new Date(
+    currentTime.getTime() +
+    (durationInMinutes === "--" ? 0 : durationInMinutes) * 60000,
+  );
+
+  const formatTime = (date) => {
+    return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  };
+
+  const formatTimeWithSeconds = (date) => {
+    return date.toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+  };
+
   return (
     <div className="min-h-[100dvh] w-full bg-slate-50 font-sans pb-8 overflow-x-hidden flex flex-col">
-      {/* Top Navigation */}
       <div className="sticky top-0 z-50 w-full bg-white/90 backdrop-blur-md border-b border-slate-200 px-4 py-3 sm:py-4 flex items-center gap-3 shadow-sm">
         <button
           aria-label="Go back"
@@ -248,12 +246,9 @@ const DeliveryBoyTrackOrder = ({ currentOrder }) => {
         </h1>
       </div>
 
-      {/* Main Content Area */}
       <div className="w-full max-w-xl mx-auto px-3 sm:px-4 pt-4 pb-6 flex flex-col gap-4 sm:gap-5 flex-1">
-        {/* Custom Progress Bar */}
         <div className="w-full bg-gradient-to-br from-green-600 to-emerald-700 rounded-[1.5rem] sm:rounded-[2rem] p-5 sm:p-6 text-white shadow-xl shadow-indigo-200/50 relative overflow-hidden shrink-0">
           <div className="absolute top-0 right-0 w-32 h-32 sm:w-40 sm:h-40 bg-white/10 rounded-full blur-3xl -mr-10 -mt-10 pointer-events-none"></div>
-
           <div className="relative z-10">
             <div className="flex justify-between items-start mb-6">
               <div>
@@ -280,14 +275,13 @@ const DeliveryBoyTrackOrder = ({ currentOrder }) => {
                     <p className="text-base sm:text-lg font-bold">
                       {routeInfo.distance > 0
                         ? `${routeInfo.distance.toFixed(1)} km`
-                        : `${
-                            calculateDistance(
-                              deliveryBoyLat,
-                              deliveryBoyLon,
-                              customerLat,
-                              customerLon,
-                            )?.toFixed(1) || 0
-                          } km`}
+                        : `${calculateDistance(
+                          deliveryBoyLat,
+                          deliveryBoyLon,
+                          customerLat,
+                          customerLon,
+                        )?.toFixed(1) || 0
+                        } km`}
                     </p>
                   </div>
                   <div>
@@ -320,7 +314,6 @@ const DeliveryBoyTrackOrder = ({ currentOrder }) => {
               </div>
             </div>
 
-            {/* Integrated Sleek Progress Bar */}
             <div className="w-full h-2 sm:h-2.5 bg-black/20 rounded-full overflow-hidden backdrop-blur-sm">
               <div
                 className="h-full bg-white rounded-full relative overflow-hidden transition-all duration-1000 ease-out"
@@ -331,8 +324,6 @@ const DeliveryBoyTrackOrder = ({ currentOrder }) => {
             </div>
           </div>
         </div>
-
-        {/* Live Map (Responsive Height) */}
         <div className="w-full h-[35vh] min-h-[250px] sm:h-[400px] bg-slate-200 relative rounded-2xl sm:rounded-3xl overflow-hidden shadow-sm border border-slate-200 shrink-0 z-0">
           {(boyPosition[0] !== 0 || customerPosition[0] !== 0) && (
             <MapContainer
@@ -346,7 +337,6 @@ const DeliveryBoyTrackOrder = ({ currentOrder }) => {
                 attribution="© OpenStreetMap contributors"
                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
               />
-
               <Routing
                 start={[
                   currentOrder.deliveryBoyLocation.lat,
@@ -358,11 +348,9 @@ const DeliveryBoyTrackOrder = ({ currentOrder }) => {
                 ]}
                 onRouteFound={setRouteInfo}
               />
-
               <Marker position={boyPosition} icon={deliveryIcon}>
                 <Popup>Delivery Boy</Popup>
               </Marker>
-
               <Marker position={customerPosition} icon={customerIcon}>
                 <Popup>{deliveryAddress?.receiverName || "Customer"}</Popup>
               </Marker>
@@ -370,9 +358,7 @@ const DeliveryBoyTrackOrder = ({ currentOrder }) => {
           )}
         </div>
 
-        {/* Details Section */}
         <div className="w-full space-y-4 relative z-10 flex-1">
-          {/* Delivery Partner Card */}
           {(shopOrder?.status === "out for delivery" ||
             shopOrder?.status === "picked") &&
             deliveryBoy && (
@@ -414,7 +400,6 @@ const DeliveryBoyTrackOrder = ({ currentOrder }) => {
               </div>
             )}
 
-          {/* Formatted Delivery Address */}
           <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-100 flex items-start gap-3 sm:gap-4">
             <div className="w-10 h-10 bg-rose-50 text-rose-500 rounded-xl flex items-center justify-center shrink-0">
               <FiMapPin size={20} />
@@ -443,7 +428,6 @@ const DeliveryBoyTrackOrder = ({ currentOrder }) => {
             </div>
           </div>
 
-          {/* Order Details */}
           <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-100">
             <div className="flex items-center gap-3 mb-4 pb-4 border-b border-slate-100 w-full">
               <div className="w-10 h-10 sm:w-12 sm:h-12 bg-slate-50 rounded-xl overflow-hidden border border-slate-100 shrink-0 flex items-center justify-center">
@@ -477,20 +461,16 @@ const DeliveryBoyTrackOrder = ({ currentOrder }) => {
                 <FiPhone size={16} className="sm:text-[18px]" />
               </a>
             </div>
-
-            {/* Items List Section */}
             <div className="space-y-3">
               <h4 className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-2">
                 <FiBox /> Your Items
               </h4>
-
               {shopOrder?.items?.map((item, index) => (
                 <div
                   key={index}
                   className="flex justify-between items-center border-b border-dashed border-slate-100 pb-3 mb-3 last:border-0 last:pb-0 last:mb-0 gap-2"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    {/* Item Image */}
                     {item.image && (
                       <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0 bg-slate-50 border border-slate-100">
                         <img
@@ -500,8 +480,6 @@ const DeliveryBoyTrackOrder = ({ currentOrder }) => {
                         />
                       </div>
                     )}
-
-                    {/* Item Details */}
                     <div className="flex flex-col min-w-0">
                       <span className="font-semibold text-sm text-slate-700 capitalize truncate">
                         {item.name || "Item"}
@@ -511,14 +489,11 @@ const DeliveryBoyTrackOrder = ({ currentOrder }) => {
                       </span>
                     </div>
                   </div>
-
-                  {/* Quantity */}
                   <span className="font-bold text-slate-900 bg-slate-50 px-2 py-1 sm:px-2.5 sm:py-1 rounded-lg text-xs sm:text-sm border border-slate-100 shrink-0">
                     ×{item.quantity}
                   </span>
                 </div>
               ))}
-
               <div className="pt-3 mt-3 border-t border-slate-100 flex justify-between items-center">
                 <span className="font-bold text-sm sm:text-base text-slate-500">
                   Item Total
@@ -529,8 +504,6 @@ const DeliveryBoyTrackOrder = ({ currentOrder }) => {
               </div>
             </div>
           </div>
-
-          {/* Help / Support Footer */}
           <div className="flex items-center justify-between bg-slate-900 text-white rounded-2xl p-4 shadow-lg mt-2">
             <div className="flex items-center gap-3">
               <FiHelpCircle

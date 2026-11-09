@@ -3,7 +3,7 @@ import axios from "axios";
 import { useDispatch } from "react-redux";
 import { setLoading, setMyShopData } from "../redux/ownerSlice";
 import { useSelector } from "react-redux";
-import { serverUrl } from "../App";
+import { serverUrl } from "../config";
 
 const useGetMyShop = () => {
   const dispatch = useDispatch();

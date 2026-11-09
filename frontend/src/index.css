@@ -23,7 +23,6 @@
   animation: marquee 25s linear infinite;
 }
 
-/* Pause scroll velocity cleanly whenever a user focuses or interacts with a promo card */
 .animate-marquee:hover {
   animation-play-state: paused;
 }

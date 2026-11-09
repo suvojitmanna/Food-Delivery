@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import axios from "axios";
 import { useSelector } from "react-redux";
-import { serverUrl } from "../App";
+import { serverUrl } from "../config";
 
 const UseUpdateLocation = () => {
   const { userData } = useSelector((state) => state.user);
@@ -11,7 +11,7 @@ const UseUpdateLocation = () => {
 
     const updateLocation = async (lat, lon) => {
       try {
-        const result = await axios.post(
+        await axios.post(
           `${serverUrl}/api/user/update-location`,
           { lat, lon },
           { withCredentials: true },

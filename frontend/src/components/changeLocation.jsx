@@ -1,13 +1,11 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { FaArrowLeft, FaXmark } from "react-icons/fa6";
 import { FiCrosshair, FiMapPin, FiNavigation } from "react-icons/fi";
 import { IoSearch } from "react-icons/io5";
 import { AnimatePresence, motion } from "framer-motion";
-
 import L from "leaflet";
 import { MapContainer, Marker, TileLayer, useMap } from "react-leaflet";
-
 import "leaflet/dist/leaflet.css";
 
 const DEFAULT_LOCATION = {
@@ -15,14 +13,12 @@ const DEFAULT_LOCATION = {
   longitude: 88.3639,
 };
 
-const customIcon = new L.Icon({
-  iconUrl:
-    "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon.png",
-  iconRetinaUrl:
-    "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon-2x.png",
-  shadowUrl:
-    "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png",
+const GEOAPIFY_KEY = import.meta.env.VITE_GEO_API_KEY;
 
+const customIcon = new L.Icon({
+  iconUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon.png",
+  iconRetinaUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon-2x.png",
+  shadowUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png",
   iconSize: [25, 41],
   iconAnchor: [12, 41],
   popupAnchor: [1, -34],
@@ -49,34 +45,54 @@ const MapUpdater = ({ lat, lon }) => {
 
 const ChangeLocation = () => {
   const navigate = useNavigate();
-
   const markerRef = useRef(null);
 
-  const [lat, setLat] = useState(DEFAULT_LOCATION.latitude);
-  const [lon, setLon] = useState(DEFAULT_LOCATION.longitude);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [suggestions, setSuggestions] = useState([]);
+  const [initialSavedLocation] = useState(() => {
+    try {
+      const saved = localStorage.getItem("selectedLocation");
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
 
+  const [lat, setLat] = useState(() =>
+    initialSavedLocation?.latitude != null
+      ? Number(initialSavedLocation.latitude)
+      : DEFAULT_LOCATION.latitude,
+  );
+  const [lon, setLon] = useState(() =>
+    initialSavedLocation?.longitude != null
+      ? Number(initialSavedLocation.longitude)
+      : DEFAULT_LOCATION.longitude,
+  );
+  const [searchQuery, setSearchQuery] = useState(
+    () => initialSavedLocation?.address || "",
+  );
+  const [suggestions, setSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [searchLoading, setSearchLoading] = useState(false);
   const [addressLoading, setAddressLoading] = useState(false);
   const [isDetecting, setIsDetecting] = useState(false);
+  const [formData, setFormData] = useState(() => ({
+    buildingName: initialSavedLocation?.buildingName || "",
+    areaName: initialSavedLocation?.areaName || "",
+    streetArea: initialSavedLocation?.streetArea || "",
+    city: initialSavedLocation?.city || "",
+    state: initialSavedLocation?.state || "",
+    country: initialSavedLocation?.country || "",
+    address: initialSavedLocation?.address || "",
+    latitude:
+      initialSavedLocation?.latitude != null
+        ? Number(initialSavedLocation.latitude)
+        : DEFAULT_LOCATION.latitude,
+    longitude:
+      initialSavedLocation?.longitude != null
+        ? Number(initialSavedLocation.longitude)
+        : DEFAULT_LOCATION.longitude,
+  }));
 
-  const [formData, setFormData] = useState({
-    buildingName: "",
-    areaName: "",
-    streetArea: "",
-    city: "",
-    state: "",
-    country: "",
-    address: "",
-    latitude: DEFAULT_LOCATION.latitude,
-    longitude: DEFAULT_LOCATION.longitude,
-  });
-
-  const GEOAPIFY_KEY = import.meta.env.VITE_GEO_API_KEY;
-  // REVERSE GEOCODING
-  const reverseGeocode = async (latitude, longitude) => {
+  const reverseGeocode = useCallback(async (latitude, longitude) => {
     try {
       setAddressLoading(true);
       if (!GEOAPIFY_KEY) {
@@ -87,11 +103,35 @@ const ChangeLocation = () => {
       const response = await fetch(
         `https://api.geoapify.com/v1/geocode/reverse?lat=${latitude}&lon=${longitude}&apiKey=${GEOAPIFY_KEY}`,
       );
-
       const data = await response.json();
-      console.log("🌍 Reverse Geocode:", data);
       if (!response.ok) {
         console.error("Geoapify error:", data);
+        try {
+          const osmRes = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`
+          );
+          const osmData = await osmRes.json();
+          if (osmData?.address) {
+            const osmAddr = osmData.address;
+            const detectedCity = osmAddr.city || osmAddr.town || osmAddr.village || osmAddr.municipality || osmAddr.county || "";
+            const formatted = osmData.display_name || "";
+            setFormData((prev) => ({
+              ...prev,
+              buildingName: osmAddr.road || detectedCity || "Selected location",
+              areaName: [osmAddr.suburb, osmAddr.district].filter(Boolean).join(", ") || "",
+              streetArea: osmAddr.road || osmAddr.suburb || "",
+              city: detectedCity,
+              state: osmAddr.state || "",
+              country: osmAddr.country || "",
+              address: formatted,
+              latitude,
+              longitude,
+            }));
+            setSearchQuery(formatted);
+          }
+        } catch (osmErr) {
+          console.error("OSM fallback error:", osmErr);
+        }
         return;
       }
 
@@ -102,36 +142,16 @@ const ChangeLocation = () => {
       }
 
       const properties = place.properties || {};
-      console.log("📍 Location properties:", properties);
-      const city =
-        properties.city ||
-        properties.town ||
-        properties.village ||
-        properties.municipality ||
-        properties.county ||
-        "";
-
+      const city = properties.city || properties.town || properties.village || properties.municipality || properties.county || "";
       const state = properties.state || "";
       const country = properties.country || "";
       const formatted = properties.formatted || "";
 
       setFormData((prev) => ({
         ...prev,
-
-        buildingName:
-          properties.name ||
-          properties.address_line1 ||
-          city ||
-          "Selected location",
-        areaName:
-          properties.address_line2 ||
-          properties.suburb ||
-          properties.district ||
-          "",
-
-        streetArea:
-          properties.street || properties.suburb || properties.district || "",
-
+        buildingName: properties.name || properties.address_line1 || city || "Selected location",
+        areaName: properties.address_line2 || properties.suburb || properties.district || "",
+        streetArea: properties.street || properties.suburb || properties.district || "",
         city,
         state,
         country,
@@ -146,18 +166,17 @@ const ChangeLocation = () => {
     } finally {
       setAddressLoading(false);
     }
-  };
-  // SEARCH LOCATION
+  }, []);
+
   useEffect(() => {
     if (!searchQuery.trim()) {
-      setSuggestions([]);
-      return;
+      const resetTimer = setTimeout(() => setSuggestions([]), 0);
+      return () => clearTimeout(resetTimer);
     }
 
     const timer = setTimeout(async () => {
       try {
         setSearchLoading(true);
-
         const response = await fetch(
           `https://api.geoapify.com/v1/geocode/search?text=${encodeURIComponent(
             searchQuery,
@@ -178,45 +197,26 @@ const ChangeLocation = () => {
       }
     }, 400);
     return () => clearTimeout(timer);
-  }, [searchQuery, GEOAPIFY_KEY]);
-
-  // SELECT SEARCH RESULT
+  }, [searchQuery]);
   const applyPlace = async (place) => {
     try {
       const coordinates = place?.geometry?.coordinates;
       if (!coordinates || coordinates.length < 2) {
         return;
       }
-
       const [longitude, latitude] = coordinates;
       setLat(latitude);
       setLon(longitude);
       const properties = place.properties || {};
 
-      const city =
-        properties.city ||
-        properties.town ||
-        properties.village ||
-        properties.municipality ||
-        properties.county ||
-        "";
-
+      const city = properties.city || properties.town || properties.village || properties.municipality || properties.county || "";
       const state = properties.state || "";
       const country = properties.country || "";
       const formatted = properties.formatted || "";
       setFormData({
-        buildingName:
-          properties.name ||
-          properties.address_line1 ||
-          city ||
-          "Selected location",
-        areaName:
-          properties.address_line2 ||
-          properties.suburb ||
-          properties.district ||
-          "",
-        streetArea:
-          properties.street || properties.suburb || properties.district || "",
+        buildingName: properties.name || properties.address_line1 || city || "Selected location",
+        areaName: properties.address_line2 || properties.suburb || properties.district || "",
+        streetArea: properties.street || properties.suburb || properties.district || "",
         city,
         state,
         country,
@@ -231,7 +231,6 @@ const ChangeLocation = () => {
       console.error("Apply place error:", error);
     }
   };
-  // CURRENT LOCATION
   const handleDetectLocation = () => {
     if (!navigator.geolocation) {
       alert("Geolocation is not supported by your browser.");
@@ -257,52 +256,40 @@ const ChangeLocation = () => {
       (error) => {
         console.log("GEO ERROR CODE:", error.code);
         console.log("GEO ERROR:", error.message);
-
         setIsDetecting(false);
 
         if (error.code === 1) {
-          alert("Location permission denied.");
+          alert("Location permission denied. Please allow location access in your browser settings.");
         } else if (error.code === 2) {
-          alert("Location unavailable.");
+          alert("Location unavailable. Please check your device GPS/network location.");
         } else if (error.code === 3) {
           alert("Location timed out. Please try again.");
         }
       },
       {
-        enableHighAccuracy: false,
-        timeout: 30000,
-        maximumAge: 300000,
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 30000,
       },
     );
   };
-  // MARKER DRAG
   const handleMarkerDragEnd = async () => {
     const marker = markerRef.current;
-
     if (!marker) return;
-
     const position = marker.getLatLng();
-
     const newLat = position.lat;
     const newLon = position.lng;
-
     setLat(newLat);
     setLon(newLon);
-
     await reverseGeocode(newLat, newLon);
   };
-
-  // MARKER EVENTS
   const eventHandlers = {
     dragend: handleMarkerDragEnd,
   };
-
-  // CONFIRM LOCATION
   const handleConfirmLocation = () => {
     if (formData.latitude == null || formData.longitude == null) {
       return;
     }
-
     const locationData = {
       city: formData.city || "",
       state: formData.state || "",
@@ -314,53 +301,39 @@ const ChangeLocation = () => {
       latitude: Number(formData.latitude),
       longitude: Number(formData.longitude),
     };
-
-    console.log("📍 SAVING LOCATION:", locationData);
-
-    // 1. Save permanently
     localStorage.setItem("selectedLocation", JSON.stringify(locationData));
-
-    // 2. Update Navbar immediately
     window.dispatchEvent(
       new CustomEvent("locationChanged", {
         detail: locationData,
       }),
     );
-
-    // 3. Go back
     navigate(-1);
   };
-  // LOAD SAVED LOCATION
   useEffect(() => {
-    const saved = localStorage.getItem("selectedLocation");
+    if (initialSavedLocation) return;
 
-    if (!saved) {
-      reverseGeocode(DEFAULT_LOCATION.latitude, DEFAULT_LOCATION.longitude);
-
-      return;
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          const latitude = pos.coords.latitude;
+          const longitude = pos.coords.longitude;
+          setLat(latitude);
+          setLon(longitude);
+          await reverseGeocode(latitude, longitude);
+        },
+        () => {
+          setTimeout(() => {
+            reverseGeocode(DEFAULT_LOCATION.latitude, DEFAULT_LOCATION.longitude);
+          }, 0);
+        },
+        { enableHighAccuracy: true, timeout: 6000 }
+      );
+    } else {
+      setTimeout(() => {
+        reverseGeocode(DEFAULT_LOCATION.latitude, DEFAULT_LOCATION.longitude);
+      }, 0);
     }
-
-    try {
-      const location = JSON.parse(saved);
-
-      if (location.latitude != null && location.longitude != null) {
-        setLat(Number(location.latitude));
-
-        setLon(Number(location.longitude));
-      }
-
-      setFormData((prev) => ({
-        ...prev,
-        ...location,
-      }));
-
-      if (location.address) {
-        setSearchQuery(location.address);
-      }
-    } catch (error) {
-      console.error("Saved location error:", error);
-    }
-  }, []);
+  }, [initialSavedLocation, reverseGeocode]);
 
   return (
     <div className="min-h-screen bg-gray-50 pb-8">
@@ -373,7 +346,6 @@ const ChangeLocation = () => {
           >
             <FaArrowLeft />
           </button>
-
           <div>
             <h1 className="font-bold text-gray-900">Change address</h1>
 
@@ -388,7 +360,6 @@ const ChangeLocation = () => {
         <div className="relative">
           <div className="bg-white border border-gray-200 rounded-2xl shadow-sm flex items-center gap-3 px-4 h-14">
             <IoSearch size={21} className="text-gray-400 shrink-0" />
-
             <input
               type="text"
               value={searchQuery}
@@ -400,7 +371,6 @@ const ChangeLocation = () => {
               placeholder="Search area, city, street..."
               className="flex-1 outline-none bg-transparent text-sm text-gray-800 placeholder:text-gray-400"
             />
-
             {searchQuery && (
               <button
                 type="button"
@@ -415,7 +385,6 @@ const ChangeLocation = () => {
             )}
           </div>
 
-          {/* SEARCH SUGGESTIONS */}
           <AnimatePresence>
             {showSuggestions && (
               <motion.div
@@ -424,7 +393,6 @@ const ChangeLocation = () => {
                 exit={{ opacity: 0, y: -8 }}
                 className="absolute left-0 right-0 mt-2 bg-white border border-gray-100 rounded-2xl shadow-xl overflow-hidden z-[1300]"
               >
-                {/* CURRENT LOCATION */}
                 <button
                   type="button"
                   onClick={handleDetectLocation}
@@ -467,13 +435,11 @@ const ChangeLocation = () => {
                       <div className="w-9 h-9 rounded-xl bg-gray-100 flex items-center justify-center shrink-0">
                         <FiMapPin className="text-gray-500" />
                       </div>
-
                       <div className="min-w-0">
                         <p className="text-sm font-bold text-gray-800 truncate">
                           {place.properties?.name ||
                             place.properties?.formatted}
                         </p>
-
                         <p className="text-xs text-gray-400 line-clamp-2 mt-0.5">
                           {place.properties?.formatted}
                         </p>
@@ -498,9 +464,7 @@ const ChangeLocation = () => {
                 attribution="&copy; OpenStreetMap contributors"
                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
               />
-
               <MapUpdater lat={lat} lon={lon} />
-
               {!Number.isNaN(lat) && !Number.isNaN(lon) && (
                 <Marker
                   ref={markerRef}
@@ -512,18 +476,12 @@ const ChangeLocation = () => {
               )}
             </MapContainer>
 
-            {/* LOCATE BUTTON */}
             <button
               type="button"
               onClick={handleDetectLocation}
               className="absolute bottom-4 right-4 z-[1000] w-12 h-12 rounded-full bg-white shadow-xl border border-gray-100 flex items-center justify-center hover:bg-gray-50 active:scale-90 transition"
             >
-              <FiCrosshair
-                size={21}
-                className={
-                  isDetecting ? "animate-spin text-green-600" : "text-gray-700"
-                }
-              />
+              <FiCrosshair size={21} className={isDetecting ? "animate-spin text-green-600" : "text-gray-700"} />
             </button>
           </div>
         </div>
@@ -551,8 +509,7 @@ const ChangeLocation = () => {
                     {formData.city || "Selected location"}
                   </h2>
                   <p className="text-sm text-gray-500 mt-1">
-                    {formData.address ||
-                      "Move the pin or search for a location"}
+                    {formData.address || "Move the pin or search for a location"}
                   </p>
                 </>
               )}

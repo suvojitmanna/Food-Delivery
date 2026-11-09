@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import axios from "axios";
-import { serverUrl } from "../App";
+import { serverUrl } from "../config";
 import { IoArrowBackOutline } from "react-icons/io5";
 import { GrUpdate } from "react-icons/gr";
 import { MdOutlineImage } from "react-icons/md";
@@ -21,7 +21,6 @@ const EditItem = () => {
   const [backendImage, setBackendImage] = useState(null);
   const [frontendImage, setFrontendImage] = useState("");
 
-  // get old item data
   useEffect(() => {
     const fetchItem = async () => {
       try {
@@ -45,7 +44,6 @@ const EditItem = () => {
     fetchItem();
   }, [itemId]);
 
-  // image preview
   const handleImage = (e) => {
     const file = e.target.files[0];
 
@@ -55,7 +53,6 @@ const EditItem = () => {
     }
   };
 
-  // update item
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -94,7 +91,7 @@ const EditItem = () => {
   const isFormValid = name.trim() && price && category && type;
   return (
     <div className="min-h-screen bg-gradient-to-br from-orange-50 via-white to-orange-100 flex items-center justify-center px-4 py-10">
-      {/* back button */}
+
       <motion.div
         whileHover={{ x: -3 }}
         whileTap={{ scale: 0.92 }}
@@ -106,14 +103,13 @@ const EditItem = () => {
         </div>
       </motion.div>
 
-      {/* card */}
       <motion.div
         initial={{ opacity: 0, y: 35 }}
         animate={{ opacity: 1, y: 0 }}
         className="w-full max-w-2xl"
       >
         <div className="bg-white shadow-2xl rounded-[30px] overflow-hidden border border-orange-100">
-          {/* top */}
+
           <div className="relative h-60 overflow-hidden">
             <img
               src={myShopData?.image}
@@ -128,9 +124,8 @@ const EditItem = () => {
             </div>
           </div>
 
-          {/* form */}
           <form onSubmit={handleSubmit} className="p-8 space-y-6">
-            {/* image */}
+
             <div>
               <label className="text-sm font-semibold text-gray-700 block mb-2">
                 Item Image
@@ -164,7 +159,6 @@ const EditItem = () => {
               </label>
             </div>
 
-            {/* item name */}
             <div>
               <label className="text-sm font-semibold text-gray-700 block mb-2">
                 Item Name
@@ -179,7 +173,6 @@ const EditItem = () => {
               />
             </div>
 
-            {/* price */}
             <div>
               <label className="text-sm font-semibold text-gray-700 block mb-2">
                 Price
@@ -194,7 +187,6 @@ const EditItem = () => {
               />
             </div>
 
-            {/* category */}
             <div>
               <label className="text-sm font-semibold text-gray-700 block mb-2">
                 Category
@@ -209,7 +201,6 @@ const EditItem = () => {
               />
             </div>
 
-            {/* type */}
             <div>
               <label className="text-sm font-semibold text-gray-700 block mb-2">
                 Food Type
@@ -226,7 +217,6 @@ const EditItem = () => {
               </select>
             </div>
 
-            {/* description */}
             <div>
               <label className="text-sm font-semibold text-gray-700 block mb-2">
                 Description
@@ -241,7 +231,6 @@ const EditItem = () => {
               />
             </div>
 
-            {/* button */}
             <motion.button
               whileHover={
                 !isLoading

@@ -128,7 +128,7 @@ const Dashboard = ({ shopData, onNavigate }) => {
     }
 
     return items.sort((a, b) => {
-      let comparison = 0;
+      let comparison;
       switch (sortBy) {
         case "priceLow":
           comparison = Number(a.price || 0) - Number(b.price || 0);
@@ -179,7 +179,7 @@ const Dashboard = ({ shopData, onNavigate }) => {
       variants={containerVariants}
       className="w-full max-w-5xl mx-auto flex flex-col gap-8 px-4 sm:px-6 py-8 sm:py-12"
     >
-      {/* Welcome row */}
+
       <motion.div
         variants={itemVariants}
         className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-6 border-b border-orange-100/70"
@@ -199,7 +199,6 @@ const Dashboard = ({ shopData, onNavigate }) => {
         </div>
       </motion.div>
 
-      {/* Stats row */}
       <motion.div
         variants={itemVariants}
         className="grid grid-cols-1 sm:grid-cols-3 gap-5"
@@ -209,7 +208,6 @@ const Dashboard = ({ shopData, onNavigate }) => {
         ))}
       </motion.div>
 
-      {/* Banner card */}
       <motion.div
         variants={itemVariants}
         className="bg-white rounded-3xl border border-orange-100/60 overflow-hidden shadow-[0_20px_50px_-20px_rgba(0,0,0,0.05)] group"
@@ -263,7 +261,6 @@ const Dashboard = ({ shopData, onNavigate }) => {
         </div>
       </motion.div>
 
-      {/* Menu section Header & Sort integrated row */}
       <motion.div variants={itemVariants} className="pb-16">
         <div className="flex flex-col md:flex-row items-start md:items-end justify-between gap-6 mb-8 pb-4 border-b border-gray-100">
           <div>
@@ -275,7 +272,6 @@ const Dashboard = ({ shopData, onNavigate }) => {
             </h2>
           </div>
 
-          {/* Premium UI Sort Dropdown Selector */}
           <div className="group/main relative flex items-center gap-2.5 self-stretch sm:self-auto h-12 px-3.5 rounded-2xl border border-gray-200/70 bg-white shadow-sm hover:shadow-md hover:border-orange-200 transition-all duration-300 select-none">
             <button
               type="button"
@@ -328,7 +324,6 @@ const Dashboard = ({ shopData, onNavigate }) => {
           </div>
         </div>
 
-        {/* MODERN GRID CATEGORY TAP UI LIST */}
         <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-4 mb-10">
           {category.map((t) => {
             const isActive = activeTab === t.category;
@@ -380,7 +375,6 @@ const Dashboard = ({ shopData, onNavigate }) => {
           })}
         </div>
 
-        {/* Content States */}
         <AnimatePresence mode="wait">
           {processedItems.length === 0 ? (
             <motion.div
@@ -459,7 +453,6 @@ const Dashboard = ({ shopData, onNavigate }) => {
   );
 };
 
-/* ── ROOT COMPONENT ── */
 const OwnerDashboard = () => {
   const { myShopData } = useSelector((state) => state.owner);
   const navigate = useNavigate();

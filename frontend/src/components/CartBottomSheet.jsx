@@ -22,7 +22,7 @@ const CartBottomSheet = ({ open, onClose }) => {
     <AnimatePresence>
       {open && (
         <>
-          {/* BACKDROP */}
+
           <motion.div
             className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[998]"
             initial={{ opacity: 0 }}
@@ -31,7 +31,6 @@ const CartBottomSheet = ({ open, onClose }) => {
             onClick={onClose}
           />
 
-          {/* BOTTOM SHEET */}
           <motion.div
             initial={{ y: "100%" }}
             animate={{ y: 0 }}
@@ -82,7 +81,6 @@ const CartBottomSheet = ({ open, onClose }) => {
               )}
             </div>
 
-            {/* BOTTOM ACTION BUTTONS (Sticky) */}
             {cartList.length > 0 && (
               <div className="shrink-0 px-6 py-5 bg-white border-t border-gray-100 pb-safe">
                 <div className="flex gap-4">

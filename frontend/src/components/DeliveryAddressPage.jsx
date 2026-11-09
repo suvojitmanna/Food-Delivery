@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -17,9 +17,10 @@ import { useSelector } from "react-redux";
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import axios from "axios";
-import { glassToast, serverUrl } from "../App";
+import { glassToast, serverUrl } from "../config";
 
-// Custom pin
+const GEOAPIFY_API_KEY = import.meta.env.VITE_GEO_API_KEY;
+
 const customIcon = L.divIcon({
   className: "",
   html: `
@@ -58,7 +59,7 @@ function MapUpdater({ lat, lon }) {
     map.flyTo([lat, lon], 16, {
       duration: 1,
     });
-  }, [lat, lon]);
+  }, [lat, lon, map]);
 
   return null;
 }
@@ -67,17 +68,11 @@ const DeliveryAddressPage = () => {
   const navigate = useNavigate();
   const { location } = useSelector((state) => state.map);
   const { id } = useParams();
-
-  const [position, setPosition] = useState([
-    Number(location?.lat) || 22.5726,
-    Number(location?.lon) || 88.3639,
-  ]);
+  const [position, setPosition] = useState([Number(location?.lat), Number(location?.lon)]);
   const lat = position[0];
   const lon = position[1];
-
   const [isEditing, setIsEditing] = useState(false);
   const [editingId, setEditingId] = useState(null);
-
   const [formData, setFormData] = useState({
     receiverName: "",
     mobileNumber: "",
@@ -89,11 +84,8 @@ const DeliveryAddressPage = () => {
     addressType: "Home",
     isDefault: false,
   });
-
   const [isDetecting, setIsDetecting] = useState(false);
   const [addressLoading, setAddressLoading] = useState(false);
-
-  // Search state
   const [searchQuery, setSearchQuery] = useState("");
   const [suggestions, setSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -101,13 +93,12 @@ const DeliveryAddressPage = () => {
   const debounceRef = useRef(null);
   const searchWrapRef = useRef(null);
   const markerRef = useRef(null);
-  const GEOAPIFY_API_KEY = import.meta.env.VITE_GEO_API_KEY;
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const fetchAddressFromCoords = async (latitude, longitude) => {
+  const fetchAddressFromCoords = useCallback(async (latitude, longitude) => {
     setAddressLoading(true);
     try {
       const response = await fetch(
@@ -129,7 +120,7 @@ const DeliveryAddressPage = () => {
     } finally {
       setAddressLoading(false);
     }
-  };
+  }, []);
 
   const handleDetectLocation = async () => {
     try {
@@ -144,11 +135,9 @@ const DeliveryAddressPage = () => {
       ) {
         const lat = Number(location.lat);
         const lon = Number(location.lon);
-
         setPosition([lat, lon]);
         await fetchAddressFromCoords(lat, lon);
         setShowSuggestions(false);
-
         glassToast("Current location detected.", "success");
         return;
       }
@@ -161,16 +150,13 @@ const DeliveryAddressPage = () => {
         async (positionData) => {
           const lat = positionData.coords.latitude;
           const lon = positionData.coords.longitude;
-
           setPosition([lat, lon]);
           await fetchAddressFromCoords(lat, lon);
           setShowSuggestions(false);
-
           glassToast("Current location detected.", "success");
         },
         (error) => {
           console.error("Geolocation Error:", error);
-
           switch (error.code) {
             case error.PERMISSION_DENIED:
               glassToast("Location permission denied.", "error");
@@ -205,15 +191,18 @@ const DeliveryAddressPage = () => {
     }
   };
 
-  const eventHandlers = useRef({
-    dragend() {
-      const marker = markerRef.current;
-      if (!marker) return;
-      const latlng = marker.getLatLng();
-      setPosition([latlng.lat, latlng.lng]);
-      fetchAddressFromCoords(latlng.lat, latlng.lng);
-    },
-  }).current;
+  const eventHandlers = useMemo(
+    () => ({
+      dragend() {
+        const marker = markerRef.current;
+        if (!marker) return;
+        const latlng = marker.getLatLng();
+        setPosition([latlng.lat, latlng.lng]);
+        fetchAddressFromCoords(latlng.lat, latlng.lng);
+      },
+    }),
+    [fetchAddressFromCoords]
+  );
 
   const handleSearchInputChange = (e) => {
     const value = e.target.value;
@@ -221,18 +210,15 @@ const DeliveryAddressPage = () => {
     setShowSuggestions(true);
     fetchSuggestions(value);
   };
-
   const handleClearSearch = () => {
     setSearchQuery("");
     setSuggestions([]);
     setShowSuggestions(false);
   };
-
   const applyPlace = (place) => {
     const props = place.properties;
     const newLat = props.lat;
     const newLon = props.lon;
-
     setPosition([newLat, newLon]);
     setFormData((prev) => ({
       ...prev,
@@ -245,7 +231,7 @@ const DeliveryAddressPage = () => {
     setShowSuggestions(false);
   };
 
-  const fetchSuggestions = useCallback((query) => {
+  const fetchSuggestions = (query) => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     if (!query.trim()) {
       setSuggestions([]);
@@ -269,7 +255,7 @@ const DeliveryAddressPage = () => {
         setSearchLoading(false);
       }
     }, 300);
-  }, []);
+  };
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -280,7 +266,6 @@ const DeliveryAddressPage = () => {
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
-
   const handleSearchSubmit = async (e) => {
     e.preventDefault();
     if (!searchQuery.trim()) return;
@@ -315,7 +300,6 @@ const DeliveryAddressPage = () => {
 
         if (data.success) {
           const address = data.address;
-
           setFormData({
             receiverName: address.receiverName,
             mobileNumber: address.mobileNumber,
@@ -350,7 +334,6 @@ const DeliveryAddressPage = () => {
 
   const handleSaveAddress = async (e) => {
     e.preventDefault();
-
     try {
       if (!lat || !lon) {
         return glassToast("Please select a location on the map.", "error");
@@ -407,7 +390,6 @@ const DeliveryAddressPage = () => {
 
   return (
     <div className="min-h-screen bg-gray-50 pb-32 font-sans md:pb-40">
-      {/* HEADER */}
       <header className="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-gray-100 pt-safe shadow-sm">
         <div className="max-w-3xl mx-auto px-4 py-4 flex items-center gap-4">
           <button
@@ -422,7 +404,6 @@ const DeliveryAddressPage = () => {
         </div>
       </header>
 
-      {/* SEARCH BAR + SUGGESTIONS */}
       <div
         className="max-w-3xl mx-auto px-4 pt-4 md:pt-6 relative"
         ref={searchWrapRef}
@@ -512,7 +493,6 @@ const DeliveryAddressPage = () => {
         </AnimatePresence>
       </div>
 
-      {/* MAP VISUALIZATION AREA */}
       <div className="max-w-3xl mx-auto px-4 mt-4 md:mt-6">
         <div className="rounded-xl border border-gray-200 overflow-hidden relative shadow-sm">
           <div className="h-56 md:h-72 w-full relative">
@@ -539,7 +519,6 @@ const DeliveryAddressPage = () => {
               )}
             </MapContainer>
 
-            {/* Building / area name tag */}
             <AnimatePresence>
               {!addressLoading && formData.buildingName && (
                 <motion.div
@@ -561,7 +540,6 @@ const DeliveryAddressPage = () => {
               )}
             </AnimatePresence>
 
-            {/* Locate-me button */}
             <button
               type="button"
               onClick={handleDetectLocation}
@@ -577,7 +555,6 @@ const DeliveryAddressPage = () => {
           </div>
         </div>
 
-        {/* DELIVERY LOCATION DISPLAY */}
         <div className="mt-4 bg-white border border-gray-100 rounded-2xl p-4 shadow-sm flex items-start gap-3 md:gap-4 mb-6">
           <div className="w-10 h-10 md:w-12 md:h-12 rounded-xl bg-green-50 flex items-center justify-center shrink-0">
             <FiMapPin className="text-green-600" size={20} />
@@ -618,7 +595,6 @@ const DeliveryAddressPage = () => {
             </h2>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              {/* Receiver Name */}
               <div className="md:col-span-2">
                 <label className="block mb-2 text-xs font-bold uppercase text-gray-500">
                   Receiver Name
@@ -634,8 +610,6 @@ const DeliveryAddressPage = () => {
                   required
                 />
               </div>
-
-              {/* Phone Number */}
               <div>
                 <label className="block mb-2 text-xs font-bold uppercase text-gray-500">
                   Enter Phone Number
@@ -653,7 +627,6 @@ const DeliveryAddressPage = () => {
                 />
               </div>
 
-              {/* Flat */}
               <div>
                 <label className="block mb-2 text-xs font-bold uppercase text-gray-500">
                   Flat / House No.
@@ -670,7 +643,6 @@ const DeliveryAddressPage = () => {
                 />
               </div>
 
-              {/* Building */}
               <div>
                 <label className="block mb-2 text-xs font-bold uppercase text-gray-500">
                   Building Name
@@ -686,7 +658,6 @@ const DeliveryAddressPage = () => {
                 />
               </div>
 
-              {/* Area */}
               <div>
                 <label className="block mb-2 text-xs font-bold uppercase text-gray-500">
                   Area
@@ -702,7 +673,6 @@ const DeliveryAddressPage = () => {
                 />
               </div>
 
-              {/* Landmark */}
               <div className="md:col-span-2">
                 <label className="block mb-2 text-xs font-bold uppercase text-gray-500">
                   Landmark
@@ -718,7 +688,6 @@ const DeliveryAddressPage = () => {
                 />
               </div>
 
-              {/* Street */}
               <div className="md:col-span-2">
                 <label className="block mb-2 text-xs font-bold uppercase text-gray-500">
                   Street / Area / Locality
@@ -739,7 +708,6 @@ const DeliveryAddressPage = () => {
 
           <hr className="border-gray-100" />
 
-          {/* Address Type */}
           <div>
             <h3 className="font-bold text-gray-900 mb-4">Save Address As</h3>
 
@@ -758,11 +726,10 @@ const DeliveryAddressPage = () => {
                         addressType: type.id,
                       })
                     }
-                    className={`flex items-center gap-2 rounded-full px-5 py-3 border transition ${
-                      active
+                    className={`flex items-center gap-2 rounded-full px-5 py-3 border transition ${active
                         ? "bg-black text-white border-black"
                         : "bg-white border-gray-200 hover:bg-gray-50"
-                    }`}
+                      }`}
                   >
                     <Icon size={16} />
                     {type.label}
@@ -773,18 +740,15 @@ const DeliveryAddressPage = () => {
             </div>
           </div>
 
-          {/* Default Address */}
           <div className="rounded-2xl border border-gray-200 bg-gray-50 p-4 flex items-center justify-between">
             <div>
               <h4 className="font-semibold text-gray-900">
                 Set as Default Address
               </h4>
-
               <p className="text-sm text-gray-500">
                 This address will be selected automatically during checkout.
               </p>
             </div>
-
             <input
               type="checkbox"
               checked={formData.isDefault}
@@ -800,7 +764,6 @@ const DeliveryAddressPage = () => {
         </form>
       </div>
 
-      {/* BOTTOM ACTION BAR */}
       <div className="fixed bottom-0 left-0 w-full z-50 flex justify-center pb-safe pointer-events-none md:p-4">
         <div className="w-full max-w-3xl bg-white border-t border-gray-100 shadow-[0_-15px_40px_rgba(0,0,0,0.08)] rounded-t-[30px] md:rounded-2xl p-4 md:p-5 pointer-events-auto">
           <button

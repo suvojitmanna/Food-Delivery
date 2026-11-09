@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { IoIosArrowRoundBack } from "react-icons/io";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -6,7 +6,7 @@ import { MdOutlineEmail, MdVerifiedUser } from "react-icons/md";
 import { IoEyeOutline, IoEyeOffOutline } from "react-icons/io5";
 import { RiLockPasswordLine } from "react-icons/ri";
 import toast from "react-hot-toast";
-import { serverUrl } from "../App";
+import { serverUrl } from "../config";
 import axios from "axios";
 
 const ForgotPassword = () => {
@@ -14,38 +14,29 @@ const ForgotPassword = () => {
   const [step, setStep] = useState(1);
   const [otp, setOtp] = useState("");
   const [timer, setTimer] = useState(30);
-  const [canResend, setCanResend] = useState(false);
+  const canResend = timer === 0;
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-
   const navigate = useNavigate();
-
   const handleSendOtp = async () => {
     try {
       if (!email) {
         return toast.error("Email is required");
       }
 
-      const { data } = await axios.post(
-        `${serverUrl}/api/auth/send-otp`,
-        { email },
-        {
-          withCredentials: true,
-        },
+      const { data } = await axios.post(`${serverUrl}/api/auth/send-otp`, { email }, {
+        withCredentials: true,
+      },
       );
 
       if (data.success) {
         toast.success(data.message);
-        // move next step
         setStep(2);
-        // timer reset
         setTimer(30);
-        setCanResend(false);
       }
     } catch (error) {
       console.log(error.response?.data || error.message);
-
       toast.error(error.response?.data?.message || "Failed to send OTP");
     }
   };
@@ -55,25 +46,20 @@ const ForgotPassword = () => {
       if (!otp) {
         return toast.error("OTP is required");
       }
-      const { data } = await axios.post(
-        `${serverUrl}/api/auth/verify-otp`,
-        {
-          email,
-          otp,
-        },
-        {
-          withCredentials: true,
-        },
+      const { data } = await axios.post(`${serverUrl}/api/auth/verify-otp`, {
+        email,
+        otp,
+      }, {
+        withCredentials: true,
+      },
       );
 
       if (data.success) {
         toast.success(data.message);
-        // next step
         setStep(3);
       }
     } catch (error) {
       console.log(error.response?.data || error.message);
-
       toast.error(error.response?.data?.message || "OTP verification failed");
     }
   };
@@ -87,68 +73,49 @@ const ForgotPassword = () => {
       }, 1000);
     }
 
-    if (timer === 0) {
-      setCanResend(true);
-    }
-
     return () => clearInterval(interval);
   }, [timer, step]);
 
   const handleResendOtp = async () => {
     try {
-      const { data } = await axios.post(
-        `${serverUrl}/api/auth/send-otp`,
-        { email },
-        {
-          withCredentials: true,
-        },
+      const { data } = await axios.post(`${serverUrl}/api/auth/send-otp`, { email }, {
+        withCredentials: true,
+      },
       );
 
       if (data.success) {
         toast.success("OTP Resent Successfully 🎉");
-
-        // reset timer
         setTimer(30);
-        setCanResend(false);
       }
     } catch (error) {
       console.log(error.response?.data || error.message);
-
       toast.error(error.response?.data?.message || "Failed to resend OTP");
     }
   };
 
   const handleResetPassword = async () => {
     try {
-      // validation
       if (!newPassword || !confirmPassword) {
         return toast.error("All fields are required");
       }
-      // password match
       if (newPassword !== confirmPassword) {
         return toast.error("Passwords do not match");
       }
-      const { data } = await axios.post(
-        `${serverUrl}/api/auth/reset-password`,
-        {
-          email,
-          newPassword,
-          confirmPassword,
-        },
-        {
-          withCredentials: true,
-        },
+      const { data } = await axios.post(`${serverUrl}/api/auth/reset-password`, {
+        email,
+        newPassword,
+        confirmPassword,
+      }, {
+        withCredentials: true,
+      },
       );
 
       if (data.success) {
         toast.success("Password Reset Successfully 🎉");
-
-        // redirect
         navigate("/");
       }
     } catch (error) {
       console.log(error.response?.data || error.message);
-
       toast.error(error.response?.data?.message || "Password reset failed");
     }
   };
@@ -165,7 +132,6 @@ const ForgotPassword = () => {
         transition={{ duration: 0.4 }}
         className="bg-white rounded-xl shadow-lg w-full max-w-md p-8"
       >
-        {/* Header */}
         <div className="flex items-center gap-4 mb-4">
           <motion.div whileHover={{ x: -4 }} whileTap={{ scale: 0.9 }}>
             <IoIosArrowRoundBack
@@ -180,7 +146,6 @@ const ForgotPassword = () => {
           </h1>
         </div>
 
-        {/* Step 1 */}
         {step === 1 && (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -321,7 +286,6 @@ const ForgotPassword = () => {
             transition={{ duration: 0.4 }}
             className="space-y-4"
           >
-            {/* New Password */}
             <div>
               <label className="block text-gray-700 font-medium mb-1">
                 New Password
@@ -350,7 +314,6 @@ const ForgotPassword = () => {
               </div>
             </div>
 
-            {/* Confirm Password */}
             <div>
               <label className="block text-gray-700 font-medium mb-1">
                 Confirm Password
@@ -379,7 +342,6 @@ const ForgotPassword = () => {
               </div>
             </div>
 
-            {/* Reset Button */}
             <motion.button
               whileHover={{ scale: 1.03 }}
               whileTap={{ scale: 0.95 }}

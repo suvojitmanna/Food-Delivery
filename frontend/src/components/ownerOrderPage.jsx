@@ -24,8 +24,8 @@ import {
   MdDirectionsBike,
 } from "react-icons/md";
 import axios from "axios";
-import { serverUrl } from "../App";
-import { useDispatch, useSelector } from "react-redux";
+import { serverUrl } from "../config";
+import { useDispatch } from "react-redux";
 import { updateOrderStatus } from "../redux/userSlice";
 import { calculateDistance } from "../../utils/location";
 
@@ -36,8 +36,7 @@ const calculateTime = (distanceKm, avgSpeedKmh = 30) => {
 };
 
 const StatusBadge = ({ status }) => {
-  const baseClass =
-    "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold tracking-wide shadow-sm capitalize transition-colors";
+  const baseClass = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold tracking-wide shadow-sm capitalize transition-colors";
 
   switch (status?.toLowerCase()) {
     case "accepted":
@@ -144,13 +143,18 @@ const getAvailableStatusOptions = (currentStatus) => {
 };
 
 const OwnerOrderPage = ({ orders = [] }) => {
-  const safeOrders = Array.isArray(orders) ? orders : [];
+  const safeOrders = useMemo(
+    () => (Array.isArray(orders) ? orders : []),
+    [orders],
+  );
   const [availableBoysMap, setAvailableBoysMap] = useState({});
   const [searchTerm, setSearchTerm] = useState("");
   const [activeFilter, setActiveFilter] = useState("All");
 
   const [isListening, setIsListening] = useState(false);
-  const [hasSpeechSupport, setHasSpeechSupport] = useState(false);
+  const hasSpeechSupport =
+    typeof window !== "undefined" &&
+    !!(window.SpeechRecognition || window.webkitSpeechRecognition);
   const recognitionRef = useRef(null);
 
   const dispatch = useDispatch();
@@ -160,7 +164,6 @@ const OwnerOrderPage = ({ orders = [] }) => {
       const SpeechRecognition =
         window.SpeechRecognition || window.webkitSpeechRecognition;
       if (SpeechRecognition) {
-        setHasSpeechSupport(true);
         recognitionRef.current = new SpeechRecognition();
         recognitionRef.current.continuous = false;
         recognitionRef.current.interimResults = false;
@@ -244,7 +247,7 @@ const OwnerOrderPage = ({ orders = [] }) => {
         orderId.includes(searchLower) || customerName.includes(searchLower);
       return matchesFilter && matchesSearch;
     });
-  }, [orders, activeFilter, searchTerm]);
+  }, [safeOrders, activeFilter, searchTerm]);
 
   const handleClearFilters = () => {
     setSearchTerm("");
@@ -314,7 +317,7 @@ const OwnerOrderPage = ({ orders = [] }) => {
 
   useEffect(() => {
     const loadAssignments = async () => {
-      for (const order of orders) {
+      for (const order of safeOrders) {
         const shopOrder = order.shopOrders?.[0];
 
         if (shopOrder?.status === "out for delivery" && shopOrder?.assignment) {
@@ -326,10 +329,10 @@ const OwnerOrderPage = ({ orders = [] }) => {
     if (safeOrders.length > 0) {
       loadAssignments();
     }
-  }, [orders]);
+  }, [safeOrders]);
   return (
     <div className="w-full max-w-5xl mx-auto min-h-screen bg-[#f8fafc] p-4 md:p-8 space-y-6 sm:space-y-8 font-sans">
-      {/* Header & Controls */}
+
       <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-6">
         <div>
           <h1 className="text-xl sm:text-2xl font-black text-gray-900 flex items-center gap-3 tracking-tight">
@@ -399,7 +402,6 @@ const OwnerOrderPage = ({ orders = [] }) => {
         </div>
       </div>
 
-      {/* Analytics Summary */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 md:gap-6">
         <div className="bg-white p-4 sm:p-5 rounded-2xl shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] border border-gray-100 flex flex-col justify-center hover:-translate-y-1 transition-transform duration-300">
           <div className="flex items-center gap-2 text-gray-500 mb-2">
@@ -452,13 +454,12 @@ const OwnerOrderPage = ({ orders = [] }) => {
         </div>
       </div>
 
-      {/* Orders List */}
       <div className="grid grid-cols-1 gap-6">
         {filteredOrders.length > 0 ? (
           filteredOrders.map((order, index) => {
             const shopOrder = order.shopOrders?.[0] || {};
             const status = shopOrder.status || "pending";
-            const date = new Date(order.createdAt || Date.now());
+            const date = order.createdAt ? new Date(order.createdAt) : null;
             const address = order.deliveryAddress || {};
             const items = shopOrder.items || [];
             const { text: statusTextColor, border: statusBorderColor } =
@@ -468,13 +469,8 @@ const OwnerOrderPage = ({ orders = [] }) => {
               shopOrder.status,
             );
             const isLocked = availableOptions.length <= 1;
-
             const orderAvailableBoys = availableBoysMap[order._id] || [];
-
-            // Define assignedBoy by matching the ID from the available boys map
             const assignedBoy = shopOrder?.assignDeliveryBoy;
-
-            //calculate distance for this specific order
             const shopLat = shopOrder?.shop?.location?.latitude;
             const shopLng = shopOrder?.shop?.location?.longitude;
 
@@ -506,14 +502,14 @@ const OwnerOrderPage = ({ orders = [] }) => {
                 key={order._id || `fallback-order-${index}`}
                 className="flex flex-col p-4 sm:pl-6 sm:pr-6 bg-white border border-gray-100 rounded-2xl shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] hover:shadow-[0_8px_30px_-4px_rgba(0,0,0,0.08)] transition-all duration-300 gap-4 sm:gap-2"
               >
-                {/* Top: ID & Date */}
+
                 <div className="flex flex-wrap sm:flex-nowrap justify-between items-start pb-3 border-b border-gray-600 gap-3">
                   <div>
                     <span className="text-xs text-indigo-500 font-black uppercase tracking-widest bg-indigo-50 px-2 py-1 rounded-md inline-block">
                       #{order._id?.slice(-6) || "N/A"}
                     </span>
                     <p className="text-xs sm:text-sm text-gray-400 mt-2 font-medium">
-                      {date.toLocaleString()}
+                      {date ? date.toLocaleString() : "Just now"}
                     </p>
                   </div>
                   <div className="shrink-0">
@@ -522,7 +518,7 @@ const OwnerOrderPage = ({ orders = [] }) => {
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-gray-50/50 p-4 rounded-xl">
-                  {/* LEFT: Address & Distance */}
+
                   <div>
                     <h2 className="text-sm font-bold text-gray-900 flex flex-wrap items-center gap-2 mb-2.5 capitalize">
                       <MdHomeWork
@@ -559,7 +555,6 @@ const OwnerOrderPage = ({ orders = [] }) => {
                         +91 {address?.mobileNumber}
                       </p>
 
-                      {/* Display the calculated distance and time safely */}
                       {distanceKm !== null && (
                         <div className="flex flex-wrap items-center gap-2 sm:gap-3 mt-3 mb-1 text-[10px] sm:text-[11px] font-bold text-indigo-700 bg-indigo-50/70 w-fit px-3 py-1.5 rounded-lg border border-indigo-100">
                           <span className="flex items-center gap-1">
@@ -582,7 +577,6 @@ const OwnerOrderPage = ({ orders = [] }) => {
                     </div>
                   </div>
 
-                  {/* RIGHT: Delivery Partner */}
                   <div className="md:border-l md:border-gray-200 md:pl-4 pt-4 md:pt-0 border-t border-gray-200 md:border-t-0 flex flex-col">
                     <h2 className="text-sm font-bold text-gray-900 flex items-center gap-2 mb-2.5">
                       <MdDirectionsBike
@@ -639,7 +633,6 @@ const OwnerOrderPage = ({ orders = [] }) => {
                   </div>
                 </div>
 
-                {/* Products */}
                 <div className="mt-1">
                   <div className="flex overflow-x-auto gap-3 sm:gap-4 scrollbar-hide pb-2">
                     {items.map((item, index) => (
@@ -671,7 +664,6 @@ const OwnerOrderPage = ({ orders = [] }) => {
                   </div>
                 </div>
 
-                {/* Footer Controls & Total */}
                 <div className="flex flex-col gap-4 pt-4 border-t border-gray-500">
                   <div className="flex flex-col sm:flex-row justify-between sm:items-center bg-gray-50/80 p-3.5 rounded-xl border border-gray-100 gap-3">
                     <div className="text-sm font-bold text-gray-600 flex flex-wrap sm:flex-nowrap items-center gap-2">
@@ -741,7 +733,6 @@ const OwnerOrderPage = ({ orders = [] }) => {
                   </div>
                 </div>
 
-                {/* Assigned Delivery boy */}
                 {shopOrder.status === "out for delivery" && (
                   <div className="mt-3 p-3 border rounded-lg text-sm bg-orange-50 border-orange-100">
                     <p className="font-semibold text-orange-800 mb-2">

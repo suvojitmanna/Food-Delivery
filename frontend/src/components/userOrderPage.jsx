@@ -13,7 +13,6 @@ import {
   FiMic,
   FiX,
   FiClock,
-  FiCrosshair,
 } from "react-icons/fi";
 import { FaStore } from "react-icons/fa";
 import { IoIosArrowForward } from "react-icons/io";
@@ -21,25 +20,19 @@ import { useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { setMyOrders } from "../redux/userSlice";
 import axios from "axios";
-
 import { addToCart } from "../redux/cartSlice";
-import { glassToast, serverUrl } from "../App";
+import { glassToast, serverUrl } from "../config";
 import { RxCross2 } from "react-icons/rx";
 import socket from "../socket";
 
 const UserOrderPage = ({ orders = [] }) => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
-
   const [activeDropdown, setActiveDropdown] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [isListening, setIsListening] = useState(false);
-  const [showCart, setShowCart] = useState(false);
-
   const recognitionRef = useRef(null);
   const { myOrders } = useSelector((state) => state.user);
-
-  // Close dropdown when clicking outside
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (!e.target.closest(".order-dropdown-container")) {
@@ -50,30 +43,24 @@ const UserOrderPage = ({ orders = [] }) => {
     return () => document.removeEventListener("click", handleClickOutside);
   }, []);
 
-  // Initialize Speech Recognition
   useEffect(() => {
-    const SpeechRecognition =
-      window.SpeechRecognition || window.webkitSpeechRecognition;
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (SpeechRecognition) {
       const recognition = new SpeechRecognition();
       recognition.continuous = false;
       recognition.interimResults = false;
       recognition.lang = "en-US";
-
       recognition.onstart = () => setIsListening(true);
-
       recognition.onresult = (event) => {
         const transcript = event.results[0][0].transcript;
         setSearchTerm(transcript.replace(/[.]$/, ""));
       };
 
       recognition.onend = () => setIsListening(false);
-
       recognition.onerror = (event) => {
         console.error("Speech recognition error:", event.error);
         setIsListening(false);
       };
-
       recognitionRef.current = recognition;
     }
   }, []);
@@ -83,7 +70,6 @@ const UserOrderPage = ({ orders = [] }) => {
       alert("Voice search is not supported in this browser.");
       return;
     }
-
     if (isListening) {
       recognitionRef.current.stop();
     } else {
@@ -94,42 +80,32 @@ const UserOrderPage = ({ orders = [] }) => {
   };
 
   const getStatusBadge = (status) => {
-    const baseStyle =
-      "flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-bold uppercase tracking-wider backdrop-blur-md transition-all whitespace-nowrap";
-
+    const baseStyle = "flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-bold uppercase tracking-wider backdrop-blur-md transition-all whitespace-nowrap";
     switch (status?.toLowerCase()) {
       case "delivered":
         return (
-          <span
-            className={`${baseStyle} bg-emerald-50/80 text-emerald-700 border border-emerald-200/60`}
-          >
+          <span className={`${baseStyle} bg-emerald-50/80 text-emerald-700 border border-emerald-200/60`}>
             <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></div>
             Delivered
           </span>
         );
       case "out for delivery":
         return (
-          <span
-            className={`${baseStyle} bg-orange-50/80 text-orange-700 border border-orange-200/60`}
-          >
+          <span className={`${baseStyle} bg-orange-50/80 text-orange-700 border border-orange-200/60`} >
             <FiTruck size={12} className="text-orange-500" />
             Out for Delivery
           </span>
         );
       case "cancelled":
         return (
-          <span
-            className={`${baseStyle} bg-rose-50/80 text-rose-700 border border-rose-200/60`}
-          >
+          <span className={`${baseStyle} bg-rose-50/80 text-rose-700 border border-rose-200/60`}>
             <FiX size={12} className="text-rose-500" /> Cancelled
           </span>
         );
       case "partial":
       case "partially delivered":
         return (
-          <span
-            className={`${baseStyle} bg-purple-50/80 text-purple-700 border border-purple-200/60`}
-          >
+          <span className={`${baseStyle} bg-purple-50/80 text-purple-700 border border-purple-200/60`}>
             <FiPackage size={12} className="text-purple-500" /> Partial Delivery
           </span>
         );
@@ -137,9 +113,7 @@ const UserOrderPage = ({ orders = [] }) => {
       case "pending":
       default:
         return (
-          <span
-            className={`${baseStyle} bg-amber-50/80 text-amber-700 border border-amber-200/60`}
-          >
+          <span className={`${baseStyle} bg-amber-50/80 text-amber-700 border border-amber-200/60`}>
             <FiClock size={12} className="text-amber-500" />{" "}
             {status || "Processing"}
           </span>
@@ -148,17 +122,13 @@ const UserOrderPage = ({ orders = [] }) => {
   };
 
   const [cancellingOrderId, setCancellingOrderId] = useState(null);
-
   const handleCancelOrder = async (orderId) => {
     if (cancellingOrderId === orderId) return;
     try {
       setCancellingOrderId(orderId);
-      const { data } = await axios.put(
-        `${serverUrl}/api/order/cancel/${orderId}`,
-        {},
-        {
-          withCredentials: true,
-        },
+      const { data } = await axios.put(`${serverUrl}/api/order/cancel/${orderId}`, {}, {
+        withCredentials: true,
+      },
       );
 
       if (data.success) {
@@ -167,10 +137,10 @@ const UserOrderPage = ({ orders = [] }) => {
             myOrders.map((order) =>
               order._id === orderId
                 ? {
-                    ...order,
-                    ...data.order,
-                    orderStatus: "cancelled",
-                  }
+                  ...order,
+                  ...data.order,
+                  orderStatus: "cancelled",
+                }
                 : order,
             ),
           ),
@@ -188,13 +158,13 @@ const UserOrderPage = ({ orders = [] }) => {
             myOrders.map((order) =>
               order._id === orderId
                 ? {
-                    ...order,
-                    orderStatus: "cancelled",
-                    shopOrders: order.shopOrders?.map((shopOrder) => ({
-                      ...shopOrder,
-                      status: "cancelled",
-                    })),
-                  }
+                  ...order,
+                  orderStatus: "cancelled",
+                  shopOrders: order.shopOrders?.map((shopOrder) => ({
+                    ...shopOrder,
+                    status: "cancelled",
+                  })),
+                }
                 : order,
             ),
           ),
@@ -208,21 +178,14 @@ const UserOrderPage = ({ orders = [] }) => {
     }
   };
   const handleReorderItem = (item, shop) => {
-    const normalizedItem = {
-      ...item,
-      _id: item.item,
-    };
+    const normalizedItem = { ...item, _id: item.item, };
     dispatch(addToCart({ item: normalizedItem, shop }));
     window.dispatchEvent(new Event("open-cart-sheet"));
   };
   const handleReorderAll = (order) => {
     order.shopOrders?.forEach((shopOrder) => {
       shopOrder.items?.forEach((item) => {
-        const normalizedItem = {
-          ...item,
-          _id: item.item,
-          quantity: 1,
-        };
+        const normalizedItem = { ...item, _id: item.item, quantity: 1, };
 
         dispatch(
           addToCart({
@@ -237,16 +200,6 @@ const UserOrderPage = ({ orders = [] }) => {
       window.dispatchEvent(new Event("open-cart-sheet"));
     }, 100);
   };
-
-  useEffect(() => {
-    const handleOpenCart = () => {
-      setShowCart(true);
-    };
-    window.addEventListener("open-cart-sheet", handleOpenCart);
-    return () => {
-      window.removeEventListener("open-cart-sheet", handleOpenCart);
-    };
-  }, []);
 
   const handleShareRestaurant = async (shop) => {
     if (!shop) return;
@@ -288,23 +241,16 @@ const UserOrderPage = ({ orders = [] }) => {
 
     try {
       const { data } = await axios.delete(`${serverUrl}/api/order/${orderId}`);
-
       if (data.success) {
-        dispatch(
-          setMyOrders(myOrders.filter((order) => order._id !== orderId)),
-        );
+        dispatch(setMyOrders(myOrders.filter((order) => order._id !== orderId)));
         glassToast("Order deleted successfully!");
       } else {
         glassToast(data.message || "Failed to delete order", "error");
       }
     } catch (error) {
       console.error("Error deleting order:", error);
-      glassToast(
-        error.response?.data?.message || "An error occurred while deleting.",
-        "error",
-      );
+      glassToast(error.response?.data?.message || "An error occurred while deleting.", "error",);
     }
-
     setActiveDropdown(null);
   };
 
@@ -336,7 +282,7 @@ const UserOrderPage = ({ orders = [] }) => {
     return () => {
       socket.off("update-status", handleUpdateStatus);
     };
-  }, [socket, myOrders, dispatch]);
+  }, [myOrders, dispatch]);
 
   if (!orders || orders.length === 0) {
     return (
@@ -382,7 +328,6 @@ const UserOrderPage = ({ orders = [] }) => {
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] pb-24 selection:bg-rose-100 selection:text-rose-900 font-sans w-full overflow-x-hidden">
-      {/* Premium Glassmorphic Search Header */}
       <div className="sticky top-0 z-40 bg-white/80 backdrop-blur-xl sm:border-b border-slate-200/50 px-3 sm:px-4 py-3 sm:py-4 shadow-sm sm:shadow-[0_4px_30px_rgba(0,0,0,0.03)] sm:rounded-b-2xl">
         <div className="w-full max-w-3xl mx-auto relative flex items-center">
           <FiSearch className="absolute left-4 text-slate-400" size={18} />
@@ -405,11 +350,10 @@ const UserOrderPage = ({ orders = [] }) => {
             <div className="w-px h-5 bg-slate-200 mx-1"></div>
             <button
               onClick={toggleListening}
-              className={`p-1.5 sm:p-2 rounded-lg sm:rounded-xl transition-all duration-300 ${
-                isListening
-                  ? "text-rose-500 bg-rose-50 shadow-inner"
-                  : "text-slate-400 hover:text-slate-700 hover:bg-slate-200/50"
-              }`}
+              className={`p-1.5 sm:p-2 rounded-lg sm:rounded-xl transition-all duration-300 ${isListening
+                ? "text-rose-500 bg-rose-50 shadow-inner"
+                : "text-slate-400 hover:text-slate-700 hover:bg-slate-200/50"
+                }`}
             >
               <FiMic
                 size={18}
@@ -421,7 +365,6 @@ const UserOrderPage = ({ orders = [] }) => {
       </div>
 
       <div className="w-full max-w-3xl mx-auto px-0 sm:px-6 py-4 sm:py-8 space-y-4 sm:space-y-8 mt-2 sm:mt-4">
-        {/* Empty Search State */}
         {filteredOrders.length === 0 && searchTerm && (
           <div className="py-24 px-4 text-center flex flex-col items-center animate-in fade-in duration-500">
             <div className="w-16 h-16 sm:w-20 sm:h-20 mb-5 bg-slate-100 rounded-2xl sm:rounded-3xl flex items-center justify-center rotate-3">
@@ -446,13 +389,9 @@ const UserOrderPage = ({ orders = [] }) => {
           </div>
         )}
 
-        {/* Orders List */}
         {filteredOrders.map((order) => {
-          const allShopStatuses =
-            order.shopOrders?.map((so) => so.status?.toLowerCase()) || [];
-
+          const allShopStatuses = order.shopOrders?.map((so) => so.status?.toLowerCase()) || [];
           let overallStatus;
-
           if (order.orderStatus?.toLowerCase() === "cancelled") {
             overallStatus = "cancelled";
           } else if (allShopStatuses.length > 0) {
@@ -473,7 +412,6 @@ const UserOrderPage = ({ orders = [] }) => {
           } else {
             overallStatus = order.orderStatus || "processing";
           }
-
           const primaryShop = order?.shopOrders?.[0]?.shop;
 
           return (
@@ -481,18 +419,16 @@ const UserOrderPage = ({ orders = [] }) => {
               key={order._id}
               className="bg-white rounded-none sm:rounded-[32px] border-y sm:border border-slate-200/60 shadow-sm sm:shadow-[0_2px_10px_-3px_rgba(6,81,237,0.05)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.06)] sm:hover:-translate-y-0.5 transition-all duration-300 overflow-visible group flex flex-col"
             >
-              {/* Order Header*/}
               <div className="p-4 sm:p-6 border-b border-slate-100/80 flex flex-wrap sm:flex-nowrap items-center justify-between gap-4">
                 <div className="flex items-center gap-3 flex-wrap mt-1">
                   <div className="text-sm font-semibold text-gray-600 flex items-center gap-2">
                     Payment:
                     <span
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold uppercase tracking-wider border ${
-                        order.paymentStatus?.toLowerCase() === "paid" ||
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold uppercase tracking-wider border ${order.paymentStatus?.toLowerCase() === "paid" ||
                         order.paymentStatus?.toLowerCase() === "success"
-                          ? "bg-green-50 text-green-700 border-green-200"
-                          : "bg-amber-50 text-amber-700 border-amber-200"
-                      }`}
+                        ? "bg-green-50 text-green-700 border-green-200"
+                        : "bg-amber-50 text-amber-700 border-amber-200"
+                        }`}
                     >
                       {order.paymentMethod || "COD"}{" "}
                       <span className="text-gray-300">•</span>{" "}
@@ -541,38 +477,32 @@ const UserOrderPage = ({ orders = [] }) => {
                         <div className="h-px bg-slate-100 my-1 mx-2"></div>
                         {(overallStatus === "delivered" ||
                           overallStatus === "cancelled") && (
-                          <button
-                            onClick={() => handleDeleteOrder(order._id)}
-                            className="w-full flex items-center gap-3 px-4 py-3 text-sm font-medium text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                          >
-                            <FiTrash2 size={16} /> Delete Order
-                          </button>
-                        )}
+                            <button
+                              onClick={() => handleDeleteOrder(order._id)}
+                              className="w-full flex items-center gap-3 px-4 py-3 text-sm font-medium text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                            >
+                              <FiTrash2 size={16} /> Delete Order
+                            </button>
+                          )}
                       </div>
                     )}
                   </div>
                 </div>
               </div>
 
-              {/* Shop Orders Segment */}
               <div className="divide-y divide-slate-100/80">
                 {order?.shopOrders?.map((shopOrder, index) => {
                   const shopStatus = shopOrder.status?.toLowerCase();
-
-                  const effectiveShopStatus =
-                    order.orderStatus?.toLowerCase() === "cancelled"
+                  const effectiveShopStatus =order.orderStatus?.toLowerCase() === "cancelled"
                       ? "cancelled"
                       : shopStatus;
-
                   const isShopDelivered = effectiveShopStatus === "delivered";
                   const isShopCancelled = effectiveShopStatus === "cancelled";
 
                   return (
                     <div key={index} className="p-4 sm:p-6 w-full">
-                      {/* Shop Header with Specific Status */}
                       <div className="flex flex-row items-center justify-between mb-4 sm:mb-6 gap-3 group/shop w-full">
-                        <div
-                          className="flex items-center gap-3 sm:gap-4 cursor-pointer flex-1 min-w-0"
+                        <div className="flex items-center gap-3 sm:gap-4 cursor-pointer flex-1 min-w-0"
                           onClick={() =>
                             navigate(`/menu/${shopOrder.shop?._id}`)
                           }
@@ -613,14 +543,12 @@ const UserOrderPage = ({ orders = [] }) => {
                         </div>
                       </div>
 
-                      {/* Order Items List */}
                       <div className="space-y-3 sm:space-y-4">
                         {shopOrder.items?.map((item, i) => (
                           <div
                             key={i}
                             className="flex items-start gap-3 sm:gap-4 p-2 sm:p-3 rounded-xl sm:rounded-2xl hover:bg-slate-50/80 transition-colors border border-transparent hover:border-slate-100"
                           >
-                            {/* Item Image */}
                             <div className="w-14 h-14 sm:w-20 sm:h-20 bg-slate-50 rounded-[12px] sm:rounded-[14px] overflow-hidden border border-slate-200/60 shrink-0 relative">
                               {item.image ? (
                                 <img
@@ -638,7 +566,6 @@ const UserOrderPage = ({ orders = [] }) => {
                               )}
                             </div>
 
-                            {/* Item Details */}
                             <div className="flex-1 min-w-0 py-0.5 sm:py-1">
                               <div className="flex justify-between items-start gap-2">
                                 <h5 className="font-semibold text-slate-800 text-sm sm:text-base leading-snug truncate">
@@ -654,7 +581,6 @@ const UserOrderPage = ({ orders = [] }) => {
                                   Qty: {item.quantity}
                                 </div>
 
-                                {/* Conditionally Render based on THIS specific shop order */}
                                 {(isShopDelivered || isShopCancelled) && (
                                   <button
                                     onClick={() =>
@@ -676,7 +602,6 @@ const UserOrderPage = ({ orders = [] }) => {
                 })}
               </div>
 
-              {/* Online Payment Refund Banner */}
               {overallStatus === "cancelled" &&
                 (order.paymentMethod?.toLowerCase() !== "cod" ||
                   order.paymentStatus?.toLowerCase() === "paid") && (
@@ -732,8 +657,6 @@ const UserOrderPage = ({ orders = [] }) => {
                     </div>
                   </div>
                 )}
-
-              {/* Card Footer */}
               <div className="p-4 sm:p-6 bg-slate-50/50 border-t border-slate-100 sm:rounded-b-[32px] flex flex-col sm:flex-row items-center justify-between gap-4 w-full mt-auto">
                 <div className="w-full sm:w-auto flex justify-between sm:justify-start items-center gap-3">
                   <span className="text-sm font-medium text-slate-500">
@@ -743,7 +666,6 @@ const UserOrderPage = ({ orders = [] }) => {
                     ₹{order.totalAmount?.toLocaleString("en-IN") || "0"}
                   </span>
                 </div>
-
                 <div className="w-full sm:w-auto flex flex-row items-center flex-wrap sm:flex-nowrap justify-end gap-2 sm:gap-3">
                   <button
                     onClick={() => handleViewOrderDetails(order._id)}
@@ -751,8 +673,6 @@ const UserOrderPage = ({ orders = [] }) => {
                   >
                     Details
                   </button>
-
-                  {/* Status */}
                   {overallStatus === "delivered" && (
                     <button
                       onClick={() => handleReorderAll(order)}
@@ -762,8 +682,6 @@ const UserOrderPage = ({ orders = [] }) => {
                       <span>Reorder</span>
                     </button>
                   )}
-
-                  {/* Status*/}
                   {overallStatus === "cancelled" && (
                     <>
                       <button
@@ -782,8 +700,6 @@ const UserOrderPage = ({ orders = [] }) => {
                       </button>
                     </>
                   )}
-
-                  {/* Status */}
                   {overallStatus !== "delivered" &&
                     overallStatus !== "cancelled" && (
                       <>
@@ -794,29 +710,25 @@ const UserOrderPage = ({ orders = [] }) => {
                           <FiMapPin size={16} className="shrink-0" />
                           <span>Track</span>
                         </button>
-
-                        {/* Cancel only before Out for Delivery */}
                         {["pending", "accepted", "preparing", "ready"].includes(
                           overallStatus?.toLowerCase(),
                         ) && (
-                          <button
-                            disabled={cancellingOrderId === order._id}
-                            onClick={() => handleCancelOrder(order._id)}
-                            className={`flex-1 sm:flex-none px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all ${
-                              cancellingOrderId === order._id
+                            <button
+                              disabled={cancellingOrderId === order._id}
+                              onClick={() => handleCancelOrder(order._id)}
+                              className={`flex-1 sm:flex-none px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all ${cancellingOrderId === order._id
                                 ? "bg-slate-100 border border-slate-200 text-slate-400 cursor-not-allowed"
                                 : "bg-rose-50 border border-rose-200 text-rose-600 hover:bg-rose-100 hover:border-rose-300 cursor-pointer active:scale-95"
-                            }`}
-                          >
-                            <RxCross2 size={16} className="shrink-0" />
-
-                            <span>
-                              {cancellingOrderId === order._id
-                                ? "Cancelling..."
-                                : "Cancel Order"}
-                            </span>
-                          </button>
-                        )}
+                                }`}
+                            >
+                              <RxCross2 size={16} className="shrink-0" />
+                              <span>
+                                {cancellingOrderId === order._id
+                                  ? "Cancelling..."
+                                  : "Cancel Order"}
+                              </span>
+                            </button>
+                          )}
                       </>
                     )}
                 </div>

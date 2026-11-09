@@ -16,7 +16,7 @@ import {
 } from "react-icons/fi";
 import { addToCart, clearAllCart, removeFromCart } from "../redux/cartSlice";
 import axios from "axios";
-import { glassToast, serverUrl } from "../App";
+import { glassToast, serverUrl } from "../config";
 import { addMyOrder } from "../redux/userSlice";
 import { IoIosArrowUp, IoIosArrowDown } from "react-icons/io";
 import { FaStar } from "react-icons/fa";
@@ -34,41 +34,28 @@ const Cart = () => {
   const [tipAmount, setTipAmount] = useState(0);
   const [cookingInstruction, setCookingInstruction] = useState("");
   const [showAddressList, setShowAddressList] = useState(false);
-
   const navigate = useNavigate();
   const dispatch = useDispatch();
-
   const [addresses, setAddresses] = useState([]);
   const [selectedAddress, setSelectedAddress] = useState(null);
   const [showBill, setShowBill] = useState(false);
   const billRef = useRef(null);
-
   const [showPaymentMenu, setShowPaymentMenu] = useState(false);
   const paymentMenuRef = useRef(null);
   const addressContainerRef = useRef(null);
-
   const cart = useSelector((state) => state.cart.carts[shopId]);
-  const { shopInMyCity, userData } = useSelector((state) => state.user);
-
+  const { shopInMyCity } = useSelector((state) => state.user);
   const shop = shopInMyCity?.find((item) => item._id === (id || shopId));
 
-  // Close menus on outside click
   useEffect(() => {
     const handleClickOutside = (e) => {
-      if (
-        paymentMenuRef.current &&
+      if (paymentMenuRef.current &&
         !paymentMenuRef.current.contains(e.target)
-      ) {
-        setShowPaymentMenu(false);
-      }
-      if (
-        addressContainerRef.current &&
+      ) { setShowPaymentMenu(false) }
+      if (addressContainerRef.current &&
         !addressContainerRef.current.contains(e.target)
-      ) {
-        setShowAddressList(false);
-      }
+      ) { setShowAddressList(false) }
     };
-
     document.addEventListener("mousedown", handleClickOutside);
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
@@ -84,8 +71,7 @@ const Cart = () => {
 
         if (data.success) {
           setAddresses(data.addresses);
-          const defaultAddress =
-            data.addresses.find((a) => a.isDefault) || data.addresses[0];
+          const defaultAddress = data.addresses.find((a) => a.isDefault) || data.addresses[0];
           setSelectedAddress(defaultAddress);
         }
       } catch (error) {
@@ -123,8 +109,8 @@ const Cart = () => {
     const a =
       Math.sin(dLat / 2) ** 2 +
       Math.cos((shopLat * Math.PI) / 180) *
-        Math.cos((addressLat * Math.PI) / 180) *
-        Math.sin(dLng / 2) ** 2;
+      Math.cos((addressLat * Math.PI) / 180) *
+      Math.sin(dLng / 2) ** 2;
 
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 
@@ -138,6 +124,36 @@ const Cart = () => {
           : "Not available",
     };
   }, [shop, selectedAddress]);
+
+  const shopDistance = useMemo(() => {
+    if (
+      !shop?.location?.latitude ||
+      !shop?.location?.longitude ||
+      !selectedAddress?.latitude ||
+      !selectedAddress?.longitude
+    ) {
+      return null;
+    }
+
+    const R = 6371;
+    const lat1 = Number(shop.location.latitude);
+    const lon1 = Number(shop.location.longitude);
+    const lat2 = Number(selectedAddress.latitude);
+    const lon2 = Number(selectedAddress.longitude);
+    const dLat = ((lat2 - lat1) * Math.PI) / 180;
+    const dLon = ((lon2 - lon1) * Math.PI) / 180;
+
+    const a =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos((lat1 * Math.PI) / 180) *
+      Math.cos((lat2 * Math.PI) / 180) *
+      Math.sin(dLon / 2) ** 2;
+
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return R * c;
+  }, [shop, selectedAddress]);
+
+  const deliveryAvailable = shopDistance !== null && shopDistance <= 7;
 
   if (!cart || !cart.items || Object.keys(cart.items).length === 0) {
     return (
@@ -217,47 +233,13 @@ const Cart = () => {
 
   const grandTotal = Math.round(
     itemTotal +
-      platformFee +
-      gstTotal +
-      packingFeeTotal +
-      deliveryFee +
-      tipAmount -
-      couponDiscount,
+    platformFee +
+    gstTotal +
+    packingFeeTotal +
+    deliveryFee +
+    tipAmount -
+    couponDiscount,
   );
-
-  const shopDistance = useMemo(() => {
-    if (
-      !shop?.location?.latitude ||
-      !shop?.location?.longitude ||
-      !selectedAddress?.latitude ||
-      !selectedAddress?.longitude
-    ) {
-      return null;
-    }
-
-    const R = 6371;
-
-    const lat1 = Number(shop.location.latitude);
-    const lon1 = Number(shop.location.longitude);
-
-    const lat2 = Number(selectedAddress.latitude);
-    const lon2 = Number(selectedAddress.longitude);
-
-    const dLat = ((lat2 - lat1) * Math.PI) / 180;
-    const dLon = ((lon2 - lon1) * Math.PI) / 180;
-
-    const a =
-      Math.sin(dLat / 2) ** 2 +
-      Math.cos((lat1 * Math.PI) / 180) *
-        Math.cos((lat2 * Math.PI) / 180) *
-        Math.sin(dLon / 2) ** 2;
-
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-
-    return R * c;
-  }, [shop, selectedAddress]);
-
-  const deliveryAvailable = shopDistance !== null && shopDistance <= 7;
 
   const handlePlaceOrder = async () => {
     try {
@@ -415,9 +397,9 @@ const Cart = () => {
 
   return (
     <div className="min-h-screen bg-[#f4f4f5] pb-32 font-sans text-gray-800 selection:bg-red-100">
-      {/* HEADER  */}
+
       <header className="sticky top-0 z-50 bg-white shadow-sm px-4 py-3 sm:py-4 flex items-center justify-between">
-        {/* Left Side*/}
+
         <div className="flex items-center gap-3">
           <button
             onClick={() => navigate(-1)}
@@ -436,7 +418,6 @@ const Cart = () => {
           </div>
         </div>
 
-        {/* Right Side*/}
         <div className="flex flex-col items-center bg-[#24963F] text-white rounded-xl shadow-sm overflow-hidden shrink-0">
           <div className="px-3 py-1.5 flex items-center gap-1 font-bold text-base sm:text-lg">
             {shop?.rating || "4.2"} <FaStar className="text-[12px]" />
@@ -451,7 +432,7 @@ const Cart = () => {
       </header>
 
       <div className="max-w-2xl mx-auto p-3 sm:p-4 space-y-4">
-        {/* DELIVERY ADDRESS CARD */}
+
         <div
           ref={addressContainerRef}
           className="bg-white rounded-2xl p-4 shadow-sm"
@@ -525,11 +506,10 @@ const Cart = () => {
                 {addresses.map((address) => (
                   <div
                     key={address._id}
-                    className={`relative flex items-start justify-between p-3.5 rounded-xl border transition-colors cursor-pointer ${
-                      selectedAddress?._id === address._id
-                        ? "border-[#E23744] bg-red-50/30"
-                        : "border-gray-200 hover:border-gray-300"
-                    }`}
+                    className={`relative flex items-start justify-between p-3.5 rounded-xl border transition-colors cursor-pointer ${selectedAddress?._id === address._id
+                      ? "border-[#E23744] bg-red-50/30"
+                      : "border-gray-200 hover:border-gray-300"
+                      }`}
                     onClick={() => {
                       setSelectedAddress(address);
                       setShowAddressList(false);
@@ -537,11 +517,10 @@ const Cart = () => {
                   >
                     <div className="flex gap-3">
                       <FiMapPin
-                        className={`mt-1 ${
-                          selectedAddress?._id === address._id
-                            ? "text-[#E23744]"
-                            : "text-gray-400"
-                        }`}
+                        className={`mt-1 ${selectedAddress?._id === address._id
+                          ? "text-[#E23744]"
+                          : "text-gray-400"
+                          }`}
                         size={18}
                       />
                       <div className="flex-1 pr-2">
@@ -595,7 +574,6 @@ const Cart = () => {
           )}
         </div>
 
-        {/* ITEMS SECTION */}
         <div className="bg-white rounded-2xl p-4 shadow-sm">
           <div className="space-y-5">
             <AnimatePresence>
@@ -677,7 +655,6 @@ const Cart = () => {
           </button>
         </div>
 
-        {/* INSTRUCTIONS */}
         <div className="bg-white rounded-2xl p-4 shadow-sm">
           <div className="flex items-start gap-3">
             <FiEdit3 className="text-gray-400 mt-1" size={18} />
@@ -694,7 +671,6 @@ const Cart = () => {
           </div>
         </div>
 
-        {/* OFFERS / COUPONS */}
         <button className="w-full bg-white rounded-2xl p-4 shadow-sm flex items-center justify-between active:scale-[0.98] transition-transform">
           <div className="flex items-center gap-3">
             <div className="bg-blue-50 p-2 rounded-full text-blue-600">
@@ -712,19 +688,17 @@ const Cart = () => {
           <FiChevronRight className="text-gray-400" size={20} />
         </button>
 
-        {/* TIP DELIVERY PARTNER */}
         <div className="flex gap-3 overflow-visible pt-3 pb-2 scrollbar-hide">
           {[20, 30, 50].map((amount) => (
             <button
               key={amount}
               onClick={() => setTipAmount(amount === tipAmount ? 0 : amount)}
-              className={`flex-shrink-0 relative w-20 h-12 rounded-xl border flex items-center justify-center font-bold text-sm transition-all duration-200 ${
-                tipAmount === amount
-                  ? "bg-red-50 border-[#E23744] text-[#E23744]"
-                  : "bg-white border-gray-200 text-gray-700 hover:border-gray-300"
-              }`}
+              className={`flex-shrink-0 relative w-20 h-12 rounded-xl border flex items-center justify-center font-bold text-sm transition-all duration-200 ${tipAmount === amount
+                ? "bg-red-50 border-[#E23744] text-[#E23744]"
+                : "bg-white border-gray-200 text-gray-700 hover:border-gray-300"
+                }`}
             >
-              {/* Popular Badge for 30 */}
+
               {amount === 30 && (
                 <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-10">
                   <div className="bg-orange-50 border border-orange-200 rounded-full px-2 py-0.5 shadow-sm whitespace-nowrap">
@@ -743,7 +717,6 @@ const Cart = () => {
           </button>
         </div>
 
-        {/* BILL DETAILS */}
         <div className="bg-white rounded-2xl p-4 shadow-sm" ref={billRef}>
           <button
             onClick={() => setShowBill(!showBill)}
@@ -760,7 +733,6 @@ const Cart = () => {
                 </span>
               )}
 
-              {/* Toggle Arrows */}
               {showBill ? (
                 <IoIosArrowUp className="text-gray-500 text-lg" />
               ) : (
@@ -841,7 +813,6 @@ const Cart = () => {
           </AnimatePresence>
         </div>
 
-        {/* CANCELLATION POLICY */}
         <div className="bg-gray-100 rounded-xl p-4 flex gap-3 items-start">
           <FiInfo className="text-gray-500 shrink-0 mt-0.5" />
           <div>
@@ -857,13 +828,12 @@ const Cart = () => {
         </div>
       </div>
 
-      {/* BOTTOM ACTION BAR*/}
       <div className="fixed bottom-0 left-0 right-0 z-50 bg-white p-3 sm:p-4 shadow-[0_-4px_20px_-10px_rgba(0,0,0,0.15)] rounded-t-2xl">
         <div
           className="max-w-2xl mx-auto flex items-center justify-between gap-3 relative"
           ref={paymentMenuRef}
         >
-          {/* Payment Method Selector */}
+
           <div
             onClick={() => setShowPaymentMenu(!showPaymentMenu)}
             className="flex flex-col cursor-pointer bg-gray-50 px-4 py-2 rounded-xl border border-gray-100 min-w-[120px] border-2 border-dotted border-green-600"
@@ -879,7 +849,6 @@ const Cart = () => {
             </div>
           </div>
 
-          {/* Payment Popup */}
           <AnimatePresence>
             {showPaymentMenu && (
               <motion.div
@@ -902,11 +871,10 @@ const Cart = () => {
                       setPaymentMethod(method);
                       setShowPaymentMenu(false);
                     }}
-                    className={`w-full flex items-center justify-between px-3 py-3 rounded-xl transition-colors ${
-                      paymentMethod === method
-                        ? "bg-red-50/50 text-[#E23744]"
-                        : "text-gray-700 hover:bg-gray-50"
-                    }`}
+                    className={`w-full flex items-center justify-between px-3 py-3 rounded-xl transition-colors ${paymentMethod === method
+                      ? "bg-red-50/50 text-[#E23744]"
+                      : "text-gray-700 hover:bg-gray-50"
+                      }`}
                   >
                     <span className="font-bold text-sm">
                       {method === "COD" ? "Cash on Delivery" : "Pay Online"}
@@ -920,15 +888,13 @@ const Cart = () => {
             )}
           </AnimatePresence>
 
-          {/* Place Order Button */}
           <button
             onClick={handlePlaceOrder}
             disabled={!deliveryAvailable}
-            className={`flex-1 rounded-xl py-3.5 px-4 font-bold text-base flex items-center justify-between transition-transform shadow-lg ${
-              deliveryAvailable
-                ? "bg-green-600 text-white shadow-green-600/20 active:scale-[0.98] cursor-pointer"
-                : "bg-gray-300 text-gray-500 cursor-not-allowed shadow-none"
-            }`}
+            className={`flex-1 rounded-xl py-3.5 px-4 font-bold text-base flex items-center justify-between transition-transform shadow-lg ${deliveryAvailable
+              ? "bg-green-600 text-white shadow-green-600/20 active:scale-[0.98] cursor-pointer"
+              : "bg-gray-300 text-gray-500 cursor-not-allowed shadow-none"
+              }`}
           >
             <div className="flex flex-col items-start leading-tight">
               <span className="text-base">

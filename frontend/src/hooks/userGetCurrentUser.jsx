@@ -3,7 +3,7 @@ import axios from "axios";
 import { useDispatch } from "react-redux";
 import { setUserLoading, setUserData } from "../redux/userSlice";
 import { clearAllCart } from "../redux/cartSlice";
-import { serverUrl } from "../App";
+import { serverUrl } from "../config";
 
 const useGetCurrentUser = () => {
   const dispatch = useDispatch();

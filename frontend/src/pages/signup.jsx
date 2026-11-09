@@ -1,10 +1,10 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { IoEyeOutline, IoEyeOffOutline } from "react-icons/io5";
 import { FcGoogle } from "react-icons/fc";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
-import { serverUrl } from "../App";
+import { serverUrl } from "../config";
 import { FiUserPlus } from "react-icons/fi";
 import toast from "react-hot-toast";
 import { useDispatch } from "react-redux";
@@ -83,7 +83,7 @@ const Signup = () => {
         className="bg-white rounded-2xl shadow-xl w-full max-w-md p-5"
         style={{ border: `1px solid ${borderColor}` }}
       >
-        {/* Heading */}
+
         <motion.h1
           initial={{ x: -30, opacity: 0 }}
           animate={{ x: 0, opacity: 1 }}
@@ -108,7 +108,7 @@ const Signup = () => {
           animate={{ opacity: 1 }}
           transition={{ delay: 0.4 }}
         >
-          {/* Full Name */}
+
           <motion.div
             initial={{ x: -20, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
@@ -133,7 +133,6 @@ const Signup = () => {
             />
           </motion.div>
 
-          {/* Email */}
           <motion.div
             initial={{ x: 20, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
@@ -158,7 +157,6 @@ const Signup = () => {
             />
           </motion.div>
 
-          {/* Mobile */}
           <motion.div
             initial={{ x: -20, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
@@ -184,7 +182,6 @@ const Signup = () => {
             />
           </motion.div>
 
-          {/* Password */}
           <motion.div
             initial={{ x: 20, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
@@ -226,7 +223,6 @@ const Signup = () => {
             </div>
           </motion.div>
 
-          {/* Sign Up Button */}
           <motion.button
             whileHover={isFormValid ? { scale: 1.03 } : {}}
             whileTap={isFormValid ? { scale: 0.95 } : {}}
@@ -262,7 +258,6 @@ const Signup = () => {
             </motion.span>
           </motion.button>
 
-          {/* Google Button */}
           <motion.button
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.95 }}
@@ -293,7 +288,6 @@ const Signup = () => {
             </motion.span>
           </motion.button>
 
-          {/* Sign In */}
           <motion.p
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}

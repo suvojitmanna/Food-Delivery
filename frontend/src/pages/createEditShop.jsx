@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef, useCallback } from "react";
+import { useEffect, useState, useRef, useCallback, useMemo } from "react";
 import { FaUtensils } from "react-icons/fa6";
 import { IoArrowBackOutline } from "react-icons/io5";
 import { HiOutlineLocationMarker } from "react-icons/hi";
@@ -13,17 +13,15 @@ import {
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { glassToast, serverUrl } from "../App";
+import { glassToast, serverUrl } from "../config";
 import axios from "axios";
 import { setMyShopData } from "../redux/ownerSlice";
 import { GrUpdate } from "react-icons/gr";
-
-// Map Imports
 import { MapContainer, Marker, TileLayer, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 
-// Custom Map Pin
+const GEOAPIFY_API_KEY = import.meta.env.VITE_GEO_API_KEY;
 const customIcon = L.divIcon({
   className: "",
   html: `
@@ -76,7 +74,6 @@ const CreateEditShop = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
-  // Form States
   const [name, setName] = useState(myShopData?.name || "");
   const [address, setAdress] = useState(myShopData?.address || "");
   const [citys, setCitys] = useState(myShopData?.city || "");
@@ -85,9 +82,7 @@ const CreateEditShop = () => {
   const [backendImage, setBackendImage] = useState(null);
   const [frontendImage, setFrontendImage] = useState(myShopData?.image || null);
   const [isLoading, setIsLoading] = useState(false);
-  // At the top of CreateEditShop:
 
-  // Map & Location States
   const [position, setPosition] = useState([
     Number(myShopData?.location?.latitude) || 22.5726,
     Number(myShopData?.location?.longitude) || 88.3639,
@@ -107,35 +102,35 @@ const CreateEditShop = () => {
   const debounceRef = useRef(null);
   const searchWrapRef = useRef(null);
   const markerRef = useRef(null);
-  const GEOAPIFY_API_KEY = import.meta.env.VITE_GEO_API_KEY;
 
-  // Initial Location Effect
   useEffect(() => {
     if (!myShopData && city) {
-      setCitys(city?.city || "");
-      setState(city?.state || "");
+      const timer = setTimeout(() => {
+        setCitys(city?.city || "");
+        setState(city?.state || "");
 
-      const fullAddress = [
-        city.address_line1,
-        city?.street || city?.road,
-        city?.suburb,
-        city?.city,
-        city?.postcode,
-        city?.state,
-        city?.country,
-      ]
-        .filter(Boolean)
-        .join(", ");
-      setAdress(fullAddress);
+        const fullAddress = [
+          city.address_line1,
+          city?.street || city?.road,
+          city?.suburb,
+          city?.city,
+          city?.postcode,
+          city?.state,
+          city?.country,
+        ]
+          .filter(Boolean)
+          .join(", ");
+        setAdress(fullAddress);
 
-      const initialLat = Number(city?.lat || city?.latitude || 22.5726);
-      const initialLon = Number(city?.lon || city?.longitude || 88.3639);
-      setPosition([initialLat, initialLon]);
+        const initialLat = Number(city?.lat || city?.latitude || 22.5726);
+        const initialLon = Number(city?.lon || city?.longitude || 88.3639);
+        setPosition([initialLat, initialLon]);
+      }, 0);
+      return () => clearTimeout(timer);
     }
   }, [city, myShopData]);
 
-  // Handle Location Detection
-  const fetchAddressFromCoords = async (latitude, longitude) => {
+  const fetchAddressFromCoords = useCallback(async (latitude, longitude) => {
     setAddressLoading(true);
     try {
       const response = await fetch(
@@ -155,57 +150,59 @@ const CreateEditShop = () => {
     } finally {
       setAddressLoading(false);
     }
+  }, []);
+
+  const handleDetectLocation = async () => {
+    try {
+      setIsDetecting(true);
+
+      if (!navigator.geolocation) {
+        glassToast("Geolocation is not supported.", "error");
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        async (positionData) => {
+          const lat = positionData.coords.latitude;
+          const lon = positionData.coords.longitude;
+
+          setPosition([lat, lon]);
+          await fetchAddressFromCoords(lat, lon);
+          setShowSuggestions(false);
+
+          glassToast("Current location detected.", "success");
+        },
+        (error) => {
+          console.error("Geolocation Error:", error);
+
+        },
+        {
+          enableHighAccuracy: false,
+          timeout: 30000,
+          maximumAge: 60000,
+        },
+      );
+    } catch (err) {
+      console.error(err);
+      glassToast("Failed to detect location.", "error");
+    } finally {
+      setIsDetecting(false);
+    }
   };
 
-const handleDetectLocation = async () => {
-  try {
-    setIsDetecting(true);
-
-    if (!navigator.geolocation) {
-      glassToast("Geolocation is not supported.", "error");
-      return;
-    }
-
-    navigator.geolocation.getCurrentPosition(
-      async (positionData) => {
-        const lat = positionData.coords.latitude;
-        const lon = positionData.coords.longitude;
-
-        setPosition([lat, lon]);
-        await fetchAddressFromCoords(lat, lon);
-        setShowSuggestions(false);
-
-        glassToast("Current location detected.", "success");
+  const eventHandlers = useMemo(
+    () => ({
+      dragend() {
+        const marker = markerRef.current;
+        if (!marker) return;
+        const latlng = marker.getLatLng();
+        setPosition([latlng.lat, latlng.lng]);
+        fetchAddressFromCoords(latlng.lat, latlng.lng);
       },
-      (error) => {
-        console.error("Geolocation Error:", error);
-        // ... error handling
-      },
-      {
-        enableHighAccuracy: false,
-        timeout: 30000,
-        maximumAge: 60000,
-      },
-    );
-  } catch (err) {
-    console.error(err);
-    glassToast("Failed to detect location.", "error");
-  } finally {
-    setIsDetecting(false);
-  }
-};
+    }),
+    [fetchAddressFromCoords]
+  );
 
-  const eventHandlers = useRef({
-    dragend() {
-      const marker = markerRef.current;
-      if (!marker) return;
-      const latlng = marker.getLatLng();
-      setPosition([latlng.lat, latlng.lng]);
-      fetchAddressFromCoords(latlng.lat, latlng.lng);
-    },
-  }).current;
-
-  // Search Logic
   const handleSearchInputChange = (e) => {
     const value = e.target.value;
     setSearchQuery(value);
@@ -236,7 +233,7 @@ const handleDetectLocation = async () => {
     setShowSuggestions(false);
   };
 
-  const fetchSuggestions = useCallback((query) => {
+  const fetchSuggestions = (query) => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     if (!query.trim()) {
       setSuggestions([]);
@@ -260,7 +257,7 @@ const handleDetectLocation = async () => {
         setSearchLoading(false);
       }
     }, 300);
-  }, []);
+  };
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -272,7 +269,6 @@ const handleDetectLocation = async () => {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Image Preview
   const handleImage = (e) => {
     const file = e.target.files[0];
     if (file) {
@@ -281,7 +277,6 @@ const handleDetectLocation = async () => {
     }
   };
 
-  // Submit Form
   const handleSubmit = async (e) => {
     e.preventDefault();
     setIsLoading(true);
@@ -318,11 +313,10 @@ const handleDetectLocation = async () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-orange-50 via-white to-orange-100 flex items-center justify-center px-4 py-10 relative overflow-hidden">
-      {/* glow bg */}
+
       <div className="absolute top-0 left-0 w-72 h-72 bg-orange-200/30 blur-3xl rounded-full" />
       <div className="absolute bottom-0 right-0 w-72 h-72 bg-orange-300/20 blur-3xl rounded-full" />
 
-      {/* back button */}
       <motion.div
         whileHover={{ x: -3 }}
         whileTap={{ scale: 0.92 }}
@@ -337,7 +331,6 @@ const handleDetectLocation = async () => {
         </div>
       </motion.div>
 
-      {/* card */}
       <motion.div
         initial={{ opacity: 0, y: 35 }}
         animate={{ opacity: 1, y: 0 }}
@@ -345,7 +338,7 @@ const handleDetectLocation = async () => {
         className="relative z-10 w-full max-w-3xl"
       >
         <div className="bg-white/90 backdrop-blur-xl border border-orange-100 shadow-2xl rounded-[32px] overflow-hidden pb-4">
-          {/* top banner */}
+
           <div className="bg-gradient-to-r from-[#ff4d2d] to-orange-500 px-8 py-10 text-white">
             <div className="flex flex-col items-center">
               <div className="w-24 h-24 rounded-full bg-white/20 border border-white/20 flex items-center justify-center shadow-lg mb-5">
@@ -362,15 +355,13 @@ const handleDetectLocation = async () => {
             </div>
           </div>
 
-          {/* form */}
           <form onSubmit={handleSubmit} className="p-8 md:p-10 space-y-7">
-            {/* MAP SECTION INJECTED HERE */}
+
             <div className="space-y-4">
               <label className="text-sm font-semibold text-gray-700 block">
                 Pinpoint Restaurant Location
               </label>
 
-              {/* SEARCH BAR + SUGGESTIONS */}
               <div ref={searchWrapRef} className="relative z-50">
                 <div className="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-2xl px-4 py-3 shadow-sm focus-within:ring-4 focus-within:ring-orange-100 focus-within:border-[#ff4d2d] focus-within:bg-white transition-all">
                   <FiSearch className="text-gray-400 shrink-0" size={18} />
@@ -457,7 +448,6 @@ const handleDetectLocation = async () => {
                 </AnimatePresence>
               </div>
 
-              {/* MAP VISUALIZATION AREA */}
               <div className="rounded-2xl border border-gray-200 overflow-hidden relative shadow-sm z-0">
                 <div className="h-56 md:h-72 w-full relative">
                   <MapContainer
@@ -524,7 +514,6 @@ const handleDetectLocation = async () => {
 
             <hr className="border-gray-100" />
 
-            {/* shop name */}
             <div>
               <label className="text-sm font-semibold text-gray-700 mb-2 block">
                 Shop Name
@@ -538,7 +527,6 @@ const handleDetectLocation = async () => {
               />
             </div>
 
-            {/* image */}
             <div>
               <label className="text-sm font-semibold text-gray-700 mb-2 block">
                 Shop Image
@@ -573,9 +561,8 @@ const handleDetectLocation = async () => {
               </label>
             </div>
 
-            {/* city & state */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              {/* city */}
+
               <div>
                 <label className="text-sm font-semibold text-gray-700 mb-2 block">
                   City
@@ -592,7 +579,6 @@ const handleDetectLocation = async () => {
                 </div>
               </div>
 
-              {/* state */}
               <div>
                 <label className="text-sm font-semibold text-gray-700 mb-2 block">
                   State / Region
@@ -607,7 +593,6 @@ const handleDetectLocation = async () => {
               </div>
             </div>
 
-            {/* address */}
             <div>
               <label className="text-sm font-semibold text-gray-700 mb-2 block">
                 Street Address
@@ -621,7 +606,6 @@ const handleDetectLocation = async () => {
               />
             </div>
 
-            {/* description */}
             <div>
               <label className="text-sm font-semibold text-gray-700 mb-2 block">
                 Description
@@ -635,7 +619,6 @@ const handleDetectLocation = async () => {
               />
             </div>
 
-            {/* shop info */}
             {myShopData && (
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <div className="bg-orange-50 rounded-2xl p-4 text-center">
@@ -665,15 +648,14 @@ const handleDetectLocation = async () => {
               </div>
             )}
 
-            {/* submit button */}
             <motion.button
               whileHover={
                 !isLoading
                   ? {
-                      scale: 1.01,
-                      boxShadow: "0px 20px 40px rgba(255, 77, 45, 0.25)",
-                      filter: "brightness(1.04)",
-                    }
+                    scale: 1.01,
+                    boxShadow: "0px 20px 40px rgba(255, 77, 45, 0.25)",
+                    filter: "brightness(1.04)",
+                  }
                   : {}
               }
               whileTap={!isLoading ? { scale: 0.98 } : {}}

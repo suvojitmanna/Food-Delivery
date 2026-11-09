@@ -21,7 +21,7 @@ const OrderPlaced = () => {
     }, 2500);
 
     return () => clearTimeout(timer);
-  }, [navigate]);
+  }, [navigate, orderId]);
 
   return (
     <div className="min-h-screen bg-white flex flex-col items-center justify-center p-6 font-sans">
@@ -46,7 +46,6 @@ const OrderPlaced = () => {
           </motion.div>
         </motion.div>
 
-        {/* Success Text */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -60,7 +59,6 @@ const OrderPlaced = () => {
           </p>
         </motion.div>
 
-        {/* Address Card */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -74,7 +72,7 @@ const OrderPlaced = () => {
             <h3 className="font-bold text-gray-900 text-sm mb-0.5">
               Delivering to {addressType}
             </h3>
-            {/* Render the safely formatted string here */}
+
             <p className="text-gray-600 text-xs line-clamp-2 font-medium leading-relaxed">
               {displayAddress}
             </p>

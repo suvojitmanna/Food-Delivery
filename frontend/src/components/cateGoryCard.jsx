@@ -37,7 +37,7 @@ const CateGoryCard = ({ data }) => {
       whileTap={{ scale: 0.97 }}
       className="w-[130px] h-[130px] sm:w-[160px] sm:h-[160px] md:w-[170px] md:h-[170px] rounded-[26px] border border-orange-100/70 bg-white overflow-hidden relative group/card cursor-pointer flex-shrink-0 shadow-[0_10px_30px_-15px_rgba(255,77,45,0.08)] hover:shadow-[0_28px_55px_-14px_rgba(255,77,45,0.22)] transition-all duration-500"
     >
-      {/* Image */}
+
       <div className="absolute inset-0 overflow-hidden">
         <motion.img
           src={data?.image}
@@ -53,11 +53,9 @@ const CateGoryCard = ({ data }) => {
           }}
         />
 
-        {/* Premium overlay */}
         <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/5 to-transparent opacity-60 group-hover/card:opacity-30 transition-all duration-500" />
       </div>
 
-      {/* Floating label */}
       <motion.div
         initial={{ y: 10, opacity: 0 }}
         whileInView={{ y: 0, opacity: 1 }}
@@ -71,7 +69,6 @@ const CateGoryCard = ({ data }) => {
         </div>
       </motion.div>
 
-      {/* Shine effect */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <div className="absolute top-0 -left-[120%] h-full w-[70%] rotate-12 bg-gradient-to-r from-transparent via-white/25 to-transparent group-hover/card:left-[140%] transition-all duration-1000" />
       </div>

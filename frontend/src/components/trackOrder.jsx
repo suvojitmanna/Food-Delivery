@@ -1,4 +1,4 @@
-import React, { useMemo, useEffect, useState, useRef } from "react";
+import { useMemo, useEffect, useState, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   FiArrowLeft,
@@ -17,14 +17,14 @@ import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import axios from "axios";
-import { serverUrl } from "../App";
+import { serverUrl } from "../config";
 import { AnimatePresence, motion } from "framer-motion";
 
 import Boy from "../assets/scooter.png";
 import Home from "../assets/Home.png";
 import Routing from "./routing";
 import OrderDeliveredPopup from "./OrderDeliveredPopup";
-import { useDispatch, useSelector } from "react-redux";
+import { useSelector } from "react-redux";
 import socket from "../socket";
 
 const deliveryIcon = new L.Icon({
@@ -68,14 +68,14 @@ const calculateDistance = (lat1, lon1, lat2, lon2) => {
   const a =
     Math.sin(dLat / 2) * Math.sin(dLat / 2) +
     Math.cos(lat1 * (Math.PI / 180)) *
-      Math.cos(lat2 * (Math.PI / 180)) *
-      Math.sin(dLon / 2) *
-      Math.sin(dLon / 2);
+    Math.cos(lat2 * (Math.PI / 180)) *
+    Math.sin(dLon / 2) *
+    Math.sin(dLon / 2);
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   return R * c;
 };
 
-const TrackOrderPage = () => {
+const TrackOrder = () => {
   const { orderId } = useParams();
   const navigate = useNavigate();
   const [order, setOrder] = useState(null);
@@ -89,25 +89,34 @@ const TrackOrderPage = () => {
   const [showBill, setShowBill] = useState(false);
   const billRef = useRef(null);
 
-  const handleGetTrackOrder = async () => {
-    try {
-      setLoading(true);
-      const { data } = await axios.get(
-        `${serverUrl}/api/order/get-order-by-id/${orderId}`,
-        { withCredentials: true },
-      );
-      setOrder(data.order);
-    } catch (error) {
-      console.error("Error fetching order tracking details:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
+    let ignore = false;
+    const fetchOrder = async () => {
+      try {
+        const { data } = await axios.get(
+          `${serverUrl}/api/order/get-order-by-id/${orderId}`,
+          { withCredentials: true },
+        );
+        if (!ignore && data?.success) {
+          setOrder(data.order);
+        }
+      } catch (error) {
+        if (!ignore) {
+          console.error("Error fetching order tracking details:", error);
+        }
+      } finally {
+        if (!ignore) {
+          setLoading(false);
+        }
+      }
+    };
+
     if (orderId) {
-      handleGetTrackOrder();
+      fetchOrder();
     }
+    return () => {
+      ignore = true;
+    };
   }, [orderId]);
 
   const shopOrder = order?.shopOrders?.[0];
@@ -134,49 +143,56 @@ const TrackOrderPage = () => {
   const grandTotal = order?.totalAmount ?? 0;
   const [showDeliveredPopup, setShowDeliveredPopup] = useState(false);
   const [hasPopupShown, setHasPopupShown] = useState(false);
-
+  const deliveryBoyCoordinates = deliveryBoy?.location?.coordinates;
+  const deliveryBoyLocation = useMemo(() => {
+    if (deliveryBoyCoordinates?.length === 2) {
+      return {
+        lat: Number(deliveryBoyCoordinates[1]),
+        lon: Number(deliveryBoyCoordinates[0]),
+      };
+    }
+    return null;
+  }, [deliveryBoyCoordinates]);
   const shopLat = Number(
     shop?.location?.coordinates?.[1] ||
-      shop?.location?.latitude ||
-      shop?.location?.lat ||
-      0,
+    shop?.location?.latitude ||
+    shop?.location?.lat ||
+    0,
   );
 
   const shopLon = Number(
     shop?.location?.coordinates?.[0] ||
-      shop?.location?.longitude ||
-      shop?.location?.lng ||
-      0,
+    shop?.location?.longitude ||
+    shop?.location?.lng ||
+    0,
   );
 
   const boyLat = Number(
+    deliveryBoyLocation?.lat ||
     deliveryBoy?.location?.coordinates?.[1] ||
-      deliveryBoy?.location?.latitude ||
-      deliveryBoy?.location?.lat ||
-      0,
+    0
   );
 
   const boyLon = Number(
+    deliveryBoyLocation?.lon ||
     deliveryBoy?.location?.coordinates?.[0] ||
-      deliveryBoy?.location?.longitude ||
-      deliveryBoy?.location?.lng ||
-      0,
+    0
   );
 
   const customerLat = Number(
-    order?.user?.location?.coordinates?.[1] ||
-      (isAddressObject
-        ? deliveryAddress?.location?.lat || deliveryAddress?.latitude
-        : 0) ||
-      0,
+    deliveryAddress?.location?.coordinates?.[1] ||
+    deliveryAddress?.location?.lat ||
+    deliveryAddress?.latitude ||
+    deliveryAddress?.lat ||
+    0,
   );
 
   const customerLon = Number(
-    order?.user?.location?.coordinates?.[0] ||
-      (isAddressObject
-        ? deliveryAddress?.location?.lng || deliveryAddress?.longitude
-        : 0) ||
-      0,
+    deliveryAddress?.location?.coordinates?.[0] ||
+    deliveryAddress?.location?.lng ||
+    deliveryAddress?.longitude ||
+    deliveryAddress?.lon ||
+    0,
   );
 
   const startLat = showDeliveryBoyDetails ? boyLat : shopLat;
@@ -202,6 +218,9 @@ const TrackOrderPage = () => {
     return "--";
   }, [startLat, startLon, customerLat, customerLon]);
 
+  const orderCreatedAt = order?.createdAt;
+  const shopOrderUpdatedAt = shopOrder?.updatedAt;
+
   const timeline = useMemo(() => {
     const steps = [
       { id: "pending", label: "Order Placed" },
@@ -221,10 +240,10 @@ const TrackOrderPage = () => {
 
     return steps.map((step, index) => {
       let stepTime = null;
-      if (index === 0 && order?.createdAt) {
-        stepTime = new Date(order.createdAt);
-      } else if (index === currentIndex && shopOrder?.updatedAt) {
-        stepTime = new Date(shopOrder.updatedAt);
+      if (index === 0 && orderCreatedAt) {
+        stepTime = new Date(orderCreatedAt);
+      } else if (index === currentIndex && shopOrderUpdatedAt) {
+        stepTime = new Date(shopOrderUpdatedAt);
       }
 
       return {
@@ -234,7 +253,7 @@ const TrackOrderPage = () => {
         time: stepTime,
       };
     });
-  }, [currentStatus, order?.createdAt, shopOrder?.updatedAt]);
+  }, [currentStatus, orderCreatedAt, shopOrderUpdatedAt]);
 
   const getProgressDetails = (status) => {
     const stat = status?.toLowerCase() || "processing";
@@ -262,13 +281,10 @@ const TrackOrderPage = () => {
   };
 
   const {
-    width: progressWidth,
     label: statusLabel,
     isComplete,
-    isCancelled,
   } = getProgressDetails(shopOrder?.status);
 
-  // Time Updates
   useEffect(() => {
     const timer = setInterval(() => setCurrentTime(new Date()), 1000);
     return () => clearInterval(timer);
@@ -281,7 +297,7 @@ const TrackOrderPage = () => {
 
   const expectedDeliveryTime = new Date(
     currentTime.getTime() +
-      (durationInMinutes === "--" ? 0 : durationInMinutes) * 60000,
+    (durationInMinutes === "--" ? 0 : durationInMinutes) * 60000,
   );
 
   const formatTime = (date) => {
@@ -299,7 +315,6 @@ const TrackOrderPage = () => {
     }
   }, [currentStatus, hasPopupShown]);
 
-  // RealTime status update
   useEffect(() => {
     if (!userData?._id || !socket) return;
 
@@ -369,7 +384,7 @@ const TrackOrderPage = () => {
 
   return (
     <div className="min-h-screen w-full bg-slate-50 font-sans pb-8 overflow-x-hidden flex flex-col">
-      {/* Top Navigation Bar with Header Status */}
+
       <div className="sticky top-0 z-50 w-full bg-white/90 backdrop-blur-md border-b border-slate-200 px-4 py-3 sm:py-4 flex items-center justify-between shadow-sm">
         <div className="flex items-center gap-3 overflow-hidden">
           <button
@@ -398,9 +413,8 @@ const TrackOrderPage = () => {
         </div>
       </div>
 
-      {/* Main Content Area */}
       <div className="w-full max-w-xl mx-auto px-3 sm:px-4 pt-4 pb-6 flex flex-col gap-4 sm:gap-5 flex-1">
-        {/* PROGRESS HEADER CARD */}
+
         <div className="w-full bg-gradient-to-br from-orange-500 to-rose-600 rounded-[1.5rem] sm:rounded-[2rem] p-5 sm:p-6 text-white shadow-xl shadow-orange-200/50 relative overflow-hidden shrink-0">
           <div className="absolute top-0 right-0 w-32 h-32 sm:w-40 sm:h-40 bg-white/10 rounded-full blur-3xl -mr-10 -mt-10 pointer-events-none"></div>
 
@@ -430,14 +444,13 @@ const TrackOrderPage = () => {
                     <p className="text-base sm:text-lg font-bold">
                       {routeInfo.distance > 0
                         ? `${routeInfo.distance.toFixed(1)} km`
-                        : `${
-                            calculateDistance(
-                              startLat,
-                              startLon,
-                              customerLat,
-                              customerLon,
-                            )?.toFixed(1) || 0
-                          } km`}
+                        : `${calculateDistance(
+                          startLat,
+                          startLon,
+                          customerLat,
+                          customerLon,
+                        )?.toFixed(1) || 0
+                        } km`}
                     </p>
                   </div>
                   <div>
@@ -470,7 +483,6 @@ const TrackOrderPage = () => {
               </div>
             </div>
 
-            {/* Progress Bar */}
             <div className="w-full mt-6 pt-4 border-t border-white/20">
               <div className="relative w-full flex justify-between">
                 <div className="absolute top-1.5 left-0 w-full h-1 bg-black/20 rounded-full -z-0"></div>
@@ -478,30 +490,27 @@ const TrackOrderPage = () => {
                 <div
                   className="absolute top-1.5 left-0 h-1 bg-white rounded-full -z-0 transition-all duration-700 ease-out"
                   style={{
-                    width: `${
-                      timeline.findIndex((s) => s.active) > 0
-                        ? (timeline.findIndex((s) => s.active) /
-                            (timeline.length - 1)) *
-                          100
-                        : isComplete
-                          ? 100
-                          : 0
-                    }%`,
+                    width: `${timeline.findIndex((s) => s.active) > 0
+                      ? (timeline.findIndex((s) => s.active) /
+                        (timeline.length - 1)) *
+                      100
+                      : isComplete
+                        ? 100
+                        : 0
+                      }%`,
                   }}
                 ></div>
 
-                {/* Status Nodes */}
-                {timeline.map((step, idx) => (
+                {timeline.map((step) => (
                   <div
                     key={step.id}
                     className="flex flex-col items-center relative z-10 w-12 sm:w-16"
                   >
                     <div
-                      className={`w-4 h-4 rounded-full flex items-center justify-center transition-colors duration-500 shadow-sm ${
-                        step.completed || step.active || isComplete
-                          ? "bg-white"
-                          : "bg-orange-400/50 border-2 border-white/40"
-                      }`}
+                      className={`w-4 h-4 rounded-full flex items-center justify-center transition-colors duration-500 shadow-sm ${step.completed || step.active || isComplete
+                        ? "bg-white"
+                        : "bg-orange-400/50 border-2 border-white/40"
+                        }`}
                     >
                       {(step.completed || isComplete) && (
                         <FiCheckCircle size={10} className="text-orange-500" />
@@ -511,24 +520,21 @@ const TrackOrderPage = () => {
                       )}
                     </div>
 
-                    {/* Label */}
                     <span
-                      className={`text-[8px] sm:text-[9px] text-center mt-1.5 font-bold uppercase tracking-wider ${
-                        step.completed || step.active || isComplete
-                          ? "text-white"
-                          : "text-white/60"
-                      }`}
+                      className={`text-[8px] sm:text-[9px] text-center mt-1.5 font-bold uppercase tracking-wider ${step.completed || step.active || isComplete
+                        ? "text-white"
+                        : "text-white/60"
+                        }`}
                     >
                       {step.label}
                     </span>
 
-                    {/* Timestamp */}
                     <span className="text-[8px] font-mono text-orange-200 mt-0.5 h-3">
                       {step.time
                         ? step.time.toLocaleTimeString([], {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })
                         : ""}
                     </span>
                   </div>
@@ -538,7 +544,27 @@ const TrackOrderPage = () => {
           </div>
         </div>
 
-        {/* MAP SECTION */}
+        {order?.deliveryOtp && currentStatus !== "delivered" && (
+          <div className="w-full bg-[#FFF5F6] border border-[#E23744]/30 rounded-2xl p-4 flex items-center justify-between shadow-sm">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-full bg-[#E23744]/10 text-[#E23744] flex items-center justify-center font-bold text-lg">
+                🔐
+              </div>
+              <div>
+                <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider block">
+                  Delivery PIN / OTP
+                </span>
+                <p className="text-xs text-gray-600 font-medium mt-0.5">
+                  Share this code with your delivery partner only at doorstep
+                </p>
+              </div>
+            </div>
+            <div className="bg-[#E23744] text-white px-4 py-2 rounded-xl text-lg font-black tracking-widest shadow-md">
+              {order.deliveryOtp}
+            </div>
+          </div>
+        )}
+
         <div className="w-full h-[35vh] min-h-[250px] sm:h-[400px] bg-slate-200 relative rounded-2xl sm:rounded-3xl overflow-hidden shadow-sm border border-slate-200 shrink-0 z-0">
           <MapContainer
             center={startLat !== 0 ? startPosition : [22.5726, 88.3639]}
@@ -575,7 +601,6 @@ const TrackOrderPage = () => {
               </Marker>
             )}
 
-            {/* Customer Marker */}
             {customerLat !== 0 && (
               <Marker position={customerPosition} icon={customerIcon}>
                 <Popup>
@@ -588,7 +613,6 @@ const TrackOrderPage = () => {
           </MapContainer>
         </div>
 
-        {/* DETAILS SECTION */}
         <div className="w-full space-y-4 relative z-10 flex-1">
           {isAssigningPartner ? (
             <div className="bg-white rounded-2xl p-5 shadow-sm border border-orange-100 flex flex-col items-center justify-center text-center relative overflow-hidden">
@@ -652,7 +676,6 @@ const TrackOrderPage = () => {
             </div>
           ) : null}
 
-          {/* Delivery Customer Details */}
           {isAddressObject ? (
             <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-100 flex items-start gap-3 sm:gap-4">
               <div className="w-10 h-10 bg-rose-50 text-rose-500 rounded-xl flex items-center justify-center shrink-0">
@@ -732,7 +755,6 @@ const TrackOrderPage = () => {
             </div>
           ) : null}
 
-          {/* Shop & Items Summary */}
           <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-100">
             <div className="flex items-center gap-3 mb-4 pb-4 border-b border-slate-100 w-full">
               <div className="w-10 h-10 sm:w-12 sm:h-12 bg-slate-50 rounded-xl overflow-hidden border border-slate-100 shrink-0 flex items-center justify-center">
@@ -771,7 +793,6 @@ const TrackOrderPage = () => {
               )}
             </div>
 
-            {/* Items List */}
             <div className="space-y-3 mb-4">
               <h4 className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-2">
                 <FiBox /> Ordered Items
@@ -809,7 +830,6 @@ const TrackOrderPage = () => {
               ))}
             </div>
 
-            {/* Bill Details Accordion */}
             <div
               className="relative w-full overflow-hidden bg-white border border-gray-200 rounded-2xl shadow-sm"
               ref={billRef}
@@ -828,9 +848,8 @@ const TrackOrderPage = () => {
                     </span>
                   )}
                   <IoIosArrowUp
-                    className={`text-gray-500 transition-transform duration-300 ${
-                      showBill ? "rotate-180" : ""
-                    }`}
+                    className={`text-gray-500 transition-transform duration-300 ${showBill ? "rotate-180" : ""
+                      }`}
                   />
                 </div>
               </button>
@@ -844,13 +863,12 @@ const TrackOrderPage = () => {
                     className="border-t border-gray-100 bg-white"
                   >
                     <div className="p-4 space-y-3 text-sm">
-                      {/* Item Total */}
+
                       <div className="flex justify-between text-gray-600">
                         <span>Item Total</span>
                         <span>₹{itemTotal.toLocaleString("en-IN")}</span>
                       </div>
 
-                      {/* GST */}
                       {gstTotal > 0 && (
                         <div className="flex justify-between text-gray-600">
                           <span>GST</span>
@@ -860,7 +878,6 @@ const TrackOrderPage = () => {
                         </div>
                       )}
 
-                      {/* Packing */}
                       {packingFeeTotal > 0 && (
                         <div className="flex justify-between text-gray-600">
                           <span>Packing</span>
@@ -870,13 +887,11 @@ const TrackOrderPage = () => {
                         </div>
                       )}
 
-                      {/* Platform Fee */}
                       <div className="flex justify-between text-gray-600">
                         <span>Platform Fee</span>
                         <span>₹{platformFee.toLocaleString("en-IN")}</span>
                       </div>
 
-                      {/* Delivery Fee */}
                       <div className="flex justify-between text-gray-600">
                         <span>Delivery Fee</span>
 
@@ -887,7 +902,6 @@ const TrackOrderPage = () => {
                         </span>
                       </div>
 
-                      {/* Tip */}
                       {tipAmount > 0 && (
                         <div className="flex justify-between text-gray-600">
                           <span>Delivery Tip</span>
@@ -895,7 +909,6 @@ const TrackOrderPage = () => {
                         </div>
                       )}
 
-                      {/* Coupon */}
                       {couponDiscount > 0 && (
                         <div className="flex justify-between text-green-600">
                           <span>Coupon Discount</span>
@@ -905,7 +918,6 @@ const TrackOrderPage = () => {
                         </div>
                       )}
 
-                      {/* Total */}
                       <div className="border-t border-dashed border-gray-200 mt-4 pt-4 flex justify-between items-center">
                         <span className="font-black text-gray-900 text-base">
                           Total
@@ -922,7 +934,6 @@ const TrackOrderPage = () => {
             </div>
           </div>
 
-          {/* Customer Support Footer */}
           <div className="flex items-center justify-between bg-slate-900 text-white rounded-2xl p-4 shadow-lg mt-2">
             <div className="flex items-center gap-3">
               <FiHelpCircle
@@ -962,4 +973,4 @@ const TrackOrderPage = () => {
   );
 };
 
-export default TrackOrderPage;
+export default TrackOrder;

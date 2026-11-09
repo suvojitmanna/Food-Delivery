@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { FiClock, FiTrash2 } from "react-icons/fi";
+import { FiTrash2 } from "react-icons/fi";
 import { useDispatch } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { clearShopCart } from "../redux/cartSlice";
@@ -29,7 +29,7 @@ const RestaurantCartCard = ({ cart, onClose }) => {
       exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.2 } }}
       className="relative bg-white rounded-[24px] shadow-[0_2px_12px_-4px_rgba(0,0,0,0.06)] border border-gray-100 p-3 pr-4 flex items-center gap-4 group hover:shadow-md transition-shadow"
     >
-      {/* Restaurant Image */}
+
       <div className="relative shrink-0">
         <img
           src={cart.shop.image}
@@ -38,7 +38,6 @@ const RestaurantCartCard = ({ cart, onClose }) => {
         />
       </div>
 
-      {/* Restaurant Info */}
       <div className="flex-1 py-1">
         <h3 className="font-bold text-[17px] text-gray-800 leading-tight line-clamp-1 pr-7">
           {cart.shop.name}
@@ -52,7 +51,6 @@ const RestaurantCartCard = ({ cart, onClose }) => {
           <span className="text-gray-800 font-black">₹{totalPrice}</span>
         </div>
 
-        {/* Bottom Actions */}
         <div className="flex items-center justify-between mt-1">
           <button
             onClick={() => handleNavigate(`/menu/${cart.shop._id}`)}
@@ -70,7 +68,6 @@ const RestaurantCartCard = ({ cart, onClose }) => {
         </div>
       </div>
 
-      {/* Remove / Clear Button */}
       <button
         onClick={() => dispatch(clearShopCart(cart.shop._id))}
         className="absolute top-3 right-3 w-8 h-8 rounded-full md:bg-transparent md:text-gray-600 bg-gray-500 text-gray-600 hover:bg-red-50 hover:text-red-500 flex items-center justify-center transition-all duration-200 cursor-pointer"

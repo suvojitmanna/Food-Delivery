@@ -41,7 +41,6 @@ app.use(
 app.use(express.json());
 app.use(cookieParser());
 
-/* session */
 app.use(
   session({
     secret: "googleauthsecret",
@@ -50,11 +49,9 @@ app.use(
   })
 );
 
-/* passport */
 app.use(passport.initialize());
 app.use(passport.session());
 
-/* routes */
 app.use("/api/auth", authRouter);
 app.use("/api/user", userRouter);
 app.use("/api/shop", shopRouter);
