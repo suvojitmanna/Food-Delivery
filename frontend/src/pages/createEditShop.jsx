@@ -9,13 +9,16 @@ import {
   FiNavigation,
   FiMapPin,
   FiCrosshair,
+  FiClock,
+  FiPlus,
+  FiCheck,
 } from "react-icons/fi";
 import { useDispatch, useSelector } from "react-redux";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { glassToast, serverUrl } from "../config";
 import axios from "axios";
-import { setMyShopData } from "../redux/ownerSlice";
+import { setMyShopData, setMyShops } from "../redux/ownerSlice";
 import { GrUpdate } from "react-icons/gr";
 import { MapContainer, Marker, TileLayer, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
@@ -68,24 +71,56 @@ function MapUpdater({ lat, lon }) {
   return null;
 }
 
-const CreateEditShop = () => {
-  const { myShopData } = useSelector((state) => state.owner);
-  const { city } = useSelector((state) => state.user);
+const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }) => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
-  const [name, setName] = useState(myShopData?.name || "");
-  const [address, setAdress] = useState(myShopData?.address || "");
-  const [citys, setCitys] = useState(myShopData?.city || "");
-  const [state, setState] = useState(myShopData?.state || "");
-  const [description, setDescription] = useState(myShopData?.description || "");
+  const [name, setName] = useState(isNewMode ? "" : currentEditShop?.name || "");
+  const [address, setAdress] = useState(
+    isNewMode
+      ? [
+          city?.address_line1,
+          city?.street || city?.road,
+          city?.suburb,
+          city?.city,
+          city?.state,
+          city?.country,
+        ]
+          .filter(Boolean)
+          .join(", ")
+      : currentEditShop?.address || ""
+  );
+  const [citys, setCitys] = useState(
+    isNewMode ? city?.city || "" : currentEditShop?.city || ""
+  );
+  const [state, setState] = useState(
+    isNewMode ? city?.state || "" : currentEditShop?.state || ""
+  );
+  const [description, setDescription] = useState(
+    isNewMode ? "" : currentEditShop?.description || ""
+  );
+  const [openTime, setOpenTime] = useState(
+    isNewMode ? "09:00" : currentEditShop?.openTime || "09:00"
+  );
+  const [closeTime, setCloseTime] = useState(
+    isNewMode ? "22:00" : currentEditShop?.closeTime || "22:00"
+  );
+  const [scheduleForLater, setScheduleForLater] = useState(
+    isNewMode ? false : Boolean(currentEditShop?.scheduleForLater)
+  );
   const [backendImage, setBackendImage] = useState(null);
-  const [frontendImage, setFrontendImage] = useState(myShopData?.image || null);
+  const [frontendImage, setFrontendImage] = useState(
+    isNewMode ? null : currentEditShop?.image || null
+  );
   const [isLoading, setIsLoading] = useState(false);
 
   const [position, setPosition] = useState([
-    Number(myShopData?.location?.latitude) || 22.5726,
-    Number(myShopData?.location?.longitude) || 88.3639,
+    isNewMode
+      ? Number(city?.lat || city?.latitude || 22.5726)
+      : Number(currentEditShop?.location?.latitude) || 22.5726,
+    isNewMode
+      ? Number(city?.lon || city?.longitude || 88.3639)
+      : Number(currentEditShop?.location?.longitude) || 88.3639,
   ]);
   const lat = position[0];
   const lon = position[1];
@@ -102,33 +137,6 @@ const CreateEditShop = () => {
   const debounceRef = useRef(null);
   const searchWrapRef = useRef(null);
   const markerRef = useRef(null);
-
-  useEffect(() => {
-    if (!myShopData && city) {
-      const timer = setTimeout(() => {
-        setCitys(city?.city || "");
-        setState(city?.state || "");
-
-        const fullAddress = [
-          city.address_line1,
-          city?.street || city?.road,
-          city?.suburb,
-          city?.city,
-          city?.postcode,
-          city?.state,
-          city?.country,
-        ]
-          .filter(Boolean)
-          .join(", ");
-        setAdress(fullAddress);
-
-        const initialLat = Number(city?.lat || city?.latitude || 22.5726);
-        const initialLon = Number(city?.lon || city?.longitude || 88.3639);
-        setPosition([initialLat, initialLon]);
-      }, 0);
-      return () => clearTimeout(timer);
-    }
-  }, [city, myShopData]);
 
   const fetchAddressFromCoords = useCallback(async (latitude, longitude) => {
     setAddressLoading(true);
@@ -163,18 +171,17 @@ const CreateEditShop = () => {
 
       navigator.geolocation.getCurrentPosition(
         async (positionData) => {
-          const lat = positionData.coords.latitude;
-          const lon = positionData.coords.longitude;
+          const latCoord = positionData.coords.latitude;
+          const lonCoord = positionData.coords.longitude;
 
-          setPosition([lat, lon]);
-          await fetchAddressFromCoords(lat, lon);
+          setPosition([latCoord, lonCoord]);
+          await fetchAddressFromCoords(latCoord, lonCoord);
           setShowSuggestions(false);
 
           glassToast("Current location detected.", "success");
         },
         (error) => {
           console.error("Geolocation Error:", error);
-
         },
         {
           enableHighAccuracy: false,
@@ -202,6 +209,31 @@ const CreateEditShop = () => {
     }),
     [fetchAddressFromCoords]
   );
+
+  const fetchSuggestions = (query) => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    if (!query.trim()) {
+      setSuggestions([]);
+      return;
+    }
+
+    debounceRef.current = setTimeout(async () => {
+      setSearchLoading(true);
+      try {
+        const response = await fetch(
+          `https://api.geoapify.com/v1/geocode/autocomplete?text=${encodeURIComponent(
+            query,
+          )}&limit=6&apiKey=${GEOAPIFY_API_KEY}`,
+        );
+        const data = await response.json();
+        setSuggestions(data.features || []);
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setSearchLoading(false);
+      }
+    }, 300);
+  };
 
   const handleSearchInputChange = (e) => {
     const value = e.target.value;
@@ -231,32 +263,6 @@ const CreateEditShop = () => {
     setSearchQuery(props.formatted);
     setSuggestions([]);
     setShowSuggestions(false);
-  };
-
-  const fetchSuggestions = (query) => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    if (!query.trim()) {
-      setSuggestions([]);
-      return;
-    }
-
-    debounceRef.current = setTimeout(async () => {
-      setSearchLoading(true);
-      try {
-        const response = await fetch(
-          `https://api.geoapify.com/v1/geocode/autocomplete?text=${encodeURIComponent(
-            query,
-          )}&limit=6&apiKey=${GEOAPIFY_API_KEY}`,
-        );
-        const result = await response.json();
-        setSuggestions(result.features || []);
-      } catch (err) {
-        console.log(err);
-        setSuggestions([]);
-      } finally {
-        setSearchLoading(false);
-      }
-    }, 300);
   };
 
   useEffect(() => {
@@ -290,6 +296,16 @@ const CreateEditShop = () => {
       formData.append("description", description);
       formData.append("latitude", lat);
       formData.append("longitude", lon);
+      formData.append("openTime", openTime);
+      formData.append("closeTime", closeTime);
+      formData.append("scheduleForLater", scheduleForLater);
+
+      if (isNewMode) {
+        formData.append("isNewShop", "true");
+      } else if (currentEditShop?._id) {
+        formData.append("shopId", currentEditShop._id);
+      }
+
       if (backendImage instanceof File) {
         formData.append("image", backendImage);
       }
@@ -303,19 +319,528 @@ const CreateEditShop = () => {
       );
 
       dispatch(setMyShopData(result.data.shop));
+      if (result.data.shops) {
+        dispatch(setMyShops(result.data.shops));
+      }
       setIsLoading(false);
+      glassToast(
+        isNewMode
+          ? "New outlet registered successfully in " + citys
+          : "Shop details updated successfully!",
+        "success"
+      );
       navigate("/");
     } catch (error) {
       console.log(error);
       setIsLoading(false);
+      glassToast(error.response?.data?.message || "Failed to save shop", "error");
     }
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-orange-50 via-white to-orange-100 flex items-center justify-center px-4 py-10 relative overflow-hidden">
+    <>
+      <div className="bg-gradient-to-r from-[#ff4d2d] to-orange-500 px-8 py-10 text-white">
+        <div className="flex flex-col items-center text-center">
+          <div className="w-20 h-20 rounded-full bg-white/20 border border-white/20 flex items-center justify-center shadow-lg mb-4">
+            <FaUtensils className="w-9 h-9 text-white" />
+          </div>
 
-      <div className="absolute top-0 left-0 w-72 h-72 bg-orange-200/30 blur-3xl rounded-full" />
-      <div className="absolute bottom-0 right-0 w-72 h-72 bg-orange-300/20 blur-3xl rounded-full" />
+          <h1 className="text-3xl font-extrabold tracking-tight">
+            {isNewMode
+              ? "Register New Outlet"
+              : `Edit Shop: ${currentEditShop?.name || "Restaurant"}`}
+          </h1>
+
+          <p className="text-orange-50 text-sm mt-1 max-w-md">
+            {isNewMode
+              ? "Expand your business by registering another shop or kitchen in a different city or location."
+              : "Update your store information, operating hours, and schedule settings."}
+          </p>
+
+          {myShops && myShops.length > 0 && (
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  setSearchParams({
+                    mode: "edit",
+                    shopId: currentEditShop?._id || myShops[0]._id,
+                  })
+                }
+                className={`px-4 py-1.5 rounded-full text-xs font-bold transition cursor-pointer ${
+                  !isNewMode
+                    ? "bg-white text-[#ff4d2d] shadow-md"
+                    : "bg-white/20 text-white hover:bg-white/30"
+                }`}
+              >
+                ✏️ Edit Current Outlet
+              </button>
+              <button
+                type="button"
+                onClick={() => setSearchParams({ mode: "new" })}
+                className={`px-4 py-1.5 rounded-full text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                  isNewMode
+                    ? "bg-white text-[#ff4d2d] shadow-md"
+                    : "bg-white/20 text-white hover:bg-white/30"
+                }`}
+              >
+                <FiPlus size={14} /> Add New Outlet in Another Location
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {!isNewMode && myShops && myShops.length > 1 && (
+        <div className="bg-orange-50/70 border-b border-orange-100 px-8 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <span className="font-bold text-gray-700">Select Outlet to Edit:</span>
+          <div className="flex flex-wrap gap-2">
+            {myShops.map((shopItem) => (
+              <button
+                key={shopItem._id}
+                type="button"
+                onClick={() =>
+                  setSearchParams({ mode: "edit", shopId: shopItem._id })
+                }
+                className={`px-3 py-1 rounded-xl font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                  currentEditShop?._id === shopItem._id
+                    ? "bg-[#ff4d2d] text-white shadow-xs"
+                    : "bg-white border border-gray-200 text-gray-600 hover:border-orange-300"
+                }`}
+              >
+                <span>{shopItem.name}</span>
+                <span className="text-[10px] opacity-80">({shopItem.city})</span>
+                {currentEditShop?._id === shopItem._id && <FiCheck size={12} />}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="p-8 md:p-10 space-y-7">
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+            <div>
+              <h3 className="text-base font-bold text-gray-900">
+                Restaurant Outlet Location
+              </h3>
+              <p className="text-xs text-gray-500">
+                Pin accurate location for delivery coverage and customer routing
+              </p>
+            </div>
+
+            <motion.button
+              type="button"
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+              onClick={handleDetectLocation}
+              disabled={isDetecting}
+              className="flex items-center gap-2 px-4 py-2 bg-orange-50 border border-orange-200 text-[#ff4d2d] rounded-xl text-xs font-bold hover:bg-orange-100 transition-all cursor-pointer disabled:opacity-50"
+            >
+              <FiCrosshair
+                className={`text-sm ${isDetecting ? "animate-spin" : ""}`}
+              />
+              <span>
+                {isDetecting ? "Detecting GPS..." : "Detect Current Location"}
+              </span>
+            </motion.button>
+          </div>
+
+          <div ref={searchWrapRef} className="relative z-20">
+            <div className="relative">
+              <FiSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 text-base" />
+              <input
+                type="text"
+                placeholder="Search city, area, landmark, market..."
+                value={searchQuery}
+                onChange={handleSearchInputChange}
+                onFocus={() => {
+                  if (suggestions.length > 0) setShowSuggestions(true);
+                }}
+                className="w-full h-12 pl-11 pr-10 rounded-2xl border border-gray-200 bg-gray-50 text-sm focus:bg-white focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 outline-none transition-all shadow-xs"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={handleClearSearch}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-1"
+                >
+                  <FiX size={16} />
+                </button>
+              )}
+            </div>
+
+            <AnimatePresence>
+              {showSuggestions && suggestions.length > 0 && (
+                <motion.div
+                  initial={{ opacity: 0, y: -8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  className="absolute left-0 right-0 top-full mt-1.5 bg-white border border-gray-100 rounded-2xl shadow-xl overflow-hidden z-30 max-h-60 overflow-y-auto"
+                >
+                  {searchLoading && (
+                    <div className="p-3 text-center text-xs text-gray-400">
+                      Searching locations...
+                    </div>
+                  )}
+                  {suggestions.map((item, idx) => (
+                    <div
+                      key={idx}
+                      onClick={() => applyPlace(item)}
+                      className="px-4 py-3 hover:bg-orange-50 cursor-pointer border-b border-gray-50 last:border-0 flex items-start gap-3 transition-colors"
+                    >
+                      <FiMapPin className="text-[#ff4d2d] shrink-0 mt-0.5 text-sm" />
+                      <div>
+                        <p className="text-xs font-bold text-gray-800">
+                          {item.properties?.formatted?.split(",")[0] ||
+                            item.properties?.name ||
+                            "Location"}
+                        </p>
+                        <p className="text-[11px] text-gray-500 line-clamp-1">
+                          {item.properties?.formatted}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
+          <div className="w-full h-56 rounded-2xl overflow-hidden border border-gray-200 shadow-inner relative z-10">
+            <MapContainer
+              center={position}
+              zoom={16}
+              scrollWheelZoom={true}
+              className="w-full h-full"
+            >
+              <TileLayer
+                attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+              />
+              <MapUpdater lat={lat} lon={lon} />
+              <Marker
+                position={position}
+                draggable={true}
+                eventHandlers={eventHandlers}
+                ref={markerRef}
+                icon={customIcon}
+              />
+            </MapContainer>
+            <div className="absolute bottom-2 left-2 z-1000 bg-white/90 backdrop-blur-sm px-2.5 py-1 rounded-lg shadow-sm text-[10px] text-gray-600 font-medium pointer-events-none flex items-center gap-1">
+              <FiNavigation className="text-[#ff4d2d]" /> Drag pin to change exact outlet spot
+            </div>
+          </div>
+
+          <div className="bg-orange-50/50 rounded-xl p-3 border border-orange-100 flex items-center justify-between text-xs text-gray-600">
+            <div className="flex items-center gap-2">
+              <FiMapPin className="text-[#ff4d2d] shrink-0" />
+              <span className="font-semibold text-gray-800">
+                {buildingName || areaName || citys
+                  ? `${buildingName ? buildingName + ", " : ""}${areaName ? areaName + ", " : ""}${citys}`
+                  : "Coordinates selected"}
+              </span>
+            </div>
+            {addressLoading && (
+              <span className="text-[10px] font-bold text-[#ff4d2d] animate-pulse">
+                Locating...
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div>
+          <label className="text-sm font-semibold text-gray-700 mb-2 block">
+            Restaurant Outlet Name
+          </label>
+          <input
+            type="text"
+            placeholder="e.g. Royal Biryani - Park Street Outlet"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+            className="w-full h-14 px-5 rounded-2xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 outline-none transition-all font-medium text-gray-800"
+          />
+        </div>
+
+        <div>
+          <label className="text-sm font-semibold text-gray-700 mb-2 block">
+            Storefront Image
+          </label>
+          <label className="relative flex flex-col items-center justify-center border-2 border-dashed border-gray-200 hover:border-[#ff4d2d] rounded-2xl p-6 cursor-pointer bg-gray-50 hover:bg-orange-50/30 transition-all overflow-hidden group">
+            {frontendImage ? (
+              <div className="relative w-full h-44 rounded-xl overflow-hidden">
+                <img
+                  src={frontendImage}
+                  alt="Shop Preview"
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                />
+                <div className="absolute inset-0 bg-black/30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                  <span className="text-white text-xs font-bold bg-black/60 px-3 py-1.5 rounded-full">
+                    Change Image
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="w-12 h-12 rounded-full bg-orange-100 flex items-center justify-center text-[#ff4d2d] mb-3 group-hover:scale-110 transition-transform">
+                  <MdOutlineImage size={24} />
+                </div>
+                <p className="text-sm font-semibold text-gray-700">
+                  Upload restaurant photo or banner
+                </p>
+                <p className="text-xs text-gray-400 mt-1">
+                  PNG, JPG, or WEBP (Max 5MB)
+                </p>
+              </>
+            )}
+            <input
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={handleImage}
+            />
+          </label>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div>
+            <label className="text-sm font-semibold text-gray-700 mb-2 block">
+              City / Location
+            </label>
+            <div className="relative">
+              <HiOutlineLocationMarker className="absolute top-1/2 left-4 -translate-y-1/2 text-gray-400 text-lg" />
+              <input
+                type="text"
+                placeholder="Enter city (e.g. Kolkata, Bangalore)"
+                value={citys}
+                onChange={(e) => setCitys(e.target.value)}
+                required
+                className="w-full h-14 pl-11 pr-4 rounded-2xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 outline-none transition-all font-medium"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="text-sm font-semibold text-gray-700 mb-2 block">
+              State / Region
+            </label>
+            <input
+              type="text"
+              placeholder="Enter state"
+              value={state}
+              onChange={(e) => setState(e.target.value)}
+              required
+              className="w-full h-14 px-5 rounded-2xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 outline-none transition-all font-medium"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="text-sm font-semibold text-gray-700 mb-2 block">
+            Street Address & Outlet Location Details
+          </label>
+          <textarea
+            rows={2}
+            placeholder="Enter complete street address, shop number, road, and landmark..."
+            value={address}
+            onChange={(e) => setAdress(e.target.value)}
+            required
+            className="w-full px-5 py-4 rounded-2xl border border-gray-200 bg-gray-50 resize-none focus:bg-white focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 outline-none transition-all font-medium text-sm"
+          />
+        </div>
+
+        <div className="bg-orange-50/80 rounded-3xl p-6 border border-orange-200/70 space-y-5">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-base font-extrabold text-gray-900 flex items-center gap-2">
+                <FiClock className="text-[#ff4d2d]" />
+                Operating Timings & Schedule For Later
+              </h3>
+              <p className="text-xs text-gray-500 mt-0.5">
+                Define daily opening/closing hours and configure advance pre-orders
+              </p>
+            </div>
+            <span className="text-[11px] font-bold px-3 py-1 rounded-full bg-white text-gray-800 border border-orange-200 shadow-2xs">
+              {openTime} to {closeTime}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="text-xs font-bold text-gray-700 mb-1.5 block">
+                Daily Opening Time
+              </label>
+              <div className="relative">
+                <FiClock className="absolute top-1/2 left-4 -translate-y-1/2 text-gray-400 text-base" />
+                <input
+                  type="time"
+                  value={openTime}
+                  onChange={(e) => setOpenTime(e.target.value)}
+                  required
+                  className="w-full h-12 pl-11 pr-4 rounded-xl border border-gray-200 bg-white text-gray-800 font-bold text-sm focus:border-[#ff4d2d] focus:ring-2 focus:ring-orange-100 outline-none transition shadow-2xs"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-bold text-gray-700 mb-1.5 block">
+                Daily Closing Time
+              </label>
+              <div className="relative">
+                <FiClock className="absolute top-1/2 left-4 -translate-y-1/2 text-gray-400 text-base" />
+                <input
+                  type="time"
+                  value={closeTime}
+                  onChange={(e) => setCloseTime(e.target.value)}
+                  required
+                  className="w-full h-12 pl-11 pr-4 rounded-xl border border-gray-200 bg-white text-gray-800 font-bold text-sm focus:border-[#ff4d2d] focus:ring-2 focus:ring-orange-100 outline-none transition shadow-2xs"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="pt-4 border-t border-orange-200/60 flex items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-extrabold text-sm text-gray-900">
+                  Schedule For Later Orders
+                </span>
+                <span
+                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                    scheduleForLater
+                      ? "bg-green-100 text-green-700 border border-green-300"
+                      : "bg-gray-200 text-gray-600"
+                  }`}
+                >
+                  {scheduleForLater ? "Enabled" : "Disabled"}
+                </span>
+              </div>
+              <p className="text-xs text-gray-500 mt-1 max-w-md">
+                When enabled, customers can place scheduled orders in advance. Delivery slots strictly start 30 mins after opening ({openTime}) and end 30 mins before closing ({closeTime}).
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setScheduleForLater(!scheduleForLater)}
+              className={`w-14 h-8 flex items-center rounded-full p-1 transition-colors duration-300 cursor-pointer shrink-0 ${
+                scheduleForLater
+                  ? "bg-gradient-to-r from-emerald-500 to-green-600"
+                  : "bg-gray-300"
+              }`}
+              aria-label="Toggle schedule for later"
+            >
+              <div
+                className={`bg-white w-6 h-6 rounded-full shadow-md transform transition-transform duration-300 flex items-center justify-center text-[10px] font-bold ${
+                  scheduleForLater
+                    ? "translate-x-6 text-green-600"
+                    : "translate-x-0 text-gray-400"
+                }`}
+              >
+                {scheduleForLater ? "✓" : "✕"}
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label className="text-sm font-semibold text-gray-700 mb-2 block">
+            Outlet Description & Specialties
+          </label>
+          <textarea
+            rows={2}
+            placeholder="Highlight your cuisine, popular dishes, kitchen hygiene standards..."
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            className="w-full px-5 py-4 rounded-2xl border border-gray-200 bg-gray-50 resize-none focus:bg-white focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 outline-none transition-all font-medium text-sm"
+          />
+        </div>
+
+        <motion.button
+          whileHover={
+            !isLoading
+              ? {
+                  scale: 1.01,
+                  boxShadow: "0px 20px 40px rgba(255, 77, 45, 0.25)",
+                  filter: "brightness(1.04)",
+                }
+              : {}
+          }
+          whileTap={!isLoading ? { scale: 0.98 } : {}}
+          transition={{ type: "spring", stiffness: 400, damping: 25 }}
+          type="submit"
+          disabled={isLoading}
+          className="relative overflow-hidden w-full h-14 rounded-2xl bg-gradient-to-r from-[#ff4d2d] to-orange-500 text-white font-semibold text-base tracking-wide flex items-center justify-center cursor-pointer disabled:opacity-80 disabled:cursor-not-allowed shadow-lg"
+        >
+          {!isLoading && (
+            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full animate-[shimmer_2s_infinite]" />
+          )}
+          <AnimatePresence mode="wait" initial={false}>
+            {isLoading ? (
+              <motion.span
+                key="loading"
+                initial={{ opacity: 0, y: 12, filter: "blur(4px)" }}
+                animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                exit={{ opacity: 0, y: -12, filter: "blur(4px)" }}
+                transition={{ duration: 0.2 }}
+                className="flex items-center gap-2"
+              >
+                <GrUpdate className="animate-spin text-lg" />
+                <span>
+                  {isNewMode ? "Registering Outlet..." : "Updating Outlet..."}
+                </span>
+              </motion.span>
+            ) : (
+              <motion.span
+                key="idle"
+                initial={{ opacity: 0, y: -12, filter: "blur(4px)" }}
+                animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                exit={{ opacity: 0, y: 12, filter: "blur(4px)" }}
+                transition={{ duration: 0.2 }}
+                className="flex items-center gap-2"
+              >
+                <GrUpdate className="text-lg" />
+                <span>
+                  {isNewMode
+                    ? "Register New Shop Outlet"
+                    : "Save Outlet Changes"}
+                </span>
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </motion.button>
+      </form>
+    </>
+  );
+};
+
+const CreateEditShop = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const modeParam = searchParams.get("mode");
+  const shopIdParam = searchParams.get("shopId");
+
+  const { myShopData, myShops } = useSelector((state) => state.owner);
+  const { city } = useSelector((state) => state.user);
+  const navigate = useNavigate();
+
+  const isNewMode = modeParam === "new" || (!myShopData && (!myShops || myShops.length === 0));
+
+  const currentEditShop = useMemo(() => {
+    if (isNewMode) return null;
+    if (shopIdParam && myShops?.length > 0) {
+      const match = myShops.find((s) => s._id === shopIdParam);
+      if (match) return match;
+    }
+    return myShopData || (myShops?.length > 0 ? myShops[0] : null);
+  }, [isNewMode, shopIdParam, myShops, myShopData]);
+
+  const formKey = isNewMode ? "new" : currentEditShop?._id || "edit";
+
+  return (
+    <div className="min-h-screen bg-[#FAF9F6] dark:bg-[#0c0c0e] flex items-center justify-center px-4 py-10 sm:py-16 relative overflow-hidden font-sans transition-colors duration-200">
+      <div className="absolute top-0 left-0 w-72 h-72 bg-orange-200/20 dark:bg-orange-950/20 blur-3xl rounded-full" />
+      <div className="absolute bottom-0 right-0 w-72 h-72 bg-orange-300/10 dark:bg-orange-900/10 blur-3xl rounded-full" />
 
       <motion.div
         whileHover={{ x: -3 }}
@@ -323,7 +848,7 @@ const CreateEditShop = () => {
         onClick={() => navigate("/")}
         className="fixed top-4 left-4 sm:top-6 sm:left-6 z-30 cursor-pointer"
       >
-        <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-white/90 backdrop-blur-md shadow-lg border border-orange-100 flex items-center justify-center hover:bg-white transition-all">
+        <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-white/90 dark:bg-zinc-800/90 backdrop-blur-md shadow-lg border border-orange-100 dark:border-zinc-700 flex items-center justify-center hover:bg-white dark:hover:bg-zinc-800 transition-all">
           <IoArrowBackOutline
             size={22}
             className="sm:w-7 sm:h-7 text-[#ff4d2d] stroke-[2.5]"
@@ -337,365 +862,15 @@ const CreateEditShop = () => {
         transition={{ duration: 0.4 }}
         className="relative z-10 w-full max-w-3xl"
       >
-        <div className="bg-white/90 backdrop-blur-xl border border-orange-100 shadow-2xl rounded-[32px] overflow-hidden pb-4">
-
-          <div className="bg-gradient-to-r from-[#ff4d2d] to-orange-500 px-8 py-10 text-white">
-            <div className="flex flex-col items-center">
-              <div className="w-24 h-24 rounded-full bg-white/20 border border-white/20 flex items-center justify-center shadow-lg mb-5">
-                <FaUtensils className="w-10 h-10 text-white" />
-              </div>
-
-              <h1 className="text-3xl font-extrabold tracking-tight">
-                {myShopData ? "Edit Shop" : "Create Shop"}
-              </h1>
-
-              <p className="text-orange-50 text-sm mt-2">
-                Build your restaurant storefront beautifully.
-              </p>
-            </div>
-          </div>
-
-          <form onSubmit={handleSubmit} className="p-8 md:p-10 space-y-7">
-
-            <div className="space-y-4">
-              <label className="text-sm font-semibold text-gray-700 block">
-                Pinpoint Restaurant Location
-              </label>
-
-              <div ref={searchWrapRef} className="relative z-50">
-                <div className="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-2xl px-4 py-3 shadow-sm focus-within:ring-4 focus-within:ring-orange-100 focus-within:border-[#ff4d2d] focus-within:bg-white transition-all">
-                  <FiSearch className="text-gray-400 shrink-0" size={18} />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={handleSearchInputChange}
-                    onFocus={() => setShowSuggestions(true)}
-                    placeholder="Search area, street or landmark..."
-                    className="flex-1 bg-transparent outline-none text-sm md:text-base font-medium placeholder:text-gray-400 min-w-0"
-                  />
-                  {searchQuery && (
-                    <button
-                      type="button"
-                      onClick={handleClearSearch}
-                      className="w-8 h-8 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-600 hover:bg-gray-200 transition shrink-0 cursor-pointer"
-                    >
-                      <FiX size={15} />
-                    </button>
-                  )}
-                </div>
-
-                <AnimatePresence>
-                  {showSuggestions && (
-                    <motion.div
-                      initial={{ opacity: 0, y: -8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -8 }}
-                      transition={{ duration: 0.15 }}
-                      className="absolute left-0 right-0 mt-2 bg-white border border-gray-100 rounded-2xl shadow-xl overflow-hidden z-[1100]"
-                    >
-                      <button
-                        type="button"
-                        onClick={handleDetectLocation}
-                        className="w-full flex items-center gap-3 px-4 py-3.5 text-left hover:bg-orange-50 transition border-b border-gray-100"
-                      >
-                        <div className="w-8 h-8 rounded-xl bg-orange-100 flex items-center justify-center shrink-0">
-                          <FiNavigation className="text-[#ff4d2d]" size={14} />
-                        </div>
-                        <span className="text-sm font-bold text-gray-800">
-                          Use my current location
-                        </span>
-                      </button>
-
-                      {searchLoading && (
-                        <div className="px-4 py-3.5 text-sm text-gray-400 flex items-center gap-2">
-                          <span className="w-4 h-4 rounded-full border-2 border-gray-300 border-t-[#ff4d2d] animate-spin" />
-                          Searching...
-                        </div>
-                      )}
-
-                      {!searchLoading &&
-                        searchQuery &&
-                        suggestions.length === 0 && (
-                          <div className="px-4 py-3.5 text-sm text-gray-400">
-                            No matches found
-                          </div>
-                        )}
-
-                      {!searchLoading &&
-                        suggestions.map((place) => (
-                          <button
-                            type="button"
-                            key={place.properties.place_id}
-                            onClick={() => applyPlace(place)}
-                            className="w-full flex items-start gap-3 px-4 py-3.5 text-left hover:bg-gray-50 transition border-b border-gray-100 last:border-b-0"
-                          >
-                            <div className="w-8 h-8 rounded-xl bg-gray-100 flex items-center justify-center shrink-0 mt-0.5">
-                              <FiMapPin className="text-gray-500" size={14} />
-                            </div>
-                            <div className="min-w-0">
-                              <p className="text-sm font-bold text-gray-800 truncate">
-                                {place.properties.name ||
-                                  place.properties.formatted}
-                              </p>
-                              <p className="text-xs text-gray-400 line-clamp-1">
-                                {place.properties.formatted}
-                              </p>
-                            </div>
-                          </button>
-                        ))}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-
-              <div className="rounded-2xl border border-gray-200 overflow-hidden relative shadow-sm z-0">
-                <div className="h-56 md:h-72 w-full relative">
-                  <MapContainer
-                    center={[22.5726, 88.3639]}
-                    zoom={16}
-                    style={{ height: "100%", width: "100%" }}
-                  >
-                    <TileLayer
-                      attribution="&copy; OpenStreetMap contributors"
-                      url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                    />
-                    {!isNaN(lat) && !isNaN(lon) && (
-                      <>
-                        <MapUpdater lat={lat} lon={lon} />
-                        <Marker
-                          ref={markerRef}
-                          position={[lat, lon]}
-                          icon={customIcon}
-                          draggable
-                          eventHandlers={eventHandlers}
-                        />
-                      </>
-                    )}
-                  </MapContainer>
-
-                  <AnimatePresence>
-                    {!addressLoading && buildingName && (
-                      <motion.div
-                        initial={{ opacity: 0, y: -6 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -6 }}
-                        transition={{ duration: 0.18 }}
-                        className="absolute top-3 left-3 z-[1000] max-w-[70%] bg-white/95 backdrop-blur-sm rounded-xl px-3 py-2 shadow-lg border border-gray-100"
-                      >
-                        <p className="text-xs font-bold text-gray-900 truncate">
-                          {buildingName}
-                        </p>
-                        {areaName && (
-                          <p className="text-[10px] text-gray-500 truncate mt-0.5">
-                            {areaName}
-                          </p>
-                        )}
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-
-                  <button
-                    type="button"
-                    onClick={handleDetectLocation}
-                    className="absolute bottom-3 right-3 z-[1000] w-11 h-11 md:w-12 md:h-12 rounded-full bg-white shadow-lg border border-gray-100 flex items-center justify-center hover:bg-gray-50 active:scale-90 transition-all"
-                  >
-                    <FiCrosshair
-                      size={20}
-                      className={
-                        isDetecting
-                          ? "animate-spin text-[#ff4d2d]"
-                          : "text-gray-700"
-                      }
-                    />
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <hr className="border-gray-100" />
-
-            <div>
-              <label className="text-sm font-semibold text-gray-700 mb-2 block">
-                Shop Name
-              </label>
-              <input
-                type="text"
-                placeholder="Enter shop name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full h-14 px-5 rounded-2xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 outline-none transition-all"
-              />
-            </div>
-
-            <div>
-              <label className="text-sm font-semibold text-gray-700 mb-2 block">
-                Shop Image
-              </label>
-
-              <label className="border-2 border-dashed border-orange-200 bg-orange-50/60 hover:bg-orange-50 rounded-3xl p-8 flex flex-col items-center justify-center cursor-pointer transition-all overflow-hidden">
-                {frontendImage ? (
-                  <img
-                    src={frontendImage}
-                    alt="shop"
-                    className="w-full h-52 object-cover rounded-2xl"
-                  />
-                ) : (
-                  <>
-                    <div className="w-16 h-16 rounded-full bg-white shadow-sm flex items-center justify-center mb-4">
-                      <MdOutlineImage className="text-[#ff4d2d] w-8 h-8" />
-                    </div>
-                    <p className="font-semibold text-gray-700">
-                      Upload restaurant image
-                    </p>
-                    <p className="text-sm text-gray-500 mt-1">
-                      PNG, JPG or WEBP
-                    </p>
-                  </>
-                )}
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={handleImage}
-                />
-              </label>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-
-              <div>
-                <label className="text-sm font-semibold text-gray-700 mb-2 block">
-                  City
-                </label>
-                <div className="relative">
-                  <HiOutlineLocationMarker className="absolute top-1/2 left-4 -translate-y-1/2 text-gray-400 text-lg" />
-                  <input
-                    type="text"
-                    placeholder="Enter city"
-                    value={citys}
-                    onChange={(e) => setCitys(e.target.value)}
-                    className="w-full h-14 pl-11 pr-4 rounded-2xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 outline-none transition-all"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="text-sm font-semibold text-gray-700 mb-2 block">
-                  State / Region
-                </label>
-                <input
-                  type="text"
-                  placeholder="Enter state"
-                  value={state}
-                  onChange={(e) => setState(e.target.value)}
-                  className="w-full h-14 px-5 rounded-2xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 outline-none transition-all"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="text-sm font-semibold text-gray-700 mb-2 block">
-                Street Address
-              </label>
-              <textarea
-                rows={1}
-                placeholder="Enter full street address"
-                value={address}
-                onChange={(e) => setAdress(e.target.value)}
-                className="w-full px-5 py-4 rounded-2xl border border-gray-200 bg-gray-50 resize-none focus:bg-white focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 outline-none transition-all"
-              />
-            </div>
-
-            <div>
-              <label className="text-sm font-semibold text-gray-700 mb-2 block">
-                Description
-              </label>
-              <textarea
-                rows={1}
-                placeholder="Write something about your restaurant..."
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                className="w-full px-5 py-4 rounded-2xl border border-gray-200 bg-gray-50 resize-none focus:bg-white focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 outline-none transition-all"
-              />
-            </div>
-
-            {myShopData && (
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <div className="bg-orange-50 rounded-2xl p-4 text-center">
-                  <p className="text-xs text-gray-500">Rating</p>
-                  <h3 className="font-bold text-[#ff4d2d] text-lg">
-                    {myShopData.rating || 0}
-                  </h3>
-                </div>
-                <div className="bg-orange-50 rounded-2xl p-4 text-center">
-                  <p className="text-xs text-gray-500">Reviews</p>
-                  <h3 className="font-bold text-[#ff4d2d] text-lg">
-                    {myShopData.totalReviews || 0}
-                  </h3>
-                </div>
-                <div className="bg-orange-50 rounded-2xl p-4 text-center">
-                  <p className="text-xs text-gray-500">Delivery</p>
-                  <h3 className="font-bold text-[#ff4d2d] text-lg">
-                    {myShopData.deliveryTime || 30}m
-                  </h3>
-                </div>
-                <div className="bg-orange-50 rounded-2xl p-4 text-center">
-                  <p className="text-xs text-gray-500">Status</p>
-                  <h3 className="font-bold text-[#ff4d2d] text-lg">
-                    {myShopData.isOpen ? "Open" : "Closed"}
-                  </h3>
-                </div>
-              </div>
-            )}
-
-            <motion.button
-              whileHover={
-                !isLoading
-                  ? {
-                    scale: 1.01,
-                    boxShadow: "0px 20px 40px rgba(255, 77, 45, 0.25)",
-                    filter: "brightness(1.04)",
-                  }
-                  : {}
-              }
-              whileTap={!isLoading ? { scale: 0.98 } : {}}
-              transition={{ type: "spring", stiffness: 400, damping: 25 }}
-              type="submit"
-              disabled={isLoading}
-              className="relative overflow-hidden w-full h-14 rounded-2xl bg-gradient-to-r from-[#ff4d2d] to-orange-500 text-white font-semibold text-base tracking-wide flex items-center justify-center cursor-pointer disabled:opacity-80 disabled:cursor-not-allowed"
-            >
-              {!isLoading && (
-                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full animate-[shimmer_2s_infinite]" />
-              )}
-              <AnimatePresence mode="wait" initial={false}>
-                {isLoading ? (
-                  <motion.span
-                    key="loading"
-                    initial={{ opacity: 0, y: 12, filter: "blur(4px)" }}
-                    animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                    exit={{ opacity: 0, y: -12, filter: "blur(4px)" }}
-                    transition={{ duration: 0.2 }}
-                    className="flex items-center gap-2"
-                  >
-                    <GrUpdate className="animate-spin text-lg" />
-                    <span>{myShopData ? "Updating..." : "Creating..."}</span>
-                  </motion.span>
-                ) : (
-                  <motion.span
-                    key="idle"
-                    initial={{ opacity: 0, y: -12, filter: "blur(4px)" }}
-                    animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                    exit={{ opacity: 0, y: 12, filter: "blur(4px)" }}
-                    transition={{ duration: 0.2 }}
-                    className="flex items-center gap-2"
-                  >
-                    <GrUpdate className="text-lg" />
-                    <span>{myShopData ? "Update Shop" : "Create Shop"}</span>
-                  </motion.span>
-                )}
-              </AnimatePresence>
-            </motion.button>
-          </form>
+        <div className="bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xl border border-orange-100/60 dark:border-zinc-800 shadow-2xl rounded-[32px] overflow-hidden pb-4">
+          <ShopForm
+            key={formKey}
+            isNewMode={isNewMode}
+            currentEditShop={currentEditShop}
+            city={city}
+            myShops={myShops}
+            setSearchParams={setSearchParams}
+          />
         </div>
       </motion.div>
     </div>

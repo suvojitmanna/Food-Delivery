@@ -84,7 +84,7 @@ export default function RoleSelection() {
     roles.find((r) => r.key === selectedRole)?.color || "#1a1a24";
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center p-4 sm:p-6 md:p-8 bg-[#fff9f6] dark:bg-[#0c0c0e] text-[#1a1a24] dark:text-zinc-100 font-sans box-border selection:bg-transparent transition-colors duration-200">
+    <div className="min-h-screen w-full flex items-center justify-center p-4 sm:p-6 md:p-8 bg-[#FAF9F6] dark:bg-[#0c0c0e] text-[#1a1a24] dark:text-zinc-100 font-sans box-border selection:bg-transparent transition-colors duration-200">
       <motion.div
         variants={pageVariants}
         initial="hidden"

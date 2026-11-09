@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { useSelector } from "react-redux";
+import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import Nav from "./Nav";
 import { serverUrl } from "../config";
@@ -9,9 +10,10 @@ import {
   FiNavigation,
   FiCheck,
   FiLoader,
+  FiChevronRight,
 } from "react-icons/fi";
 import DeliveryBoyTrackOrder from "./deliveryBoyTrackOrder";
-import { MdOutlineMarkEmailUnread } from "react-icons/md";
+import { MdOutlineMarkEmailUnread, MdOutlineAccountBalanceWallet } from "react-icons/md";
 import toast from "react-hot-toast";
 import socket from "../socket";
 import useUpdateLocation from "../hooks/useUpdateLocation";
@@ -33,6 +35,7 @@ const calculateDistance = (lat1, lon1, lat2, lon2) => {
 
 const DeliveryBoyDashboard = () => {
   useUpdateLocation();
+  const navigate = useNavigate();
   const { userData } = useSelector((state) => state.user);
   const [locationName, setLocationName] = useState("Locating...");
   const [currentOrder, setCurrentOrder] = useState(null);
@@ -329,9 +332,9 @@ const DeliveryBoyDashboard = () => {
   };
 
   return (
-    <div className="w-screen min-h-screen bg-[#F4F4F2] dark:bg-[#0c0c0e] text-slate-800 dark:text-zinc-100 overflow-y-auto pb-12 font-sans transition-colors duration-200">
+    <div className="w-full min-h-screen bg-[#FAF9F6] dark:bg-[#0c0c0e] text-slate-800 dark:text-zinc-100 overflow-y-auto pb-16 font-sans transition-colors duration-200">
       <Nav />
-      <div className="w-full max-w-[600px] mx-auto pt-6 px-4 flex flex-col gap-4">
+      <div className="w-full max-w-xl mx-auto pt-24 sm:pt-28 px-4 flex flex-col gap-5">
         {!currentOrder ? (
           <>
             <div className="bg-white dark:bg-zinc-900 rounded-2xl shadow-sm p-4 flex justify-between items-center border border-gray-100 dark:border-zinc-800">
@@ -351,6 +354,29 @@ const DeliveryBoyDashboard = () => {
               </div>
               <div className="bg-red-50 dark:bg-rose-950/40 text-[#E23744] dark:text-rose-400 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider border border-transparent dark:border-rose-900/30">
                 {availableAssignments.length} Requests
+              </div>
+            </div>
+
+            <div
+              onClick={() => navigate("/delivery-earnings")}
+              className="bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white rounded-2xl p-4 flex justify-between items-center shadow-sm cursor-pointer transition active:scale-98"
+            >
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-white/20 text-white shrink-0">
+                  <MdOutlineAccountBalanceWallet size={22} />
+                </div>
+                <div>
+                  <p className="text-[11px] font-bold text-emerald-100 uppercase tracking-wide">
+                    Partner Earnings & Payouts
+                  </p>
+                  <h3 className="text-sm font-black text-white">
+                    View Today&apos;s Earnings & History
+                  </h3>
+                </div>
+              </div>
+              <div className="flex items-center gap-1 text-xs font-bold bg-white text-emerald-800 px-3 py-1.5 rounded-xl shadow-xs">
+                <span>View</span>
+                <FiChevronRight size={14} />
               </div>
             </div>
             <div className="flex flex-col gap-4 w-full mt-2">
@@ -438,6 +464,11 @@ const DeliveryBoyDashboard = () => {
                           </div>
 
                           <div className="flex items-center gap-2">
+                            {assignment.isScheduled && (
+                              <span className="text-[10px] font-black uppercase tracking-wider text-amber-300 bg-amber-950/60 border border-amber-500/40 px-2 py-0.5 rounded">
+                                🕒 {assignment.scheduledTimeSlot}
+                              </span>
+                            )}
                             <span className="text-[11px] text-gray-400 font-medium uppercase tracking-wider">
                               Assign
                             </span>

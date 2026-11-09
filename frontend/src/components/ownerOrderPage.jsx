@@ -239,7 +239,10 @@ const OwnerOrderPage = ({ orders = [] }) => {
     return safeOrders.filter((order) => {
       const status = order.shopOrders?.[0]?.status?.toLowerCase() || "pending";
       const matchesFilter =
-        activeFilter === "All" || status === activeFilter.toLowerCase();
+        activeFilter === "All" ||
+        (activeFilter === "scheduled"
+          ? Boolean(order.isScheduled)
+          : status === activeFilter.toLowerCase());
       const searchLower = searchTerm.toLowerCase();
       const customerName =
         order.deliveryAddress?.receiverName?.toLowerCase() || "";
@@ -287,13 +290,31 @@ const OwnerOrderPage = ({ orders = [] }) => {
         { status },
         { withCredentials: true },
       );
-      dispatch(updateRealtimeOrderStatus({ orderId, shopId, status }));
+      if (result.data?.success) {
+        const actualStatus = result.data.shopOrder?.status || status;
+        dispatch(
+          updateRealtimeOrderStatus({
+            orderId,
+            shopId,
+            status: actualStatus,
+            assignDeliveryBoy:
+              result.data.assignDeliveryBoy ||
+              result.data.shopOrder?.assignDeliveryBoy ||
+              null,
+          }),
+        );
 
-      if (result.data.availableBoys) {
-        setAvailableBoysMap((prev) => ({
-          ...prev,
-          [orderId]: result.data.availableBoys,
-        }));
+        const boys =
+          result.data.availableBoys ||
+          result.data.assignment?.broadcastedTo ||
+          result.data.shopOrder?.assignment?.broadcastedTo;
+
+        if (Array.isArray(boys) && boys.length > 0) {
+          setAvailableBoysMap((prev) => ({
+            ...prev,
+            [orderId]: boys,
+          }));
+        }
       }
     } catch (error) {
       console.log(error);
@@ -302,14 +323,18 @@ const OwnerOrderPage = ({ orders = [] }) => {
 
   const getAssignment = async (assignmentId, orderId) => {
     try {
+      const cleanId =
+        typeof assignmentId === "object" ? assignmentId?._id : assignmentId;
+      if (!cleanId) return;
+
       const { data } = await axios.get(
-        `${serverUrl}/api/order/assignment/${assignmentId}`,
+        `${serverUrl}/api/order/assignment/${cleanId}`,
         { withCredentials: true },
       );
-      if (data.success) {
+      if (data.success && data.assignment) {
         setAvailableBoysMap((prev) => ({
           ...prev,
-          [orderId]: data.assignment.broadcastedTo,
+          [orderId]: data.assignment.broadcastedTo || [],
         }));
       }
     } catch (error) {
@@ -321,9 +346,29 @@ const OwnerOrderPage = ({ orders = [] }) => {
     const loadAssignments = async () => {
       for (const order of safeOrders) {
         const shopOrder = order.shopOrders?.[0];
+        const status = (shopOrder?.status || "").toLowerCase();
 
-        if (shopOrder?.status === "out for delivery" && shopOrder?.assignment) {
-          await getAssignment(shopOrder.assignment, order._id);
+        if (status === "out for delivery" && shopOrder?.assignment) {
+          if (
+            typeof shopOrder.assignment === "object" &&
+            Array.isArray(shopOrder.assignment.broadcastedTo) &&
+            shopOrder.assignment.broadcastedTo.length > 0
+          ) {
+            setAvailableBoysMap((prev) => ({
+              ...prev,
+              [order._id]: shopOrder.assignment.broadcastedTo,
+            }));
+            continue;
+          }
+
+          const assignmentId =
+            typeof shopOrder.assignment === "object"
+              ? shopOrder.assignment._id
+              : shopOrder.assignment;
+
+          if (assignmentId) {
+            await getAssignment(assignmentId, order._id);
+          }
         }
       }
     };
@@ -393,6 +438,7 @@ const OwnerOrderPage = ({ orders = [] }) => {
             className="w-full sm:w-40 px-4 py-2.5 bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-xl shadow-sm focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-400 text-sm font-semibold text-gray-700 dark:text-zinc-200 cursor-pointer transition-all appearance-none"
           >
             <option value="All">All Status</option>
+            <option value="scheduled">🕒 Scheduled Orders</option>
             <option value="pending">Pending</option>
             <option value="accepted">Accepted</option>
             <option value="preparing">Preparing</option>
@@ -471,8 +517,16 @@ const OwnerOrderPage = ({ orders = [] }) => {
               shopOrder.status,
             );
             const isLocked = availableOptions.length <= 1;
-            const orderAvailableBoys = availableBoysMap[order._id] || [];
-            const assignedBoy = shopOrder?.assignDeliveryBoy;
+            const orderAvailableBoys =
+              availableBoysMap[order._id] && availableBoysMap[order._id].length > 0
+                ? availableBoysMap[order._id]
+                : Array.isArray(shopOrder?.assignment?.broadcastedTo)
+                  ? shopOrder.assignment.broadcastedTo
+                  : [];
+            const assignedBoy =
+              shopOrder?.assignDeliveryBoy ||
+              shopOrder?.assignment?.assignedTo ||
+              null;
             const shopLat = shopOrder?.shop?.location?.latitude;
             const shopLng = shopOrder?.shop?.location?.longitude;
 
@@ -518,6 +572,18 @@ const OwnerOrderPage = ({ orders = [] }) => {
                     <StatusBadge status={status} />
                   </div>
                 </div>
+
+                {order.isScheduled && (
+                  <div className="p-3 rounded-xl bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950/40 dark:to-orange-950/30 border border-amber-200 dark:border-amber-800/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2 font-black text-amber-900 dark:text-amber-200">
+                      <FiClock className="text-amber-600 dark:text-amber-400 shrink-0" size={16} />
+                      <span>🕒 SCHEDULED FOR: {order.scheduledDate || "Upcoming"} • {order.scheduledTimeSlot}</span>
+                    </div>
+                    <span className="text-[11px] font-bold text-amber-700 dark:text-amber-300 bg-amber-100/80 dark:bg-amber-900/60 px-2.5 py-0.5 rounded-full border border-amber-300/60 w-fit">
+                      Timed for freshness
+                    </span>
+                  </div>
+                )}
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-gray-50/50 dark:bg-zinc-800/40 p-4 rounded-xl border border-transparent dark:border-zinc-700/50">
 
@@ -738,74 +804,153 @@ const OwnerOrderPage = ({ orders = [] }) => {
                 </div>
 
                 {shopOrder.status === "out for delivery" && (
-                  <div className="mt-3 p-3 border rounded-lg text-sm bg-orange-50 dark:bg-orange-950/20 border-orange-100 dark:border-orange-900/30">
-                    <p className="font-semibold text-orange-800 dark:text-orange-300 mb-2">
-                      Available Delivery Boys:
-                    </p>
-                    {orderAvailableBoys.length > 0 ? (
-                      orderAvailableBoys.map((b, index) => {
-                        const isAssigned =
-                          b._id === shopOrder?.assignDeliveryBoy?._id;
-                        const boyLat = b?.location?.coordinates?.[1];
-                        const boyLng = b?.location?.coordinates?.[0];
+                  <div className="mt-3 p-3.5 border rounded-xl text-sm bg-orange-50/70 dark:bg-orange-950/20 border-orange-200/80 dark:border-orange-900/40">
+                    <div className="flex items-center justify-between mb-2.5">
+                      <p className="font-bold text-orange-900 dark:text-orange-200 flex items-center gap-2">
+                        <MdDirectionsBike className="text-orange-600 dark:text-orange-400" size={18} />
+                        {assignedBoy
+                          ? "Assigned Delivery Partner"
+                          : `Delivery Broadcast (${orderAvailableBoys.length} partners notified)`}
+                      </p>
+                      {!assignedBoy && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleUpdateStatus(
+                              order._id,
+                              shopOrder.shop?._id || shopOrder.shop,
+                              "out for delivery",
+                            )
+                          }
+                          className="text-[11px] font-bold text-orange-700 dark:text-orange-300 hover:text-orange-800 bg-orange-100 dark:bg-orange-900/50 hover:bg-orange-200 px-2.5 py-1 rounded-lg transition-colors cursor-pointer flex items-center gap-1"
+                          title="Re-broadcast order to all delivery partners"
+                        >
+                          <FiTruck size={12} />
+                          Re-broadcast
+                        </button>
+                      )}
+                    </div>
 
-                        const boyDistance = calculateDistance(
-                          shopOrder?.shop?.location?.latitude,
-                          shopOrder?.shop?.location?.longitude,
-                          boyLat,
-                          boyLng,
-                        );
-
-                        return (
-                          <div
-                            key={b._id || index}
-                            className={`flex items-center justify-between py-2 border-b last:border-0 ${
-                              isAssigned
-                                ? "border-green-200/60 dark:border-emerald-800/40 bg-green-50/50 dark:bg-emerald-950/30 -mx-2 px-2 rounded-lg"
-                                : "border-orange-200/60 dark:border-orange-900/30"
-                            }`}
-                          >
-                            <div>
-                              <p
-                                className={`${isAssigned ? "text-green-800 dark:text-emerald-300" : "text-orange-800 dark:text-orange-300"} font-bold capitalize flex items-center gap-2`}
-                              >
-                                {index + 1}. {b.fullName || b.name}
-                                {isAssigned && (
-                                  <span className="bg-green-600 text-white text-[9px] px-2 py-0.5 rounded-full tracking-wide">
-                                    ASSIGNED
-                                  </span>
-                                )}
-                              </p>
-                              <p
-                                className={`${isAssigned ? "text-green-600/80 dark:text-emerald-400/80" : "text-orange-600/80 dark:text-orange-400/80"} font-medium ml-4 text-xs`}
-                              >
-                                {b.mobile}
-                              </p>
-                            </div>
-
-                            {boyDistance != null && !isNaN(boyDistance) && (
-                              <div
-                                className={`${isAssigned ? "bg-green-100 dark:bg-emerald-900/40 text-green-800 dark:text-emerald-300" : "bg-orange-100 dark:bg-orange-900/40 text-orange-800 dark:text-orange-300"} text-xs px-2.5 py-1 rounded-md font-bold flex items-center gap-1.5 shadow-sm justify-center whitespace-nowrap`}
-                              >
-                                <p
-                                  className={`${isAssigned ? "text-green-600 dark:text-emerald-400" : "text-indigo-500 dark:text-indigo-400"}`}
-                                >
-                                  Distance{" "}
-                                  <span className="text-sm font-bold">:</span>
-                                </p>
-                                <FiNavigation
-                                  size={12}
-                                  className={`${isAssigned ? "text-green-600 dark:text-emerald-400" : "text-orange-600 dark:text-orange-400"}`}
-                                />
-                                {boyDistance.toFixed(1)} km
-                              </div>
-                            )}
+                    {assignedBoy ? (
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-lg bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/50 text-emerald-900 dark:text-emerald-100">
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold text-sm">
+                            {(assignedBoy.fullName || assignedBoy.name || "D")[0]}
                           </div>
-                        );
-                      })
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="font-bold text-sm">
+                                {assignedBoy.fullName || assignedBoy.name || "Delivery Partner"}
+                              </span>
+                              <span className="bg-emerald-600 text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider">
+                                Accepted & On The Way
+                              </span>
+                            </div>
+                            <p className="text-xs text-emerald-700 dark:text-emerald-300 font-medium mt-0.5">
+                              📞 +91 {assignedBoy.mobile || assignedBoy.mobileNumber || "N/A"}
+                              {assignedBoy.vehicleNumber && ` • 🛵 ${assignedBoy.vehicleNumber}`}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    ) : orderAvailableBoys.length > 0 ? (
+                      <div className="space-y-2">
+                        {orderAvailableBoys.map((b, bIdx) => {
+                          const isAssigned =
+                            (b._id || b.id)?.toString() ===
+                            (shopOrder?.assignDeliveryBoy?._id || shopOrder?.assignDeliveryBoy)?.toString();
+                          const boyLat =
+                            b?.location?.coordinates?.[1] ??
+                            b?.latitude ??
+                            b?.lat;
+                          const boyLng =
+                            b?.location?.coordinates?.[0] ??
+                            b?.longitude ??
+                            b?.lng;
+
+                          const boyDistance = calculateDistance(
+                            shopOrder?.shop?.location?.latitude,
+                            shopOrder?.shop?.location?.longitude,
+                            boyLat,
+                            boyLng,
+                          );
+
+                          return (
+                            <div
+                              key={b._id || b.id || bIdx}
+                              className={`flex items-center justify-between py-2 border-b last:border-0 ${
+                                isAssigned
+                                  ? "border-green-200/60 dark:border-emerald-800/40 bg-green-50/50 dark:bg-emerald-950/30 -mx-2 px-2 rounded-lg"
+                                  : "border-orange-200/60 dark:border-orange-900/30"
+                              }`}
+                            >
+                              <div>
+                                <p
+                                  className={`${isAssigned ? "text-green-800 dark:text-emerald-300" : "text-orange-900 dark:text-orange-200"} font-bold capitalize flex items-center gap-2`}
+                                >
+                                  {bIdx + 1}. {b.fullName || b.name}
+                                  {isAssigned ? (
+                                    <span className="bg-green-600 text-white text-[9px] px-2 py-0.5 rounded-full tracking-wide">
+                                      ASSIGNED
+                                    </span>
+                                  ) : (
+                                    <span className="bg-orange-200 dark:bg-orange-900/60 text-orange-800 dark:text-orange-300 text-[9px] px-2 py-0.5 rounded-full font-bold">
+                                      Notified
+                                    </span>
+                                  )}
+                                </p>
+                                <p
+                                  className={`${isAssigned ? "text-green-600/80 dark:text-emerald-400/80" : "text-orange-700/80 dark:text-orange-400/80"} font-medium ml-4 text-xs`}
+                                >
+                                  {b.mobile || "N/A"}
+                                </p>
+                              </div>
+
+                              {boyDistance != null && !isNaN(boyDistance) && (
+                                <div
+                                  className={`${isAssigned ? "bg-green-100 dark:bg-emerald-900/40 text-green-800 dark:text-emerald-300" : "bg-orange-100 dark:bg-orange-900/40 text-orange-800 dark:text-orange-300"} text-xs px-2.5 py-1 rounded-md font-bold flex items-center gap-1.5 shadow-sm justify-center whitespace-nowrap`}
+                                >
+                                  <p
+                                    className={`${isAssigned ? "text-green-600 dark:text-emerald-400" : "text-indigo-500 dark:text-indigo-400"}`}
+                                  >
+                                    Distance{" "}
+                                    <span className="text-sm font-bold">:</span>
+                                  </p>
+                                  <FiNavigation
+                                    size={12}
+                                    className={`${isAssigned ? "text-green-600 dark:text-emerald-400" : "text-orange-600 dark:text-orange-400"}`}
+                                  />
+                                  {boyDistance.toFixed(1)} km
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
                     ) : (
-                      <div className="text-orange-600/70 dark:text-orange-400/70 italic mt-2">
-                        No delivery partners available.
+                      <div className="flex items-center justify-between p-3 rounded-lg bg-orange-100/50 dark:bg-orange-900/30 text-orange-800 dark:text-orange-300 text-xs">
+                        <div className="flex items-center gap-2">
+                          <span className="relative flex h-2.5 w-2.5">
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75"></span>
+                            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-orange-500"></span>
+                          </span>
+                          <span className="font-semibold">
+                            Searching for nearby delivery partners...
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleUpdateStatus(
+                              order._id,
+                              shopOrder.shop?._id || shopOrder.shop,
+                              "out for delivery",
+                            )
+                          }
+                          className="font-bold underline cursor-pointer text-orange-900 dark:text-orange-200 hover:text-orange-950"
+                        >
+                          Retry Search
+                        </button>
                       </div>
                     )}
                   </div>

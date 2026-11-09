@@ -116,9 +116,9 @@ const AddItem = () => {
   const isFormValid = name.trim() && price && category && type && backendImage;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-orange-50 via-white to-orange-100 flex items-center justify-center px-4 py-10 relative overflow-hidden">
-      <div className="absolute top-0 left-0 w-72 h-72 bg-orange-200/30 blur-3xl rounded-full" />
-      <div className="absolute bottom-0 right-0 w-72 h-72 bg-orange-300/20 blur-3xl rounded-full" />
+    <div className="min-h-screen bg-[#FAF9F6] dark:bg-[#0c0c0e] flex items-center justify-center px-4 py-10 sm:py-16 relative overflow-hidden transition-colors duration-200">
+      <div className="absolute top-0 left-0 w-72 h-72 bg-orange-200/20 dark:bg-orange-950/20 blur-3xl rounded-full" />
+      <div className="absolute bottom-0 right-0 w-72 h-72 bg-orange-300/10 dark:bg-orange-900/10 blur-3xl rounded-full" />
 
       <motion.div
         whileHover={{ x: -3 }}
@@ -126,7 +126,7 @@ const AddItem = () => {
         onClick={() => navigate(-1)}
         className="fixed top-4 left-4 sm:top-6 sm:left-6 z-30 cursor-pointer"
       >
-        <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-white/90 backdrop-blur-md shadow-lg border border-orange-100 flex items-center justify-center hover:bg-white transition-all">
+        <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-white/90 dark:bg-zinc-800/90 backdrop-blur-md shadow-lg border border-orange-100 dark:border-zinc-700 flex items-center justify-center hover:bg-white dark:hover:bg-zinc-800 transition-all">
           <IoArrowBackOutline
             size={22}
             className="sm:w-7 sm:h-7 text-[#ff4d2d] stroke-[2.5]"
@@ -140,7 +140,7 @@ const AddItem = () => {
         transition={{ duration: 0.4 }}
         className="relative z-10 w-full max-w-2xl"
       >
-        <div className="bg-white/90 backdrop-blur-xl border border-orange-100 shadow-2xl rounded-[32px] overflow-hidden">
+        <div className="bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xl border border-orange-100/60 dark:border-zinc-800 shadow-2xl rounded-[32px] overflow-hidden">
           <div
             className="relative px-8 py-16 overflow-hidden rounded-[34px] border border-white/10 shadow-[0_20px_80px_rgba(0,0,0,0.12)] group"
             style={{

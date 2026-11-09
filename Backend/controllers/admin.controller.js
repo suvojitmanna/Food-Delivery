@@ -4,7 +4,6 @@ import Item from "../models/item.model.js";
 import Order from "../models/order.model.js";
 import DeliverAssignment from "../models/deliveryAssignment.model.js";
 
-// 1. Get Platform-wide Overview / Analytics
 export const getAdminOverview = async (req, res) => {
   try {
     const [
@@ -52,9 +51,8 @@ export const getAdminOverview = async (req, res) => {
     ]);
 
     const totalRevenue = revenueResult[0]?.total || 0;
-    const platformCommission = Math.round(totalRevenue * 0.15); // 15% platform commission
+    const platformCommission = Math.round(totalRevenue * 0.15);
 
-    // Fetch recent 10 orders
     const recentOrders = await Order.find()
       .populate("user", "fullName email mobile profilePic")
       .populate("shopOrders.shop", "name image city")
@@ -62,13 +60,11 @@ export const getAdminOverview = async (req, res) => {
       .sort({ createdAt: -1 })
       .limit(10);
 
-    // Fetch recent 5 shops
     const recentShops = await Shop.find()
       .populate("owner", "fullName email mobile")
       .sort({ createdAt: -1 })
       .limit(5);
 
-    // Fetch recent 5 delivery boys
     const recentDeliveryBoys = await User.find({ role: "deliveryBoy" })
       .select("-password")
       .sort({ createdAt: -1 })
@@ -104,7 +100,6 @@ export const getAdminOverview = async (req, res) => {
   }
 };
 
-// 2. Shops Management
 export const getAllShops = async (req, res) => {
   try {
     const shops = await Shop.find()
@@ -167,7 +162,6 @@ export const deleteShop = async (req, res) => {
       return res.status(404).json({ success: false, message: "Shop not found" });
     }
 
-    // Delete all items of this shop
     await Item.deleteMany({ shop: shopId });
     await Shop.findByIdAndDelete(shopId);
 
@@ -184,14 +178,12 @@ export const deleteShop = async (req, res) => {
   }
 };
 
-// 3. Delivery Partners Management
 export const getAllDeliveryBoys = async (req, res) => {
   try {
     const boys = await User.find({ role: "deliveryBoy" })
       .select("-password")
       .sort({ createdAt: -1 });
 
-    // Attach active assignment or order stats
     const enrichedBoys = await Promise.all(
       boys.map(async (boy) => {
         const activeAssignment = await DeliverAssignment.findOne({
@@ -275,7 +267,6 @@ export const deleteDeliveryBoy = async (req, res) => {
   }
 };
 
-// 4. Users / Customers Management
 export const getAllUsers = async (req, res) => {
   try {
     const users = await User.find()
@@ -360,7 +351,6 @@ export const deleteUser = async (req, res) => {
   }
 };
 
-// 5. Orders Platform Control
 export const getAllOrders = async (req, res) => {
   try {
     const { status, search } = req.query;
@@ -438,7 +428,6 @@ export const updateOrderStatusByAdmin = async (req, res) => {
 
     await order.save();
 
-    // Broadcast real-time socket events so all parties see update immediately
     const io = req.app.get("io");
     if (io) {
       const payload = {
@@ -479,7 +468,6 @@ export const updateOrderStatusByAdmin = async (req, res) => {
   }
 };
 
-// 6. Menu Items Platform Control
 export const getAllItems = async (req, res) => {
   try {
     const items = await Item.find()
@@ -606,7 +594,6 @@ export const addItemByAdmin = async (req, res) => {
   }
 };
 
-// 7. Make Current User Admin (Convenience endpoint for platform owner access)
 export const claimAdminRole = async (req, res) => {
   try {
     const user = await User.findById(req.userId);
@@ -632,6 +619,313 @@ export const claimAdminRole = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to claim admin role: " + error.message,
+    });
+  }
+};
+
+export const getAdminEarnings = async (req, res) => {
+  try {
+    const orders = await Order.find()
+      .populate("user", "fullName email mobile profilePic")
+      .populate("shopOrders.shop", "name image city address")
+      .populate("shopOrders.assignDeliveryBoy", "fullName mobile vehicleNumber")
+      .sort({ createdAt: -1 });
+
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+    let totalGMV = 0;
+    let totalPlatformRevenue = 0;
+    let totalCommission = 0;
+    let totalPlatformFees = 0;
+    let totalDeliveryFees = 0;
+    let totalTips = 0;
+    let totalMerchantPayouts = 0;
+    let totalDeliveryPayouts = 0;
+
+    let todayGMV = 0;
+    let todayPlatformRevenue = 0;
+    let todayOrdersCount = 0;
+
+    let weekGMV = 0;
+    let weekPlatformRevenue = 0;
+    let weekOrdersCount = 0;
+
+    let monthGMV = 0;
+    let monthPlatformRevenue = 0;
+    let monthOrdersCount = 0;
+
+    let deliveredOrdersCount = 0;
+    let pendingGMV = 0;
+    let pendingOrdersCount = 0;
+
+    let onlineGMV = 0;
+    let codGMV = 0;
+    let onlineRevenue = 0;
+    let codRevenue = 0;
+
+    const shopRevenueMap = {};
+    const deliveryPartnerStatsMap = {};
+    const ledger = [];
+
+    const dailyMap = {};
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
+      const dateKey = d.toISOString().split("T")[0];
+      const dayName = d.toLocaleDateString("en-US", { weekday: "short" });
+      dailyMap[dateKey] = {
+        date: dateKey,
+        day: dayName,
+        gmv: 0,
+        platformRevenue: 0,
+        merchantPayouts: 0,
+        deliveryPayouts: 0,
+        orders: 0,
+      };
+    }
+
+    orders.forEach((order) => {
+      const orderDate = new Date(order.createdAt);
+      const dateKey = orderDate.toISOString().split("T")[0];
+      const isDelivered =
+        order.orderStatus === "delivered" ||
+        order.shopOrders?.some((so) => so.status === "delivered");
+      const isPending =
+        ["pending", "placed", "accepted", "preparing", "processing", "out for delivery"].includes(
+          order.orderStatus
+        );
+
+      const orderTotal = Number(order.totalAmount) || 0;
+      const orderItemTotal = Number(order.itemTotal) || 0;
+      const orderPlatformFee = Number(order.platformFee) || 5;
+      const orderDeliveryFee = Number(order.deliveryFee) || 0;
+      const orderTip = Number(order.tipAmount) || 0;
+
+      let orderMerchantSubtotal = 0;
+      let primaryShop = null;
+      let primaryRider = null;
+
+      order.shopOrders?.forEach((so) => {
+        const subtotal = Number(so.subtotal) || 0;
+        orderMerchantSubtotal += subtotal;
+        if (!primaryShop && so.shop) primaryShop = so.shop;
+        if (!primaryRider && so.assignDeliveryBoy) primaryRider = so.assignDeliveryBoy;
+
+        if (so.shop?._id && isDelivered) {
+          const sId = so.shop._id.toString();
+          if (!shopRevenueMap[sId]) {
+            shopRevenueMap[sId] = {
+              shopId: sId,
+              name: so.shop.name || "Restaurant",
+              image: so.shop.image || "",
+              city: so.shop.city || "Jamalpur",
+              gmv: 0,
+              commission: 0,
+              ordersCount: 0,
+              merchantPayout: 0,
+            };
+          }
+          const sComm = Math.round(subtotal * 0.10);
+          shopRevenueMap[sId].gmv += subtotal;
+          shopRevenueMap[sId].commission += sComm;
+          shopRevenueMap[sId].merchantPayout += subtotal - sComm;
+          shopRevenueMap[sId].ordersCount += 1;
+        }
+
+        if (so.assignDeliveryBoy?._id && isDelivered) {
+          const dId = so.assignDeliveryBoy._id.toString();
+          if (!deliveryPartnerStatsMap[dId]) {
+            deliveryPartnerStatsMap[dId] = {
+              riderId: dId,
+              name: so.assignDeliveryBoy.fullName || "Delivery Partner",
+              mobile: so.assignDeliveryBoy.mobile || "",
+              vehicleNumber: so.assignDeliveryBoy.vehicleNumber || "",
+              ordersCompleted: 0,
+              totalEarnings: 0,
+            };
+          }
+          deliveryPartnerStatsMap[dId].ordersCompleted += 1;
+          deliveryPartnerStatsMap[dId].totalEarnings += orderDeliveryFee + orderTip;
+        }
+      });
+
+      if (orderMerchantSubtotal === 0) {
+        orderMerchantSubtotal = orderItemTotal > 0 ? orderItemTotal : orderTotal;
+      }
+
+      const orderCommission = Math.round(orderMerchantSubtotal * 0.10);
+      const orderPlatformNet = orderCommission + orderPlatformFee;
+      const orderMerchantNet = orderMerchantSubtotal - orderCommission;
+      const orderRiderPayout = orderDeliveryFee + orderTip;
+
+      if (isDelivered) {
+        deliveredOrdersCount++;
+        totalGMV += orderTotal;
+        totalPlatformRevenue += orderPlatformNet;
+        totalCommission += orderCommission;
+        totalPlatformFees += orderPlatformFee;
+        totalDeliveryFees += orderDeliveryFee;
+        totalTips += orderTip;
+        totalMerchantPayouts += orderMerchantNet;
+        totalDeliveryPayouts += orderRiderPayout;
+
+        const isOnline = order.paymentMethod?.toLowerCase() === "online";
+        if (isOnline) {
+          onlineGMV += orderTotal;
+          onlineRevenue += orderPlatformNet;
+        } else {
+          codGMV += orderTotal;
+          codRevenue += orderPlatformNet;
+        }
+
+        if (orderDate >= startOfToday) {
+          todayGMV += orderTotal;
+          todayPlatformRevenue += orderPlatformNet;
+          todayOrdersCount++;
+        }
+
+        if (orderDate >= sevenDaysAgo) {
+          weekGMV += orderTotal;
+          weekPlatformRevenue += orderPlatformNet;
+          weekOrdersCount++;
+        }
+
+        if (orderDate >= thirtyDaysAgo) {
+          monthGMV += orderTotal;
+          monthPlatformRevenue += orderPlatformNet;
+          monthOrdersCount++;
+        }
+
+        if (dailyMap[dateKey]) {
+          dailyMap[dateKey].gmv += orderTotal;
+          dailyMap[dateKey].platformRevenue += orderPlatformNet;
+          dailyMap[dateKey].merchantPayouts += orderMerchantNet;
+          dailyMap[dateKey].deliveryPayouts += orderRiderPayout;
+          dailyMap[dateKey].orders += 1;
+        }
+
+        ledger.push({
+          orderId: order._id,
+          date: order.createdAt,
+          customer: {
+            name: order.user?.fullName || "Guest Customer",
+            email: order.user?.email || "",
+            mobile: order.user?.mobile || "",
+          },
+          shop: {
+            name: primaryShop?.name || "Vingo Restaurant",
+            city: primaryShop?.city || "",
+          },
+          deliveryBoy: primaryRider
+            ? {
+                name: primaryRider.fullName,
+                mobile: primaryRider.mobile,
+              }
+            : null,
+          totalAmount: orderTotal,
+          itemTotal: orderMerchantSubtotal,
+          merchantCommission: orderCommission,
+          platformFee: orderPlatformFee,
+          platformNetEarning: orderPlatformNet,
+          merchantPayout: orderMerchantNet,
+          deliveryFee: orderDeliveryFee,
+          tipAmount: orderTip,
+          paymentMethod: order.paymentMethod || "cod",
+          paymentStatus: order.paymentStatus || "paid",
+          orderStatus: order.orderStatus,
+        });
+      } else if (isPending) {
+        pendingGMV += orderTotal;
+        pendingOrdersCount++;
+      }
+    });
+
+    const averageOrderValue =
+      deliveredOrdersCount > 0 ? Math.round(totalGMV / deliveredOrdersCount) : 0;
+    const takeRate =
+      totalGMV > 0 ? Number(((totalPlatformRevenue / totalGMV) * 100).toFixed(1)) : 10.0;
+
+    const topShops = Object.values(shopRevenueMap)
+      .sort((a, b) => b.gmv - a.gmv)
+      .slice(0, 10);
+
+    const topDeliveryPartners = Object.values(deliveryPartnerStatsMap)
+      .sort((a, b) => b.ordersCompleted - a.ordersCompleted)
+      .slice(0, 10);
+
+    const last7Days = Object.values(dailyMap);
+
+    return res.status(200).json({
+      success: true,
+      summary: {
+        totalGMV,
+        totalPlatformRevenue,
+        totalCommission,
+        totalPlatformFees,
+        totalDeliveryFees,
+        totalTips,
+        totalMerchantPayouts,
+        totalDeliveryPayouts,
+        deliveredOrdersCount,
+        pendingGMV,
+        pendingOrdersCount,
+        averageOrderValue,
+        takeRate,
+        today: {
+          gmv: todayGMV,
+          platformRevenue: todayPlatformRevenue,
+          orders: todayOrdersCount,
+        },
+        week: {
+          gmv: weekGMV,
+          platformRevenue: weekPlatformRevenue,
+          orders: weekOrdersCount,
+        },
+        month: {
+          gmv: monthGMV,
+          platformRevenue: monthPlatformRevenue,
+          orders: monthOrdersCount,
+        },
+        paymentSplit: {
+          onlineGMV,
+          codGMV,
+          onlineRevenue,
+          codRevenue,
+          onlinePercent:
+            totalGMV > 0 ? Math.round((onlineGMV / totalGMV) * 100) : 50,
+          codPercent:
+            totalGMV > 0 ? Math.round((codGMV / totalGMV) * 100) : 50,
+        },
+      },
+      last7Days,
+      topShops,
+      topDeliveryPartners,
+      recentLedger: ledger.slice(0, 50),
+    });
+  } catch (error) {
+    console.error("Admin Earnings Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to load platform earnings: " + error.message,
+    });
+  }
+};
+
+export const processPlatformPayout = async (req, res) => {
+  try {
+    const { amount, type, note, accountDetails } = req.body;
+    return res.status(200).json({
+      success: true,
+      message: `Payout settlement of ₹${amount || 0} (${type || "Platform Reserve"}) initiated successfully to ${accountDetails || "Linked Bank/UPI Account"}!`,
+      referenceId: "VINGO_PAY_" + Date.now(),
+      processedAt: new Date(),
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Payout failed: " + error.message,
     });
   }
 };

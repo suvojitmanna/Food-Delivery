@@ -15,6 +15,11 @@ import AddItem from "./pages/addItem";
 import EditItem from "./pages/editItem";
 import OrderPlaced from "./pages/OrderPlaced";
 import MyOrder from "./pages/myOrder";
+import VingoOwner from "./pages/VingoOwner";
+import VingoEarnings from "./pages/VingoEarnings";
+import ShopEarnings from "./pages/ShopEarnings";
+import DeliveryEarnings from "./pages/DeliveryEarnings";
+import OffersPage from "./pages/OffersPage";
 
 import AllRestaurantCard from "./components/AllRestunantcard";
 import MenuCard from "./components/menuCard";
@@ -161,6 +166,11 @@ const App = () => {
     location.pathname.startsWith("/order-placed") ||
     location.pathname.startsWith("/track-order") ||
     location.pathname.startsWith("/my-order") ||
+    location.pathname.startsWith("/shop-earnings") ||
+    location.pathname.startsWith("/delivery-earnings") ||
+    location.pathname.startsWith("/vingo-earnings") ||
+    location.pathname.startsWith("/vingo-owner") ||
+    location.pathname.startsWith("/admin") ||
     location.pathname.startsWith("/change-location");
 
   if (loading) {
@@ -250,6 +260,7 @@ const App = () => {
 
         <Route path="/cart/:shopId" element={<Cart />} />
         <Route path="/multi-cart" element={<MultiCart />} />
+        <Route path="/offers" element={<OffersPage />} />
         <Route path="/DeliveryAddressPage" element={<DeliveryAddressPage />} />
         <Route
           path="/DeliveryAddressPage/:id"
@@ -258,12 +269,36 @@ const App = () => {
         <Route path="/order-placed" element={<OrderPlaced />} />
         <Route path="/my-order" element={<MyOrder />} />
         <Route path="/track-order/:orderId" element={<TrackOrder />} />
+        <Route
+          path="/shop-earnings"
+          element={userData ? <ShopEarnings /> : <Navigate to="/signin" />}
+        />
+        <Route
+          path="/delivery-earnings"
+          element={userData ? <DeliveryEarnings /> : <Navigate to="/signin" />}
+        />
+        <Route
+          path="/vingo-earnings"
+          element={userData ? <VingoEarnings /> : <Navigate to="/signin" />}
+        />
+        <Route
+          path="/admin/earnings"
+          element={userData ? <VingoEarnings /> : <Navigate to="/signin" />}
+        />
+        <Route
+          path="/vingo-owner"
+          element={userData ? <VingoOwner /> : <Navigate to="/signin" />}
+        />
+        <Route
+          path="/admin"
+          element={userData ? <VingoOwner /> : <Navigate to="/signin" />}
+        />
       </Routes>
 
-      {!isOwner && !hideFloatingCart && (
+      {!isOwner && userData?.role !== "admin" && !hideFloatingCart && (
         <FloatingCartBar onOpen={() => setShowCartSheet(true)} />
       )}
-      {!isOwner && (
+      {!isOwner && userData?.role !== "admin" && (
         <CartBottomSheet
           open={showCartSheet}
           onClose={() => setShowCartSheet(false)}

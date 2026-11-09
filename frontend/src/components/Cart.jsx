@@ -21,6 +21,9 @@ import { addMyOrder } from "../redux/userSlice";
 import { IoIosArrowUp, IoIosArrowDown } from "react-icons/io";
 import { FaStar } from "react-icons/fa";
 import { TbEdit } from "react-icons/tb";
+import DeliveryModeCard from "./DeliveryModeCard";
+import CouponModal from "./CouponModal";
+import { calculateCouponDiscount } from "../utils/dummyCoupons";
 
 const VegIcon = () => (
   <div className="w-3.5 h-3.5 border border-[#24963F] flex items-center justify-center rounded-[2px] shrink-0 mt-0.5">
@@ -38,6 +41,10 @@ const Cart = () => {
   const dispatch = useDispatch();
   const [addresses, setAddresses] = useState([]);
   const [selectedAddress, setSelectedAddress] = useState(null);
+  const [deliveryMode, setDeliveryMode] = useState("now");
+  const [selectedSchedule, setSelectedSchedule] = useState(null);
+  const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const [showCouponModal, setShowCouponModal] = useState(false);
   const [showBill, setShowBill] = useState(false);
   const billRef = useRef(null);
   const [showPaymentMenu, setShowPaymentMenu] = useState(false);
@@ -229,16 +236,31 @@ const Cart = () => {
 
   const platformFee = 8;
   const deliveryFee = 0;
-  const couponDiscount = 0;
+  const couponDiscount = useMemo(
+    () => calculateCouponDiscount(appliedCoupon, itemTotal),
+    [appliedCoupon, itemTotal],
+  );
 
-  const grandTotal = Math.round(
-    itemTotal +
-    platformFee +
-    gstTotal +
-    packingFeeTotal +
-    deliveryFee +
-    tipAmount -
-    couponDiscount,
+  const handleApplyCoupon = (coupon) => {
+    setAppliedCoupon(coupon);
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    glassToast("Coupon removed.", "info");
+  };
+
+  const grandTotal = Math.max(
+    0,
+    Math.round(
+      itemTotal +
+      platformFee +
+      gstTotal +
+      packingFeeTotal +
+      deliveryFee +
+      tipAmount -
+      couponDiscount,
+    ),
   );
 
   const handlePlaceOrder = async () => {
@@ -246,6 +268,10 @@ const Cart = () => {
       if (!selectedAddress) {
         glassToast("Please select a delivery address.", "error");
         navigate("/DeliveryAddressPage");
+        return;
+      }
+      if (deliveryMode === "schedule" && !selectedSchedule) {
+        glassToast("Please choose a delivery time slot for your scheduled order.", "error");
         return;
       }
       const cartItems = items.map((item) => ({
@@ -262,7 +288,18 @@ const Cart = () => {
         deliveryAddress: selectedAddress._id,
         totalAmount: grandTotal,
         tipAmount,
+        couponDiscount,
+        couponCode: appliedCoupon ? appliedCoupon.code : "",
         cookingInstruction,
+        isScheduled: deliveryMode === "schedule",
+        scheduledDate: selectedSchedule ? selectedSchedule.dateLabel : null,
+        scheduledTimeSlot: selectedSchedule ? selectedSchedule.timeSlot : null,
+        scheduledDeliveryTime: selectedSchedule
+          ? new Date(`${selectedSchedule.dateStr}T12:00:00Z`)
+          : null,
+        scheduleNotes: selectedSchedule
+          ? `Scheduled delivery on ${selectedSchedule.dateLabel} (${selectedSchedule.timeSlot})`
+          : "",
       };
       const { data } = await axios.post(
         `${serverUrl}/api/order/place-order`,
@@ -282,6 +319,9 @@ const Cart = () => {
           state: {
             address: selectedAddress,
             orderId: data.order._id,
+            isScheduled: Boolean(payload.isScheduled),
+            scheduledDate: payload.scheduledDate,
+            scheduledTimeSlot: payload.scheduledTimeSlot,
           },
         });
 
@@ -357,6 +397,9 @@ const Cart = () => {
                 state: {
                   address: selectedAddress,
                   orderId: verifiedOrder._id,
+                  isScheduled: Boolean(payload.isScheduled),
+                  scheduledDate: payload.scheduledDate,
+                  scheduledTimeSlot: payload.scheduledTimeSlot,
                 },
               });
             }
@@ -429,11 +472,10 @@ const Cart = () => {
         </div>
       </header>
 
-      <div className="max-w-2xl mx-auto p-3 sm:p-4 space-y-4">
-        {/* Delivery Address Card */}
+      <div className="max-w-3xl mx-auto px-4 py-6 space-y-5">
         <div
           ref={addressContainerRef}
-          className="bg-white dark:bg-zinc-900 border border-transparent dark:border-zinc-800 rounded-2xl p-4 shadow-sm"
+          className="bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-3xl p-5 shadow-sm"
         >
           {!showAddressList ? (
             <div className="flex items-start justify-between">
@@ -572,8 +614,15 @@ const Cart = () => {
           )}
         </div>
 
-        {/* Cart Items List */}
-        <div className="bg-white dark:bg-zinc-900 border border-transparent dark:border-zinc-800 rounded-2xl p-4 shadow-sm">
+        <DeliveryModeCard
+          shop={shop}
+          deliveryMode={deliveryMode}
+          setDeliveryMode={setDeliveryMode}
+          selectedSchedule={selectedSchedule}
+          setSelectedSchedule={setSelectedSchedule}
+        />
+
+        <div className="bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-3xl p-5 shadow-sm">
           <div className="space-y-5">
             <AnimatePresence>
               {items.map((item) => (
@@ -654,8 +703,7 @@ const Cart = () => {
           </button>
         </div>
 
-        {/* Cooking Instructions Card */}
-        <div className="bg-white dark:bg-zinc-900 border border-transparent dark:border-zinc-800 rounded-2xl p-4 shadow-sm">
+        <div className="bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-2xl p-4 shadow-sm">
           <div className="flex items-start gap-3">
             <FiEdit3 className="text-gray-400 dark:text-zinc-500 mt-1" size={18} />
             <div className="flex-1">
@@ -671,25 +719,71 @@ const Cart = () => {
           </div>
         </div>
 
-        {/* Coupon Card */}
-        <button className="w-full bg-white dark:bg-zinc-900 border border-transparent dark:border-zinc-800 rounded-2xl p-4 shadow-sm flex items-center justify-between active:scale-[0.98] transition-transform cursor-pointer">
-          <div className="flex items-center gap-3">
-            <div className="bg-blue-50 dark:bg-blue-950/50 p-2 rounded-full text-blue-600 dark:text-blue-400">
-              <FiTag size={18} />
+        {appliedCoupon ? (
+          <div className="w-full bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50/50 dark:from-emerald-950/40 dark:via-teal-950/30 dark:to-emerald-950/20 border border-emerald-200 dark:border-emerald-800/60 rounded-2xl p-4 shadow-sm flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-md shrink-0">
+                <FiTag size={18} />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-black text-sm uppercase tracking-wider text-emerald-900 dark:text-emerald-200">
+                    '{appliedCoupon.code}' APPLIED
+                  </span>
+                  <span className="bg-emerald-200/80 dark:bg-emerald-900/80 text-emerald-800 dark:text-emerald-200 text-[10px] font-black px-2 py-0.5 rounded-full uppercase">
+                    ₹{couponDiscount} Saved
+                  </span>
+                </div>
+                <p className="text-xs text-emerald-700 dark:text-emerald-300 font-medium mt-0.5">
+                  {appliedCoupon.title}
+                </p>
+              </div>
             </div>
-            <div className="text-left">
-              <span className="font-extrabold text-gray-800 dark:text-zinc-100 block text-sm">
-                View offers / Apply coupon
-              </span>
-              <span className="text-xs text-gray-500 dark:text-zinc-400 font-medium">
-                Unlock exclusive discounts
-              </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowCouponModal(true)}
+                className="text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:underline px-2 py-1 cursor-pointer"
+              >
+                Change
+              </button>
+              <button
+                type="button"
+                onClick={handleRemoveCoupon}
+                className="text-xs font-black text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/40 px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/60 cursor-pointer transition-colors"
+              >
+                Remove
+              </button>
             </div>
           </div>
-          <FiChevronRight className="text-gray-400 dark:text-zinc-500" size={20} />
-        </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setShowCouponModal(true)}
+            className="w-full bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-2xl p-4 shadow-sm flex items-center justify-between hover:border-gray-200 dark:hover:border-zinc-700 active:scale-[0.98] transition-all cursor-pointer group"
+          >
+            <div className="flex items-center gap-3">
+              <div className="bg-red-50 dark:bg-red-950/50 p-2.5 rounded-2xl text-[#E23744] dark:text-red-400 group-hover:scale-105 transition-transform shadow-sm">
+                <FiTag size={20} />
+              </div>
+              <div className="text-left">
+                <div className="flex items-center gap-2">
+                  <span className="font-black text-gray-800 dark:text-zinc-100 block text-sm tracking-tight">
+                    View offers / Apply coupon
+                  </span>
+                  <span className="bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 text-[10px] font-black px-2 py-0.5 rounded-full uppercase">
+                    Save up to 60%
+                  </span>
+                </div>
+                <span className="text-xs text-gray-500 dark:text-zinc-400 font-medium">
+                  Unlock exclusive discounts & promo codes
+                </span>
+              </div>
+            </div>
+            <FiChevronRight className="text-gray-400 dark:text-zinc-500 group-hover:translate-x-0.5 transition-transform" size={20} />
+          </button>
+        )}
 
-        {/* Tipping Options */}
         <div className="flex gap-3 overflow-visible pt-3 pb-2 scrollbar-hide">
           {[20, 30, 50].map((amount) => (
             <button
@@ -718,8 +812,7 @@ const Cart = () => {
           </button>
         </div>
 
-        {/* Bill Details Card */}
-        <div className="bg-white dark:bg-zinc-900 border border-transparent dark:border-zinc-800 rounded-2xl p-4 shadow-sm" ref={billRef}>
+        <div className="bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-2xl p-4 shadow-sm" ref={billRef}>
           <button
             onClick={() => setShowBill(!showBill)}
             className="w-full flex items-center justify-between text-left cursor-pointer"
@@ -793,8 +886,10 @@ const Cart = () => {
                   )}
 
                   {couponDiscount > 0 && (
-                    <div className="flex justify-between text-blue-600 dark:text-blue-400">
-                      <span>Item Discount</span>
+                    <div className="flex justify-between items-center text-sm font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1.5 rounded-lg border border-emerald-200/80 dark:border-emerald-800/40">
+                      <span className="flex items-center gap-1.5">
+                        <FiTag size={14} /> Coupon ({appliedCoupon?.code})
+                      </span>
                       <span>-₹{couponDiscount}</span>
                     </div>
                   )}
@@ -815,7 +910,6 @@ const Cart = () => {
           </AnimatePresence>
         </div>
 
-        {/* Cancellation Notice */}
         <div className="bg-gray-100 dark:bg-zinc-900/60 border border-transparent dark:border-zinc-800 rounded-xl p-4 flex gap-3 items-start">
           <FiInfo className="text-gray-500 dark:text-zinc-400 shrink-0 mt-0.5" />
           <div>
@@ -831,10 +925,9 @@ const Cart = () => {
         </div>
       </div>
 
-      {/* Sticky Bottom Bar */}
       <div className="fixed bottom-0 left-0 right-0 z-50 bg-white dark:bg-zinc-900 border-t border-gray-100 dark:border-zinc-800 p-3 sm:p-4 shadow-[0_-4px_20px_-10px_rgba(0,0,0,0.15)] dark:shadow-none rounded-t-2xl">
         <div
-          className="max-w-2xl mx-auto flex items-center justify-between gap-3 relative"
+          className="max-w-3xl mx-auto flex items-center justify-between gap-3 relative"
           ref={paymentMenuRef}
         >
           <div
@@ -921,6 +1014,15 @@ const Cart = () => {
           </button>
         </div>
       </div>
+
+      <CouponModal
+        isOpen={showCouponModal}
+        onClose={() => setShowCouponModal(false)}
+        cartTotal={itemTotal}
+        appliedCoupon={appliedCoupon}
+        onApplyCoupon={handleApplyCoupon}
+        onRemoveCoupon={handleRemoveCoupon}
+      />
     </div>
   );
 };

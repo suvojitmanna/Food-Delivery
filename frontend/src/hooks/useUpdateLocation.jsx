@@ -11,12 +11,10 @@ const UseUpdateLocation = () => {
     if (!userData) return;
 
     const updateLocation = async (lat, lon) => {
-      // 1. Emit instant realtime location via WebSocket
       if (socket && socket.connected) {
         socket.emit("update-location", { lat, lon });
       }
 
-      // 2. Persist location in database
       try {
         await axios.post(
           `${serverUrl}/api/user/update-location`,

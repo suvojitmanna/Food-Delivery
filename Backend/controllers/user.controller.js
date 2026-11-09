@@ -123,7 +123,6 @@ export const updateUserLocation = async (req, res) => {
             });
         }
 
-        // Real-time live tracking streaming if the user is a delivery boy
         const io = req.app.get("io");
         if (io && user.role === "deliveryBoy") {
             try {

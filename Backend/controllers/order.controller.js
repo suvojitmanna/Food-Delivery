@@ -2,6 +2,7 @@ import Order from "../models/order.model.js";
 import Shop from "../models/shop.model.js";
 import User from "../models/user.model.js";
 import DeliverAssignment from "../models/deliveryAssignment.model.js";
+import Coupon from "../models/coupon.model.js";
 import mongoose from "mongoose";
 import { sendDeliveryOtpMail } from "../utils/mail.js";
 import dotenv from "dotenv";
@@ -23,6 +24,13 @@ export const placeOrder = async (req, res) => {
       deliveryAddress,
       tipAmount,
       cookingInstruction,
+      couponDiscount,
+      couponCode,
+      isScheduled,
+      scheduledDate,
+      scheduledTimeSlot,
+      scheduledDeliveryTime,
+      scheduleNotes,
     } = req.body;
     if (!cartItems || cartItems.length === 0) {
       return res.status(400).json({
@@ -45,6 +53,71 @@ export const placeOrder = async (req, res) => {
       }
       groupedItems[shopId].push(item);
     });
+
+    if (isScheduled) {
+      if (!scheduledDate || !scheduledTimeSlot) {
+        return res.status(400).json({
+          success: false,
+          message: "Please specify both a delivery date and a time slot for scheduled orders.",
+        });
+      }
+
+      for (const shopId of Object.keys(groupedItems)) {
+        const targetShop = await Shop.findById(shopId);
+        if (targetShop) {
+          const openStr = targetShop.openTime || "09:00";
+          const closeStr = targetShop.closeTime || "22:00";
+
+          const [oH, oM] = openStr.split(":").map(Number);
+          const [cH, cM] = closeStr.split(":").map(Number);
+
+          const openMin = oH * 60 + (oM || 0);
+          const closeMin = cH * 60 + (cM || 0);
+
+          const earliestAllowedMin = openMin + 30;
+          const latestAllowedMin = closeMin - 30;
+
+          const times = scheduledTimeSlot.split("-").map((s) => s.trim());
+          if (times.length >= 2) {
+            const parseTimeToMinutes = (tStr) => {
+              const isPM = /pm/i.test(tStr);
+              const isAM = /am/i.test(tStr);
+              const clean = tStr.replace(/(am|pm)/i, "").trim();
+              let [h, m] = clean.split(":").map(Number);
+              if (isPM && h < 12) h += 12;
+              if (isAM && h === 12) h = 0;
+              return h * 60 + (m || 0);
+            };
+
+            const slotStartMin = parseTimeToMinutes(times[0]);
+            const slotEndMin = parseTimeToMinutes(times[1]);
+
+            const formatMinTo12h = (totalMins) => {
+              const h24 = Math.floor(totalMins / 60) % 24;
+              const mins = totalMins % 60;
+              const period = h24 >= 12 ? "PM" : "AM";
+              const h12 = h24 % 12 || 12;
+              return `${h12.toString().padStart(2, "0")}:${mins.toString().padStart(2, "0")} ${period}`;
+            };
+
+            if (slotStartMin < earliestAllowedMin) {
+              return res.status(400).json({
+                success: false,
+                message: `Scheduled delivery for ${targetShop.name} must start at least 30 minutes after opening (${openStr}). Earliest allowed slot starts at ${formatMinTo12h(earliestAllowedMin)}.`,
+              });
+            }
+
+            if (slotEndMin > latestAllowedMin) {
+              return res.status(400).json({
+                success: false,
+                message: `Scheduled delivery for ${targetShop.name} must end at least 30 minutes before closing (${closeStr}). Latest allowed slot ends by ${formatMinTo12h(latestAllowedMin)}.`,
+              });
+            }
+          }
+        }
+      }
+    }
+
     const shopOrders = await Promise.all(
       Object.keys(groupedItems).map(async (shopId) => {
         const shop = await Shop.findById(shopId).populate("owner");
@@ -61,6 +134,10 @@ export const placeOrder = async (req, res) => {
           owner: shop.owner._id,
           subtotal,
           deliveryFee: Number(shop.deliveryFee || 0),
+          isScheduled: Boolean(isScheduled),
+          scheduledDate: scheduledDate || null,
+          scheduledTimeSlot: scheduledTimeSlot || null,
+          scheduledDeliveryTime: scheduledDeliveryTime ? new Date(scheduledDeliveryTime) : null,
           items: items.map((item) => ({
             item: item.item || item._id,
             name: item.name,
@@ -82,7 +159,8 @@ export const placeOrder = async (req, res) => {
     const platformFee = 8;
     const gst = Math.round(itemTotal * 0.06);
     const tip = Number(tipAmount || 0);
-    const calculatedTotal = itemTotal + deliveryFee + platformFee + gst + tip;
+    const discount = Math.max(0, Number(couponDiscount || 0));
+    const calculatedTotal = Math.max(0, itemTotal + deliveryFee + platformFee + gst + tip - discount);
     const orderData = {
       user: req.userId,
       deliveryAddress,
@@ -91,7 +169,14 @@ export const placeOrder = async (req, res) => {
       platformFee,
       gst,
       tipAmount: tip,
+      couponDiscount: discount,
+      couponCode: couponCode || "",
       cookingInstruction: cookingInstruction || "",
+      isScheduled: Boolean(isScheduled),
+      scheduledDate: scheduledDate || null,
+      scheduledTimeSlot: scheduledTimeSlot || null,
+      scheduledDeliveryTime: scheduledDeliveryTime ? new Date(scheduledDeliveryTime) : null,
+      scheduleNotes: scheduleNotes || "",
       totalAmount: calculatedTotal,
       shopOrders,
     };
@@ -103,6 +188,22 @@ export const placeOrder = async (req, res) => {
         orderStatus: "pending",
         payment: false,
       });
+
+      if (couponCode) {
+        await Coupon.findOneAndUpdate(
+          { code: couponCode.trim().toUpperCase() },
+          {
+            $inc: { usedCount: 1 },
+            $push: {
+              usedBy: {
+                user: req.userId,
+                order: createdOrder._id,
+                usedAt: new Date(),
+              },
+            },
+          }
+        );
+      }
 
       const order = await Order.findById(createdOrder._id)
         .populate("deliveryAddress")
@@ -127,9 +228,16 @@ export const placeOrder = async (req, res) => {
             packingFee: order.packingFee,
             tipAmount: order.tipAmount,
             couponDiscount: order.couponDiscount,
+            couponCode: order.couponCode,
             totalAmount: order.totalAmount,
             user: order.user,
             deliveryAddress: order.deliveryAddress,
+            isScheduled: order.isScheduled,
+            scheduledDate: order.scheduledDate,
+            scheduledTimeSlot: order.scheduledTimeSlot,
+            scheduledDeliveryTime: order.scheduledDeliveryTime,
+            scheduleNotes: order.scheduleNotes,
+            cookingInstruction: order.cookingInstruction,
             createdAt: order.createdAt,
             shopOrders: [shopOrder],
           };
@@ -244,6 +352,22 @@ export const verifyRazorpayPayment = async (req, res) => {
     order.razorpaySignature = razorpay_signature;
 
     await order.save();
+
+    if (order.couponCode) {
+      await Coupon.findOneAndUpdate(
+        { code: order.couponCode.trim().toUpperCase() },
+        {
+          $inc: { usedCount: 1 },
+          $push: {
+            usedBy: {
+              user: req.userId,
+              order: order._id,
+              usedAt: new Date(),
+            },
+          },
+        }
+      );
+    }
     const populatedOrder = await Order.findById(order._id)
       .populate("deliveryAddress")
       .populate("shopOrders.shop")
@@ -267,6 +391,7 @@ export const verifyRazorpayPayment = async (req, res) => {
           packingFee: populatedOrder.packingFee,
           tipAmount: populatedOrder.tipAmount,
           couponDiscount: populatedOrder.couponDiscount,
+          couponCode: populatedOrder.couponCode,
           totalAmount: populatedOrder.totalAmount,
           user: populatedOrder.user,
           deliveryAddress: populatedOrder.deliveryAddress,
@@ -658,7 +783,15 @@ export const getPlaceOrder = async (req, res) => {
       orders = await Order.find({ user: req.userId })
         .populate("deliveryAddress")
         .populate("shopOrders.shop", "name image address location")
-        .populate("shopOrders.owner", "name email mobile")
+        .populate("shopOrders.owner", "fullName name email mobile profilePic")
+        .populate("shopOrders.assignDeliveryBoy", "fullName email mobile profilePic location vehicleNumber")
+        .populate({
+          path: "shopOrders.assignment",
+          populate: [
+            { path: "broadcastedTo", select: "fullName email mobile location profilePic vehicleNumber" },
+            { path: "assignedTo", select: "fullName email mobile location profilePic vehicleNumber" },
+          ],
+        })
         .sort({ createdAt: -1 });
       filteredOrders = orders;
     } else {
@@ -668,7 +801,14 @@ export const getPlaceOrder = async (req, res) => {
         .populate("deliveryAddress")
         .populate("shopOrders.shop", "name image address location")
         .populate("shopOrders.owner", "fullName email mobile profilePic")
-        .populate("shopOrders.assignDeliveryBoy", "fullName email mobile ")
+        .populate("shopOrders.assignDeliveryBoy", "fullName email mobile profilePic location vehicleNumber")
+        .populate({
+          path: "shopOrders.assignment",
+          populate: [
+            { path: "broadcastedTo", select: "fullName email mobile location profilePic vehicleNumber" },
+            { path: "assignedTo", select: "fullName email mobile location profilePic vehicleNumber" },
+          ],
+        })
         .populate("user", "fullName email mobile profilePic")
         .sort({ createdAt: -1 });
 
@@ -691,11 +831,18 @@ export const getPlaceOrder = async (req, res) => {
         refundStatus: order.refundStatus,
         refundId: order.refundId,
         refundedAmount: order.refundedAmount,
+        cookingInstruction: order.cookingInstruction,
+        isScheduled: order.isScheduled,
+        scheduledDate: order.scheduledDate,
+        scheduledTimeSlot: order.scheduledTimeSlot,
+        scheduledDeliveryTime: order.scheduledDeliveryTime,
+        scheduleNotes: order.scheduleNotes,
         createdAt: order.createdAt,
         updatedAt: order.updatedAt,
-        shopOrders: order.shopOrders.filter((o) =>
-          o.owner._id.equals(req.userId),
-        ),
+        shopOrders: order.shopOrders.filter((o) => {
+          const ownerId = (o.owner?._id || o.owner)?.toString();
+          return ownerId === req.userId.toString();
+        }),
       }));
     }
 
@@ -756,7 +903,7 @@ export const updateOrderStatus = async (req, res) => {
       });
     }
     const shopOrder = order.shopOrders.find(
-      (o) => o.shop?._id?.toString() === shopId,
+      (o) => (o.shop?._id || o.shop)?.toString() === shopId?.toString(),
     );
     if (!shopOrder) {
       return res.status(404).json({
@@ -767,151 +914,197 @@ export const updateOrderStatus = async (req, res) => {
     shopOrder.status = status;
     if (status === "cancelled") {
       order.orderStatus = "cancelled";
+    } else if (status === "out for delivery") {
+      order.orderStatus = "out for delivery";
     }
 
     let deliveryBoyPayload = [];
     let assignment = null;
 
-    if (status === "out for delivery" && !shopOrder.assignment) {
-      const { longitude, latitude } = order.deliveryAddress;
-      const lng = Number(longitude);
-      const lat = Number(latitude);
-      if (Number.isNaN(lng) || Number.isNaN(lat)) {
-        return res.status(400).json({
-          success: false,
-          message: "Invalid delivery coordinates",
-        });
+    if (status === "out for delivery") {
+      if (shopOrder.assignment) {
+        assignment = await DeliverAssignment.findById(shopOrder.assignment)
+          .populate("broadcastedTo", "fullName mobile email location profilePic vehicleNumber")
+          .populate("assignedTo", "fullName mobile email location profilePic vehicleNumber");
+      }
+      if (!assignment) {
+        assignment = await DeliverAssignment.findOne({
+          order: order._id,
+          shopOrderId: shopOrder._id,
+        })
+          .populate("broadcastedTo", "fullName mobile email location profilePic vehicleNumber")
+          .populate("assignedTo", "fullName mobile email location profilePic vehicleNumber");
       }
 
-      const nearbyDeliveryBoys = await User.find({
-        role: "deliveryBoy",
-        location: {
-          $near: {
-            $geometry: {
-              type: "Point",
-              coordinates: [lng, lat],
-            },
-            $maxDistance: 5000,
-          },
-        },
-      });
+      if (!assignment || assignment.status === "cancelled" || assignment.status === "expired") {
+        const address = order.deliveryAddress || {};
+        const shopLocation = shopOrder.shop?.location || {};
+        const rawLng = address.longitude ?? address.location?.coordinates?.[0] ?? shopLocation.longitude;
+        const rawLat = address.latitude ?? address.location?.coordinates?.[1] ?? shopLocation.latitude;
+        const lng = Number(rawLng);
+        const lat = Number(rawLat);
 
-      const nearbyIds = nearbyDeliveryBoys.map((boy) => boy._id);
+        let nearbyDeliveryBoys = [];
+        if (!Number.isNaN(lng) && !Number.isNaN(lat) && (lng !== 0 || lat !== 0)) {
+          try {
+            nearbyDeliveryBoys = await User.find({
+              role: "deliveryBoy",
+              location: {
+                $near: {
+                  $geometry: {
+                    type: "Point",
+                    coordinates: [lng, lat],
+                  },
+                  $maxDistance: 25000,
+                },
+              },
+            });
+          } catch (geoErr) {
+            console.warn("Geospatial delivery boy query failed, falling back to all:", geoErr.message);
+          }
+        }
 
-      const busyAssignments = await DeliverAssignment.find({
-        assignedTo: { $in: nearbyIds },
-        status: {
-          $in: ["assigned", "picked"],
-        },
-      }).select("assignedTo");
+        if (!nearbyDeliveryBoys || nearbyDeliveryBoys.length === 0) {
+          nearbyDeliveryBoys = await User.find({ role: "deliveryBoy" });
+        }
 
-      const busyBoyIds = new Set(
-        busyAssignments
-          .filter((a) => a.assignedTo)
-          .map((a) => a.assignedTo.toString()),
-      );
-      const availableBoys = nearbyDeliveryBoys.filter(
-        (boy) => !busyBoyIds.has(boy._id.toString()),
-      );
-      deliveryBoyPayload = availableBoys.map((boy) => ({
-        id: boy._id,
-        fullName: boy.fullName,
-        longitude: boy.location?.coordinates?.[0],
-        latitude: boy.location?.coordinates?.[1],
-        mobile: boy.mobile,
-      }));
+        const nearbyIds = nearbyDeliveryBoys.map((boy) => boy._id);
 
-      if (availableBoys.length === 0) {
-        shopOrder.status = "processing";
+        const busyAssignments = await DeliverAssignment.find({
+          assignedTo: { $in: nearbyIds },
+          status: { $in: ["assigned", "picked"] },
+        }).select("assignedTo");
+
+        const busyBoyIds = new Set(
+          busyAssignments
+            .filter((a) => a.assignedTo)
+            .map((a) => a.assignedTo.toString()),
+        );
+
+        let availableBoys = nearbyDeliveryBoys.filter(
+          (boy) => !busyBoyIds.has(boy._id.toString()),
+        );
+        if (availableBoys.length === 0 && nearbyDeliveryBoys.length > 0) {
+          availableBoys = nearbyDeliveryBoys;
+        }
+
+        deliveryBoyPayload = availableBoys.map((boy) => ({
+          _id: boy._id,
+          id: boy._id,
+          fullName: boy.fullName,
+          mobile: boy.mobile,
+          location: boy.location,
+          profilePic: boy.profilePic,
+          vehicleNumber: boy.vehicleNumber,
+        }));
+
+        assignment = await DeliverAssignment.create({
+          order: order._id,
+          shop: shopOrder.shop?._id || shopOrder.shop,
+          shopOrderId: shopOrder._id,
+          broadcastedTo: availableBoys.map((boy) => boy._id),
+          status: "broadcasted",
+        });
+
+        shopOrder.assignment = assignment._id;
+        shopOrder.assignDeliveryBoy = null;
         await order.save();
 
-        return res.status(200).json({
-          success: true,
-          message: "Order status updated but no delivery boys are available.",
-          shopOrder,
-          assignDeliveryBoy: null,
-          assignment: null,
-          availableBoys: [],
-        });
-      }
-      assignment = await DeliverAssignment.create({
-        order: order._id,
-        shop: shopOrder.shop._id,
-        shopOrderId: shopOrder._id,
-        broadcastedTo: availableBoys.map((boy) => boy._id),
-        status: "broadcasted",
-      });
-      shopOrder.assignment = assignment._id;
-      shopOrder.assignDeliveryBoy = null;
-      await order.save();
-      availableBoys.forEach((boy) => {
-        const assignmentPayload = {
-          sentTo: boy._id.toString(),
-          assignmentId: assignment._id.toString(),
-          orderId: order._id.toString(),
-          orderStatus: order.orderStatus,
-          paymentMethod: order.paymentMethod,
-          paymentStatus: order.paymentStatus,
-          totalAmount: order.totalAmount,
-          shopOrderId: shopOrder._id.toString(),
-          shop: {
-            id: shopOrder.shop?._id?.toString(),
-            name: shopOrder.shop?.name,
-            image: shopOrder.shop?.image,
-            location: shopOrder.shop?.location,
-            address: shopOrder.shop?.address,
-          },
-          customer: {
-            userId: order.user?._id?.toString(),
-          },
-          deliveryAddress: {
-            receiverName: order.deliveryAddress?.receiverName,
-            mobileNumber: order.deliveryAddress?.mobileNumber,
-            latitude: order.deliveryAddress?.latitude,
-            longitude: order.deliveryAddress?.longitude,
-            city: order.deliveryAddress?.city,
-            streetArea: order.deliveryAddress?.streetArea,
-            landmark: order.deliveryAddress?.landmark,
-          },
-          items: shopOrder.items || [],
-          subtotal: shopOrder.subtotal || 0,
-          deliveryFee: shopOrder.deliveryFee || 0,
-          shopOrderTotal: shopOrder.subtotal || 0,
-          status: shopOrder.status,
-          createdAt: order.createdAt,
-        };
+        if (io) {
+          availableBoys.forEach((boy) => {
+            const assignmentPayload = {
+              sentTo: boy._id.toString(),
+              assignmentId: assignment._id.toString(),
+              orderId: order._id.toString(),
+              orderStatus: order.orderStatus,
+              paymentMethod: order.paymentMethod,
+              paymentStatus: order.paymentStatus,
+              totalAmount: order.totalAmount,
+              shopOrderId: shopOrder._id.toString(),
+              shop: {
+                id: shopOrder.shop?._id?.toString(),
+                name: shopOrder.shop?.name,
+                image: shopOrder.shop?.image,
+                location: shopOrder.shop?.location,
+                address: shopOrder.shop?.address,
+              },
+              customer: {
+                userId: order.user?._id?.toString(),
+              },
+              deliveryAddress: {
+                receiverName: order.deliveryAddress?.receiverName,
+                mobileNumber: order.deliveryAddress?.mobileNumber,
+                latitude: order.deliveryAddress?.latitude,
+                longitude: order.deliveryAddress?.longitude,
+                city: order.deliveryAddress?.city,
+                streetArea: order.deliveryAddress?.streetArea,
+                landmark: order.deliveryAddress?.landmark,
+              },
+              items: shopOrder.items || [],
+              subtotal: shopOrder.subtotal || 0,
+              deliveryFee: shopOrder.deliveryFee || 0,
+              shopOrderTotal: shopOrder.subtotal || 0,
+              status: shopOrder.status,
+              cookingInstruction: order.cookingInstruction,
+              isScheduled: order.isScheduled,
+              scheduledDate: order.scheduledDate,
+              scheduledTimeSlot: order.scheduledTimeSlot,
+              scheduledDeliveryTime: order.scheduledDeliveryTime,
+              scheduleNotes: order.scheduleNotes,
+              createdAt: order.createdAt,
+            };
 
-        if (boy.socketId) {
-          io.to(boy.socketId).emit("newAssignment", assignmentPayload);
+            if (boy.socketId) {
+              io.to(boy.socketId).emit("newAssignment", assignmentPayload);
+            }
+            io.to(boy._id.toString()).emit("newAssignment", assignmentPayload);
+          });
         }
-        io.to(boy._id.toString()).emit("newAssignment", assignmentPayload);
-      });
+      } else {
+        deliveryBoyPayload = (assignment.broadcastedTo || []).map((boy) => ({
+          _id: boy._id || boy,
+          id: boy._id || boy,
+          fullName: boy.fullName,
+          mobile: boy.mobile,
+          location: boy.location,
+          profilePic: boy.profilePic,
+          vehicleNumber: boy.vehicleNumber,
+        }));
+      }
     }
 
     await order.save();
-    await order.populate("shopOrders.shop", "name location address");
-    await order.populate("shopOrders.assignDeliveryBoy", "fullName mobile");
-    const updatedShopOrder = order.shopOrders.find(
-      (o) => o.shop?._id?.toString() === shopId,
-    );
+
     const populatedOrder = await Order.findById(order._id)
       .populate("deliveryAddress")
       .populate("shopOrders.shop")
-      .populate("shopOrders.owner", "fullName socketId")
-      .populate("shopOrders.assignDeliveryBoy", "fullName mobile location profilePic socketId")
+      .populate("shopOrders.owner", "fullName email mobile socketId")
+      .populate("shopOrders.assignDeliveryBoy", "fullName email mobile location profilePic vehicleNumber socketId")
+      .populate({
+        path: "shopOrders.assignment",
+        populate: [
+          { path: "broadcastedTo", select: "fullName email mobile location profilePic vehicleNumber" },
+          { path: "assignedTo", select: "fullName email mobile location profilePic vehicleNumber" },
+        ],
+      })
       .populate("user", "fullName email mobile profilePic socketId");
 
-    if (io) {
-      populatedOrder.shopOrders.forEach((shopOrder) => {
+    const updatedShopOrder = populatedOrder.shopOrders.find(
+      (o) => (o.shop?._id || o.shop)?.toString() === shopId?.toString(),
+    );
+
+    if (io && populatedOrder) {
+      populatedOrder.shopOrders.forEach((so) => {
         const userSocketId = populatedOrder.user?.socketId;
         const userId = populatedOrder.user?._id?.toString();
         const statusPayload = {
           orderId: populatedOrder._id.toString(),
-          shopId: shopOrder.shop?._id?.toString(),
-          status: shopOrder.status,
+          shopId: so.shop?._id?.toString(),
+          status: so.status,
           orderStatus: populatedOrder.orderStatus,
           userId: userId,
-          assignDeliveryBoy: shopOrder.assignDeliveryBoy,
+          assignDeliveryBoy: so.assignDeliveryBoy,
+          assignment: so.assignment,
         };
 
         if (userSocketId) {
@@ -921,6 +1114,11 @@ export const updateOrderStatus = async (req, res) => {
           io.to(userId).emit("update-status", statusPayload);
         }
         io.to(`order_${populatedOrder._id}`).emit("update-status", statusPayload);
+
+        const ownerSocketId = so.owner?.socketId;
+        if (ownerSocketId) {
+          io.to(ownerSocketId).emit("update-status", statusPayload);
+        }
       });
     }
 
@@ -928,8 +1126,8 @@ export const updateOrderStatus = async (req, res) => {
       success: true,
       message: "Order status updated successfully",
       shopOrder: updatedShopOrder,
-      assignDeliveryBoy: updatedShopOrder.assignDeliveryBoy,
-      assignment: assignment || updatedShopOrder.assignment,
+      assignDeliveryBoy: updatedShopOrder?.assignDeliveryBoy || updatedShopOrder?.assignment?.assignedTo || null,
+      assignment: updatedShopOrder?.assignment || assignment,
       availableBoys: deliveryBoyPayload,
     });
   } catch (error) {
@@ -1016,6 +1214,10 @@ export const getDeliveryAssignment = async (req, res) => {
         paymentMethod: assignment.order?.paymentMethod,
         paymentStatus: assignment.order?.paymentStatus,
         totalAmount: assignment.order?.totalAmount,
+        isScheduled: assignment.order?.isScheduled || shopOrder?.isScheduled || false,
+        scheduledDate: assignment.order?.scheduledDate || shopOrder?.scheduledDate || null,
+        scheduledTimeSlot: assignment.order?.scheduledTimeSlot || shopOrder?.scheduledTimeSlot || null,
+        scheduledDeliveryTime: assignment.order?.scheduledDeliveryTime || shopOrder?.scheduledDeliveryTime || null,
         createdAt: assignment.order?.createdAt,
       };
     });
@@ -1142,7 +1344,6 @@ export const acceptOrder = async (req, res) => {
       }
       io.to(`order_${updatedOrder._id}`).emit("update-status", statusPayload);
 
-      // Notify restaurant owner that delivery partner picked up the order
       const ownerSocketId = currentShopOrder?.owner?.socketId;
       const ownerId = currentShopOrder?.owner?._id?.toString();
       if (ownerSocketId) {
@@ -1152,7 +1353,6 @@ export const acceptOrder = async (req, res) => {
         io.to(ownerId).emit("update-status", statusPayload);
       }
 
-      // Notify all delivery boys that this assignment has been accepted
       io.emit("assignment-taken", {
         assignmentId: assignment._id.toString(),
         orderId: updatedOrder._id.toString(),
@@ -1267,6 +1467,14 @@ export const getOrderById = async (req, res) => {
       .populate({
         path: "shopOrders.assignDeliveryBoy",
         model: "User",
+        select: "fullName email mobile location profilePic vehicleNumber",
+      })
+      .populate({
+        path: "shopOrders.assignment",
+        populate: [
+          { path: "broadcastedTo", select: "fullName email mobile location profilePic vehicleNumber" },
+          { path: "assignedTo", select: "fullName email mobile location profilePic vehicleNumber" },
+        ],
       })
       .populate({
         path: "shopOrders.owner",
@@ -1448,7 +1656,6 @@ export const verifyDeliveryOtp = async (req, res) => {
       }
       io.to(`order_${order._id}`).emit("update-status", deliveredPayload);
 
-      // Notify owner as well
       const currentShopOrder = populatedOrder?.shopOrders?.id(shopOrderId);
       if (currentShopOrder?.owner?.socketId) {
         io.to(currentShopOrder.owner.socketId).emit("update-status", deliveredPayload);
@@ -1468,6 +1675,191 @@ export const verifyDeliveryOtp = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to verify delivery OTP",
+      error: error.message,
+    });
+  }
+};
+
+const calculateGeoDistance = (lat1, lon1, lat2, lon2) => {
+  if (!lat1 || !lon1 || !lat2 || !lon2) return 0;
+  const R = 6371;
+  const dLat = (lat2 - lat1) * (Math.PI / 180);
+  const dLon = (lon2 - lon1) * (Math.PI / 180);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(lat1 * (Math.PI / 180)) *
+      Math.cos(lat2 * (Math.PI / 180)) *
+      Math.sin(dLon / 2) *
+      Math.sin(dLon / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return parseFloat((R * c).toFixed(1));
+};
+
+export const getDeliveryPartnerEarnings = async (req, res) => {
+  try {
+    const user = await User.findById(req.userId).select("role fullName mobile email");
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
+    const orders = await Order.find({
+      "shopOrders.assignDeliveryBoy": req.userId,
+    })
+      .populate("deliveryAddress")
+      .populate("shopOrders.shop", "name address location city image")
+      .populate("user", "fullName mobile")
+      .sort({ createdAt: -1 });
+
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
+    const dayOfWeek = now.getDay();
+    const distanceToMonday = (dayOfWeek + 6) % 7;
+    const startOfWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() - distanceToMonday, 0, 0, 0);
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0);
+
+    const completedDeliveries = [];
+    const inProgressDeliveries = [];
+
+    orders.forEach((order) => {
+      order.shopOrders.forEach((shopOrder) => {
+        if (shopOrder.assignDeliveryBoy?.toString() !== req.userId.toString()) {
+          return;
+        }
+
+        const shopLat = shopOrder.shop?.location?.coordinates?.[1] || shopOrder.shop?.location?.latitude;
+        const shopLon = shopOrder.shop?.location?.coordinates?.[0] || shopOrder.shop?.location?.longitude;
+        const custLat = order.deliveryAddress?.latitude;
+        const custLon = order.deliveryAddress?.longitude;
+        const distanceKm = calculateGeoDistance(shopLat, shopLon, custLat, custLon);
+
+        const basePay = Math.max(Number(shopOrder.deliveryFee) || 0, 40);
+        const distancePay = distanceKm > 2 ? Math.round((distanceKm - 2) * 10) : 0;
+        const tip = order.shopOrders.length > 0 ? Math.round((Number(order.tipAmount) || 0) / order.shopOrders.length) : (Number(order.tipAmount) || 0);
+        const totalEarning = basePay + distancePay + tip;
+
+        const deliveredAt = shopOrder.deliveredAt || shopOrder.updatedAt || order.updatedAt;
+
+        const itemRecord = {
+          orderId: order._id.toString(),
+          shopOrderId: shopOrder._id.toString(),
+          shopName: shopOrder.shop?.name || "Restaurant",
+          shopAddress: shopOrder.shop?.address || "",
+          shopImage: shopOrder.shop?.image || "",
+          customerName: order.deliveryAddress?.receiverName || order.user?.fullName || "Customer",
+          customerMobile: order.deliveryAddress?.mobileNumber || order.user?.mobile || "",
+          deliveryAddress: [order.deliveryAddress?.streetArea, order.deliveryAddress?.landmark, order.deliveryAddress?.city].filter(Boolean).join(", "),
+          itemCount: shopOrder.items?.reduce((s, it) => s + (Number(it.quantity) || 1), 0) || shopOrder.items?.length || 0,
+          items: shopOrder.items?.map((it) => ({ name: it.name, quantity: it.quantity, price: it.price })) || [],
+          distanceKm,
+          basePay,
+          distancePay,
+          tip,
+          totalEarning,
+          paymentMethod: order.paymentMethod,
+          paymentStatus: order.paymentStatus,
+          status: shopOrder.status,
+          deliveredAt,
+          cookingInstruction: order.cookingInstruction,
+        isScheduled: order.isScheduled,
+        scheduledDate: order.scheduledDate,
+        scheduledTimeSlot: order.scheduledTimeSlot,
+        scheduledDeliveryTime: order.scheduledDeliveryTime,
+        scheduleNotes: order.scheduleNotes,
+        createdAt: order.createdAt,
+        };
+
+        if (shopOrder.status === "delivered") {
+          completedDeliveries.push(itemRecord);
+        } else if (shopOrder.status === "out for delivery" || shopOrder.status === "accepted") {
+          inProgressDeliveries.push(itemRecord);
+        }
+      });
+    });
+
+    let totalEarnings = 0;
+    let todayEarnings = 0;
+    let weekEarnings = 0;
+    let monthEarnings = 0;
+    let totalTips = 0;
+    let totalDistanceKm = 0;
+
+    let todayDeliveriesCount = 0;
+    let weekDeliveriesCount = 0;
+    let monthDeliveriesCount = 0;
+
+    completedDeliveries.forEach((delivery) => {
+      const delDate = new Date(delivery.deliveredAt);
+      totalEarnings += delivery.totalEarning;
+      totalTips += delivery.tip;
+      totalDistanceKm += delivery.distanceKm;
+
+      if (delDate >= startOfToday) {
+        todayEarnings += delivery.totalEarning;
+        todayDeliveriesCount++;
+      }
+      if (delDate >= startOfWeek) {
+        weekEarnings += delivery.totalEarning;
+        weekDeliveriesCount++;
+      }
+      if (delDate >= startOfMonth) {
+        monthEarnings += delivery.totalEarning;
+        monthDeliveriesCount++;
+      }
+    });
+
+    const last7Days = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i, 0, 0, 0);
+      const nextDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i + 1, 0, 0, 0);
+      const dayDeliveries = completedDeliveries.filter((del) => {
+        const delTime = new Date(del.deliveredAt);
+        return delTime >= d && delTime < nextDay;
+      });
+      const dayEarnings = dayDeliveries.reduce((sum, del) => sum + del.totalEarning, 0);
+      last7Days.push({
+        date: d.toISOString().split("T")[0],
+        day: d.toLocaleDateString("en-US", { weekday: "short" }),
+        earnings: dayEarnings,
+        deliveries: dayDeliveries.length,
+      });
+    }
+
+    const totalDeliveries = completedDeliveries.length;
+    const avgPerOrder = totalDeliveries > 0 ? Math.round(totalEarnings / totalDeliveries) : 0;
+
+    return res.status(200).json({
+      success: true,
+      partner: {
+        id: user._id,
+        name: user.fullName,
+        mobile: user.mobile,
+      },
+      summary: {
+        totalEarnings,
+        todayEarnings,
+        weekEarnings,
+        monthEarnings,
+        totalDeliveries,
+        todayDeliveries: todayDeliveriesCount,
+        weekDeliveries: weekDeliveriesCount,
+        monthDeliveries: monthDeliveriesCount,
+        totalTips,
+        totalDistanceKm: parseFloat(totalDistanceKm.toFixed(1)),
+        avgPerOrder,
+        inProgressCount: inProgressDeliveries.length,
+      },
+      last7Days,
+      completedDeliveries,
+      inProgressDeliveries,
+    });
+  } catch (error) {
+    console.error("Get Delivery Partner Earnings Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch delivery earnings",
       error: error.message,
     });
   }

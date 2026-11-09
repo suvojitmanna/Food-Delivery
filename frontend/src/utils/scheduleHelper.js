@@ -1,0 +1,103 @@
+
+export const parseTimeToMinutes = (timeStr = "09:00") => {
+  if (!timeStr) return 540;
+  const isPM = /pm/i.test(timeStr);
+  const isAM = /am/i.test(timeStr);
+  const clean = timeStr.replace(/(am|pm)/i, "").trim();
+  const parts = clean.split(":").map(Number);
+  let h = parts[0] || 0;
+  const m = parts[1] || 0;
+  if (isPM && h < 12) h += 12;
+  if (isAM && h === 12) h = 0;
+  return h * 60 + m;
+};
+
+export const formatMinutesTo12h = (totalMins) => {
+  const h24 = Math.floor(totalMins / 60) % 24;
+  const mins = totalMins % 60;
+  const period = h24 >= 12 ? "PM" : "AM";
+  const h12 = h24 % 12 || 12;
+  return `${h12.toString().padStart(2, "0")}:${mins.toString().padStart(2, "0")} ${period}`;
+};
+
+export const getAvailableDates = () => {
+  const dates = [];
+  const now = new Date();
+
+  for (let i = 0; i < 3; i++) {
+    const d = new Date(now.getTime() + i * 24 * 60 * 60 * 1000);
+    const dateStr = d.toISOString().split("T")[0];
+    let label = "Today";
+    if (i === 1) label = "Tomorrow";
+    if (i === 2) {
+      label = d.toLocaleDateString("en-US", { weekday: "short", day: "numeric", month: "short" });
+    }
+
+    dates.push({
+      dateStr,
+      label,
+      fullDisplay: d.toLocaleDateString("en-IN", {
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+      }),
+      isToday: i === 0,
+    });
+  }
+
+  return dates;
+};
+
+export const getScheduleSlotsForShop = ({
+  openTime = "09:00",
+  closeTime = "22:00",
+  targetDateStr,
+  slotInterval = 30,
+}) => {
+  const openMins = parseTimeToMinutes(openTime);
+  const closeMins = parseTimeToMinutes(closeTime);
+
+  const earliestAllowedSlotStart = openMins + 30;
+  const latestAllowedSlotEnd = closeMins - 30;
+
+  const now = new Date();
+  const isToday = !targetDateStr || targetDateStr === now.toISOString().split("T")[0];
+  const currentTotalMins = now.getHours() * 60 + now.getMinutes();
+
+  const slots = [];
+
+  let curStart = earliestAllowedSlotStart;
+  while (curStart + slotInterval <= latestAllowedSlotEnd) {
+    const curEnd = curStart + slotInterval;
+    const timeSlotLabel = `${formatMinutesTo12h(curStart)} - ${formatMinutesTo12h(curEnd)}`;
+
+    let category = "Morning";
+    if (curStart >= 720 && curStart < 960) category = "Afternoon";
+    else if (curStart >= 960 && curStart < 1140) category = "Evening";
+    else if (curStart >= 1140) category = "Night";
+
+    const isPast = isToday && curStart < currentTotalMins + 30;
+
+    slots.push({
+      startMinutes: curStart,
+      endMinutes: curEnd,
+      label: timeSlotLabel,
+      startTime: formatMinutesTo12h(curStart),
+      endTime: formatMinutesTo12h(curEnd),
+      category,
+      disabled: isPast,
+      reason: isPast ? "Slot has passed" : null,
+    });
+
+    curStart += slotInterval;
+  }
+
+  return {
+    openTimeFormatted: formatMinutesTo12h(openMins),
+    closeTimeFormatted: formatMinutesTo12h(closeMins),
+    earliestDeliveryFormatted: formatMinutesTo12h(earliestAllowedSlotStart),
+    latestDeliveryFormatted: formatMinutesTo12h(latestAllowedSlotEnd),
+    slots,
+    hasAvailableSlots: slots.some((s) => !s.disabled),
+  };
+};

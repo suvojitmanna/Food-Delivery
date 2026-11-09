@@ -5,12 +5,10 @@ export const socketHandler = (io) => {
   io.on("connection", (socket) => {
     console.log(`[Socket] Connected: ${socket.id}`);
 
-    // Register user identity
     socket.on("identity", async ({ userId }) => {
       try {
         if (!userId) return;
 
-        // Join individual user room so events can be delivered across multiple tabs/devices
         socket.join(userId.toString());
 
         const user = await User.findByIdAndUpdate(
@@ -34,7 +32,6 @@ export const socketHandler = (io) => {
       }
     });
 
-    // Real-time Order Tracking Rooms
     socket.on("join-order", ({ orderId }) => {
       if (orderId) {
         socket.join(`order_${orderId}`);
@@ -49,7 +46,6 @@ export const socketHandler = (io) => {
       }
     });
 
-    // Real-time Delivery Boy Live Location Streaming
     socket.on("update-location", async ({ lat, lon }) => {
       try {
         if (lat == null || lon == null) return;
@@ -66,7 +62,6 @@ export const socketHandler = (io) => {
         );
 
         if (user && user.role === "deliveryBoy") {
-          // Find any active order assignment assigned to this delivery boy
           const activeAssignment = await DeliverAssignment.findOne({
             assignedTo: user._id,
             status: "assigned",
@@ -89,7 +84,6 @@ export const socketHandler = (io) => {
               timestamp: new Date(),
             };
 
-            // Broadcast to customer socket, customer room, and order room
             if (customerSocketId) {
               io.to(customerSocketId).emit("delivery-boy-location", locationPayload);
             }

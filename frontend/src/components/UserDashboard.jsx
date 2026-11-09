@@ -223,12 +223,11 @@ const UserDashboard = () => {
     selectedSort !== "Relevance";
 
   return (
-    <div className="w-full min-h-screen bg-white dark:bg-[#0c0c0e] flex flex-col items-center antialiased text-slate-800 dark:text-zinc-100 font-sans pb-24 overflow-x-hidden transition-colors duration-200">
+    <div className="w-full min-h-screen bg-[#FAF9F6] dark:bg-[#0c0c0e] flex flex-col items-center antialiased text-slate-800 dark:text-zinc-100 font-sans pb-24 overflow-x-hidden transition-colors duration-200">
       <Nav />
 
-      <main className="w-full max-w-7xl flex flex-col gap-10 px-4 md:px-8 pt-6">
-        
-        <div className="flex items-center gap-3 overflow-x-auto pb-2 scrollbar-none sticky top-20 bg-white/95 dark:bg-[#0c0c0e]/95 backdrop-blur-md z-30 py-3 border-b border-gray-100 dark:border-zinc-800">
+      <main className="w-full max-w-7xl flex flex-col gap-10 px-4 sm:px-6 lg:px-8 pt-24 sm:pt-28">
+        <div className="flex items-center gap-3 overflow-x-auto pb-2 scrollbar-none sticky top-20 bg-[#FAF9F6]/95 dark:bg-[#0c0c0e]/95 backdrop-blur-md z-30 py-3 border-b border-gray-100 dark:border-zinc-800">
           
           <div className="relative" ref={dropdownRef}>
             <button
@@ -485,7 +484,71 @@ const UserDashboard = () => {
           </section>
         )}
 
-        
+        {/* Offers & Coupons Carousel Strip */}
+        <section className="w-full bg-gradient-to-r from-amber-50 via-red-50 to-orange-50 dark:from-amber-950/20 dark:via-red-950/20 dark:to-orange-950/20 border border-amber-200/80 dark:border-amber-900/40 rounded-3xl p-5 sm:p-7 shadow-sm">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#E23744] to-[#ff7a18] text-white flex items-center justify-center text-lg shadow-md shadow-red-500/20">
+                🏷️
+              </div>
+              <div>
+                <h3 className="text-base sm:text-lg font-black text-gray-900 dark:text-white tracking-tight flex items-center gap-2">
+                  <span>Today's Top Coupons & Offers</span>
+                  <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-red-100 dark:bg-red-950/80 text-[#E23744] dark:text-red-400">
+                    Active Deals
+                  </span>
+                </h3>
+                <p className="text-xs text-gray-500 dark:text-zinc-400 font-medium">
+                  Apply these coupons at checkout to save on your orders in {city}
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={() => navigate("/offers")}
+              className="text-xs font-black text-[#E23744] dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 flex items-center gap-1.5 transition-colors cursor-pointer w-fit"
+            >
+              <span>View All Offers & Promo Codes</span>
+              <FiChevronRight size={14} />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {[
+              { code: "VINGO50", title: "50% OFF up to ₹100", sub: "Min order ₹199", tag: "POPULAR" },
+              { code: "WELCOME150", title: "Flat ₹150 OFF", sub: "Min order ₹499", tag: "FIRST ORDER" },
+              { code: "TASTY60", title: "60% OFF up to ₹120", sub: "Min order ₹249", tag: "CHEF'S SPECIAL" },
+              { code: "FREEDEL", title: "Free Delivery", sub: "Save ₹40 on ₹149+", tag: "LIMITED" },
+            ].map((deal) => (
+              <div
+                key={deal.code}
+                onClick={() => navigate("/offers")}
+                className="bg-white dark:bg-zinc-900 rounded-2xl p-3.5 border border-amber-200/60 dark:border-zinc-800 shadow-sm hover:shadow-md transition-all cursor-pointer group flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="font-black text-xs px-2 py-0.5 rounded-md border-2 border-dashed border-[#E23744] text-[#E23744] dark:text-red-400 bg-red-50/70 dark:bg-red-950/40 uppercase">
+                      {deal.code}
+                    </span>
+                    <span className="text-[9px] font-black uppercase text-amber-700 dark:text-amber-400 bg-amber-100 dark:bg-amber-950/70 px-1.5 py-0.5 rounded">
+                      {deal.tag}
+                    </span>
+                  </div>
+                  <h4 className="font-black text-xs sm:text-sm text-gray-900 dark:text-white">
+                    {deal.title}
+                  </h4>
+                  <p className="text-[11px] text-gray-500 dark:text-zinc-400 font-medium mt-0.5">
+                    {deal.sub}
+                  </p>
+                </div>
+                <div className="mt-2 pt-2 border-t border-gray-100 dark:border-zinc-800 flex items-center justify-between text-[11px] font-bold text-[#E23744] dark:text-red-400">
+                  <span>View Details</span>
+                  <FiChevronRight size={12} className="group-hover:translate-x-0.5 transition-transform" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
         <section className="w-full">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
             <div>

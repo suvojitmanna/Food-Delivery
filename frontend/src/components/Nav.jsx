@@ -1,15 +1,15 @@
 import axios from "axios";
 import { useEffect, useRef, useState, useMemo, useCallback } from "react";
-import { FaLocationDot, FaXmark, FaGear, FaChevronDown } from "react-icons/fa6";
+import { FaLocationDot, FaXmark, FaGear, FaChevronDown, FaCrown } from "react-icons/fa6";
 import { IoIosSearch } from "react-icons/io";
-import { MdLogout, MdOutlineDeliveryDining } from "react-icons/md";
+import { MdLogout, MdOutlineDeliveryDining, MdOutlineAccountBalanceWallet } from "react-icons/md";
 import { motion, AnimatePresence } from "framer-motion";
 import { useDispatch, useSelector } from "react-redux";
 import { serverUrl } from "../config";
 import { setUserData, toggleTheme } from "../redux/userSlice";
 import { FaPlus, FaUserCircle } from "react-icons/fa";
 import { TbReceipt2 } from "react-icons/tb";
-import { FiMic, FiSun, FiMoon } from "react-icons/fi";
+import { FiMic, FiSun, FiMoon, FiDollarSign, FiTag } from "react-icons/fi";
 import { useNavigate } from "react-router-dom";
 import { RiEBikeLine } from "react-icons/ri";
 
@@ -520,7 +520,6 @@ const Nav = () => {
           </div>
 
           <div className="flex items-center gap-3 md:gap-4">
-            {/* Theme Toggle Button */}
             <motion.button
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
@@ -580,41 +579,103 @@ const Nav = () => {
                     </span>
                   )}
                 </motion.button>
+
+                <motion.button
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                  className="relative hidden lg:flex items-center gap-2 h-11 px-5 rounded-3xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 transition-all duration-300 font-bold text-sm cursor-pointer shadow-sm"
+                  onClick={() => navigate("/shop-earnings")}
+                >
+                  <FiDollarSign size={18} className="shrink-0" />
+                  <span>Earnings</span>
+                </motion.button>
               </>
             )}
 
             {userData?.role === "user" && (
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                className="relative hidden lg:flex items-center gap-2 h-11 px-5 rounded-3xl border border-gray-200 dark:border-zinc-800 bg-[#ff4d2d]/10 dark:bg-[#ff4d2d]/15 hover:border-[#ff4d2d] text-[#ff4d2d] transition-all duration-300 font-semibold text-sm cursor-pointer"
-                onClick={() => navigate("/my-order")}
-              >
-                <TbReceipt2 size={20} className="shrink-0" />
-                <span>My Orders</span>
-                {activeOrders.length > 0 && (
-                  <span className="absolute -top-1 -right-1 bg-[#ff4d2d] text-white text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center shadow-lg">
-                    {activeOrders.length}
+              <>
+                <motion.button
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                  className="relative hidden md:flex items-center gap-1.5 h-11 px-4 rounded-3xl border border-amber-200 dark:border-amber-900/40 bg-amber-500/10 hover:border-amber-500 text-amber-600 dark:text-amber-400 transition-all duration-300 font-semibold text-sm cursor-pointer"
+                  onClick={() => navigate("/offers")}
+                  title="View dummy offers & discount coupons"
+                >
+                  <FiTag size={17} className="shrink-0" />
+                  <span>Offers</span>
+                  <span className="bg-amber-500 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full uppercase tracking-wider">
+                    Deals
                   </span>
-                )}
-              </motion.button>
+                </motion.button>
+
+                <motion.button
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                  className="relative hidden lg:flex items-center gap-2 h-11 px-5 rounded-3xl border border-gray-200 dark:border-zinc-800 bg-[#ff4d2d]/10 dark:bg-[#ff4d2d]/15 hover:border-[#ff4d2d] text-[#ff4d2d] transition-all duration-300 font-semibold text-sm cursor-pointer"
+                  onClick={() => navigate("/my-order")}
+                >
+                  <TbReceipt2 size={20} className="shrink-0" />
+                  <span>My Orders</span>
+                  {activeOrders.length > 0 && (
+                    <span className="absolute -top-1 -right-1 bg-[#ff4d2d] text-white text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center shadow-lg">
+                      {activeOrders.length}
+                    </span>
+                  )}
+                </motion.button>
+              </>
             )}
 
             {userData?.role === "deliveryBoy" && (
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                className="relative hidden lg:flex items-center gap-2 h-11 px-5 rounded-3xl border border-gray-200 dark:border-zinc-800 bg-[#ff4d2d]/10 dark:bg-[#ff4d2d]/15 hover:border-[#ff4d2d] text-[#ff4d2d] transition-all duration-300 font-semibold text-sm cursor-pointer"
-                onClick={() => navigate("/")}
-              >
-                <MdOutlineDeliveryDining size={22} className="shrink-0" />
-                <span>Deliveries</span>
-                {activeDeliveries.length > 0 && (
-                  <span className="absolute -top-1 -right-1 bg-[#ff4d2d] text-white text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center shadow-lg">
-                    {activeDeliveries.length}
-                  </span>
-                )}
-              </motion.button>
+              <>
+                <motion.button
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                  className="relative hidden lg:flex items-center gap-2 h-11 px-5 rounded-3xl border border-gray-200 dark:border-zinc-800 bg-[#ff4d2d]/10 dark:bg-[#ff4d2d]/15 hover:border-[#ff4d2d] text-[#ff4d2d] transition-all duration-300 font-semibold text-sm cursor-pointer"
+                  onClick={() => navigate("/")}
+                >
+                  <MdOutlineDeliveryDining size={22} className="shrink-0" />
+                  <span>Deliveries</span>
+                  {activeDeliveries.length > 0 && (
+                    <span className="absolute -top-1 -right-1 bg-[#ff4d2d] text-white text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center shadow-lg">
+                      {activeDeliveries.length}
+                    </span>
+                  )}
+                </motion.button>
+
+                <motion.button
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                  className="relative hidden lg:flex items-center gap-2 h-11 px-5 rounded-3xl border border-emerald-200 dark:border-emerald-800/40 bg-emerald-50 dark:bg-emerald-950/40 hover:border-emerald-500 text-emerald-600 dark:text-emerald-400 transition-all duration-300 font-semibold text-sm cursor-pointer"
+                  onClick={() => navigate("/delivery-earnings")}
+                >
+                  <MdOutlineAccountBalanceWallet size={20} className="shrink-0" />
+                  <span>Earnings</span>
+                </motion.button>
+              </>
+            )}
+
+            {userData?.role === "admin" && (
+              <>
+                <motion.button
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                  className="relative hidden lg:flex items-center gap-2 h-11 px-4 rounded-3xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-[#ff4d2d] transition-all duration-300 font-bold text-sm cursor-pointer shadow-sm"
+                  onClick={() => navigate("/vingo-owner")}
+                >
+                  <FaCrown size={16} className="shrink-0 text-amber-500" />
+                  <span>Vingo Owner</span>
+                </motion.button>
+
+                <motion.button
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                  className="relative hidden lg:flex items-center gap-2 h-11 px-4 rounded-3xl border border-emerald-200 dark:border-emerald-800/40 bg-emerald-50 dark:bg-emerald-950/40 hover:border-emerald-500 text-emerald-600 dark:text-emerald-400 transition-all duration-300 font-bold text-sm cursor-pointer shadow-sm"
+                  onClick={() => navigate("/vingo-earnings")}
+                >
+                  <MdOutlineAccountBalanceWallet size={18} className="shrink-0" />
+                  <span>Treasury</span>
+                </motion.button>
+              </>
             )}
 
             <div className="relative" ref={dropdownRef}>
@@ -685,6 +746,52 @@ const Nav = () => {
                       <motion.button
                         whileHover="hover"
                         style={{ backgroundColor: "transparent" }}
+                        className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-bold text-[#ff4d2d] dark:text-rose-400 cursor-pointer hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                        onClick={() => {
+                          setShowInfo(false);
+                          navigate("/vingo-owner");
+                        }}
+                      >
+                        <motion.div
+                          variants={{ hover: { scale: 1.15 } }}
+                          transition={{
+                            type: "spring",
+                            stiffness: 300,
+                            damping: 15,
+                          }}
+                          className="flex items-center justify-center text-lg text-amber-500"
+                        >
+                          <FaCrown />
+                        </motion.div>
+                        <span>Vingo Platform Owner</span>
+                      </motion.button>
+
+                      <motion.button
+                        whileHover="hover"
+                        style={{ backgroundColor: "transparent" }}
+                        className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-bold text-emerald-600 dark:text-emerald-400 cursor-pointer hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                        onClick={() => {
+                          setShowInfo(false);
+                          navigate("/vingo-earnings");
+                        }}
+                      >
+                        <motion.div
+                          variants={{ hover: { scale: 1.15 } }}
+                          transition={{
+                            type: "spring",
+                            stiffness: 300,
+                            damping: 15,
+                          }}
+                          className="flex items-center justify-center text-lg text-emerald-500"
+                        >
+                          <MdOutlineAccountBalanceWallet />
+                        </motion.div>
+                        <span>Vingo Platform Treasury</span>
+                      </motion.button>
+
+                      <motion.button
+                        whileHover="hover"
+                        style={{ backgroundColor: "transparent" }}
                         className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-medium text-gray-700 dark:text-zinc-200 cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800"
                       >
                         <motion.div
@@ -702,69 +809,144 @@ const Nav = () => {
                       </motion.button>
 
                       {userData?.role === "user" && (
-                        <motion.button
-                          whileHover="hover"
-                          style={{ backgroundColor: "transparent" }}
-                          className="w-full flex lg:hidden items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-medium text-gray-700 dark:text-zinc-200 cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800"
-                          onClick={() => navigate("/my-order")}
-                        >
-                          <motion.div
-                            variants={{ hover: { y: -2 } }}
-                            transition={{
-                              type: "spring",
-                              stiffness: 300,
-                              damping: 15,
+                        <>
+                          <motion.button
+                            whileHover="hover"
+                            style={{ backgroundColor: "transparent" }}
+                            className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-semibold text-amber-600 dark:text-amber-400 cursor-pointer hover:bg-amber-50 dark:hover:bg-amber-950/30"
+                            onClick={() => {
+                              setShowInfo(false);
+                              navigate("/offers");
                             }}
-                            className="flex items-center justify-center text-lg text-gray-500 dark:text-zinc-400"
                           >
-                            <TbReceipt2 />
-                          </motion.div>
-                          <span>My Orders</span>
-                        </motion.button>
+                            <motion.div
+                              variants={{ hover: { y: -2 } }}
+                              transition={{
+                                type: "spring",
+                                stiffness: 300,
+                                damping: 15,
+                              }}
+                              className="flex items-center justify-center text-lg text-amber-500"
+                            >
+                              <FiTag />
+                            </motion.div>
+                            <span>Offers & Coupons</span>
+                          </motion.button>
+
+                          <motion.button
+                            whileHover="hover"
+                            style={{ backgroundColor: "transparent" }}
+                            className="w-full flex lg:hidden items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-medium text-gray-700 dark:text-zinc-200 cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800"
+                            onClick={() => {
+                              setShowInfo(false);
+                              navigate("/my-order");
+                            }}
+                          >
+                            <motion.div
+                              variants={{ hover: { y: -2 } }}
+                              transition={{
+                                type: "spring",
+                                stiffness: 300,
+                                damping: 15,
+                              }}
+                              className="flex items-center justify-center text-lg text-gray-500 dark:text-zinc-400"
+                            >
+                              <TbReceipt2 />
+                            </motion.div>
+                            <span>My Orders</span>
+                          </motion.button>
+                        </>
                       )}
 
                       {userData?.role === "owner" && (
-                        <motion.button
-                          whileHover="hover"
-                          style={{ backgroundColor: "transparent" }}
-                          className="lg:hidden w-full flex items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-medium text-gray-700 dark:text-zinc-200 cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800"
-                          onClick={() => navigate("/my-order")}
-                        >
-                          <motion.div
-                            variants={{ hover: { y: -2 } }}
-                            transition={{
-                              type: "spring",
-                              stiffness: 300,
-                              damping: 15,
+                        <>
+                          <motion.button
+                            whileHover="hover"
+                            style={{ backgroundColor: "transparent" }}
+                            className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-bold text-emerald-600 dark:text-emerald-400 cursor-pointer hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
+                            onClick={() => {
+                              setShowInfo(false);
+                              navigate("/shop-earnings");
                             }}
-                            className="flex items-center justify-center text-lg text-gray-500 dark:text-zinc-400"
                           >
-                            <TbReceipt2 />
-                          </motion.div>
-                          <span>My Orders</span>
-                        </motion.button>
+                            <motion.div
+                              variants={{ hover: { scale: 1.15 } }}
+                              transition={{
+                                type: "spring",
+                                stiffness: 300,
+                                damping: 15,
+                              }}
+                              className="flex items-center justify-center text-lg text-emerald-500"
+                            >
+                              <FiDollarSign />
+                            </motion.div>
+                            <span>Restaurant Earnings</span>
+                          </motion.button>
+
+                          <motion.button
+                            whileHover="hover"
+                            style={{ backgroundColor: "transparent" }}
+                            className="lg:hidden w-full flex items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-medium text-gray-700 dark:text-zinc-200 cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800"
+                            onClick={() => navigate("/my-order")}
+                          >
+                            <motion.div
+                              variants={{ hover: { y: -2 } }}
+                              transition={{
+                                type: "spring",
+                                stiffness: 300,
+                                damping: 15,
+                              }}
+                              className="flex items-center justify-center text-lg text-gray-500 dark:text-zinc-400"
+                            >
+                              <TbReceipt2 />
+                            </motion.div>
+                            <span>My Orders</span>
+                          </motion.button>
+                        </>
                       )}
 
                       {userData?.role === "deliveryBoy" && (
-                        <motion.button
-                          whileHover="hover"
-                          style={{ backgroundColor: "transparent" }}
-                          className="lg:hidden w-full flex items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-medium text-gray-700 dark:text-zinc-200 cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800"
-                          onClick={() => navigate("/")}
-                        >
-                          <motion.div
-                            variants={{ hover: { y: -2 } }}
-                            transition={{
-                              type: "spring",
-                              stiffness: 300,
-                              damping: 15,
-                            }}
-                            className="flex items-center justify-center text-lg text-gray-500 dark:text-zinc-400"
+                        <>
+                          <motion.button
+                            whileHover="hover"
+                            style={{ backgroundColor: "transparent" }}
+                            className="lg:hidden w-full flex items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-medium text-gray-700 dark:text-zinc-200 cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800"
+                            onClick={() => navigate("/")}
                           >
-                            <MdOutlineDeliveryDining />
-                          </motion.div>
-                          <span>Deliveries</span>
-                        </motion.button>
+                            <motion.div
+                              variants={{ hover: { y: -2 } }}
+                              transition={{
+                                type: "spring",
+                                stiffness: 300,
+                                damping: 15,
+                              }}
+                              className="flex items-center justify-center text-lg text-gray-500 dark:text-zinc-400"
+                            >
+                              <MdOutlineDeliveryDining />
+                            </motion.div>
+                            <span>Deliveries</span>
+                          </motion.button>
+
+                          <motion.button
+                            whileHover="hover"
+                            style={{ backgroundColor: "transparent" }}
+                            className="lg:hidden w-full flex items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-medium text-gray-700 dark:text-zinc-200 cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800"
+                            onClick={() => navigate("/delivery-earnings")}
+                          >
+                            <motion.div
+                              variants={{ hover: { y: -2 } }}
+                              transition={{
+                                type: "spring",
+                                stiffness: 300,
+                                damping: 15,
+                              }}
+                              className="flex items-center justify-center text-lg text-emerald-500"
+                            >
+                              <MdOutlineAccountBalanceWallet />
+                            </motion.div>
+                            <span>Earnings</span>
+                          </motion.button>
+                        </>
                       )}
 
                       <motion.button

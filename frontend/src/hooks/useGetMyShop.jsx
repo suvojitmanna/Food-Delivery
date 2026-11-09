@@ -1,16 +1,17 @@
 import { useEffect } from "react";
 import axios from "axios";
-import { useDispatch } from "react-redux";
-import { setLoading, setMyShopData } from "../redux/ownerSlice";
-import { useSelector } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
+import { setLoading, setMyShopData, setMyShops } from "../redux/ownerSlice";
 import { serverUrl } from "../config";
 
 const useGetMyShop = () => {
   const dispatch = useDispatch();
   const { userData } = useSelector((state) => state.user);
+
   useEffect(() => {
     if (!userData) {
       dispatch(setMyShopData(null));
+      dispatch(setMyShops([]));
       return;
     }
     const fetchMyShop = async () => {
@@ -19,9 +20,13 @@ const useGetMyShop = () => {
         const result = await axios.get(`${serverUrl}/api/shop/get-my`, {
           withCredentials: true,
         });
-        dispatch(setMyShopData(result.data.shop || null));
+        const currentShop = result.data.shop || null;
+        const allShops = result.data.shops || (currentShop ? [currentShop] : []);
+        dispatch(setMyShopData(currentShop));
+        dispatch(setMyShops(allShops));
       } catch {
         dispatch(setMyShopData(null));
+        dispatch(setMyShops([]));
       } finally {
         dispatch(setLoading(false));
       }

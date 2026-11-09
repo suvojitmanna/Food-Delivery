@@ -1,11 +1,19 @@
 import express from "express";
 import { isAuth } from "../middleware/isAuth.js";
-import { createOrEditShop, getMyShop, getShopByCity } from "../controllers/shop.controller.js";
+import {
+  createOrEditShop,
+  getMyShop,
+  getShopByCity,
+  getShopEarnings,
+  deleteShop,
+} from "../controllers/shop.controller.js";
 import upload from "../middleware/multer.js";
 
 const shopRouter = express.Router();
 shopRouter.post("/create-edit", isAuth, upload.single("image"), createOrEditShop);
 shopRouter.get("/get-my", isAuth, getMyShop);
 shopRouter.get("/get-by-city/:city", isAuth, getShopByCity);
+shopRouter.get("/earnings", isAuth, getShopEarnings);
+shopRouter.delete("/:shopId", isAuth, deleteShop);
 
 export default shopRouter;

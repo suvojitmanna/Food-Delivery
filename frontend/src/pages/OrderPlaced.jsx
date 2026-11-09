@@ -9,6 +9,9 @@ const OrderPlaced = () => {
 
   const addressData = location.state?.address;
   const orderId = location.state?.orderId;
+  const isScheduled = location.state?.isScheduled;
+  const scheduledDate = location.state?.scheduledDate;
+  const scheduledTimeSlot = location.state?.scheduledTimeSlot;
   const displayAddress = addressData
     ? `${addressData.flatNo}, ${addressData.streetArea}`
     : "Your saved delivery address";
@@ -24,7 +27,7 @@ const OrderPlaced = () => {
   }, [navigate, orderId]);
 
   return (
-    <div className="min-h-screen bg-white dark:bg-[#0c0c0e] text-slate-800 dark:text-zinc-100 flex flex-col items-center justify-center p-6 font-sans transition-colors duration-200">
+    <div className="min-h-screen bg-[#FAF9F6] dark:bg-[#0c0c0e] text-slate-800 dark:text-zinc-100 flex flex-col items-center justify-center p-6 font-sans transition-colors duration-200">
       <div className="max-w-sm w-full flex flex-col items-center text-center">
         <motion.div
           initial={{ scale: 0 }}
@@ -52,10 +55,12 @@ const OrderPlaced = () => {
           transition={{ delay: 0.4 }}
         >
           <h1 className="text-3xl font-black text-gray-900 dark:text-white mb-2">
-            Order Placed!
+            {isScheduled ? "Order Scheduled!" : "Order Placed!"}
           </h1>
           <p className="text-gray-500 dark:text-zinc-400 font-medium mb-8">
-            Sit tight! The restaurant is preparing your food.
+            {isScheduled
+              ? `Scheduled for ${scheduledDate || "upcoming time"} (${scheduledTimeSlot || ""}). The restaurant will prepare it fresh for your window!`
+              : "Sit tight! The restaurant is preparing your food."}
           </p>
         </motion.div>
 

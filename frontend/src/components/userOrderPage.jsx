@@ -23,7 +23,6 @@ import axios from "axios";
 import { addToCart } from "../redux/cartSlice";
 import { glassToast, serverUrl } from "../config";
 import { RxCross2 } from "react-icons/rx";
-import socket from "../socket";
 
 const UserOrderPage = ({ orders = [] }) => {
   const navigate = useNavigate();
@@ -411,6 +410,12 @@ const UserOrderPage = ({ orders = [] }) => {
                       ? new Date(order.createdAt).toLocaleString()
                       : "Just now"}
                   </div>
+                  {order.isScheduled && (
+                    <div className="flex items-center gap-1.5 text-xs font-black text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/50 px-2.5 py-1 rounded-md border border-indigo-200 dark:border-indigo-800 shadow-xs">
+                      <FiClock size={14} className="text-indigo-500 animate-pulse" />
+                      <span>🕒 Scheduled: {order.scheduledDate || "Later"} ({order.scheduledTimeSlot || ""})</span>
+                    </div>
+                  )}
                 </div>
                 <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
                   <div className="text-xs font-mono text-slate-400 dark:text-zinc-500 font-medium px-2 py-1 rounded-md border border-slate-100 dark:border-zinc-800 shrink-0">

@@ -1,10 +1,12 @@
 import React, { useState } from "react";
 import Nav from "./Nav";
-import { useSelector } from "react-redux";
+import { useSelector, useDispatch } from "react-redux";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import OwnerItemCard from "../components/ownerItemCard";
 import { BiSortAlt2 } from "react-icons/bi";
+import { FiClock, FiPlus, FiCheck, FiMapPin } from "react-icons/fi";
+import { switchActiveShop } from "../redux/ownerSlice";
 import { category } from "../category";
 
 const containerVariants = {
@@ -33,20 +35,35 @@ const fadeUp = {
   },
 };
 
-const StatCard = ({ label, value, sub }) => (
+const StatCard = ({ label, value, sub, onClick, isSpecial }) => (
   <motion.div
     variants={itemVariants}
-    className="bg-white/80 backdrop-blur-md border border-orange-100/60 rounded-2xl p-6 shadow-[0_12px_35px_-12px_rgba(255,77,45,0.06)] hover:shadow-[0_16px_40px_-10px_rgba(255,77,45,0.1)] transition-all duration-300 w-full flex flex-col justify-between"
+    onClick={onClick}
+    className={`bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border ${
+      isSpecial
+        ? "border-emerald-200 dark:border-emerald-800/60 shadow-emerald-500/5 hover:border-emerald-400"
+        : "border-orange-100/60 dark:border-zinc-800 hover:border-orange-300"
+    } rounded-2xl p-6 shadow-sm transition-all duration-300 w-full flex flex-col justify-between ${
+      onClick ? "cursor-pointer hover:-translate-y-1" : ""
+    }`}
   >
     <div>
-      <p className="text-[10px] tracking-[0.12em] text-orange-600/70 font-bold uppercase mb-3">
+      <p
+        className={`text-[10px] tracking-[0.12em] ${
+          isSpecial ? "text-emerald-600 dark:text-emerald-400" : "text-orange-600/70 dark:text-orange-400"
+        } font-bold uppercase mb-3`}
+      >
         {label}
       </p>
-      <p className="font-serif text-3xl sm:text-4xl font-black text-gray-900 leading-none m-0">
+      <p
+        className={`font-serif text-3xl sm:text-4xl font-black ${
+          isSpecial ? "text-emerald-600 dark:text-emerald-400" : "text-gray-900 dark:text-white"
+        } leading-none m-0`}
+      >
         {value}
       </p>
     </div>
-    <p className="text-xs text-gray-500 mt-4 m-0 font-normal flex items-center gap-2 bg-gray-50/60 border border-gray-100 rounded-lg px-2.5 py-1 w-fit transition-colors duration-300">
+    <p className="text-xs text-gray-500 dark:text-zinc-400 mt-4 m-0 font-normal flex items-center gap-2 bg-gray-50/60 dark:bg-zinc-800/60 border border-gray-100 dark:border-zinc-700/60 rounded-lg px-2.5 py-1 w-fit transition-colors duration-300">
       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
       <span className="tracking-wide">{sub}</span>
     </p>
@@ -103,6 +120,8 @@ const EmptyState = ({ onNavigate }) => (
 );
 
 const Dashboard = ({ shopData, onNavigate }) => {
+  const { myShops } = useSelector((state) => state.owner);
+  const dispatch = useDispatch();
   const [activeTab, setActiveTab] = React.useState("All");
   const [sortBy, setSortBy] = React.useState("newest");
   const [isAscending, setIsAscending] = useState(false);
@@ -156,14 +175,21 @@ const Dashboard = ({ shopData, onNavigate }) => {
 
   const stats = [
     {
+      label: "NET EARNINGS",
+      value: "Payouts",
+      sub: "Financial Hub & Settlements →",
+      onClick: () => onNavigate("/shop-earnings"),
+      isSpecial: true,
+    },
+    {
       label: "MENU ITEMS",
       value: shopData.items?.length ?? 0,
-      sub: "Tap to manage items",
+      sub: "Active dishes listed",
     },
     {
       label: "AVG RATING",
       value: shopData.rating ?? "—",
-      sub: "Based on reviews",
+      sub: "Customer satisfaction",
     },
     {
       label: "ORDERS TODAY",
@@ -182,26 +208,70 @@ const Dashboard = ({ shopData, onNavigate }) => {
 
       <motion.div
         variants={itemVariants}
-        className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-6 border-b border-orange-100/70"
+        className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-6 border-b border-orange-100/70 dark:border-zinc-800"
       >
         <div>
           <p className="text-[10px] tracking-[0.15em] text-orange-600/70 font-bold mb-1.5 uppercase">
             PARTNER DASHBOARD
           </p>
-          <h1 className="font-serif text-3xl sm:text-4xl font-black tracking-tight text-gray-900 m-0">
+          <h1 className="font-serif text-3xl sm:text-4xl font-black tracking-tight text-gray-900 dark:text-white m-0">
             Welcome back,{" "}
             <span className="text-[#ff4d2d]">{shopData.name}</span>
           </h1>
         </div>
-        <div className="inline-flex items-center gap-2 bg-emerald-50 border border-emerald-100/80 rounded-full px-3.5 py-1.5 text-xs text-emerald-600 font-semibold shadow-sm self-start sm:self-center">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block animate-pulse" />
-          Live on platform
+        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-center">
+          <motion.button
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+            onClick={() => onNavigate("/shop-earnings")}
+            className="inline-flex items-center gap-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-full px-4 py-1.5 text-xs font-bold shadow-md shadow-emerald-500/20 cursor-pointer transition"
+          >
+            💰 View Earnings →
+          </motion.button>
+          <div className="inline-flex items-center gap-2 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-100/80 dark:border-emerald-900/40 rounded-full px-3.5 py-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-semibold shadow-sm">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block animate-pulse" />
+            Live on platform
+          </div>
         </div>
       </motion.div>
 
       <motion.div
         variants={itemVariants}
-        className="grid grid-cols-1 sm:grid-cols-3 gap-5"
+        className="bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md rounded-2xl p-4 border border-orange-100/70 dark:border-zinc-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-bold text-gray-700 dark:text-zinc-300 flex items-center gap-1.5">
+            <FiMapPin className="text-[#ff4d2d]" />
+            Your Outlets ({myShops?.length || 1}):
+          </span>
+          <div className="flex flex-wrap gap-1.5">
+            {(myShops && myShops.length > 0 ? myShops : [shopData]).map((s) => (
+              <button
+                key={s._id}
+                onClick={() => dispatch(switchActiveShop(s._id))}
+                className={`px-3 py-1 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                  shopData?._id === s._id
+                    ? "bg-[#ff4d2d] text-white shadow-xs"
+                    : "bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-orange-50"
+                }`}
+              >
+                <span>{s.city || s.name}</span>
+                {shopData?._id === s._id && <FiCheck size={12} />}
+              </button>
+            ))}
+          </div>
+        </div>
+        <button
+          onClick={() => onNavigate("/create-edit-shop?mode=new")}
+          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-orange-50 dark:bg-zinc-800 border border-orange-200 dark:border-zinc-700 text-[#ff4d2d] hover:bg-[#ff4d2d] hover:text-white text-xs font-bold transition cursor-pointer self-start sm:self-auto shadow-2xs"
+        >
+          <FiPlus size={14} /> Add Outlet in Another Location
+        </button>
+      </motion.div>
+
+      <motion.div
+        variants={itemVariants}
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
       >
         {stats.map((s) => (
           <StatCard key={s.label} {...s} />
@@ -258,6 +328,27 @@ const Dashboard = ({ shopData, onNavigate }) => {
               {shopData.address}
             </p>
           </div>
+        </div>
+
+        <div className="px-6 py-4 sm:px-8 border-t border-gray-100 bg-orange-50/40 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-4 text-xs">
+            <span className="flex items-center gap-1.5 font-bold text-gray-700">
+              <FiClock className="text-[#ff4d2d]" />
+              <span>Operating Hours:</span>
+              <span className="text-gray-900 font-extrabold">{shopData.openTime || "09:00"} - {shopData.closeTime || "22:00"}</span>
+            </span>
+            <span className="flex items-center gap-1.5 font-bold">
+              <span className={`px-2.5 py-0.5 rounded-full text-[11px] ${shopData.scheduleForLater ? "bg-green-100 text-green-700 border border-green-200" : "bg-gray-100 text-gray-600"}`}>
+                {shopData.scheduleForLater ? "📅 Schedule For Later Orders Enabled" : "⚡ Direct Orders Only"}
+              </span>
+            </span>
+          </div>
+          <button
+            onClick={() => onNavigate(`/create-edit-shop?mode=edit&shopId=${shopData._id}`)}
+            className="text-xs font-bold text-[#ff4d2d] hover:underline cursor-pointer flex items-center gap-1"
+          >
+            Edit Outlet & Timings →
+          </button>
         </div>
       </motion.div>
 
@@ -458,19 +549,17 @@ const OwnerDashboard = () => {
   const navigate = useNavigate();
 
   return (
-    <>
-      <div className="w-full min-h-screen bg-gradient-to-b from-[#fffbf9] to-[#fff6f1] flex flex-col items-center antialiased text-gray-800 font-sans pb-12">
-        <Nav />
+    <div className="w-full min-h-screen bg-[#FAF9F6] dark:bg-[#0c0c0e] flex flex-col items-center antialiased text-gray-800 dark:text-zinc-100 font-sans pb-16 pt-20 sm:pt-24 transition-colors duration-200">
+      <Nav />
 
-        <AnimatePresence mode="wait">
-          {!myShopData ? (
-            <EmptyState key="empty" onNavigate={navigate} />
-          ) : (
-            <Dashboard key="dash" shopData={myShopData} onNavigate={navigate} />
-          )}
-        </AnimatePresence>
-      </div>
-    </>
+      <AnimatePresence mode="wait">
+        {!myShopData ? (
+          <EmptyState key="empty" onNavigate={navigate} />
+        ) : (
+          <Dashboard key="dash" shopData={myShopData} onNavigate={navigate} />
+        )}
+      </AnimatePresence>
+    </div>
   );
 };
 

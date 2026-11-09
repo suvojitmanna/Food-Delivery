@@ -13,6 +13,7 @@ import itemRouter from "./routes/item.route.js";
 import orderRouter from "./routes/order.route.js";
 import addressRouter from "./routes/address.route.js";
 import adminRouter from "./routes/admin.route.js";
+import couponRouter from "./routes/coupon.route.js";
 import http from "http"
 import { Server } from "socket.io";
 import { socketHandler } from "./socket.js";
@@ -64,6 +65,7 @@ app.use("/api/item", itemRouter);
 app.use("/api/delivery-address", addressRouter);
 app.use("/api/order", orderRouter);
 app.use("/api/admin", adminRouter);
+app.use("/api/coupon", couponRouter);
 
 socketHandler(io)
 connectDb();

@@ -16,6 +16,7 @@ import {
 import { MdOutlineDirectionsBike } from "react-icons/md";
 import { useNavigate } from "react-router-dom";
 import { calculateShopsDeliveryMetrics } from "../../utils/location";
+import Nav from "./Nav";
 
 const FILTER_OPTIONS = [
   "All",
@@ -165,9 +166,10 @@ const AllRestaurantCard = () => {
   }, [shops, search, activeFilter]);
 
   return (
-    <div className="min-h-screen bg-[#faf9f6] dark:bg-[#0c0c0e] px-4 sm:px-6 lg:px-12 py-8 antialiased text-gray-800 dark:text-zinc-200 transition-colors duration-200">
-
-      <div className="relative overflow-hidden rounded-[32px] bg-gradient-to-br from-zinc-950 via-zinc-900 to-black p-8 md:p-14 text-white mb-12 shadow-2xl border border-zinc-800">
+    <div className="min-h-screen bg-[#faf9f6] dark:bg-[#0c0c0e] antialiased text-gray-800 dark:text-zinc-200 transition-colors duration-200 pb-20">
+      <Nav />
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 sm:pt-28">
+        <div className="relative overflow-hidden rounded-[32px] bg-gradient-to-br from-zinc-950 via-zinc-900 to-black p-8 md:p-14 text-white mb-10 shadow-2xl border border-zinc-800">
         <div className="flex items-center gap-3 sm:gap-4 relative z-20">
           <button
             onClick={() => navigate(-1)}
@@ -309,6 +311,7 @@ const AllRestaurantCard = () => {
           </p>
         </motion.div>
       )}
+      </div>
     </div>
   );
 };

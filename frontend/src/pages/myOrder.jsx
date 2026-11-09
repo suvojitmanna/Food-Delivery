@@ -11,8 +11,8 @@ const MyOrder = () => {
   );
 
   return (
-    <div className="min-h-screen bg-[#fff9f6] dark:bg-[#0c0c0e] text-slate-800 dark:text-zinc-100 transition-colors duration-200">
-      <div className="max-w-4xl mx-auto px-4 py-6">
+    <div className="min-h-screen bg-[#FAF9F6] dark:bg-[#0c0c0e] text-slate-800 dark:text-zinc-100 transition-colors duration-200 pb-16">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
         <div className="flex items-center gap-4 mb-8">
           <button
             onClick={() => navigate("/")}

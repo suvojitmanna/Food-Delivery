@@ -322,7 +322,6 @@ const TrackOrder = () => {
     const targetOrderId = (order?._id || orderId)?.toString();
     if (!targetOrderId || !socket) return;
 
-    // Join order tracking room
     socket.emit("join-order", { orderId: targetOrderId });
 
     const handleUpdateStatus = (data) => {
@@ -426,8 +425,8 @@ const TrackOrder = () => {
   }
 
   return (
-    <div className="min-h-screen w-full bg-slate-50 dark:bg-[#0c0c0e] font-sans pb-8 overflow-x-hidden flex flex-col text-slate-800 dark:text-zinc-100 transition-colors duration-200">
-      <div className="sticky top-0 z-50 w-full bg-white/90 dark:bg-[#0c0c0e]/90 backdrop-blur-md border-b border-slate-200 dark:border-zinc-800 px-4 py-3 sm:py-4 flex items-center justify-between shadow-sm dark:shadow-none">
+    <div className="min-h-screen w-full bg-[#FAF9F6] dark:bg-[#0c0c0e] font-sans pb-8 overflow-x-hidden flex flex-col text-slate-800 dark:text-zinc-100 transition-colors duration-200">
+      <div className="sticky top-0 z-50 w-full bg-[#FAF9F6]/95 dark:bg-[#0c0c0e]/95 backdrop-blur-md border-b border-slate-200 dark:border-zinc-800 px-4 py-3 sm:py-4 flex items-center justify-between shadow-sm dark:shadow-none">
         <div className="flex items-center gap-3 overflow-hidden">
           <button
             onClick={() => navigate("/")}
@@ -456,6 +455,37 @@ const TrackOrder = () => {
       </div>
 
       <div className="w-full max-w-xl mx-auto px-3 sm:px-4 pt-4 pb-6 flex flex-col gap-4 sm:gap-5 flex-1">
+        {order.isScheduled && (
+          <div className="w-full bg-gradient-to-r from-indigo-900 via-purple-900 to-indigo-950 rounded-3xl p-5 text-white border border-indigo-700/50 shadow-lg relative overflow-hidden">
+            <div className="flex items-start justify-between gap-3 relative z-10">
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 rounded-2xl bg-white/10 backdrop-blur-md flex items-center justify-center text-amber-300">
+                  <FiClock size={24} />
+                </div>
+                <div>
+                  <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/30">
+                    🕒 Scheduled Delivery
+                  </span>
+                  <h3 className="text-base sm:text-lg font-black mt-1">
+                    {order.scheduledDate || "Scheduled Delivery"}
+                  </h3>
+                  <p className="text-xs text-indigo-200 font-bold">
+                    Delivery Slot: {order.scheduledTimeSlot || "As per schedule"}
+                  </p>
+                </div>
+              </div>
+              <div className="text-right">
+                <span className="text-[10px] text-indigo-300 font-semibold block">Kitchen Prep</span>
+                <span className="text-xs font-black text-amber-300">Timed Fresh</span>
+              </div>
+            </div>
+            <p className="text-[11px] text-indigo-200 mt-3 pt-3 border-t border-white/10 leading-relaxed">
+              ✨ Your food will be freshly prepared and dispatched to arrive hot at your doorstep during your chosen slot (
+              <span className="font-bold text-white">{order.scheduledTimeSlot}</span>).
+            </p>
+          </div>
+        )}
+
         <div className="w-full bg-gradient-to-br from-orange-500 to-rose-600 rounded-[1.5rem] sm:rounded-[2rem] p-5 sm:p-6 text-white shadow-xl shadow-orange-200/50 dark:shadow-none relative overflow-hidden shrink-0">
           <div className="absolute top-0 right-0 w-32 h-32 sm:w-40 sm:h-40 bg-white/10 rounded-full blur-3xl -mr-10 -mt-10 pointer-events-none"></div>
 

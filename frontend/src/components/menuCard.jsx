@@ -122,8 +122,8 @@ const MenuCard = () => {
   }
 
   return (
-    <div className="min-h-screen bg-white dark:bg-[#0c0c0e] text-slate-800 dark:text-zinc-100 pb-32 font-sans relative transition-colors duration-200">
-      <div className="sticky top-0 bg-white/90 dark:bg-[#0c0c0e]/90 backdrop-blur-md z-30 border-b border-gray-100 dark:border-zinc-800">
+    <div className="min-h-screen bg-[#FAF9F6] dark:bg-[#0c0c0e] text-slate-800 dark:text-zinc-100 pb-32 font-sans relative transition-colors duration-200">
+      <div className="sticky top-0 bg-[#FAF9F6]/95 dark:bg-[#0c0c0e]/95 backdrop-blur-md z-30 border-b border-gray-100 dark:border-zinc-800">
         <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
           <button
             onClick={() => navigate(-1)}
@@ -162,14 +162,21 @@ const MenuCard = () => {
               </span>
             </div>
 
-            <div className="flex items-center gap-1.5 mt-2.5">
-              <div className="w-2 h-2 rounded-full bg-[#24963F] animate-pulse"></div>
-              <span className="text-[#24963F] text-[13px] font-bold">
-                Open now
-              </span>
-              <span className="text-gray-400 dark:text-zinc-500 text-[13px] font-medium">
-                - Closes at {shop?.closeTime || "11:00 PM"}
-              </span>
+            <div className="flex flex-wrap items-center gap-2 mt-2.5">
+              <div className="flex items-center gap-1.5">
+                <div className="w-2 h-2 rounded-full bg-[#24963F] animate-pulse"></div>
+                <span className="text-[#24963F] text-[13px] font-bold">
+                  Open now
+                </span>
+                <span className="text-gray-400 dark:text-zinc-500 text-[13px] font-medium">
+                  • {shop?.openTime ? `Opens ${shop.openTime} - ` : ""}Closes at {shop?.closeTime || "11:00 PM"}
+                </span>
+              </div>
+              {shop?.scheduleForLater && (
+                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 border border-orange-200 dark:border-orange-800">
+                  📅 Schedule for later available
+                </span>
+              )}
             </div>
 
             <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4 mt-2 text-gray-500 dark:text-zinc-400 text-sm font-medium">
@@ -207,7 +214,7 @@ const MenuCard = () => {
           </div>
         </div>
 
-        <div className="sticky top-[65px] bg-white dark:bg-[#0c0c0e] z-20 py-4 flex gap-3 overflow-x-auto scrollbar-none border-b border-gray-100 dark:border-zinc-800 -mx-4 px-4 sm:mx-0 sm:px-0 mask-gradient">
+        <div className="sticky top-[65px] bg-[#FAF9F6]/95 dark:bg-[#0c0c0e]/95 backdrop-blur-md z-20 py-4 flex gap-3 overflow-x-auto scrollbar-none border-b border-gray-100 dark:border-zinc-800 -mx-4 px-4 sm:mx-0 sm:px-0 mask-gradient">
           <button
             onClick={handleVegToggle}
             className={`border rounded-xl px-3 py-2 flex items-center gap-2 shrink-0 transition-colors ${vegOnly ? "bg-green-50 dark:bg-green-950/40 border-green-500" : "bg-white dark:bg-zinc-900 border-gray-200 dark:border-zinc-800"}`}

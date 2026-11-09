@@ -75,6 +75,22 @@ const shopOrderSchema = new mongoose.Schema(
         deliveredAt: {
             type: Date,
             default: null
+        },
+        isScheduled: {
+            type: Boolean,
+            default: false,
+        },
+        scheduledDate: {
+            type: String,
+            default: null,
+        },
+        scheduledTimeSlot: {
+            type: String,
+            default: null,
+        },
+        scheduledDeliveryTime: {
+            type: Date,
+            default: null,
         }
     },
     { timestamps: true }
@@ -86,6 +102,30 @@ const orderSchema = new mongoose.Schema(
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",
             required: true,
+        },
+        cookingInstruction: {
+            type: String,
+            default: "",
+        },
+        isScheduled: {
+            type: Boolean,
+            default: false,
+        },
+        scheduledDate: {
+            type: String,
+            default: null,
+        },
+        scheduledTimeSlot: {
+            type: String,
+            default: null,
+        },
+        scheduledDeliveryTime: {
+            type: Date,
+            default: null,
+        },
+        scheduleNotes: {
+            type: String,
+            default: "",
         },
         paymentMethod: {
             type: String,
@@ -129,6 +169,10 @@ const orderSchema = new mongoose.Schema(
         couponDiscount: {
             type: Number,
             default: 0,
+        },
+        couponCode: {
+            type: String,
+            default: "",
         },
         totalAmount: {
             type: Number,

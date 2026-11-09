@@ -1,9 +1,12 @@
 import Shop from "../models/shop.model.js";
+import Order from "../models/order.model.js";
 import uploadOnCloudinary from "../utils/cloudinary.js";
 
 export const createOrEditShop = async (req, res) => {
   try {
     const {
+      shopId,
+      isNewShop,
       name,
       city,
       state,
@@ -16,9 +19,13 @@ export const createOrEditShop = async (req, res) => {
       deliveryTime,
       deliveryFee,
       isOpen,
+      openTime,
+      closeTime,
+      scheduleForLater,
       categories,
       items,
     } = req.body;
+
     if (
       !name ||
       !city ||
@@ -33,9 +40,19 @@ export const createOrEditShop = async (req, res) => {
       });
     }
 
-    let shop = await Shop.findOne({
-      owner: req.user._id,
-    });
+    let shop = null;
+    const shouldCreateNew = isNewShop === true || isNewShop === "true";
+
+    if (shopId) {
+      shop = await Shop.findOne({
+        _id: shopId,
+        owner: req.user._id,
+      });
+    } else if (!shouldCreateNew) {
+      shop = await Shop.findOne({
+        owner: req.user._id,
+      });
+    }
 
     let imageUrl = shop?.image || "";
     if (req.file) {
@@ -50,6 +67,12 @@ export const createOrEditShop = async (req, res) => {
 
       imageUrl = uploadedImage;
     }
+
+    const parsedScheduleForLater =
+      typeof scheduleForLater === "boolean"
+        ? scheduleForLater
+        : scheduleForLater === "true";
+
     if (!shop) {
       if (!imageUrl) {
         return res.status(400).json({
@@ -66,27 +89,35 @@ export const createOrEditShop = async (req, res) => {
         state,
         address,
         location: {
-          latitude,
-          longitude,
+          latitude: Number(latitude),
+          longitude: Number(longitude),
         },
-        description,
-        rating,
-        totalReviews,
-        deliveryTime,
-        deliveryFee,
-        isOpen,
-        items,
+        description: description || "",
+        rating: Number(rating) || 0,
+        totalReviews: Number(totalReviews) || 0,
+        deliveryTime: Number(deliveryTime) || 30,
+        deliveryFee: Number(deliveryFee) || 0,
+        isOpen: typeof isOpen === "boolean" ? isOpen : isOpen !== "false",
+        openTime: openTime || "09:00",
+        closeTime: closeTime || "22:00",
+        scheduleForLater: parsedScheduleForLater,
+        items: items || [],
         categories:
           typeof categories === "string"
             ? categories.split(",").map((cat) => cat.trim())
-            : categories,
+            : categories || [],
       });
 
       await shop.populate("owner");
+      const allShops = await Shop.find({ owner: req.user._id })
+        .populate("owner items")
+        .sort({ createdAt: -1 });
+
       return res.status(201).json({
         success: true,
         message: "Shop created successfully",
         shop,
+        shops: allShops,
       });
     }
 
@@ -99,23 +130,32 @@ export const createOrEditShop = async (req, res) => {
       latitude: Number(latitude),
       longitude: Number(longitude),
     };
-    shop.description = description || shop.description;
-    shop.rating = rating || shop.rating;
-    shop.totalReviews = totalReviews || shop.totalReviews;
-    shop.deliveryTime = deliveryTime || shop.deliveryTime;
-    shop.deliveryFee = deliveryFee || shop.deliveryFee;
-    shop.isOpen = typeof isOpen === "boolean" ? isOpen : shop.isOpen;
+    shop.description = description !== undefined ? description : shop.description;
+    shop.rating = rating !== undefined ? Number(rating) : shop.rating;
+    shop.totalReviews = totalReviews !== undefined ? Number(totalReviews) : shop.totalReviews;
+    shop.deliveryTime = deliveryTime !== undefined ? Number(deliveryTime) : shop.deliveryTime;
+    shop.deliveryFee = deliveryFee !== undefined ? Number(deliveryFee) : shop.deliveryFee;
+    shop.isOpen = typeof isOpen === "boolean" ? isOpen : isOpen !== undefined ? isOpen === "true" : shop.isOpen;
+    if (openTime !== undefined) shop.openTime = openTime;
+    if (closeTime !== undefined) shop.closeTime = closeTime;
+    if (scheduleForLater !== undefined) shop.scheduleForLater = parsedScheduleForLater;
     shop.items = items || shop.items;
     shop.categories =
       typeof categories === "string"
         ? categories.split(",").map((cat) => cat.trim())
         : categories || shop.categories;
+
     await shop.save();
     await shop.populate("owner items");
+    const allShops = await Shop.find({ owner: req.user._id })
+      .populate("owner items")
+      .sort({ createdAt: -1 });
+
     return res.status(200).json({
       success: true,
       message: "Shop updated successfully",
       shop,
+      shops: allShops,
     });
   } catch (error) {
     console.log(error);
@@ -130,16 +170,28 @@ export const createOrEditShop = async (req, res) => {
 export const getMyShop = async (req, res) => {
   try {
     const userId = req.user._id;
+    const { shopId } = req.query;
 
-    const shop = await Shop.findOne({
+    const shops = await Shop.find({
       owner: userId,
     })
       .populate("owner")
-      .populate("items");
+      .populate("items")
+      .sort({ createdAt: -1 });
+
+    let currentShop = null;
+    if (shopId) {
+      currentShop = shops.find((s) => s._id.toString() === shopId.toString());
+    }
+    if (!currentShop && shops.length > 0) {
+      currentShop = shops[0];
+    }
 
     return res.status(200).json({
       success: true,
-      shop: shop || null,
+      shop: currentShop || null,
+      shops: shops || [],
+      totalShops: shops.length,
     });
   } catch (error) {
     console.log("Get My Shop Error:", error);
@@ -151,22 +203,46 @@ export const getMyShop = async (req, res) => {
   }
 };
 
+export const deleteShop = async (req, res) => {
+  try {
+    const { shopId } = req.params;
+    const shop = await Shop.findOneAndDelete({
+      _id: shopId,
+      owner: req.user._id,
+    });
+
+    if (!shop) {
+      return res.status(404).json({
+        success: false,
+        message: "Shop not found or unauthorized",
+      });
+    }
+
+    const remainingShops = await Shop.find({ owner: req.user._id })
+      .populate("owner items")
+      .sort({ createdAt: -1 });
+
+    return res.status(200).json({
+      success: true,
+      message: "Shop deleted successfully",
+      shop: remainingShops[0] || null,
+      shops: remainingShops,
+    });
+  } catch (error) {
+    console.log("Delete Shop Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to delete shop",
+    });
+  }
+};
+
 export const getShopByCity = async (req, res) => {
   try {
     const { city } = req.params;
 
-    if (!city || !city.trim()) {
-      return res.status(400).json({
-        success: false,
-        message: "City is required",
-      });
-    }
-
     const shops = await Shop.find({
-      city: {
-        $regex: `^${city.trim()}$`,
-        $options: "i",
-      },
+      city: { $regex: new RegExp(`^${city}$`, "i") },
       isOpen: true,
     })
       .populate("owner")
@@ -177,11 +253,187 @@ export const getShopByCity = async (req, res) => {
       shops,
     });
   } catch (error) {
-    console.error("Get Shop By City Error:", error);
+    console.log(error);
 
     return res.status(500).json({
       success: false,
       message: "Server Error",
+    });
+  }
+};
+
+export const getShopEarnings = async (req, res) => {
+  try {
+    const { shopId } = req.query;
+    let shop = null;
+
+    if (shopId) {
+      shop = await Shop.findOne({ _id: shopId, owner: req.user._id });
+    } else {
+      shop = await Shop.findOne({ owner: req.user._id });
+    }
+
+    if (!shop) {
+      return res.status(404).json({
+        success: false,
+        message: "No restaurant found for this owner",
+      });
+    }
+
+    const orders = await Order.find({
+      "shopOrders.shop": shop._id,
+    })
+      .populate("user", "fullName email mobile")
+      .sort({ createdAt: -1 });
+
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+    let grossRevenue = 0;
+    let netEarnings = 0;
+    let totalCommission = 0;
+    let todayEarnings = 0;
+    let todayOrdersCount = 0;
+    let weekEarnings = 0;
+    let monthEarnings = 0;
+    let deliveredOrdersCount = 0;
+    let pendingEarnings = 0;
+    let onlineEarnings = 0;
+    let codEarnings = 0;
+
+    const dishSalesMap = {};
+    const fulfilledOrdersList = [];
+
+    const dailyMap = {};
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
+      const key = d.toISOString().split("T")[0];
+      const dayName = d.toLocaleDateString("en-US", { weekday: "short" });
+      dailyMap[key] = { date: key, day: dayName, revenue: 0, earnings: 0, orders: 0 };
+    }
+
+    orders.forEach((order) => {
+      const shopOrder = order.shopOrders.find(
+        (so) => so.shop?.toString() === shop._id.toString()
+      );
+      if (!shopOrder) return;
+
+      const subtotal = Number(shopOrder.subtotal || 0);
+      const isDelivered = shopOrder.status === "delivered";
+      const isPending = ["pending", "accepted", "preparing", "processing", "out for delivery"].includes(shopOrder.status);
+
+      const commission = Math.round(subtotal * 0.10);
+      const orderNet = subtotal - commission;
+      const orderDate = new Date(shopOrder.deliveredAt || shopOrder.updatedAt || order.createdAt);
+
+      if (isDelivered) {
+        deliveredOrdersCount++;
+        grossRevenue += subtotal;
+        netEarnings += orderNet;
+        totalCommission += commission;
+
+        if (order.paymentMethod?.toLowerCase() === "cod") {
+          codEarnings += orderNet;
+        } else {
+          onlineEarnings += orderNet;
+        }
+
+        if (orderDate >= startOfToday) {
+          todayEarnings += orderNet;
+          todayOrdersCount++;
+        }
+        if (orderDate >= sevenDaysAgo) {
+          weekEarnings += orderNet;
+        }
+        if (orderDate >= thirtyDaysAgo) {
+          monthEarnings += orderNet;
+        }
+
+        const dateKey = orderDate.toISOString().split("T")[0];
+        if (dailyMap[dateKey]) {
+          dailyMap[dateKey].revenue += subtotal;
+          dailyMap[dateKey].earnings += orderNet;
+          dailyMap[dateKey].orders += 1;
+        }
+
+        if (Array.isArray(shopOrder.items)) {
+          shopOrder.items.forEach((item) => {
+            const name = item.name || "Item";
+            const qty = Number(item.quantity || 1);
+            const price = Number(item.price || 0);
+            if (!dishSalesMap[name]) {
+              dishSalesMap[name] = {
+                name,
+                image: item.image,
+                quantity: 0,
+                totalRevenue: 0,
+              };
+            }
+            dishSalesMap[name].quantity += qty;
+            dishSalesMap[name].totalRevenue += price * qty;
+          });
+        }
+
+        fulfilledOrdersList.push({
+          orderId: order._id,
+          date: orderDate,
+          customerName: order.user?.fullName || "Guest Customer",
+          customerPhone: order.user?.mobile || "N/A",
+          itemCount: shopOrder.items?.length || 0,
+          items: shopOrder.items || [],
+          grossAmount: subtotal,
+          platformFee: commission,
+          netAmount: orderNet,
+          paymentMethod: order.paymentMethod?.toUpperCase() || "ONLINE",
+          paymentStatus: order.paymentStatus || "paid",
+        });
+      } else if (isPending) {
+        pendingEarnings += orderNet;
+      }
+    });
+
+    const topSellingDishes = Object.values(dishSalesMap)
+      .sort((a, b) => b.quantity - a.quantity)
+      .slice(0, 5);
+
+    const last7Days = Object.values(dailyMap);
+
+    return res.status(200).json({
+      success: true,
+      shop: {
+        _id: shop._id,
+        name: shop.name,
+        city: shop.city,
+        address: shop.address,
+        image: shop.image,
+        openTime: shop.openTime,
+        closeTime: shop.closeTime,
+        scheduleForLater: shop.scheduleForLater,
+      },
+      summary: {
+        grossRevenue,
+        netEarnings,
+        totalCommission,
+        todayEarnings,
+        todayOrdersCount,
+        weekEarnings,
+        monthEarnings,
+        deliveredOrdersCount,
+        pendingEarnings,
+        onlineEarnings,
+        codEarnings,
+      },
+      last7Days,
+      topSellingDishes,
+      recentOrders: fulfilledOrdersList.slice(0, 15),
+    });
+  } catch (error) {
+    console.error("Get Shop Earnings Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to calculate earnings: " + error.message,
     });
   }
 };
