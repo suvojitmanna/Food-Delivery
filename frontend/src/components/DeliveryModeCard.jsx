@@ -29,7 +29,7 @@ const DeliveryModeCard = ({
           </div>
 
           <span className="text-[11px] font-bold text-gray-400 dark:text-zinc-500">
-            Zomato Express
+            Vingo Express
           </span>
         </div>
 

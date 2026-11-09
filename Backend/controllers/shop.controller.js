@@ -382,12 +382,18 @@ export const getShopEarnings = async (req, res) => {
           customerName: order.user?.fullName || "Guest Customer",
           customerPhone: order.user?.mobile || "N/A",
           itemCount: shopOrder.items?.length || 0,
+          itemsCount: shopOrder.items?.length || 0,
           items: shopOrder.items || [],
           grossAmount: subtotal,
+          subtotal: subtotal,
           platformFee: commission,
+          commission: commission,
           netAmount: orderNet,
+          netEarnings: orderNet,
           paymentMethod: order.paymentMethod?.toUpperCase() || "ONLINE",
           paymentStatus: order.paymentStatus || "paid",
+          createdAt: order.createdAt,
+          deliveredAt: shopOrder.deliveredAt || shopOrder.updatedAt || order.createdAt,
         });
       } else if (isPending) {
         pendingEarnings += orderNet;
@@ -399,6 +405,22 @@ export const getShopEarnings = async (req, res) => {
       .slice(0, 5);
 
     const last7Days = Object.values(dailyMap);
+    const aov = deliveredOrdersCount > 0 ? Math.round(grossRevenue / deliveredOrdersCount) : 0;
+
+    const summary = {
+      grossRevenue,
+      netEarnings,
+      totalCommission,
+      todayEarnings,
+      todayOrdersCount,
+      weekEarnings,
+      monthEarnings,
+      deliveredOrdersCount,
+      pendingEarnings,
+      onlineEarnings,
+      codEarnings,
+      aov,
+    };
 
     return res.status(200).json({
       success: true,
@@ -412,21 +434,12 @@ export const getShopEarnings = async (req, res) => {
         closeTime: shop.closeTime,
         scheduleForLater: shop.scheduleForLater,
       },
-      summary: {
-        grossRevenue,
-        netEarnings,
-        totalCommission,
-        todayEarnings,
-        todayOrdersCount,
-        weekEarnings,
-        monthEarnings,
-        deliveredOrdersCount,
-        pendingEarnings,
-        onlineEarnings,
-        codEarnings,
-      },
+      summary,
+      earnings: summary,
       last7Days,
+      dailyBreakdown: last7Days,
       topSellingDishes,
+      topDishes: topSellingDishes,
       recentOrders: fulfilledOrdersList.slice(0, 15),
     });
   } catch (error) {

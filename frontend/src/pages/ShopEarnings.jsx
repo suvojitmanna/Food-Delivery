@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useSelector, useDispatch } from "react-redux";
 import axios from "axios";
 import { motion } from "framer-motion";
@@ -17,15 +17,37 @@ import {
   FiSun,
   FiMoon,
 } from "react-icons/fi";
-import { MdOutlineAccountBalance } from "react-icons/md";
+import { MdOutlineAccountBalance, MdStorefront } from "react-icons/md";
 import { FaMoneyBillWave, FaUtensils } from "react-icons/fa6";
 import { serverUrl, glassToast } from "../config";
 import { toggleTheme } from "../redux/userSlice";
 
+const defaultEarnings = {
+  grossRevenue: 0,
+  netEarnings: 0,
+  totalCommission: 0,
+  todayEarnings: 0,
+  todayOrdersCount: 0,
+  weekEarnings: 0,
+  monthEarnings: 0,
+  pendingEarnings: 0,
+  deliveredOrdersCount: 0,
+  aov: 0,
+  onlineEarnings: 0,
+  codEarnings: 0,
+};
+
 const ShopEarnings = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { theme } = useSelector((state) => state.user);
+  const { myShopData, myShops } = useSelector((state) => state.owner);
+
+  const activeShopId =
+    searchParams.get("shopId") ||
+    myShopData?._id ||
+    (myShops && myShops.length > 0 ? myShops[0]._id : null);
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -34,20 +56,7 @@ const ShopEarnings = () => {
   const [paymentFilter, setPaymentFilter] = useState("all");
 
   const [shopInfo, setShopInfo] = useState(null);
-  const [earningsData, setEarningsData] = useState({
-    grossRevenue: 0,
-    netEarnings: 0,
-    totalCommission: 0,
-    todayEarnings: 0,
-    todayOrdersCount: 0,
-    weekEarnings: 0,
-    monthEarnings: 0,
-    pendingEarnings: 0,
-    deliveredOrdersCount: 0,
-    aov: 0,
-    onlineEarnings: 0,
-    codEarnings: 0,
-  });
+  const [earningsData, setEarningsData] = useState(defaultEarnings);
   const [dailyBreakdown, setDailyBreakdown] = useState([]);
   const [topDishes, setTopDishes] = useState([]);
   const [recentOrders, setRecentOrders] = useState([]);
@@ -56,47 +65,58 @@ const ShopEarnings = () => {
   const [upiId, setUpiId] = useState("merchant@okaxis");
   const [isProcessingPayout, setIsProcessingPayout] = useState(false);
 
-  const fetchEarnings = useCallback(async (isManualRefresh = false) => {
-    try {
-      if (isManualRefresh) setRefreshing(true);
-      const { data } = await axios.get(`${serverUrl}/api/shop/earnings`, {
-        withCredentials: true,
-      });
+  const fetchEarnings = useCallback(
+    async (isManualRefresh = false) => {
+      try {
+        if (isManualRefresh) setRefreshing(true);
+        const { data } = await axios.get(`${serverUrl}/api/shop/earnings`, {
+          params: activeShopId ? { shopId: activeShopId } : {},
+          withCredentials: true,
+        });
 
-      if (data.success) {
-        setShopInfo(data.shop);
-        setEarningsData(data.earnings);
-        setDailyBreakdown(data.dailyBreakdown || []);
-        setTopDishes(data.topDishes || []);
-        setRecentOrders(data.recentOrders || []);
+        if (data.success) {
+          setShopInfo(data.shop || null);
+          setEarningsData(data.earnings || data.summary || defaultEarnings);
+          setDailyBreakdown(data.dailyBreakdown || data.last7Days || []);
+          setTopDishes(data.topDishes || data.topSellingDishes || []);
+          setRecentOrders(data.recentOrders || []);
+        }
+      } catch (error) {
+        console.error("Failed to load earnings:", error);
+        glassToast(
+          error.response?.data?.message || "Failed to load restaurant earnings",
+          "error"
+        );
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
       }
-    } catch (error) {
-      console.error("Failed to load earnings:", error);
-      glassToast(error.response?.data?.message || "Failed to load restaurant earnings", "error");
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
+    },
+    [activeShopId]
+  );
 
   useEffect(() => {
     let ignore = false;
     const initFetch = async () => {
       try {
         const { data } = await axios.get(`${serverUrl}/api/shop/earnings`, {
+          params: activeShopId ? { shopId: activeShopId } : {},
           withCredentials: true,
         });
         if (!ignore && data.success) {
-          setShopInfo(data.shop);
-          setEarningsData(data.earnings);
-          setDailyBreakdown(data.dailyBreakdown || []);
-          setTopDishes(data.topDishes || []);
+          setShopInfo(data.shop || null);
+          setEarningsData(data.earnings || data.summary || defaultEarnings);
+          setDailyBreakdown(data.dailyBreakdown || data.last7Days || []);
+          setTopDishes(data.topDishes || data.topSellingDishes || []);
           setRecentOrders(data.recentOrders || []);
         }
       } catch (error) {
         if (!ignore) {
           console.error("Failed to load earnings:", error);
-          glassToast(error.response?.data?.message || "Failed to load restaurant earnings", "error");
+          glassToast(
+            error.response?.data?.message || "Failed to load restaurant earnings",
+            "error"
+          );
         }
       } finally {
         if (!ignore) {
@@ -108,7 +128,7 @@ const ShopEarnings = () => {
     return () => {
       ignore = true;
     };
-  }, []);
+  }, [activeShopId]);
 
   const handleRequestPayout = (e) => {
     e.preventDefault();
@@ -121,12 +141,15 @@ const ShopEarnings = () => {
     setTimeout(() => {
       setIsProcessingPayout(false);
       setShowPayoutModal(false);
-      glassToast(`🎉 Settlement of ₹${earningsData.netEarnings.toLocaleString()} initiated to ${upiId}!`, "success");
+      glassToast(
+        `🎉 Settlement of ₹${(earningsData?.netEarnings ?? 0).toLocaleString()} initiated to ${upiId}!`,
+        "success"
+      );
     }, 1200);
   };
 
   const filteredOrders = useMemo(() => {
-    return recentOrders.filter((ord) => {
+    return (recentOrders || []).filter((ord) => {
       const q = searchQuery.toLowerCase();
       const matchSearch =
         ord.orderId?.toLowerCase().includes(q) ||
@@ -141,37 +164,42 @@ const ShopEarnings = () => {
   }, [recentOrders, searchQuery, paymentFilter]);
 
   const displayEarnings = useMemo(() => {
+    const data = earningsData || defaultEarnings;
     switch (timeframe) {
       case "today":
         return {
           label: "Today's Net Earnings",
-          amount: earningsData.todayEarnings,
-          orders: earningsData.todayOrdersCount,
+          amount: data.todayEarnings ?? 0,
+          orders: data.todayOrdersCount ?? 0,
         };
       case "week":
         return {
           label: "Last 7 Days Net Earnings",
-          amount: earningsData.weekEarnings,
-          orders: dailyBreakdown.reduce((acc, d) => acc + d.orders, 0),
+          amount: data.weekEarnings ?? 0,
+          orders: (dailyBreakdown || []).reduce(
+            (acc, d) => acc + (d.orders || 0),
+            0
+          ),
         };
       case "month":
         return {
           label: "Last 30 Days Net Earnings",
-          amount: earningsData.monthEarnings,
-          orders: earningsData.deliveredOrdersCount,
+          amount: data.monthEarnings ?? 0,
+          orders: data.deliveredOrdersCount ?? 0,
         };
       case "all":
       default:
         return {
           label: "All-Time Net Earnings",
-          amount: earningsData.netEarnings,
-          orders: earningsData.deliveredOrdersCount,
+          amount: data.netEarnings ?? 0,
+          orders: data.deliveredOrdersCount ?? 0,
         };
     }
   }, [timeframe, earningsData, dailyBreakdown]);
 
   const maxDailyEarnings = useMemo(() => {
-    const max = Math.max(...dailyBreakdown.map((d) => d.earnings), 100);
+    if (!dailyBreakdown || dailyBreakdown.length === 0) return 100;
+    const max = Math.max(...dailyBreakdown.map((d) => d.earnings || 0), 100);
     return max;
   }, [dailyBreakdown]);
 
@@ -214,13 +242,30 @@ const ShopEarnings = () => {
                 </span>
               </div>
               <p className="text-[11px] text-gray-500 dark:text-zinc-400 hidden sm:block">
-                Zomato Partner Financial Ledger & Earnings Settlement
+                Vingo Partner Financial Ledger & Earnings Settlement
               </p>
             </div>
           </div>
         </div>
 
         <div className="flex items-center gap-3">
+          {myShops && myShops.length > 1 && (
+            <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 bg-gray-100/90 dark:bg-zinc-800/90 rounded-xl border border-gray-200/60 dark:border-zinc-700/60">
+              <MdStorefront size={15} className="text-[#ff4d2d]" />
+              <select
+                value={activeShopId || ""}
+                onChange={(e) => setSearchParams({ shopId: e.target.value })}
+                className="bg-transparent text-xs font-bold text-gray-800 dark:text-zinc-200 focus:outline-none cursor-pointer"
+              >
+                {myShops.map((s) => (
+                  <option key={s._id} value={s._id} className="dark:bg-zinc-900">
+                    {s.name} ({s.city})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           <button
             onClick={() => dispatch(toggleTheme())}
             className="p-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700 transition cursor-pointer"
@@ -259,10 +304,14 @@ const ShopEarnings = () => {
               {displayEarnings.label}
             </p>
             <h1 className="text-3xl sm:text-4xl font-black text-gray-900 dark:text-white tracking-tight mt-1">
-              ₹{displayEarnings.amount.toLocaleString()}
+              ₹{(displayEarnings.amount ?? 0).toLocaleString()}
             </h1>
             <p className="text-xs text-gray-500 dark:text-zinc-400 mt-1">
-              Generated from <span className="font-bold text-emerald-600">{displayEarnings.orders}</span> fulfilled orders
+              Generated from{" "}
+              <span className="font-bold text-emerald-600">
+                {displayEarnings.orders}
+              </span>{" "}
+              fulfilled orders
             </p>
           </div>
 
@@ -276,11 +325,10 @@ const ShopEarnings = () => {
               <button
                 key={tf.id}
                 onClick={() => setTimeframe(tf.id)}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                  timeframe === tf.id
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${timeframe === tf.id
                     ? "bg-[#ff4d2d] text-white shadow-sm"
                     : "text-gray-600 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white"
-                }`}
+                  }`}
               >
                 {tf.label}
               </button>
@@ -300,7 +348,7 @@ const ShopEarnings = () => {
             </div>
             <div className="mt-3">
               <h3 className="text-2xl font-black text-gray-900 dark:text-white">
-                ₹{earningsData.grossRevenue.toLocaleString()}
+                ₹{(earningsData?.grossRevenue ?? 0).toLocaleString()}
               </h3>
               <p className="text-[11px] text-gray-400 mt-0.5">
                 Before platform fee deductions
@@ -319,7 +367,7 @@ const ShopEarnings = () => {
             </div>
             <div className="mt-3">
               <h3 className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
-                ₹{earningsData.netEarnings.toLocaleString()}
+                ₹{(earningsData?.netEarnings ?? 0).toLocaleString()}
               </h3>
               <p className="text-[11px] text-emerald-600/80 dark:text-emerald-400/80 font-semibold mt-0.5">
                 Ready for Bank Transfer
@@ -338,7 +386,7 @@ const ShopEarnings = () => {
             </div>
             <div className="mt-3">
               <h3 className="text-2xl font-black text-rose-500">
-                -₹{earningsData.totalCommission.toLocaleString()}
+                -₹{(earningsData?.totalCommission ?? 0).toLocaleString()}
               </h3>
               <p className="text-[11px] text-gray-400 mt-0.5">
                 Gateway & Vingo Service Fee
@@ -357,7 +405,7 @@ const ShopEarnings = () => {
             </div>
             <div className="mt-3">
               <h3 className="text-2xl font-black text-gray-900 dark:text-white">
-                ₹{earningsData.aov}
+                ₹{earningsData?.aov ?? 0}
               </h3>
               <p className="text-[11px] text-blue-600 dark:text-blue-400 font-semibold mt-0.5">
                 Per delivered customer order
@@ -379,16 +427,24 @@ const ShopEarnings = () => {
                 </p>
               </div>
               <span className="text-xs font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 rounded-lg">
-                This Week: ₹{earningsData.weekEarnings.toLocaleString()}
+                This Week: ₹{(earningsData?.weekEarnings ?? 0).toLocaleString()}
               </span>
             </div>
 
             <div className="pt-6 pb-2">
               <div className="grid grid-cols-7 gap-2 sm:gap-4 items-end h-48">
-                {dailyBreakdown.map((d, index) => {
+                {(dailyBreakdown || []).map((d, index) => {
                   const barHeightPct =
                     maxDailyEarnings > 0
-                      ? Math.min(100, Math.max(12, Math.round((d.earnings / maxDailyEarnings) * 100)))
+                      ? Math.min(
+                        100,
+                        Math.max(
+                          12,
+                          Math.round(
+                            ((d.earnings || 0) / maxDailyEarnings) * 100
+                          )
+                        )
+                      )
                       : 12;
 
                   return (
@@ -397,7 +453,8 @@ const ShopEarnings = () => {
                       className="flex flex-col items-center justify-end h-full group relative"
                     >
                       <div className="absolute -top-12 opacity-0 group-hover:opacity-100 transition-opacity duration-200 bg-gray-900 text-white text-[10px] font-bold py-1 px-2 rounded-lg pointer-events-none whitespace-nowrap z-20 shadow-lg">
-                        ₹{d.earnings.toLocaleString()} ({d.orders} orders)
+                        ₹{(d.earnings || 0).toLocaleString()} ({d.orders || 0}{" "}
+                        orders)
                       </div>
 
                       <div className="w-full max-w-[42px] bg-gray-100 dark:bg-zinc-800 rounded-xl overflow-hidden flex flex-col justify-end p-1 h-full">
@@ -405,11 +462,10 @@ const ShopEarnings = () => {
                           initial={{ height: 0 }}
                           animate={{ height: `${barHeightPct}%` }}
                           transition={{ duration: 0.5, delay: index * 0.05 }}
-                          className={`w-full rounded-lg transition-all ${
-                            d.earnings > 0
+                          className={`w-full rounded-lg transition-all ${d.earnings > 0
                               ? "bg-gradient-to-t from-[#ff4d2d] to-orange-400 group-hover:from-emerald-500 group-hover:to-teal-400 shadow-sm"
                               : "bg-gray-200 dark:bg-zinc-700"
-                          }`}
+                            }`}
                         />
                       </div>
 
@@ -417,7 +473,10 @@ const ShopEarnings = () => {
                         {d.day}
                       </span>
                       <span className="text-[9px] font-semibold text-gray-400">
-                        ₹{d.earnings > 0 ? `${(d.earnings / 1000).toFixed(1)}k` : "0"}
+                        ₹
+                        {d.earnings > 0
+                          ? `${(d.earnings / 1000).toFixed(1)}k`
+                          : "0"}
                       </span>
                     </div>
                   );
@@ -444,7 +503,7 @@ const ShopEarnings = () => {
                     </p>
                   </div>
                   <span className="text-base font-black text-indigo-600 dark:text-indigo-400">
-                    ₹{earningsData.onlineEarnings.toLocaleString()}
+                    ₹{(earningsData?.onlineEarnings ?? 0).toLocaleString()}
                   </span>
                 </div>
 
@@ -458,7 +517,7 @@ const ShopEarnings = () => {
                     </p>
                   </div>
                   <span className="text-base font-black text-amber-600 dark:text-amber-400">
-                    ₹{earningsData.codEarnings.toLocaleString()}
+                    ₹{(earningsData?.codEarnings ?? 0).toLocaleString()}
                   </span>
                 </div>
               </div>
@@ -471,7 +530,7 @@ const ShopEarnings = () => {
               </h3>
 
               <div className="space-y-2.5">
-                {topDishes.length > 0 ? (
+                {(topDishes || []).length > 0 ? (
                   topDishes.map((dish, i) => (
                     <div
                       key={dish.name || i}
@@ -486,12 +545,12 @@ const ShopEarnings = () => {
                             {dish.name}
                           </p>
                           <p className="text-[10px] text-gray-400">
-                            {dish.quantity} units sold
+                            {dish.quantity || 0} units sold
                           </p>
                         </div>
                       </div>
                       <span className="text-xs font-black text-gray-800 dark:text-zinc-200">
-                        ₹{dish.totalRevenue.toLocaleString()}
+                        ₹{(dish.totalRevenue || 0).toLocaleString()}
                       </span>
                     </div>
                   ))
@@ -559,7 +618,7 @@ const ShopEarnings = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 dark:divide-zinc-800">
-                {filteredOrders.length > 0 ? (
+                {(filteredOrders || []).length > 0 ? (
                   filteredOrders.map((ord) => (
                     <tr
                       key={ord.orderId}
@@ -572,14 +631,14 @@ const ShopEarnings = () => {
                       <td className="px-4 py-3.5 text-gray-500 dark:text-zinc-400">
                         {ord.deliveredAt
                           ? new Date(ord.deliveredAt).toLocaleDateString([], {
-                              month: "short",
-                              day: "numeric",
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })
+                            month: "short",
+                            day: "numeric",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })
                           : ord.createdAt
-                          ? new Date(ord.createdAt).toLocaleDateString()
-                          : "Recently"}
+                            ? new Date(ord.createdAt).toLocaleDateString()
+                            : "Recently"}
                       </td>
 
                       <td className="px-4 py-3.5 font-semibold text-gray-800 dark:text-zinc-200">
@@ -588,29 +647,28 @@ const ShopEarnings = () => {
 
                       <td className="px-4 py-3.5">
                         <span className="font-bold text-gray-700 dark:text-zinc-300">
-                          {ord.itemsCount} items
+                          {ord.itemsCount ?? ord.itemCount ?? 0} items
                         </span>
                       </td>
 
                       <td className="px-4 py-3.5 font-bold text-gray-900 dark:text-white">
-                        ₹{ord.subtotal}
+                        ₹{ord.subtotal ?? ord.grossAmount ?? 0}
                       </td>
 
                       <td className="px-4 py-3.5 text-rose-500 font-semibold">
-                        -₹{ord.commission}
+                        -₹{ord.commission ?? ord.platformFee ?? 0}
                       </td>
 
                       <td className="px-4 py-3.5 font-black text-emerald-600 dark:text-emerald-400 text-sm">
-                        ₹{ord.netEarnings}
+                        ₹{ord.netEarnings ?? ord.netAmount ?? 0}
                       </td>
 
                       <td className="px-4 py-3.5">
                         <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                            ord.paymentMethod?.toLowerCase() === "cod"
+                          className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${ord.paymentMethod?.toLowerCase() === "cod"
                               ? "bg-amber-50 dark:bg-amber-950/40 text-amber-600 border border-amber-200 dark:border-amber-800/40"
                               : "bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 border border-indigo-200 dark:border-indigo-800/40"
-                          }`}
+                            }`}
                         >
                           {ord.paymentMethod || "COD"}
                         </span>
@@ -662,7 +720,7 @@ const ShopEarnings = () => {
                   Available for Instant Payout:
                 </span>
                 <h4 className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">
-                  ₹{earningsData.netEarnings.toLocaleString()}
+                  ₹{(earningsData?.netEarnings ?? 0).toLocaleString()}
                 </h4>
                 <p className="text-[11px] text-emerald-700 dark:text-emerald-400/80 mt-1">
                   Zero transfer fee • Settled directly to your linked bank account / UPI
@@ -693,7 +751,7 @@ const ShopEarnings = () => {
                 </button>
                 <button
                   type="submit"
-                  disabled={isProcessingPayout || earningsData.netEarnings <= 0}
+                  disabled={isProcessingPayout || (earningsData?.netEarnings ?? 0) <= 0}
                   className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-bold text-xs shadow hover:from-emerald-700 hover:to-teal-700 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {isProcessingPayout ? "Processing Transfer..." : "Transfer to Bank Now"}

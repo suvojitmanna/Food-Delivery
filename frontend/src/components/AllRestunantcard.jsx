@@ -179,7 +179,7 @@ const AllRestaurantCard = () => {
           </button>
 
           <span className="px-4 py-1.5 sm:py-2 rounded-full bg-[#E23744]/20 border border-[#E23744]/40 text-[9px] sm:text-[10px] tracking-[0.2em] uppercase font-bold text-[#FF5A60] backdrop-blur-md whitespace-nowrap shadow-sm">
-            Zomato Food Discovery
+            Vingo Food Discovery
           </span>
         </div>
 
