@@ -214,7 +214,6 @@ const VingoOwner = () => {
     };
   }, [activeTab, orderStatusFilter, searchQuery]);
 
-  // Real-time Socket Synchronization for Platform Owner
   useEffect(() => {
     if (!socket) return;
 
@@ -453,7 +452,6 @@ const VingoOwner = () => {
     }
   };
 
-  // Filtered lists
   const filteredShops = useMemo(() => {
     return shops.filter((s) => {
       const q = searchQuery.toLowerCase();
@@ -503,8 +501,7 @@ const VingoOwner = () => {
 
   return (
     <div className="w-full min-h-screen bg-[#f8fafc] dark:bg-[#0c0c0e] text-slate-800 dark:text-zinc-100 transition-colors duration-200 font-sans pb-16">
-      {/* Top Header / Brand Bar */}
-      <header className="sticky top-0 z-40 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md border-b border-gray-200 dark:border-zinc-800 px-4 sm:px-8 py-3.5 flex items-center justify-between shadow-sm">
+            <header className="sticky top-0 z-40 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md border-b border-gray-200 dark:border-zinc-800 px-4 sm:px-8 py-3.5 flex items-center justify-between shadow-sm">
         <div className="flex items-center gap-3">
           <button
             onClick={() => navigate("/")}
@@ -534,16 +531,13 @@ const VingoOwner = () => {
           </div>
         </div>
 
-        {/* Header Right Actions */}
-        <div className="flex items-center gap-3">
-          {/* Real-time Indicator */}
-          <div className="hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/40 text-xs font-semibold">
+                <div className="flex items-center gap-3">
+                    <div className="hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/40 text-xs font-semibold">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
             Live Real-time
           </div>
 
-          {/* Theme Toggle */}
-          <button
+                    <button
             onClick={() => dispatch(toggleTheme())}
             className="p-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700 transition cursor-pointer"
             title="Toggle theme"
@@ -551,8 +545,7 @@ const VingoOwner = () => {
             {theme === "dark" ? <FiSun size={18} /> : <FiMoon size={18} />}
           </button>
 
-          {/* Refresh Data */}
-          <button
+                    <button
             onClick={() => {
               fetchOverview();
               if (activeTab === "shops") fetchShops();
@@ -569,8 +562,7 @@ const VingoOwner = () => {
             <FiRefreshCw size={18} className={refreshing ? "animate-spin" : ""} />
           </button>
 
-          {/* User Profile Pill */}
-          <div className="flex items-center gap-2 pl-2 border-l border-gray-200 dark:border-zinc-800">
+                    <div className="flex items-center gap-2 pl-2 border-l border-gray-200 dark:border-zinc-800">
             <div className="w-8 h-8 rounded-full bg-rose-100 dark:bg-rose-950/60 text-[#E23744] flex items-center justify-center font-black text-xs">
               {userData?.fullName ? userData.fullName[0].toUpperCase() : "A"}
             </div>
@@ -586,8 +578,7 @@ const VingoOwner = () => {
         </div>
       </header>
 
-      {/* Admin Privilege Banner if role is not admin */}
-      {userData?.role !== "admin" && (
+            {userData?.role !== "admin" && (
         <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-4">
           <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950/30 dark:to-orange-950/30 border border-amber-200 dark:border-amber-800/40 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
             <div className="flex items-center gap-3">
@@ -613,10 +604,8 @@ const VingoOwner = () => {
         </div>
       )}
 
-      {/* Main Container */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
-        {/* Navigation Tabs Bar */}
-        <div className="flex overflow-x-auto scrollbar-hide gap-2 p-1.5 bg-white dark:bg-zinc-900 rounded-2xl border border-gray-200 dark:border-zinc-800 shadow-sm">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
+                <div className="flex overflow-x-auto scrollbar-hide gap-2 p-1.5 bg-white dark:bg-zinc-900 rounded-2xl border border-gray-200 dark:border-zinc-800 shadow-sm">
           {[
             { id: "overview", label: "Executive Overview", icon: FiTrendingUp },
             { id: "orders", label: "All Platform Orders", icon: FiShoppingBag, count: stats.activeOrders },
@@ -659,13 +648,10 @@ const VingoOwner = () => {
           })}
         </div>
 
-        {/* TAB 1: EXECUTIVE OVERVIEW */}
-        {activeTab === "overview" && (
+                {activeTab === "overview" && (
           <div className="space-y-6 animate-in fade-in duration-300">
-            {/* Top KPI Cards Grid */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              {/* Total Revenue */}
-              <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-col justify-between">
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                            <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-col justify-between">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-gray-500 dark:text-zinc-400">
                     Gross GMV Revenue
@@ -684,8 +670,7 @@ const VingoOwner = () => {
                 </div>
               </div>
 
-              {/* Total Orders */}
-              <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-col justify-between">
+                            <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-col justify-between">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-gray-500 dark:text-zinc-400">
                     Total Platform Orders
@@ -710,8 +695,7 @@ const VingoOwner = () => {
                 </div>
               </div>
 
-              {/* Restaurants */}
-              <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-col justify-between">
+                            <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-col justify-between">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-gray-500 dark:text-zinc-400">
                     Onboarded Restaurants
@@ -730,8 +714,7 @@ const VingoOwner = () => {
                 </div>
               </div>
 
-              {/* Delivery Fleet */}
-              <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-col justify-between">
+                            <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-col justify-between">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-gray-500 dark:text-zinc-400">
                     Delivery Fleet
@@ -751,8 +734,7 @@ const VingoOwner = () => {
               </div>
             </div>
 
-            {/* Quick Actions Bar */}
-            <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-wrap items-center justify-between gap-4">
+                        <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-wrap items-center justify-between gap-4">
               <div>
                 <h4 className="font-bold text-sm text-gray-900 dark:text-white">
                   Vingo Quick Controls
@@ -786,10 +768,8 @@ const VingoOwner = () => {
               </div>
             </div>
 
-            {/* Live Recent Orders Ticker */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              {/* Recent Orders List (2 Cols) */}
-              <div className="lg:col-span-2 p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm space-y-4">
+                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                            <div className="lg:col-span-2 p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm space-y-4">
                 <div className="flex items-center justify-between pb-2 border-b border-gray-100 dark:border-zinc-800">
                   <div>
                     <h4 className="font-bold text-sm text-gray-900 dark:text-white flex items-center gap-2">
@@ -861,8 +841,7 @@ const VingoOwner = () => {
                 </div>
               </div>
 
-              {/* Recent Onboarded Shops (1 Col) */}
-              <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm space-y-4">
+                            <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm space-y-4">
                 <div className="flex items-center justify-between pb-2 border-b border-gray-100 dark:border-zinc-800">
                   <h4 className="font-bold text-sm text-gray-900 dark:text-white">
                     Active Restaurants
@@ -917,11 +896,9 @@ const VingoOwner = () => {
           </div>
         )}
 
-        {/* TAB 2: ALL PLATFORM ORDERS */}
-        {activeTab === "orders" && (
+                {activeTab === "orders" && (
           <div className="space-y-4 animate-in fade-in duration-300">
-            {/* Filter Bar */}
-            <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
+                        <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
               <div className="relative w-full md:w-80">
                 <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
                 <input
@@ -933,8 +910,7 @@ const VingoOwner = () => {
                 />
               </div>
 
-              {/* Status pills */}
-              <div className="flex overflow-x-auto scrollbar-hide gap-1.5 w-full md:w-auto">
+                            <div className="flex overflow-x-auto scrollbar-hide gap-1.5 w-full md:w-auto">
                 {["all", "pending", "accepted", "preparing", "out for delivery", "delivered", "cancelled"].map(
                   (st) => (
                     <button
@@ -953,8 +929,7 @@ const VingoOwner = () => {
               </div>
             </div>
 
-            {/* Orders List Table */}
-            <div className="rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm overflow-hidden">
+                        <div className="rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs sm:text-sm">
                   <thead className="bg-gray-50 dark:bg-zinc-800/60 text-gray-500 dark:text-zinc-400 uppercase text-[10px] font-black border-b border-gray-100 dark:border-zinc-800">
@@ -1086,11 +1061,9 @@ const VingoOwner = () => {
           </div>
         )}
 
-        {/* TAB 3: RESTAURANTS & SHOPS */}
-        {activeTab === "shops" && (
+                {activeTab === "shops" && (
           <div className="space-y-4 animate-in fade-in duration-300">
-            {/* Search Header */}
-            <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex items-center justify-between gap-4">
+                        <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex items-center justify-between gap-4">
               <div className="relative w-full md:w-80">
                 <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
                 <input
@@ -1107,8 +1080,7 @@ const VingoOwner = () => {
               </div>
             </div>
 
-            {/* Shops Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredShops.length > 0 ? (
                 filteredShops.map((shop) => (
                   <div
@@ -1145,8 +1117,7 @@ const VingoOwner = () => {
                       </div>
                     </div>
 
-                    {/* Owner Details */}
-                    <div className="p-3 rounded-xl bg-gray-50 dark:bg-zinc-800/40 text-xs space-y-1">
+                                        <div className="p-3 rounded-xl bg-gray-50 dark:bg-zinc-800/40 text-xs space-y-1">
                       <p className="text-gray-500 dark:text-zinc-400 font-medium">
                         Owner: <span className="font-bold text-gray-800 dark:text-zinc-200">{shop.owner?.fullName || "N/A"}</span>
                       </p>
@@ -1158,8 +1129,7 @@ const VingoOwner = () => {
                       </p>
                     </div>
 
-                    {/* Bottom Actions */}
-                    <div className="pt-2 border-t border-gray-100 dark:border-zinc-800 flex items-center justify-between gap-2">
+                                        <div className="pt-2 border-t border-gray-100 dark:border-zinc-800 flex items-center justify-between gap-2">
                       <button
                         onClick={() => handleToggleShopStatus(shop)}
                         className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
@@ -1199,11 +1169,9 @@ const VingoOwner = () => {
           </div>
         )}
 
-        {/* TAB 4: DELIVERY PARTNERS */}
-        {activeTab === "delivery" && (
+                {activeTab === "delivery" && (
           <div className="space-y-4 animate-in fade-in duration-300">
-            {/* Search Header */}
-            <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex items-center justify-between gap-4">
+                        <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex items-center justify-between gap-4">
               <div className="relative w-full md:w-80">
                 <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
                 <input
@@ -1220,8 +1188,7 @@ const VingoOwner = () => {
               </div>
             </div>
 
-            {/* Delivery Fleet Cards Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredDeliveryBoys.length > 0 ? (
                 filteredDeliveryBoys.map((boy) => {
                   const coordinates = boy.location?.coordinates;
@@ -1260,8 +1227,7 @@ const VingoOwner = () => {
                         </div>
                       </div>
 
-                      {/* Stats & Assignment */}
-                      <div className="p-3 rounded-xl bg-gray-50 dark:bg-zinc-800/40 text-xs space-y-1.5">
+                                            <div className="p-3 rounded-xl bg-gray-50 dark:bg-zinc-800/40 text-xs space-y-1.5">
                         <div className="flex justify-between items-center">
                           <span className="text-gray-500 dark:text-zinc-400">Total Delivered:</span>
                           <span className="font-bold text-emerald-600">
@@ -1283,8 +1249,7 @@ const VingoOwner = () => {
                         )}
                       </div>
 
-                      {/* Partner Actions */}
-                      <div className="pt-2 border-t border-gray-100 dark:border-zinc-800 flex items-center justify-between gap-2">
+                                            <div className="pt-2 border-t border-gray-100 dark:border-zinc-800 flex items-center justify-between gap-2">
                         <button
                           onClick={() => handleToggleBoyOnline(boy)}
                           className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
@@ -1316,11 +1281,9 @@ const VingoOwner = () => {
           </div>
         )}
 
-        {/* TAB 5: DISHES & MENU */}
-        {activeTab === "menu" && (
+                {activeTab === "menu" && (
           <div className="space-y-4 animate-in fade-in duration-300">
-            {/* Top Toolbar */}
-            <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
+                        <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
               <div className="relative w-full md:w-80">
                 <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
                 <input
@@ -1357,8 +1320,7 @@ const VingoOwner = () => {
               </div>
             </div>
 
-            {/* Menu Items Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
               {filteredMenuItems.length > 0 ? (
                 filteredMenuItems.map((item) => (
                   <div
@@ -1439,11 +1401,9 @@ const VingoOwner = () => {
           </div>
         )}
 
-        {/* TAB 6: REGISTERED CUSTOMERS / USERS */}
-        {activeTab === "users" && (
+                {activeTab === "users" && (
           <div className="space-y-4 animate-in fade-in duration-300">
-            {/* Search Header */}
-            <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
+                        <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
               <div className="relative w-full md:w-80">
                 <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
                 <input
@@ -1473,8 +1433,7 @@ const VingoOwner = () => {
               </div>
             </div>
 
-            {/* Users Table */}
-            <div className="rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm overflow-hidden">
+                        <div className="rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs sm:text-sm">
                   <thead className="bg-gray-50 dark:bg-zinc-800/60 text-gray-500 dark:text-zinc-400 uppercase text-[10px] font-black border-b border-gray-100 dark:border-zinc-800">

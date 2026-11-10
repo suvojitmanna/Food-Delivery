@@ -435,8 +435,8 @@ const Nav = () => {
 
   return (
     <>
-      <nav className="fixed top-0 left-0 w-full z-50 border-b border-gray-100 dark:border-zinc-800/80 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none transition-colors duration-200">
-        <div className="max-w-7xl mx-auto px-4 md:px-8 h-20 flex items-center justify-between">
+      <nav className="fixed top-0 left-0 w-full z-50 bg-white/40 dark:bg-zinc-950/80 backdrop-blur-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none transition-colors duration-200">
+        <div className="max-w-7xl mx-auto px-4 md:px-8 h-15 flex items-center justify-between">
           <div className="flex items-center gap-8">
             <motion.div
               whileHover={{ scale: 1.02 }}

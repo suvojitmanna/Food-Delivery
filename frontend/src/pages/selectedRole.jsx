@@ -84,16 +84,16 @@ export default function RoleSelection() {
     roles.find((r) => r.key === selectedRole)?.color || "#1a1a24";
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center p-4 sm:p-6 md:p-8 bg-[#FAF9F6] dark:bg-[#0c0c0e] text-[#1a1a24] dark:text-zinc-100 font-sans box-border selection:bg-transparent transition-colors duration-200">
+    <div className="min-h-screen w-full flex items-center justify-center p-4 sm:p-6 md:p-8 md:pt-3 bg-[#FAF9F6] dark:bg-[#0c0c0e] text-[#1a1a24] dark:text-zinc-100 font-sans box-border selection:bg-transparent transition-colors duration-200">
       <motion.div
         variants={pageVariants}
         initial="hidden"
         animate="visible"
-        className="bg-white dark:bg-zinc-900 rounded-3xl shadow-2xl w-full max-w-[440px] p-6 sm:p-8 border border-gray-100 dark:border-zinc-800 flex flex-col justify-between transition-colors"
+        className="bg-white dark:bg-zinc-900 rounded-3xl shadow-2xl w-full max-w-[440px] p-6 sm:p-8 sm:pt-2 border border-gray-100 dark:border-zinc-800 flex flex-col justify-between transition-colors"
       >
         <div>
 
-          <motion.div variants={elementVariants} className="mb-8">
+          <motion.div variants={elementVariants} className="mb-5">
             <h1 className="text-[28px] sm:text-[32px] font-black m-0 mb-2 text-[#1a1a24] dark:text-white tracking-tight">
               Choose Your Role
             </h1>
@@ -102,7 +102,7 @@ export default function RoleSelection() {
             </p>
           </motion.div>
 
-          <div className="flex flex-col gap-3.5 mb-8">
+          <div className="flex flex-col gap-3.5 mb-5">
             {roles.map((role) => {
               const isSelected = selectedRole === role.key;
               const isHovered = hoveredRole === role.key;
