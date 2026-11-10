@@ -29,7 +29,7 @@ const FloatingCartBar = ({ onOpen }) => {
           whileTap={{ scale: 0.98 }}
           transition={{ type: "spring", stiffness: 300, damping: 25 }}
           onClick={onOpen}
-          className="fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-50 w-[94%] sm:w-[90%] max-w-md bg-neutral-900/95 dark:bg-zinc-900/95 backdrop-blur-xl text-white border border-neutral-700/50 dark:border-zinc-700/60 rounded-2xl sm:rounded-full shadow-2xl shadow-black/40 p-2 sm:p-2.5 pr-4 sm:pr-5 flex items-center justify-between cursor-pointer group overflow-hidden"
+          className="fixed bottom-1 sm:bottom-6 left-1/2 -translate-x-1/2 z-50 w-[94%] sm:w-[90%] max-w-md bg-neutral-900/95 dark:bg-zinc-900/95 backdrop-blur-xl text-white border border-neutral-700/50 dark:border-zinc-700/60 rounded-2xl sm:rounded-full shadow-2xl shadow-black/40 p-2 sm:p-2.5 pr-4 sm:pr-5 flex items-center justify-between cursor-pointer group overflow-hidden"
         >
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <div className="relative bg-emerald-500 text-white p-2.5 sm:p-3 rounded-xl sm:rounded-full flex items-center justify-center shadow-inner shrink-0">
