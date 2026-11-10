@@ -10,7 +10,6 @@ const RestaurantCartCard = ({ cart, onClose }) => {
 
   const items = Object.values(cart.items);
   const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
-
   const totalPrice = items.reduce(
     (sum, item) => sum + item.price * item.quantity,
     0,
@@ -27,19 +26,19 @@ const RestaurantCartCard = ({ cart, onClose }) => {
       initial={{ opacity: 0, y: 20, scale: 0.95 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.2 } }}
-      className="relative bg-white dark:bg-zinc-900 rounded-[24px] shadow-[0_2px_12px_-4px_rgba(0,0,0,0.06)] dark:shadow-[0_2px_12px_-4px_rgba(0,0,0,0.4)] border border-gray-100 dark:border-zinc-800 p-3 pr-4 flex items-center gap-4 group hover:shadow-md transition-all"
+      className="relative bg-white dark:bg-zinc-900 rounded-[24px] shadow-[0_2px_12px_-4px_rgba(0,0,0,0.06)] dark:shadow-[0_2px_12px_-4px_rgba(0,0,0,0.4)] p-2.5 sm:p-3 pr-3.5 sm:pr-4 flex items-center gap-3 sm:gap-4 group hover:shadow-md transition-all"
     >
 
       <div className="relative shrink-0">
         <img
           src={cart.shop.image}
           alt={cart.shop.shopName}
-          className="w-[84px] h-[84px] rounded-[18px] object-cover shadow-sm border border-gray-50 dark:border-zinc-800"
+          className="w-[72px] h-[72px] sm:w-[84px] sm:h-[84px] rounded-[16px] sm:rounded-[18px] object-cover shadow-sm border border-gray-50 dark:border-zinc-800"
         />
       </div>
 
-      <div className="flex-1 py-1">
-        <h3 className="font-bold text-[17px] text-gray-800 dark:text-white leading-tight line-clamp-1 pr-7">
+      <div className="flex-1 py-1 min-w-0">
+        <h3 className="font-bold text-[15px] sm:text-[17px] text-gray-800 dark:text-white leading-tight line-clamp-1 pr-7">
           {cart.shop.name}
         </h3>
 

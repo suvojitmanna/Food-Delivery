@@ -444,31 +444,31 @@ const Cart = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#f4f4f5] dark:bg-[#0c0c0e] pb-32 font-sans text-gray-800 dark:text-zinc-100 selection:bg-red-100 transition-colors duration-200">
-      <header className="sticky top-0 z-50 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md shadow-sm dark:shadow-none border-b border-gray-100 dark:border-zinc-800 px-4 py-3 sm:py-4 flex items-center justify-between">
-        <div className="flex items-center gap-3">
+    <div className="min-h-screen bg-[#f4f4f5] dark:bg-[#0c0c0e] pb-28 lg:pb-16 font-sans text-gray-800 dark:text-zinc-100 selection:bg-red-100 transition-colors duration-200">
+      <header className="sticky top-0 z-50 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md shadow-sm dark:shadow-none border-b border-gray-100 dark:border-zinc-800 px-3.5 sm:px-6 py-2.5 sm:py-3.5 flex items-center justify-between">
+        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
           <button
             onClick={() => navigate(-1)}
-            className="p-1 -ml-1 active:scale-90 transition-transform cursor-pointer"
+            className="p-1.5 -ml-1 rounded-full hover:bg-gray-100 dark:hover:bg-zinc-800 active:scale-90 transition-transform cursor-pointer shrink-0"
           >
-            <FiArrowLeft size={24} className="text-gray-800 dark:text-zinc-200" />
+            <FiArrowLeft size={22} className="text-gray-800 dark:text-zinc-200" />
           </button>
-          <div className="flex flex-col">
-            <h1 className="font-extrabold text-lg sm:text-xl text-gray-900 dark:text-white leading-tight truncate max-w-[180px] sm:max-w-[300px]">
+          <div className="flex flex-col min-w-0">
+            <h1 className="font-extrabold text-base sm:text-xl text-gray-900 dark:text-white leading-tight truncate max-w-[150px] xs:max-w-[210px] sm:max-w-[340px] md:max-w-none">
               {shop?.name || "Checkout"}
             </h1>
-            <p className="text-[11px] sm:text-xs text-gray-500 dark:text-zinc-400 font-medium mt-0.5 flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#24963F]"></span>
-              {calculatedDistanceInfo.distance} • {calculatedDistanceInfo.time}
+            <p className="text-[11px] sm:text-xs text-gray-500 dark:text-zinc-400 font-medium mt-0.5 flex items-center gap-1 truncate">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#24963F] shrink-0"></span>
+              <span className="truncate">{calculatedDistanceInfo.distance} • {calculatedDistanceInfo.time}</span>
             </p>
           </div>
         </div>
 
-        <div className="flex flex-col items-center bg-[#24963F] text-white rounded-xl shadow-sm overflow-hidden shrink-0">
-          <div className="px-3 py-1.5 flex items-center gap-1 font-bold text-base sm:text-lg">
-            {shop?.rating || "4.2"} <FaStar className="text-[12px]" />
+        <div className="flex flex-col items-center bg-[#24963F] text-white rounded-xl shadow-sm overflow-hidden shrink-0 ml-2">
+          <div className="px-2.5 sm:px-3 py-1 sm:py-1.5 flex items-center gap-1 font-bold text-sm sm:text-lg">
+            {shop?.rating || "4.2"} <FaStar className="text-[11px] sm:text-[12px]" />
           </div>
-          <div className="bg-white dark:bg-zinc-800 text-gray-500 dark:text-zinc-300 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider px-2 py-1 w-full text-center border-t border-gray-100 dark:border-zinc-700">
+          <div className="bg-white dark:bg-zinc-800 text-gray-500 dark:text-zinc-300 text-[8px] sm:text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 sm:py-1 w-full text-center border-t border-gray-100 dark:border-zinc-700">
             {shop?.totalReviews >= 1000
               ? `${(shop.totalReviews / 1000).toFixed(1)}k`
               : shop?.totalReviews || "1k+"}{" "}
@@ -477,475 +477,553 @@ const Cart = () => {
         </div>
       </header>
 
-      <div className="max-w-3xl mx-auto px-4 py-6 space-y-5">
-        <div
-          ref={addressContainerRef}
-          className="bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-3xl p-5 shadow-sm"
-        >
-          {!showAddressList ? (
-            <div className="flex items-start justify-between">
-              <div className="flex items-start gap-3">
-                <div className="bg-[#f4f4f5] dark:bg-zinc-800 p-2 rounded-lg text-[#E23744] mt-0.5">
-                  <FiMapPin size={20} />
-                </div>
-                <div>
-                  <h3 className="font-extrabold text-gray-900 dark:text-white text-base flex items-center gap-2">
-                    Delivering to {selectedAddress?.addressType || "Home"}
-                  </h3>
-                  {selectedAddress ? (
-                    <>
-                      <p className="text-gray-500 dark:text-zinc-400 text-sm mt-0.5 line-clamp-1 font-medium">
-                        {selectedAddress.flatNo}, {selectedAddress.streetArea}
-                      </p>
-                      <p className="text-gray-400 dark:text-zinc-500 text-xs mt-1">
-                        {selectedAddress.receiverName} •{" "}
-                        {selectedAddress.mobileNumber}
-                      </p>
-
-                      {shopDistance !== null && (
-                        <div className="mt-1.5">
-                          {deliveryAvailable ? (
-                            <p className="text-[11px] font-bold text-green-600 dark:text-green-400 flex items-center gap-1">
-                              <span className="w-1.5 h-1.5 rounded-full bg-green-500"></span>
-                              Delivery available • {shopDistance.toFixed(1)} km
-                            </p>
-                          ) : (
-                            <p className="text-[11px] font-bold text-red-500 flex items-center gap-1">
-                              <span className="w-1.5 h-1.5 rounded-full bg-red-500"></span>
-                              Not deliverable • {shopDistance.toFixed(1)} km
-                              away
-                            </p>
-                          )}
-                        </div>
-                      )}
-                    </>
-                  ) : (
-                    <p className="text-gray-500 dark:text-zinc-400 text-sm mt-1">
-                      No Address Selected
-                    </p>
-                  )}
-                </div>
-              </div>
-              <button
-                onClick={() => setShowAddressList(true)}
-                className="text-[#E23744] font-bold text-sm bg-red-50 dark:bg-red-950/40 px-3 py-1.5 rounded-lg active:scale-95 transition-transform cursor-pointer border-2 border-dotted border-red-300 dark:border-red-800"
-              >
-                Change
-              </button>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between mb-3 border-b border-gray-100 dark:border-zinc-800 pb-3">
-                <h3 className="font-extrabold text-gray-900 dark:text-white text-base">
-                  Choose a delivery address
-                </h3>
-                <button
-                  onClick={() => setShowAddressList(false)}
-                  className="text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200 p-1 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-full cursor-pointer"
-                >
-                  <FiArrowLeft size={20} className="rotate-180" />
-                </button>
-              </div>
-
-              <div className="space-y-3 max-h-[400px] overflow-y-auto scrollbar-hide">
-                {addresses.map((address) => (
-                  <div
-                    key={address._id}
-                    className={`relative flex items-start justify-between p-3.5 rounded-xl border transition-colors cursor-pointer ${selectedAddress?._id === address._id
-                      ? "border-[#E23744] bg-red-50/30 dark:bg-red-950/30"
-                      : "border-gray-200 dark:border-zinc-700 hover:border-gray-300 dark:hover:border-zinc-600"
-                      }`}
-                    onClick={() => {
-                      setSelectedAddress(address);
-                      setShowAddressList(false);
-                    }}
-                  >
-                    <div className="flex gap-3">
-                      <FiMapPin
-                        className={`mt-1 ${selectedAddress?._id === address._id
-                          ? "text-[#E23744]"
-                          : "text-gray-400"
-                          }`}
-                        size={18}
-                      />
-                      <div className="flex-1 pr-2">
-                        <div className="flex items-center gap-2">
-                          <h4 className="font-bold text-gray-900 dark:text-zinc-100 text-sm">
-                            {address.addressType || "Home"}
-                          </h4>
-                        </div>
-                        <p className="text-gray-500 dark:text-zinc-400 text-xs mt-1 leading-relaxed">
-                          {address.flatNo}, {address.streetArea}
-                        </p>
-                        <p className="text-gray-400 dark:text-zinc-500 text-xs mt-1 font-medium">
-                          {address.mobileNumber}
-                        </p>
-                      </div>
+      <div className="max-w-6xl mx-auto px-3.5 sm:px-6 py-4 sm:py-6 lg:py-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-start">
+          {/* Left Column: Address, Delivery Mode, Cart Items, Cooking instructions */}
+          <div className="lg:col-span-7 xl:col-span-8 space-y-4 sm:space-y-5">
+            <div
+              ref={addressContainerRef}
+              className="bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-sm"
+            >
+              {!showAddressList ? (
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                  <div className="flex items-start gap-2.5 sm:gap-3 min-w-0">
+                    <div className="bg-[#f4f4f5] dark:bg-zinc-800 p-2 rounded-xl text-[#E23744] mt-0.5 shrink-0">
+                      <FiMapPin size={20} />
                     </div>
-
-                    <div className="flex items-center gap-1 shrink-0 ml-2">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          navigate(`/DeliveryAddressPage?edit=${address._id}`);
-                        }}
-                        className="px-2.5 py-1.5 text-xs font-bold text-[#E23744] bg-red-50 dark:bg-red-950/40 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/50 active:scale-95 transition-all cursor-pointer"
-                        title="Edit Address"
-                      >
-                        <TbEdit size={18} />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={(e) => handleDeleteAddress(e, address._id)}
-                        className="px-2.5 py-1.5 text-xs font-bold text-red-600 bg-red-50 dark:bg-red-950/40 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/50 active:scale-95 transition-all cursor-pointer"
-                        title="Delete Address"
-                      >
-                        <FiTrash2 size={18} />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <button
-                onClick={() => navigate("/DeliveryAddressPage")}
-                className="w-full py-3 mt-2 border-2 border-dotted border-orange-300 dark:border-orange-800 text-orange-600 dark:text-orange-400 bg-orange-50/30 dark:bg-orange-950/20 rounded-xl font-bold text-sm hover:bg-orange-50 dark:hover:bg-orange-950/40 transition-colors cursor-pointer"
-              >
-                + Add New Address
-              </button>
-            </div>
-          )}
-        </div>
-
-        <DeliveryModeCard
-          shop={shop}
-          deliveryMode={deliveryMode}
-          setDeliveryMode={setDeliveryMode}
-          selectedSchedule={selectedSchedule}
-          setSelectedSchedule={setSelectedSchedule}
-        />
-
-        <div className="bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-3xl p-5 shadow-sm">
-          <div className="space-y-5">
-            <AnimatePresence>
-              {items.map((item) => (
-                <motion.div
-                  key={item._id}
-                  layout
-                  className="flex flex-col gap-2"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-start gap-2 flex-1">
-                      {item.image && (
-                        <div className="w-15 h-15 sm:w-14 sm:h-14 rounded-lg overflow-hidden shrink-0 border border-gray-100 dark:border-zinc-800 bg-gray-50 dark:bg-zinc-800">
-                          <img
-                            src={item.image}
-                            alt={item.name}
-                            className="w-full h-full object-cover"
-                          />
-                        </div>
-                      )}
-                      <div className="flex-1">
-                        <div className="flex mt-3 items-center">
-                          <VegIcon size={10} />
-                          <h4 className="font-semibold pl-1 text-gray-800 dark:text-zinc-100 text-sm leading-snug">
-                            {item.name}
-                          </h4>
-                        </div>
-                        {item.addons && (
-                          <p className="text-gray-400 dark:text-zinc-500 text-xs mt-1">
-                            {item.addons}
+                    <div className="min-w-0">
+                      <h3 className="font-extrabold text-gray-900 dark:text-white text-sm sm:text-base flex items-center gap-2">
+                        Delivering to {selectedAddress?.addressType || "Home"}
+                      </h3>
+                      {selectedAddress ? (
+                        <>
+                          <p className="text-gray-500 dark:text-zinc-400 text-xs sm:text-sm mt-0.5 line-clamp-2 font-medium">
+                            {selectedAddress.flatNo}, {selectedAddress.streetArea}
                           </p>
-                        )}
-                      </div>
-                    </div>
+                          <p className="text-gray-400 dark:text-zinc-500 text-[11px] sm:text-xs mt-1">
+                            {selectedAddress.receiverName} •{" "}
+                            {selectedAddress.mobileNumber}
+                          </p>
 
-                    <div className="flex flex-col items-end gap-2 shrink-0">
-                      <div className="flex items-center bg-[#FFF1F2] dark:bg-red-950/40 border border-[#F43F5E] dark:border-red-800 rounded-lg overflow-hidden shadow-sm h-8">
-                        <button
-                          onClick={() =>
-                            dispatch(
-                              removeFromCart({ shopId, itemId: item._id }),
-                            )
-                          }
-                          className="w-8 h-full flex items-center justify-center text-[#E23744] active:bg-red-100 dark:active:bg-red-900/50 transition-colors cursor-pointer"
-                        >
-                          {item.quantity === 1 ? (
-                            <FiTrash2 size={14} />
-                          ) : (
-                            <FiMinus size={14} />
+                          {shopDistance !== null && (
+                            <div className="mt-1.5">
+                              {deliveryAvailable ? (
+                                <p className="text-[11px] font-bold text-green-600 dark:text-green-400 flex items-center gap-1">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-green-500"></span>
+                                  Delivery available • {shopDistance.toFixed(1)} km
+                                </p>
+                              ) : (
+                                <p className="text-[11px] font-bold text-red-500 flex items-center gap-1">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-red-500"></span>
+                                  Not deliverable • {shopDistance.toFixed(1)} km
+                                  away
+                                </p>
+                              )}
+                            </div>
                           )}
-                        </button>
-                        <span className="font-bold text-sm text-[#E23744] w-6 text-center">
-                          {item.quantity}
-                        </span>
-                        <button
-                          onClick={() => dispatch(addToCart(item))}
-                          className="w-8 h-full flex items-center justify-center text-[#E23744] active:bg-red-100 dark:active:bg-red-900/50 transition-colors cursor-pointer"
-                        >
-                          <FiPlus size={14} />
-                        </button>
-                      </div>
-                      <p className="font-bold text-sm text-gray-800 dark:text-zinc-200">
-                        ₹{(item.price * item.quantity).toLocaleString("en-IN")}
-                      </p>
+                        </>
+                      ) : (
+                        <p className="text-gray-500 dark:text-zinc-400 text-xs sm:text-sm mt-1">
+                          No Address Selected
+                        </p>
+                      )}
                     </div>
                   </div>
-                  <div className="border-b border-gray-100 dark:border-zinc-800 border-dashed mt-2"></div>
-                </motion.div>
-              ))}
-            </AnimatePresence>
-          </div>
-
-          <button
-            onClick={() => navigate(`/menu/${shopId}`)}
-            className="w-full mt-2 py-3 flex items-center justify-center gap-2 border-2 border-dashed border-red-300 dark:border-red-900 text-orange-600 dark:text-red-400 bg-orange-50/50 dark:bg-red-950/20 rounded-xl font-bold text-sm hover:bg-red-100 dark:hover:bg-red-950/40 hover:border-red-400 active:scale-[0.98] transition-all duration-200 cursor-pointer"
-          >
-            <FiPlus size={18} className="stroke-[3]" />
-            Add more items
-          </button>
-        </div>
-
-        <div className="bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-2xl p-4 shadow-sm">
-          <div className="flex items-start gap-3">
-            <FiEdit3 className="text-gray-400 dark:text-zinc-500 mt-1" size={18} />
-            <div className="flex-1">
-              <input
-                type="text"
-                value={cookingInstruction}
-                onChange={(e) => setCookingInstruction(e.target.value)}
-                placeholder="Add cooking instructions"
-                className="w-full bg-transparent text-sm text-gray-800 dark:text-zinc-100 placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none"
-              />
-              <div className="h-[1px] w-full bg-gray-200 dark:bg-zinc-700 mt-2 transition-colors focus-within:bg-[#E23744]"></div>
-            </div>
-          </div>
-        </div>
-
-        {appliedCoupon ? (
-          <div className="w-full bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50/50 dark:from-emerald-950/40 dark:via-teal-950/30 dark:to-emerald-950/20 border border-emerald-200 dark:border-emerald-800/60 rounded-2xl p-4 shadow-sm flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-md shrink-0">
-                <FiTag size={18} />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-black text-sm uppercase tracking-wider text-emerald-900 dark:text-emerald-200">
-                    '{appliedCoupon.code}' APPLIED
-                  </span>
-                  <span className="bg-emerald-200/80 dark:bg-emerald-900/80 text-emerald-800 dark:text-emerald-200 text-[10px] font-black px-2 py-0.5 rounded-full uppercase">
-                    ₹{couponDiscount} Saved
-                  </span>
+                  <button
+                    onClick={() => setShowAddressList(true)}
+                    className="self-start sm:self-auto text-[#E23744] font-bold text-xs sm:text-sm bg-red-50 dark:bg-red-950/40 px-3 py-1.5 rounded-xl active:scale-95 transition-transform cursor-pointer border-2 border-dotted border-red-300 dark:border-red-800 shrink-0"
+                  >
+                    Change
+                  </button>
                 </div>
-                <p className="text-xs text-emerald-700 dark:text-emerald-300 font-medium mt-0.5">
-                  {appliedCoupon.title}
+              ) : (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between mb-3 border-b border-gray-100 dark:border-zinc-800 pb-3">
+                    <h3 className="font-extrabold text-gray-900 dark:text-white text-base">
+                      Choose a delivery address
+                    </h3>
+                    <button
+                      onClick={() => setShowAddressList(false)}
+                      className="text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200 p-1 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-full cursor-pointer"
+                    >
+                      <FiArrowLeft size={20} className="rotate-180" />
+                    </button>
+                  </div>
+
+                  <div className="space-y-3 max-h-[350px] overflow-y-auto scrollbar-hide">
+                    {addresses.map((address) => (
+                      <div
+                        key={address._id}
+                        className={`relative flex items-start justify-between p-3.5 rounded-xl border transition-colors cursor-pointer ${selectedAddress?._id === address._id
+                          ? "border-[#E23744] bg-red-50/30 dark:bg-red-950/30"
+                          : "border-gray-200 dark:border-zinc-700 hover:border-gray-300 dark:hover:border-zinc-600"
+                          }`}
+                        onClick={() => {
+                          setSelectedAddress(address);
+                          setShowAddressList(false);
+                        }}
+                      >
+                        <div className="flex gap-3">
+                          <FiMapPin
+                            className={`mt-1 ${selectedAddress?._id === address._id
+                              ? "text-[#E23744]"
+                              : "text-gray-400"
+                              }`}
+                            size={18}
+                          />
+                          <div className="flex-1 pr-2">
+                            <div className="flex items-center gap-2">
+                              <h4 className="font-bold text-gray-900 dark:text-zinc-100 text-sm">
+                                {address.addressType || "Home"}
+                              </h4>
+                            </div>
+                            <p className="text-gray-500 dark:text-zinc-400 text-xs mt-1 leading-relaxed">
+                              {address.flatNo}, {address.streetArea}
+                            </p>
+                            <p className="text-gray-400 dark:text-zinc-500 text-xs mt-1 font-medium">
+                              {address.mobileNumber}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1 shrink-0 ml-2">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              navigate(`/DeliveryAddressPage?edit=${address._id}`);
+                            }}
+                            className="px-2 py-1.5 text-xs font-bold text-[#E23744] bg-red-50 dark:bg-red-950/40 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/50 active:scale-95 transition-all cursor-pointer"
+                            title="Edit Address"
+                          >
+                            <TbEdit size={16} />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={(e) => handleDeleteAddress(e, address._id)}
+                            className="px-2 py-1.5 text-xs font-bold text-red-600 bg-red-50 dark:bg-red-950/40 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/50 active:scale-95 transition-all cursor-pointer"
+                            title="Delete Address"
+                          >
+                            <FiTrash2 size={16} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <button
+                    onClick={() => navigate("/DeliveryAddressPage")}
+                    className="w-full py-3 mt-2 border-2 border-dotted border-orange-300 dark:border-orange-800 text-orange-600 dark:text-orange-400 bg-orange-50/30 dark:bg-orange-950/20 rounded-xl font-bold text-sm hover:bg-orange-50 dark:hover:bg-orange-950/40 transition-colors cursor-pointer"
+                  >
+                    + Add New Address
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <DeliveryModeCard
+              shop={shop}
+              deliveryMode={deliveryMode}
+              setDeliveryMode={setDeliveryMode}
+              selectedSchedule={selectedSchedule}
+              setSelectedSchedule={setSelectedSchedule}
+            />
+
+            <div className="bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-sm">
+              <div className="space-y-4 sm:space-y-5">
+                <AnimatePresence>
+                  {items.map((item) => (
+                    <motion.div
+                      key={item._id}
+                      layout
+                      className="flex flex-col gap-2"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-2.5 sm:gap-3 flex-1 min-w-0">
+                          {item.image && (
+                            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden shrink-0 border border-gray-100 dark:border-zinc-800 bg-gray-50 dark:bg-zinc-800">
+                              <img
+                                src={item.image}
+                                alt={item.name}
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                          )}
+                          <div className="flex-1 min-w-0">
+                            <div className="flex mt-1 items-center gap-1.5">
+                              <VegIcon size={10} />
+                              <h4 className="font-semibold text-gray-800 dark:text-zinc-100 text-xs sm:text-sm leading-snug truncate">
+                                {item.name}
+                              </h4>
+                            </div>
+                            {item.addons && (
+                              <p className="text-gray-400 dark:text-zinc-500 text-[11px] sm:text-xs mt-0.5 truncate">
+                                {item.addons}
+                              </p>
+                            )}
+                            <p className="font-bold text-xs sm:text-sm text-gray-800 dark:text-zinc-200 mt-1 sm:hidden">
+                              ₹{(item.price * item.quantity).toLocaleString("en-IN")}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-col items-end gap-1.5 shrink-0">
+                          <div className="flex items-center bg-[#FFF1F2] dark:bg-red-950/40 border border-[#F43F5E] dark:border-red-800 rounded-lg overflow-hidden shadow-xs h-7 sm:h-8">
+                            <button
+                              onClick={() =>
+                                dispatch(
+                                  removeFromCart({ shopId, itemId: item._id }),
+                                )
+                              }
+                              className="w-7 sm:w-8 h-full flex items-center justify-center text-[#E23744] active:bg-red-100 dark:active:bg-red-900/50 transition-colors cursor-pointer"
+                            >
+                              {item.quantity === 1 ? (
+                                <FiTrash2 size={13} />
+                              ) : (
+                                <FiMinus size={13} />
+                              )}
+                            </button>
+                            <span className="font-bold text-xs sm:text-sm text-[#E23744] w-5 sm:w-6 text-center">
+                              {item.quantity}
+                            </span>
+                            <button
+                              onClick={() => dispatch(addToCart(item))}
+                              className="w-7 sm:w-8 h-full flex items-center justify-center text-[#E23744] active:bg-red-100 dark:active:bg-red-900/50 transition-colors cursor-pointer"
+                            >
+                              <FiPlus size={13} />
+                            </button>
+                          </div>
+                          <p className="hidden sm:block font-bold text-sm text-gray-800 dark:text-zinc-200">
+                            ₹{(item.price * item.quantity).toLocaleString("en-IN")}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="border-b border-gray-100 dark:border-zinc-800 border-dashed mt-2"></div>
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
+              </div>
+
+              <button
+                onClick={() => navigate(`/menu/${shopId}`)}
+                className="w-full mt-3 py-2.5 sm:py-3 flex items-center justify-center gap-2 border-2 border-dashed border-red-300 dark:border-red-900 text-orange-600 dark:text-red-400 bg-orange-50/50 dark:bg-red-950/20 rounded-xl font-bold text-xs sm:text-sm hover:bg-red-100 dark:hover:bg-red-950/40 hover:border-red-400 active:scale-[0.98] transition-all duration-200 cursor-pointer"
+              >
+                <FiPlus size={16} className="stroke-[3]" />
+                Add more items
+              </button>
+            </div>
+
+            <div className="bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-2xl p-3.5 sm:p-4 shadow-sm">
+              <div className="flex items-start gap-3">
+                <FiEdit3 className="text-gray-400 dark:text-zinc-500 mt-1 shrink-0" size={18} />
+                <div className="flex-1 min-w-0">
+                  <input
+                    type="text"
+                    value={cookingInstruction}
+                    onChange={(e) => setCookingInstruction(e.target.value)}
+                    placeholder="Add cooking instructions"
+                    className="w-full bg-transparent text-xs sm:text-sm text-gray-800 dark:text-zinc-100 placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none"
+                  />
+                  <div className="h-[1px] w-full bg-gray-200 dark:bg-zinc-700 mt-2 transition-colors focus-within:bg-[#E23744]"></div>
+                </div>
+              </div>
+            </div>
+
+            <div className="hidden lg:flex bg-gray-100 dark:bg-zinc-900/60 border border-transparent dark:border-zinc-800 rounded-2xl p-4 gap-3 items-start">
+              <FiInfo className="text-gray-500 dark:text-zinc-400 shrink-0 mt-0.5" />
+              <div>
+                <h3 className="font-bold text-gray-700 dark:text-zinc-300 text-xs mb-1">
+                  Review your order and address details to avoid cancellations
+                </h3>
+                <p className="text-gray-500 dark:text-zinc-400 text-[11px] leading-relaxed">
+                  <span className="text-red-500 font-semibold">Note:</span> If you
+                  choose to cancel, you can do it within 60 seconds after placing
+                  order. A 100% cancellation fee will be applicable afterwards.
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-2">
+          </div>
+
+          {/* Right Column: Coupons, Tip, Bill Details & Desktop Checkout */}
+          <div className="lg:col-span-5 xl:col-span-4 space-y-4 sm:space-y-5 lg:sticky lg:top-20">
+            {appliedCoupon ? (
+              <div className="w-full bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50/50 dark:from-emerald-950/40 dark:via-teal-950/30 dark:to-emerald-950/20 border border-emerald-200 dark:border-emerald-800/60 rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-md shrink-0">
+                    <FiTag size={18} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-black text-xs sm:text-sm uppercase tracking-wider text-emerald-900 dark:text-emerald-200">
+                        '{appliedCoupon.code}' APPLIED
+                      </span>
+                      <span className="bg-emerald-200/80 dark:bg-emerald-900/80 text-emerald-800 dark:text-emerald-200 text-[10px] font-black px-2 py-0.5 rounded-full uppercase">
+                        ₹{couponDiscount} Saved
+                      </span>
+                    </div>
+                    <p className="text-xs text-emerald-700 dark:text-emerald-300 font-medium mt-0.5 truncate">
+                      {appliedCoupon.title}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setShowCouponModal(true)}
+                    className="text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:underline px-2 py-1 cursor-pointer"
+                  >
+                    Change
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleRemoveCoupon}
+                    className="text-xs font-black text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/40 px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/60 cursor-pointer transition-colors"
+                  >
+                    Remove
+                  </button>
+                </div>
+              </div>
+            ) : (
               <button
                 type="button"
                 onClick={() => setShowCouponModal(true)}
-                className="text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:underline px-2 py-1 cursor-pointer"
+                className="w-full bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-2xl p-3.5 sm:p-4 shadow-sm flex items-center justify-between hover:border-gray-200 dark:hover:border-zinc-700 active:scale-[0.98] transition-all cursor-pointer group"
               >
-                Change
-              </button>
-              <button
-                type="button"
-                onClick={handleRemoveCoupon}
-                className="text-xs font-black text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/40 px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/60 cursor-pointer transition-colors"
-              >
-                Remove
-              </button>
-            </div>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setShowCouponModal(true)}
-            className="w-full bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-2xl p-4 shadow-sm flex items-center justify-between hover:border-gray-200 dark:hover:border-zinc-700 active:scale-[0.98] transition-all cursor-pointer group"
-          >
-            <div className="flex items-center gap-3">
-              <div className="bg-red-50 dark:bg-red-950/50 p-2.5 rounded-2xl text-[#E23744] dark:text-red-400 group-hover:scale-105 transition-transform shadow-sm">
-                <FiTag size={20} />
-              </div>
-              <div className="text-left">
-                <div className="flex items-center gap-2">
-                  <span className="font-black text-gray-800 dark:text-zinc-100 block text-sm tracking-tight">
-                    View offers / Apply coupon
-                  </span>
-                  <span className="bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 text-[10px] font-black px-2 py-0.5 rounded-full uppercase">
-                    Save up to 60%
-                  </span>
-                </div>
-                <span className="text-xs text-gray-500 dark:text-zinc-400 font-medium">
-                  Unlock exclusive discounts & promo codes
-                </span>
-              </div>
-            </div>
-            <FiChevronRight className="text-gray-400 dark:text-zinc-500 group-hover:translate-x-0.5 transition-transform" size={20} />
-          </button>
-        )}
-
-        <div className="flex gap-3 overflow-visible pt-3 pb-2 scrollbar-hide">
-          {[20, 30, 50].map((amount) => (
-            <button
-              key={amount}
-              onClick={() => setTipAmount(amount === tipAmount ? 0 : amount)}
-              className={`flex-shrink-0 relative w-20 h-12 rounded-xl border flex items-center justify-center font-bold text-sm transition-all duration-200 cursor-pointer ${tipAmount === amount
-                ? "bg-red-50 dark:bg-red-950/40 border-[#E23744] text-[#E23744] dark:text-red-400"
-                : "bg-white dark:bg-zinc-900 border-gray-200 dark:border-zinc-800 text-gray-700 dark:text-zinc-300 hover:border-gray-300 dark:hover:border-zinc-700"
-                }`}
-            >
-              {amount === 30 && (
-                <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-10">
-                  <div className="bg-orange-50 dark:bg-orange-950/80 border border-orange-200 dark:border-orange-800 rounded-full px-2 py-0.5 shadow-sm whitespace-nowrap">
-                    <span className="text-orange-600 dark:text-orange-400 text-[10px] font-bold flex items-center gap-1 animate-bounce">
-                      🔥 Popular
-                    </span>
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="bg-red-50 dark:bg-red-950/50 p-2 sm:p-2.5 rounded-2xl text-[#E23744] dark:text-red-400 group-hover:scale-105 transition-transform shadow-sm shrink-0">
+                    <FiTag size={18} />
                   </div>
-                </div>
-              )}
-              ₹{amount}
-            </button>
-          ))}
-
-          <button className="flex-shrink-0 w-20 h-12 rounded-xl font-semibold border border-gray-200 dark:border-zinc-800 text-gray-600 dark:text-zinc-400 bg-white dark:bg-zinc-900 hover:border-gray-300 dark:hover:border-zinc-700 transition-colors flex items-center justify-center text-sm cursor-pointer">
-            Custom
-          </button>
-        </div>
-
-        <div className="bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-2xl p-4 shadow-sm" ref={billRef}>
-          <button
-            onClick={() => setShowBill(!showBill)}
-            className="w-full flex items-center justify-between text-left cursor-pointer"
-          >
-            <span className="font-extrabold text-gray-800 dark:text-white text-sm">
-              Bill Details
-            </span>
-
-            <div className="flex items-center gap-2">
-              {!showBill && (
-                <span className="font-extrabold text-red-600 dark:text-red-400 text-sm">
-                  ₹{grandTotal.toLocaleString("en-IN")}
-                </span>
-              )}
-
-              {showBill ? (
-                <IoIosArrowUp className="text-gray-500 dark:text-zinc-400 text-lg" />
-              ) : (
-                <IoIosArrowDown className="text-gray-500 dark:text-zinc-400 text-lg" />
-              )}
-            </div>
-          </button>
-          <AnimatePresence>
-            {showBill && (
-              <motion.div
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: "auto", opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                className="overflow-hidden"
-              >
-                <div className="pt-4 space-y-3 text-sm text-gray-600 dark:text-zinc-400 font-medium">
-                  <div className="flex justify-between">
-                    <span>Item Total</span>
-                    <span>₹{itemTotal.toLocaleString("en-IN")}</span>
-                  </div>
-
-                  <div className="flex justify-between">
-                    <span className="flex items-center gap-1 cursor-pointer border-b border-dashed border-gray-400 dark:border-zinc-600">
-                      Delivery fee for {calculatedDistanceInfo.distance}
-                    </span>
-                    {deliveryFee === 0 ? (
-                      <div className="flex gap-2">
-                        <span className="line-through text-gray-400 dark:text-zinc-600">₹40</span>
-                        <span className="text-blue-600 dark:text-blue-400 font-bold">FREE</span>
-                      </div>
-                    ) : (
-                      <span>₹{deliveryFee}</span>
-                    )}
-                  </div>
-
-                  <div className="flex justify-between">
-                    <span>Platform fee</span>
-                    <span>₹{platformFee}</span>
-                  </div>
-
-                  <div className="flex justify-between">
-                    <span>GST and Restaurant Charges</span>
-                    <span>
-                      ₹
-                      {Math.round(gstTotal + packingFeeTotal).toLocaleString(
-                        "en-IN",
-                      )}
-                    </span>
-                  </div>
-
-                  {tipAmount > 0 && (
-                    <div className="flex justify-between text-gray-800 dark:text-zinc-200">
-                      <span>Delivery Tip</span>
-                      <span>₹{tipAmount}</span>
-                    </div>
-                  )}
-
-                  {couponDiscount > 0 && (
-                    <div className="flex justify-between items-center text-sm font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1.5 rounded-lg border border-emerald-200/80 dark:border-emerald-800/40">
-                      <span className="flex items-center gap-1.5">
-                        <FiTag size={14} /> Coupon ({appliedCoupon?.code})
+                  <div className="text-left min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-black text-gray-800 dark:text-zinc-100 block text-xs sm:text-sm tracking-tight truncate">
+                        View offers / Apply coupon
                       </span>
-                      <span>-₹{couponDiscount}</span>
+                      <span className="bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 text-[9px] sm:text-[10px] font-black px-2 py-0.5 rounded-full uppercase">
+                        Save up to 60%
+                      </span>
+                    </div>
+                    <span className="text-[11px] sm:text-xs text-gray-500 dark:text-zinc-400 font-medium truncate block">
+                      Unlock exclusive discounts & promo codes
+                    </span>
+                  </div>
+                </div>
+                <FiChevronRight className="text-gray-400 dark:text-zinc-500 group-hover:translate-x-0.5 transition-transform shrink-0" size={18} />
+              </button>
+            )}
+
+            <div className="flex gap-2.5 sm:gap-3 overflow-x-auto scrollbar-none pt-2 sm:pt-3 pb-2 -mx-1 px-1">
+              {[20, 30, 50].map((amount) => (
+                <button
+                  key={amount}
+                  onClick={() => setTipAmount(amount === tipAmount ? 0 : amount)}
+                  className={`flex-shrink-0 relative w-18 sm:w-20 h-11 sm:h-12 rounded-xl border flex items-center justify-center font-bold text-xs sm:text-sm transition-all duration-200 cursor-pointer ${tipAmount === amount
+                    ? "bg-red-50 dark:bg-red-950/40 border-[#E23744] text-[#E23744] dark:text-red-400"
+                    : "bg-white dark:bg-zinc-900 border-gray-200 dark:border-zinc-800 text-gray-700 dark:text-zinc-300 hover:border-gray-300 dark:hover:border-zinc-700"
+                    }`}
+                >
+                  {amount === 30 && (
+                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-10">
+                      <div className="bg-orange-50 dark:bg-orange-950/80 border border-orange-200 dark:border-orange-800 rounded-full px-1.5 sm:px-2 py-0.5 shadow-sm whitespace-nowrap">
+                        <span className="text-orange-600 dark:text-orange-400 text-[9px] sm:text-[10px] font-bold flex items-center gap-1">
+                          🔥 Popular
+                        </span>
+                      </div>
                     </div>
                   )}
+                  ₹{amount}
+                </button>
+              ))}
 
-                  <div className="my-2 border-t border-gray-200 dark:border-zinc-800 border-dashed"></div>
+              <button className="flex-shrink-0 w-18 sm:w-20 h-11 sm:h-12 rounded-xl font-semibold border border-gray-200 dark:border-zinc-800 text-gray-600 dark:text-zinc-400 bg-white dark:bg-zinc-900 hover:border-gray-300 dark:hover:border-zinc-700 transition-colors flex items-center justify-center text-xs sm:text-sm cursor-pointer">
+                Custom
+              </button>
+            </div>
 
-                  <div className="flex justify-between items-center pb-1">
-                    <span className="font-extrabold text-gray-900 dark:text-white text-base">
-                      To Pay
-                    </span>
-                    <span className="font-extrabold text-red-600 dark:text-red-400 text-base">
+            <div className="bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-sm" ref={billRef}>
+              <button
+                onClick={() => setShowBill(!showBill)}
+                className="w-full flex items-center justify-between text-left cursor-pointer"
+              >
+                <span className="font-extrabold text-gray-800 dark:text-white text-sm sm:text-base">
+                  Bill Details
+                </span>
+
+                <div className="flex items-center gap-2">
+                  {!showBill && (
+                    <span className="font-extrabold text-red-600 dark:text-red-400 text-sm sm:text-base">
                       ₹{grandTotal.toLocaleString("en-IN")}
                     </span>
-                  </div>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
+                  )}
 
-        <div className="bg-gray-100 dark:bg-zinc-900/60 border border-transparent dark:border-zinc-800 rounded-xl p-4 flex gap-3 items-start">
-          <FiInfo className="text-gray-500 dark:text-zinc-400 shrink-0 mt-0.5" />
-          <div>
-            <h3 className="font-bold text-gray-700 dark:text-zinc-300 text-xs mb-1">
-              Review your order and address details to avoid cancellations
-            </h3>
-            <p className="text-gray-500 dark:text-zinc-400 text-[11px] leading-relaxed">
-              <span className="text-red-500 font-semibold">Note:</span> If you
-              choose to cancel, you can do it within 60 seconds after placing
-              order. A 100% cancellation fee will be applicable afterwards.
-            </p>
+                  {showBill ? (
+                    <IoIosArrowUp className="text-gray-500 dark:text-zinc-400 text-lg" />
+                  ) : (
+                    <IoIosArrowDown className="text-gray-500 dark:text-zinc-400 text-lg" />
+                  )}
+                </div>
+              </button>
+              <AnimatePresence initial={false}>
+                {showBill && (
+                  <motion.div
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: "auto", opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    className="overflow-hidden"
+                  >
+                    <div className="pt-4 space-y-3 text-xs sm:text-sm text-gray-600 dark:text-zinc-400 font-medium">
+                      <div className="flex justify-between">
+                        <span>Item Total</span>
+                        <span>₹{itemTotal.toLocaleString("en-IN")}</span>
+                      </div>
+
+                      <div className="flex justify-between">
+                        <span className="flex items-center gap-1 cursor-pointer border-b border-dashed border-gray-400 dark:border-zinc-600 truncate max-w-[70%]">
+                          Delivery fee ({calculatedDistanceInfo.distance})
+                        </span>
+                        {deliveryFee === 0 ? (
+                          <div className="flex gap-2 shrink-0">
+                            <span className="line-through text-gray-400 dark:text-zinc-600">₹40</span>
+                            <span className="text-blue-600 dark:text-blue-400 font-bold">FREE</span>
+                          </div>
+                        ) : (
+                          <span className="shrink-0">₹{deliveryFee}</span>
+                        )}
+                      </div>
+
+                      <div className="flex justify-between">
+                        <span>Platform fee</span>
+                        <span>₹{platformFee}</span>
+                      </div>
+
+                      <div className="flex justify-between">
+                        <span>GST & Restaurant Charges</span>
+                        <span>
+                          ₹
+                          {Math.round(gstTotal + packingFeeTotal).toLocaleString(
+                            "en-IN",
+                          )}
+                        </span>
+                      </div>
+
+                      {tipAmount > 0 && (
+                        <div className="flex justify-between text-gray-800 dark:text-zinc-200">
+                          <span>Delivery Tip</span>
+                          <span>₹{tipAmount}</span>
+                        </div>
+                      )}
+
+                      {couponDiscount > 0 && (
+                        <div className="flex justify-between items-center text-xs sm:text-sm font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1.5 rounded-lg border border-emerald-200/80 dark:border-emerald-800/40">
+                          <span className="flex items-center gap-1.5">
+                            <FiTag size={14} /> Coupon ({appliedCoupon?.code})
+                          </span>
+                          <span>-₹{couponDiscount}</span>
+                        </div>
+                      )}
+
+                      <div className="my-2 border-t border-gray-200 dark:border-zinc-800 border-dashed"></div>
+
+                      <div className="flex justify-between items-center pb-1">
+                        <span className="font-extrabold text-gray-900 dark:text-white text-base">
+                          To Pay
+                        </span>
+                        <span className="font-extrabold text-red-600 dark:text-red-400 text-base sm:text-lg">
+                          ₹{grandTotal.toLocaleString("en-IN")}
+                        </span>
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            {/* Desktop Checkout Action Card */}
+            <div className="hidden lg:block bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-3xl p-5 shadow-sm space-y-4">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
+                  Payment Method
+                </span>
+                <div className="flex items-center gap-2">
+                  {["Online", "COD"].map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setPaymentMethod(m)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                        paymentMethod === m
+                          ? "bg-green-600 text-white shadow-xs"
+                          : "bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700"
+                      }`}
+                    >
+                      {m === "COD" ? "Cash" : "Online"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <button
+                onClick={handlePlaceOrder}
+                disabled={!deliveryAvailable}
+                className={`w-full rounded-2xl py-4 px-5 font-bold text-base flex items-center justify-between transition-all shadow-md ${
+                  deliveryAvailable
+                    ? "bg-green-600 hover:bg-green-700 text-white shadow-green-600/25 active:scale-[0.99] cursor-pointer"
+                    : "bg-gray-200 dark:bg-zinc-800 text-gray-400 dark:text-zinc-500 cursor-not-allowed shadow-none"
+                }`}
+              >
+                <span>
+                  {deliveryAvailable
+                    ? paymentMethod === "COD"
+                      ? "Place Order"
+                      : "Pay Online"
+                    : "Not deliverable to address"}
+                </span>
+                {deliveryAvailable && (
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-extrabold text-lg">
+                      ₹{grandTotal.toLocaleString("en-IN")}
+                    </span>
+                    <FiChevronRight size={20} />
+                  </div>
+                )}
+              </button>
+            </div>
+
+            {/* Mobile Cancellation Note */}
+            <div className="lg:hidden bg-gray-100 dark:bg-zinc-900/60 border border-transparent dark:border-zinc-800 rounded-2xl p-3.5 sm:p-4 flex gap-3 items-start">
+              <FiInfo className="text-gray-500 dark:text-zinc-400 shrink-0 mt-0.5" />
+              <div>
+                <h3 className="font-bold text-gray-700 dark:text-zinc-300 text-xs mb-1">
+                  Review your order and address details to avoid cancellations
+                </h3>
+                <p className="text-gray-500 dark:text-zinc-400 text-[11px] leading-relaxed">
+                  <span className="text-red-500 font-semibold">Note:</span> If you
+                  choose to cancel, you can do it within 60 seconds after placing
+                  order. A 100% cancellation fee will be applicable afterwards.
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       </div>
 
-      <div className="fixed bottom-0 left-0 right-0 z-50 bg-white dark:bg-zinc-900 border-t border-gray-100 dark:border-zinc-800 p-3 sm:p-4 shadow-[0_-4px_20px_-10px_rgba(0,0,0,0.15)] dark:shadow-none rounded-t-2xl">
+      {/* Mobile Floating Bottom Checkout Bar */}
+      <div className="fixed bottom-0 left-0 right-0 z-50 bg-white dark:bg-zinc-900 border-t border-gray-100 dark:border-zinc-800 p-2.5 sm:p-4 pb-safe shadow-[0_-4px_20px_-10px_rgba(0,0,0,0.15)] dark:shadow-none rounded-t-2xl lg:hidden">
         <div
-          className="max-w-3xl mx-auto flex items-center justify-between gap-3 relative"
+          className="max-w-3xl mx-auto flex items-center justify-between gap-2 sm:gap-3 relative"
           ref={paymentMenuRef}
         >
           <div
             onClick={() => setShowPaymentMenu(!showPaymentMenu)}
-            className="flex flex-col cursor-pointer bg-gray-50 dark:bg-zinc-800 px-4 py-2 rounded-xl border-2 border-dotted border-green-600 min-w-[120px]"
+            className="flex flex-col cursor-pointer bg-gray-50 dark:bg-zinc-800 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl border-2 border-dotted border-green-600 shrink-0 min-w-[95px] sm:min-w-[120px]"
           >
-            <div className="flex items-center gap-1 text-[10px] font-bold text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
+            <div className="flex items-center gap-1 text-[9px] sm:text-[10px] font-bold text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
               Pay Using{" "}
               <IoIosArrowUp
                 className={`transition-transform duration-200 ${showPaymentMenu ? "rotate-180" : ""}`}
               />
             </div>
-            <div className="font-black text-sm text-gray-900 dark:text-white mt-0.5">
+            <div className="font-black text-xs sm:text-sm text-gray-900 dark:text-white mt-0.5">
               {paymentMethod === "COD" ? "Cash" : "Online"}
             </div>
           </div>
@@ -957,7 +1035,7 @@ const Cart = () => {
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 20, scale: 0.95 }}
                 transition={{ duration: 0.2 }}
-                className="absolute bottom-full mb-3 left-0 w-64 bg-white dark:bg-zinc-900 rounded-2xl p-2 shadow-2xl border border-gray-100 dark:border-zinc-800 z-50"
+                className="absolute bottom-full mb-3 left-0 w-60 sm:w-64 max-w-[calc(100vw-32px)] bg-white dark:bg-zinc-900 rounded-2xl p-2 shadow-2xl border border-gray-100 dark:border-zinc-800 z-50"
               >
                 <div className="p-2 pb-1 border-b border-gray-50 dark:border-zinc-800 mb-1">
                   <h3 className="font-bold text-gray-800 dark:text-white text-sm">
@@ -992,28 +1070,28 @@ const Cart = () => {
           <button
             onClick={handlePlaceOrder}
             disabled={!deliveryAvailable}
-            className={`flex-1 rounded-xl py-3.5 px-4 font-bold text-base flex items-center justify-between transition-transform shadow-lg ${deliveryAvailable
+            className={`flex-1 min-w-0 rounded-xl py-3 sm:py-3.5 px-3 sm:px-4 font-bold text-sm sm:text-base flex items-center justify-between transition-transform shadow-lg ${deliveryAvailable
               ? "bg-green-600 hover:bg-green-700 text-white shadow-green-600/20 active:scale-[0.98] cursor-pointer"
               : "bg-gray-300 dark:bg-zinc-800 text-gray-500 dark:text-zinc-500 cursor-not-allowed shadow-none"
               }`}
           >
-            <div className="flex flex-col items-start leading-tight">
-              <span className="text-base">
+            <div className="flex flex-col items-start leading-tight min-w-0 pr-1">
+              <span className="text-xs sm:text-base truncate">
                 {deliveryAvailable
                   ? paymentMethod === "COD"
                     ? "Place Order"
                     : "Pay Online"
-                  : "Not available for delivery"}
+                  : "Not deliverable"}
               </span>
             </div>
 
             {deliveryAvailable && (
-              <div className="flex items-center gap-1">
-                <span className="text-sm font-semibold">
+              <div className="flex items-center gap-1 shrink-0">
+                <span className="text-xs sm:text-sm font-semibold">
                   ₹{grandTotal.toLocaleString("en-IN")}
                 </span>
 
-                <FiChevronRight size={18} />
+                <FiChevronRight size={16} />
               </div>
             )}
           </button>

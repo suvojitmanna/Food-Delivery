@@ -43,8 +43,8 @@ const CartBottomSheet = ({ open, onClose }) => {
             className="fixed bottom-0 left-0 right-0 z-[999] bg-white dark:bg-zinc-900 border border-transparent dark:border-zinc-800 rounded-t-[35px] shadow-[0_-10px_40px_rgba(0,0,0,0.3)] max-h-[85vh] flex flex-col transition-colors"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="shrink-0 px-6 pt-5 pb-4 border-b border-gray-100 dark:border-zinc-800 cursor-grab active:cursor-grabbing touch-none">
-              <div className="w-12 h-1.5 bg-gray-300 dark:bg-zinc-700 rounded-full mx-auto mb-5" />
+            <div className="shrink-0 px-6 pt-0 cursor-grab active:cursor-grabbing touch-none">
+              <div className="w-12 h-1.5 bg-gray-300/80 dark:bg-zinc-700 rounded-full mx-auto mb-3" />
               <div className="flex justify-between items-center">
                 <h2 className="text-2xl font-black text-gray-800 dark:text-white">
                   Your Carts{" "}

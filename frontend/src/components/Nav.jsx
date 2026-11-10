@@ -452,21 +452,6 @@ const Nav = () => {
             </motion.div>
 
             {userData?.role === "user" && (
-              <button
-                type="button"
-                onClick={() => navigate("/change-location")}
-                className="flex lg:hidden items-center gap-1.5 max-w-[130px] sm:max-w-[180px] cursor-pointer hover:bg-orange-50 dark:hover:bg-zinc-800/70 rounded-xl px-2 py-1 transition-all group"
-                title={selectedLocation?.address || city?.formatted || locationString}
-              >
-                <FaLocationDot className="text-[#ff4d2d] shrink-0 text-xs" />
-                <span className="truncate text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-zinc-300">
-                  {locationString}
-                </span>
-                <FaChevronDown className="text-gray-400 dark:text-zinc-500 text-[9px] shrink-0 ml-0.5 transition-transform group-hover:text-[#ff4d2d]" />
-              </button>
-            )}
-
-            {userData?.role === "user" && (
               <div
                 ref={searchPanelRef}
                 className="hidden relative lg:flex items-center w-[450px] h-12 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 px-4 shadow-sm hover:shadow-md transition-all duration-300 focus-within:border-[#ff4d2d] dark:focus-within:border-[#ff4d2d]"
@@ -594,20 +579,6 @@ const Nav = () => {
 
             {userData?.role === "user" && (
               <>
-                <motion.button
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
-                  className="relative hidden md:flex items-center gap-1.5 h-11 px-4 rounded-3xl border border-amber-200 dark:border-amber-900/40 bg-amber-500/10 hover:border-amber-500 text-amber-600 dark:text-amber-400 transition-all duration-300 font-semibold text-sm cursor-pointer"
-                  onClick={() => navigate("/offers")}
-                  title="View dummy offers & discount coupons"
-                >
-                  <FiTag size={17} className="shrink-0" />
-                  <span>Offers</span>
-                  <span className="bg-amber-500 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full uppercase tracking-wider">
-                    Deals
-                  </span>
-                </motion.button>
-
                 <motion.button
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}

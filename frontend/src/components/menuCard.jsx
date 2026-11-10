@@ -146,9 +146,9 @@ const MenuCard = () => {
         </div>
       </div>
 
-      <div className="max-w-3xl mx-auto px-4 md:px-8 pt-4">
-        <div className="flex justify-between items-start pb-5 border-b border-gray-100 dark:border-zinc-800 border-dashed">
-          <div className="pr-4">
+      <div className="max-w-3xl mx-auto px-4 md:px-8 pt-0">
+        <div className="flex justify-between items-start pb-5  rounded-2xl sm:p-2 w-full bg-white dark:bg-zinc-900/80 border border-slate-200/70 dark:border-zinc-800/80 p-6 sm:px-8 sm:py-3 shadow-[0_4px_20px_rgba(0,0,0,0.03)] dark:shadow-none relative overflow-hidden  ">
+          <div className="pr-2">
             <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 dark:text-white tracking-tight leading-tight">
               {shop?.name || "Restaurant Name"}
             </h1>
@@ -192,16 +192,6 @@ const MenuCard = () => {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <div className="hidden sm:flex flex-col items-center bg-[#24963F] text-white rounded-xl shadow-sm overflow-hidden">
-              <div className="px-3 py-1 flex items-center gap-1 font-bold text-sm sm:text-base">
-                <span>{(Math.max(1, Number(shop?.rating || 4.2) - 0.1)).toFixed(1)}</span>
-                <FaStar className="text-[11px]" />
-              </div>
-              <div className="bg-white dark:bg-zinc-800 text-gray-500 dark:text-zinc-300 text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 w-full text-center border-t border-gray-100 dark:border-zinc-700">
-                Dining
-              </div>
-            </div>
-
             <div className="flex flex-col items-center bg-[#24963F] text-white rounded-xl shadow-sm overflow-hidden">
               <div className="px-3 py-1 flex items-center gap-1 font-bold text-sm sm:text-base">
                 <span>{shop?.rating || "4.2"}</span>
@@ -214,7 +204,7 @@ const MenuCard = () => {
           </div>
         </div>
 
-        <div className="sticky top-[65px] bg-[#FAF9F6]/95 dark:bg-[#0c0c0e]/95 backdrop-blur-md z-20 py-4 flex gap-3 overflow-x-auto scrollbar-none border-b border-gray-100 dark:border-zinc-800 -mx-4 px-4 sm:mx-0 sm:px-0 mask-gradient">
+        <div className="sticky top-[65px] bg-[#FAF9F6]/95 dark:bg-[#0c0c0e]/95 backdrop-blur-md z-20 py-4 flex gap-3 overflow-x-auto scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0 mask-gradient">
           <button
             onClick={handleVegToggle}
             className={`border rounded-xl px-3 py-2 flex items-center gap-2 shrink-0 transition-colors ${vegOnly ? "bg-green-50 dark:bg-green-950/40 border-green-500" : "bg-white dark:bg-zinc-900 border-gray-200 dark:border-zinc-800"}`}
@@ -262,8 +252,8 @@ const MenuCard = () => {
           ))}
         </div>
 
-        <div className="mt-4">
-          <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2 flex items-center justify-between">
+        <div className="-mt-1">
+          <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2 pb-2 flex items-center justify-between border-b border-gray-100 dark:border-zinc-800 border-dashed">
             {activeCategory === "All" ? "Recommended" : activeCategory}
             <span className="text-sm font-medium text-gray-400 dark:text-zinc-500">
               {displayItems?.length || 0} items
@@ -278,7 +268,7 @@ const MenuCard = () => {
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95 }}
-                className="border-b border-gray-200/70 dark:border-zinc-800 py-6 sm:py-8 last:border-0 group"
+                className="border-b border-gray-200/70 dark:border-zinc-800 py-6 sm:py-2 last:border-0 group"
               >
                 <div className="flex items-start justify-between gap-4 sm:gap-8">
                   <div className="flex-1 pr-2 sm:pr-4">
