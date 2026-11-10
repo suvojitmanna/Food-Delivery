@@ -53,6 +53,7 @@ export const getScheduleSlotsForShop = ({
   closeTime = "22:00",
   targetDateStr,
   slotInterval = 30,
+  minLeadMinutes = 60,
 }) => {
   const openMins = parseTimeToMinutes(openTime);
   const closeMins = parseTimeToMinutes(closeTime);
@@ -76,7 +77,7 @@ export const getScheduleSlotsForShop = ({
     else if (curStart >= 960 && curStart < 1140) category = "Evening";
     else if (curStart >= 1140) category = "Night";
 
-    const isPast = isToday && curStart < currentTotalMins + 30;
+    const isPast = isToday && curStart < currentTotalMins + minLeadMinutes;
 
     slots.push({
       startMinutes: curStart,
@@ -86,18 +87,22 @@ export const getScheduleSlotsForShop = ({
       endTime: formatMinutesTo12h(curEnd),
       category,
       disabled: isPast,
-      reason: isPast ? "Slot has passed" : null,
+      reason: isPast ? "Requires at least 1 hour advance scheduling" : null,
     });
 
     curStart += slotInterval;
   }
+
+  const oneHourLaterMins = Math.ceil((currentTotalMins + minLeadMinutes) / slotInterval) * slotInterval;
 
   return {
     openTimeFormatted: formatMinutesTo12h(openMins),
     closeTimeFormatted: formatMinutesTo12h(closeMins),
     earliestDeliveryFormatted: formatMinutesTo12h(earliestAllowedSlotStart),
     latestDeliveryFormatted: formatMinutesTo12h(latestAllowedSlotEnd),
+    earliestOneHourTime: formatMinutesTo12h(Math.max(earliestAllowedSlotStart, oneHourLaterMins)),
     slots,
+    availableSlots: slots.filter((s) => !s.disabled),
     hasAvailableSlots: slots.some((s) => !s.disabled),
   };
 };

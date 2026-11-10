@@ -7,7 +7,6 @@ import {
   FiPlus,
   FiArrowLeft,
   FiTrash2,
-  FiShoppingBag,
   FiChevronRight,
   FiMapPin,
   FiTag,
@@ -19,17 +18,11 @@ import axios from "axios";
 import { glassToast, serverUrl } from "../config";
 import { addMyOrder } from "../redux/userSlice";
 import { IoIosArrowUp, IoIosArrowDown } from "react-icons/io";
-import { FaStar } from "react-icons/fa";
 import { TbEdit } from "react-icons/tb";
 import DeliveryModeCard from "./DeliveryModeCard";
 import CouponModal from "./CouponModal";
 import { calculateCouponDiscount } from "../utils/dummyCoupons";
-
-const VegIcon = () => (
-  <div className="w-3.5 h-3.5 border border-[#24963F] flex items-center justify-center rounded-[2px] shrink-0 mt-0.5">
-    <div className="w-1.5 h-1.5 bg-[#24963F] rounded-full"></div>
-  </div>
-);
+import { VegIcon, CartEmptyState, CartHeader } from "./cart/index.js";
 
 const Cart = () => {
   const { id, shopId } = useParams();
@@ -215,31 +208,7 @@ const Cart = () => {
   );
 
   if (!cart || !cart.items || Object.keys(cart.items).length === 0) {
-    return (
-      <div className="min-h-screen bg-[#f8f8f8] dark:bg-[#0c0c0e] flex flex-col items-center justify-center p-6 text-center font-sans text-slate-800 dark:text-zinc-100 transition-colors duration-200">
-        <motion.div
-          initial={{ scale: 0.8, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ type: "spring", damping: 20, stiffness: 200 }}
-          className="w-32 h-32 bg-white dark:bg-zinc-900 rounded-full shadow-lg flex items-center justify-center text-gray-300 dark:text-zinc-600 mb-6 border border-gray-100 dark:border-zinc-800"
-        >
-          <FiShoppingBag size={50} />
-        </motion.div>
-        <h2 className="text-2xl font-black text-gray-900 dark:text-white mb-2">
-          Your cart is empty
-        </h2>
-        <p className="text-gray-500 dark:text-zinc-400 mb-8 max-w-[280px]">
-          Good food is always cooking! Go ahead, order some yummy items from the
-          menu.
-        </p>
-        <button
-          onClick={() => navigate("/")}
-          className="bg-[#E23744] text-white px-8 py-3.5 rounded-xl font-bold shadow-lg shadow-red-500/30 active:scale-95 transition-all cursor-pointer"
-        >
-          Browse Restaurants
-        </button>
-      </div>
-    );
+    return <CartEmptyState onNavigate={() => navigate("/")} />;
   }
 
   const handleDeleteAddress = async (e, addressId) => {
@@ -445,41 +414,14 @@ const Cart = () => {
 
   return (
     <div className="min-h-screen bg-[#f4f4f5] dark:bg-[#0c0c0e] pb-28 lg:pb-16 font-sans text-gray-800 dark:text-zinc-100 selection:bg-red-100 transition-colors duration-200">
-      <header className="sticky top-0 z-50 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md shadow-sm dark:shadow-none border-b border-gray-100 dark:border-zinc-800 px-3.5 sm:px-6 py-2.5 sm:py-3.5 flex items-center justify-between">
-        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-          <button
-            onClick={() => navigate(-1)}
-            className="p-1.5 -ml-1 rounded-full hover:bg-gray-100 dark:hover:bg-zinc-800 active:scale-90 transition-transform cursor-pointer shrink-0"
-          >
-            <FiArrowLeft size={22} className="text-gray-800 dark:text-zinc-200" />
-          </button>
-          <div className="flex flex-col min-w-0">
-            <h1 className="font-extrabold text-base sm:text-xl text-gray-900 dark:text-white leading-tight truncate max-w-[150px] xs:max-w-[210px] sm:max-w-[340px] md:max-w-none">
-              {shop?.name || "Checkout"}
-            </h1>
-            <p className="text-[11px] sm:text-xs text-gray-500 dark:text-zinc-400 font-medium mt-0.5 flex items-center gap-1 truncate">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#24963F] shrink-0"></span>
-              <span className="truncate">{calculatedDistanceInfo.distance} • {calculatedDistanceInfo.time}</span>
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-col items-center bg-[#24963F] text-white rounded-xl shadow-sm overflow-hidden shrink-0 ml-2">
-          <div className="px-2.5 sm:px-3 py-1 sm:py-1.5 flex items-center gap-1 font-bold text-sm sm:text-lg">
-            {shop?.rating || "4.2"} <FaStar className="text-[11px] sm:text-[12px]" />
-          </div>
-          <div className="bg-white dark:bg-zinc-800 text-gray-500 dark:text-zinc-300 text-[8px] sm:text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 sm:py-1 w-full text-center border-t border-gray-100 dark:border-zinc-700">
-            {shop?.totalReviews >= 1000
-              ? `${(shop.totalReviews / 1000).toFixed(1)}k`
-              : shop?.totalReviews || "1k+"}{" "}
-            Ratings
-          </div>
-        </div>
-      </header>
+      <CartHeader
+        shop={shop}
+        distanceInfo={calculatedDistanceInfo}
+        onBack={() => navigate(-1)}
+      />
 
       <div className="max-w-6xl mx-auto px-3.5 sm:px-6 py-4 sm:py-6 lg:py-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-start">
-          {/* Left Column: Address, Delivery Mode, Cart Items, Cooking instructions */}
           <div className="lg:col-span-7 xl:col-span-8 space-y-4 sm:space-y-5">
             <div
               ref={addressContainerRef}
@@ -745,7 +687,6 @@ const Cart = () => {
             </div>
           </div>
 
-          {/* Right Column: Coupons, Tip, Bill Details & Desktop Checkout */}
           <div className="lg:col-span-5 xl:col-span-4 space-y-4 sm:space-y-5 lg:sticky lg:top-20">
             {appliedCoupon ? (
               <div className="w-full bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50/50 dark:from-emerald-950/40 dark:via-teal-950/30 dark:to-emerald-950/20 border border-emerald-200 dark:border-emerald-800/60 rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -938,7 +879,6 @@ const Cart = () => {
               </AnimatePresence>
             </div>
 
-            {/* Desktop Checkout Action Card */}
             <div className="hidden lg:block bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-3xl p-5 shadow-sm space-y-4">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
@@ -989,7 +929,6 @@ const Cart = () => {
               </button>
             </div>
 
-            {/* Mobile Cancellation Note */}
             <div className="lg:hidden bg-gray-100 dark:bg-zinc-900/60 border border-transparent dark:border-zinc-800 rounded-2xl p-3.5 sm:p-4 flex gap-3 items-start">
               <FiInfo className="text-gray-500 dark:text-zinc-400 shrink-0 mt-0.5" />
               <div>
@@ -1007,7 +946,6 @@ const Cart = () => {
         </div>
       </div>
 
-      {/* Mobile Floating Bottom Checkout Bar */}
       <div className="fixed bottom-0 left-0 right-0 z-50 bg-white dark:bg-zinc-900 border-t border-gray-100 dark:border-zinc-800 p-2.5 sm:p-4 pb-safe shadow-[0_-4px_20px_-10px_rgba(0,0,0,0.15)] dark:shadow-none rounded-t-2xl lg:hidden">
         <div
           className="max-w-3xl mx-auto flex items-center justify-between gap-2 sm:gap-3 relative"

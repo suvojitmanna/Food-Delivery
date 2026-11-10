@@ -18,7 +18,13 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { addToCart, removeFromCart } from "../redux/cartSlice";
 import { calculateShopsDeliveryMetrics } from "../../utils/location";
-import { parseTimeToMinutes, formatMinutesTo12h } from "../utils/scheduleHelper";
+import {
+  parseTimeToMinutes,
+  formatMinutesTo12h,
+  getAvailableDates,
+  getScheduleSlotsForShop,
+} from "../utils/scheduleHelper";
+import ScheduleSlotPicker from "./ScheduleSlotPicker";
 
 const MenuCard = () => {
   const { id, shopId } = useParams();
@@ -33,21 +39,38 @@ const MenuCard = () => {
   const [activeCategory, setActiveCategory] = useState("All");
   const [searchQuery, setSearchQuery] = useState("");
   const [showSchedule, setShowSchedule] = useState(false);
+  const [showDeliveryPicker, setShowDeliveryPicker] = useState(false);
+  const [showFullPickerModal, setShowFullPickerModal] = useState(false);
   const scheduleRef = useRef(null);
+
+  const availableDates = useMemo(() => getAvailableDates(), []);
+  const [activeScheduleDate, setActiveScheduleDate] = useState(() => {
+    return availableDates[0]?.dateStr || new Date().toISOString().split("T")[0];
+  });
+
+  const [selectedSchedule, setSelectedSchedule] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem(`selectedSchedule_${id || shopId}`);
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
 
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (scheduleRef.current && !scheduleRef.current.contains(event.target)) {
         setShowSchedule(false);
+        setShowDeliveryPicker(false);
       }
     };
-    if (showSchedule) {
+    if (showSchedule || showDeliveryPicker) {
       document.addEventListener("mousedown", handleClickOutside);
     }
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
     };
-  }, [showSchedule]);
+  }, [showSchedule, showDeliveryPicker]);
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const carts = useSelector((state) => state.cart.carts);
@@ -154,6 +177,41 @@ const MenuCard = () => {
     }));
   }, [openInfo.formattedOpen, openInfo.formattedClose, todayIndex]);
 
+  const activeSlotData = useMemo(() => {
+    return getScheduleSlotsForShop({
+      openTime: shop?.openTime || "09:00",
+      closeTime: shop?.closeTime || "22:00",
+      targetDateStr: activeScheduleDate,
+      slotInterval: 30,
+      minLeadMinutes: 60,
+    });
+  }, [shop?.openTime, shop?.closeTime, activeScheduleDate]);
+
+  const handleSelectScheduleSlot = (slot) => {
+    const dateObj = availableDates.find((d) => d.dateStr === activeScheduleDate) || availableDates[0];
+    const slotInfo = {
+      dateStr: activeScheduleDate,
+      dateLabel: dateObj.label === "Today" || dateObj.label === "Tomorrow" ? dateObj.label : dateObj.fullDisplay,
+      timeSlot: slot.label,
+      startTime: slot.startTime,
+      endTime: slot.endTime,
+    };
+    setSelectedSchedule(slotInfo);
+    if (shop?._id) {
+      sessionStorage.setItem(`selectedSchedule_${shop._id}`, JSON.stringify(slotInfo));
+      sessionStorage.setItem(`deliveryMode_${shop._id}`, "schedule");
+    }
+    setShowDeliveryPicker(false);
+  };
+
+  const handleClearSchedule = () => {
+    setSelectedSchedule(null);
+    if (shop?._id) {
+      sessionStorage.removeItem(`selectedSchedule_${shop._id}`);
+      sessionStorage.setItem(`deliveryMode_${shop._id}`, "now");
+    }
+  };
+
   const categories = useMemo(() => {
     const cats = rawFilteredItems?.map((item) => item.category).filter(Boolean) || [];
     return ["All", ...new Set(cats)];
@@ -246,15 +304,16 @@ const MenuCard = () => {
         >
           <div className="flex justify-between items-start gap-3 sm:gap-4">
             <div className="flex-1 min-w-0 pr-2">
-              <div className="flex gap-2">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 dark:text-white tracking-tight leading-tight">
                   {shop?.name || "Restaurant Name"}
                 </h1>
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#24963F] bg-green-50 dark:bg-green-950/40 px-2.5 py-0.5 rounded-full border border-green-200 dark:border-green-800/60 shrink-0">
+                  <FiCheckCircle className="text-xs" />
+                  <span>Verified Outlet</span>
+                </span>
+              </div>
 
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#24963F] bg-green-50 dark:bg-green-950/40 px-2 rounded-full border border-green-200 dark:border-green-800/60">
-                  <FiCheckCircle />
-                  Verified Outlet
-                </span></div>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-1.5 text-gray-500 dark:text-zinc-400 text-sm font-medium">
                 <div className="flex items-start gap-1.5 min-w-0">
                   <FiMapPin className="text-[#E23744] shrink-0 mt-0.5 text-sm" />
@@ -265,20 +324,17 @@ const MenuCard = () => {
                   </span>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-
-                  <a
-                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                      (shop?.name || "") + " " + (shop?.address || shop?.city || "")
-                    )}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-xs font-bold text-[#E23744] hover:text-[#d32f2f] hover:underline"
-                  >
-                    <FiNavigation className="text-[11px]" />
-                    <span>Get Directions</span>
-                  </a>
-                </div>
+                <a
+                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                    (shop?.name || "") + " " + (shop?.address || shop?.city || "")
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-[#E23744] hover:text-[#d32f2f] hover:underline shrink-0"
+                >
+                  <FiNavigation className="text-[11px]" />
+                  <span>Get Directions</span>
+                </a>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 mt-3 pb-0.5">
@@ -310,9 +366,28 @@ const MenuCard = () => {
                 </button>
 
                 {shop?.scheduleForLater && (
-                  <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 border border-orange-200 dark:border-orange-800">
-                    📅 Schedule for later available
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowDeliveryPicker((prev) => !prev);
+                      if (showSchedule) setShowSchedule(false);
+                    }}
+                    className={`group inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs sm:text-[13px] font-semibold border transition-all duration-200 cursor-pointer shadow-xs hover:shadow-sm ${selectedSchedule
+                        ? "bg-amber-50 hover:bg-amber-100/70 dark:bg-amber-950/40 dark:hover:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800/80"
+                        : "bg-orange-50 hover:bg-orange-100/70 dark:bg-orange-950/40 dark:hover:bg-orange-950/60 text-orange-600 dark:text-orange-400 border border-orange-200 dark:border-orange-800/80"
+                      }`}
+                    title="Click to select delivery time"
+                  >
+                    <span>
+                      {selectedSchedule
+                        ? `📅 Scheduled: ${selectedSchedule.dateLabel} • ${selectedSchedule.timeSlot}`
+                        : `📅 Schedule for later`}
+                    </span>
+                    <FiChevronDown
+                      className={`text-sm text-gray-400 group-hover:text-gray-600 dark:text-zinc-400 dark:group-hover:text-zinc-200 transition-transform duration-300 ${showDeliveryPicker ? "rotate-180 text-orange-600 dark:text-orange-400" : ""
+                        }`}
+                    />
+                  </button>
                 )}
               </div>
 
@@ -413,6 +488,130 @@ const MenuCard = () => {
                       </div>
                     ))}
                   </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          <AnimatePresence>
+            {showDeliveryPicker && (
+              <motion.div
+                initial={{ opacity: 0, height: 0, marginTop: 0 }}
+                animate={{ opacity: 1, height: "auto", marginTop: 16 }}
+                exit={{ opacity: 0, height: 0, marginTop: 0 }}
+                transition={{ duration: 0.25, ease: "easeInOut" }}
+                className="overflow-hidden border-t border-slate-200/80 dark:border-zinc-800 pt-3.5"
+              >
+                <div className="bg-slate-50/80 dark:bg-zinc-950/50 rounded-xl p-3.5 sm:p-4 border border-slate-200/60 dark:border-zinc-800">
+                  <div className="flex items-center justify-between pb-2 mb-2.5 border-b border-slate-200/70 dark:border-zinc-800/70">
+                    <div className="flex items-center gap-2">
+                      <div className="w-6 h-6 rounded-lg bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 flex items-center justify-center text-xs">
+                        <FiClock />
+                      </div>
+                      <div>
+                        <h4 className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white leading-tight">
+                          Select Delivery Time
+                        </h4>
+                        <p className="text-[11px] text-gray-500 dark:text-zinc-400">
+                          {activeScheduleDate === availableDates[0]?.dateStr
+                            ? "Available starting 1 hour after current time"
+                            : "Choose your preferred delivery window"}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setShowFullPickerModal(true)}
+                        className="text-[11px] font-bold text-orange-600 dark:text-orange-400 hover:underline px-1.5 py-0.5 rounded cursor-pointer"
+                      >
+                        All Categories
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowDeliveryPicker(false)}
+                        className="p-1 rounded-md text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200 hover:bg-slate-200/60 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                        title="Close"
+                      >
+                        <FiX className="text-sm" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex gap-2 mb-3">
+                    {availableDates.map((d) => (
+                      <button
+                        key={d.dateStr}
+                        type="button"
+                        onClick={() => setActiveScheduleDate(d.dateStr)}
+                        className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex flex-col items-center border ${activeScheduleDate === d.dateStr
+                            ? "bg-orange-600 text-white border-orange-600 shadow-xs"
+                            : "bg-white dark:bg-zinc-900 text-gray-700 dark:text-zinc-300 border-slate-200/80 dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800"
+                          }`}
+                      >
+                        <span className="text-[10px] uppercase font-bold opacity-80">{d.label}</span>
+                        <span className="text-xs font-extrabold">{d.fullDisplay.split(",")[1]?.trim() || d.fullDisplay}</span>
+                      </button>
+                    ))}
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5 text-[11px]">
+                      <span className="font-bold text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
+                        Available Windows {activeScheduleDate === availableDates[0]?.dateStr && "(Current time + 1 hr)"}
+                      </span>
+                      {activeScheduleDate === availableDates[0]?.dateStr && activeSlotData.earliestOneHourTime && (
+                        <span className="font-semibold text-orange-600 dark:text-orange-400">
+                          Earliest: {activeSlotData.earliestOneHourTime}
+                        </span>
+                      )}
+                    </div>
+
+                    {activeSlotData.availableSlots.length === 0 ? (
+                      <div className="text-center py-5 text-gray-400 dark:text-zinc-500 text-xs bg-white dark:bg-zinc-900/60 rounded-lg border border-dashed border-slate-200 dark:border-zinc-800">
+                        No delivery slots remaining for today. Please select tomorrow.
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-48 overflow-y-auto pr-1">
+                        {activeSlotData.availableSlots.map((slot) => {
+                          const isSelected =
+                            selectedSchedule?.dateStr === activeScheduleDate &&
+                            selectedSchedule?.timeSlot === slot.label;
+                          return (
+                            <button
+                              key={slot.label}
+                              type="button"
+                              onClick={() => handleSelectScheduleSlot(slot)}
+                              className={`p-2 rounded-lg border text-xs font-bold transition-all text-left flex items-center justify-between cursor-pointer ${isSelected
+                                  ? "bg-orange-50 dark:bg-orange-950/40 border-orange-500 text-orange-700 dark:text-orange-300 shadow-xs ring-1 ring-orange-400"
+                                  : "bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800 text-gray-800 dark:text-zinc-200 hover:border-orange-300"
+                                }`}
+                            >
+                              <span className="truncate">{slot.label}</span>
+                              {isSelected && (
+                                <FiCheckCircle className="text-orange-600 dark:text-orange-400 shrink-0 text-xs ml-1" />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {selectedSchedule && (
+                    <div className="mt-3 pt-2.5 border-t border-slate-200/70 dark:border-zinc-800 flex items-center justify-between text-xs">
+                      <span className="text-gray-600 dark:text-zinc-400">
+                        Scheduled: <strong className="text-gray-900 dark:text-white">{selectedSchedule.dateLabel} • {selectedSchedule.timeSlot}</strong>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleClearSchedule}
+                        className="text-rose-600 dark:text-rose-400 hover:underline font-bold text-xs cursor-pointer"
+                      >
+                        Reset (Deliver Now)
+                      </button>
+                    </div>
+                  )}
                 </div>
               </motion.div>
             )}
@@ -869,6 +1068,21 @@ const MenuCard = () => {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <ScheduleSlotPicker
+        open={showFullPickerModal}
+        onClose={() => setShowFullPickerModal(false)}
+        shop={shop}
+        selectedDate={selectedSchedule?.dateStr || activeScheduleDate}
+        selectedSlot={selectedSchedule ? { label: selectedSchedule.timeSlot } : null}
+        onSelectSlot={(slotInfo) => {
+          setSelectedSchedule(slotInfo);
+          if (shop?._id) {
+            sessionStorage.setItem(`selectedSchedule_${shop._id}`, JSON.stringify(slotInfo));
+            sessionStorage.setItem(`deliveryMode_${shop._id}`, "schedule");
+          }
+        }}
+      />
     </div>
   );
 };

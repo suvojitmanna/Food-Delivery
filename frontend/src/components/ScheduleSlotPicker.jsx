@@ -97,7 +97,7 @@ const ScheduleSlotPicker = ({
                 </div>
                 <div>
                   <h3 className="font-extrabold text-base sm:text-lg text-gray-900 dark:text-white">
-                    Schedule for Later
+                    Select Delivery Time
                   </h3>
                   <p className="text-xs text-gray-500 dark:text-zinc-400 flex items-center gap-1 mt-0.5">
                     <MdStorefront size={13} className="text-[#E23744]" />
@@ -118,11 +118,7 @@ const ScheduleSlotPicker = ({
               <FiShield className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" size={15} />
               <div className="text-[11px] text-amber-900 dark:text-amber-200 leading-relaxed">
                 <span className="font-black">Timing Rule: </span>
-                Slots open <span className="font-bold underline">30 mins after opening</span> (
-                {slotData.earliestDeliveryFormatted}) and end{" "}
-                <span className="font-bold underline">30 mins before closing</span> (
-                {slotData.latestDeliveryFormatted}). Outlet timing: {slotData.openTimeFormatted} -{" "}
-                {slotData.closeTimeFormatted}.
+                Today's slots start <span className="font-bold underline">1 hour after current time</span> (earliest: {slotData.earliestOneHourTime || slotData.earliestDeliveryFormatted}). Outlet timing: {slotData.openTimeFormatted} – {slotData.closeTimeFormatted}.
               </div>
             </div>
           </div>
