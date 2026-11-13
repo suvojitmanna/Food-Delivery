@@ -62,6 +62,48 @@ export const placeOrder = async (req, res) => {
         });
       }
 
+      const getISTNow = () => {
+        const now = new Date();
+        try {
+          const formatter = new Intl.DateTimeFormat("en-US", {
+            timeZone: "Asia/Kolkata",
+            hour12: false,
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+            hour: "numeric",
+            minute: "numeric",
+          });
+          const parts = formatter.formatToParts(now);
+          const map = {};
+          parts.forEach((p) => { map[p.type] = p.value; });
+          const h = parseInt(map.hour, 10) || 0;
+          const m = parseInt(map.minute, 10) || 0;
+          const dateStr = `${map.year}-${map.month}-${map.day}`;
+          return { dateStr, currentMin: h * 60 + m };
+        } catch {
+          const h = now.getHours();
+          const m = now.getMinutes();
+          const dateStr = now.toISOString().split("T")[0];
+          return { dateStr, currentMin: h * 60 + m };
+        }
+      };
+
+      const { dateStr: todayDateStr, currentMin } = getISTNow();
+      const targetDateStr = req.body.scheduledDateStr;
+
+      if (targetDateStr && targetDateStr < todayDateStr) {
+        return res.status(400).json({
+          success: false,
+          message: "The selected delivery date has already passed. Please select an available delivery slot.",
+        });
+      }
+
+      const isToday =
+        scheduledDate?.toLowerCase() === "today" ||
+        !targetDateStr ||
+        targetDateStr === todayDateStr;
+
       for (const shopId of Object.keys(groupedItems)) {
         const targetShop = await Shop.findById(shopId);
         if (targetShop) {
@@ -99,6 +141,23 @@ export const placeOrder = async (req, res) => {
               const h12 = h24 % 12 || 12;
               return `${h12.toString().padStart(2, "0")}:${mins.toString().padStart(2, "0")} ${period}`;
             };
+
+            if (isToday) {
+              if (currentMin >= slotStartMin) {
+                return res.status(400).json({
+                  success: false,
+                  message: `This schedule slot (${scheduledTimeSlot}) has already passed and is no longer available. Please select a later delivery slot.`,
+                });
+              }
+
+              const minLeadMinutes = 60;
+              if (slotStartMin < currentMin + minLeadMinutes) {
+                return res.status(400).json({
+                  success: false,
+                  message: `This schedule slot (${scheduledTimeSlot}) is no longer available as scheduled orders require at least 1 hour advance notice. Please select a later delivery slot.`,
+                });
+              }
+            }
 
             if (slotStartMin < earliestAllowedMin) {
               return res.status(400).json({

@@ -17,7 +17,7 @@ import {
 import { RxCross1 } from "react-icons/rx";
 import { IoIosArrowUp, IoIosArrowDown } from "react-icons/io";
 import { TbEdit } from "react-icons/tb";
-import { addToCart, clearAllCart, removeFromCart } from "../redux/cartSlice";
+import { addToCart, clearAllCart, removeFromCart, setShopSchedule, clearShopSchedule } from "../redux/cartSlice";
 import axios from "axios";
 import { glassToast, serverUrl } from "../config";
 import { addMyOrder } from "../redux/userSlice";
@@ -25,6 +25,7 @@ import { FaStar } from "react-icons/fa6";
 import DeliveryModeCard from "./DeliveryModeCard";
 import CouponModal from "./CouponModal";
 import { calculateCouponDiscount } from "../utils/dummyCoupons";
+import { isScheduleSlotAvailable } from "../utils/scheduleHelper";
 
 const VegIcon = () => (
   <div className="w-3.5 h-3.5 border border-[#24963F] flex items-center justify-center rounded-[2px] shrink-0 mt-0.5">
@@ -40,8 +41,6 @@ const MultiCart = () => {
   const [cookingInstruction, setCookingInstruction] = useState("");
   const [addresses, setAddresses] = useState([]);
   const [selectedAddress, setSelectedAddress] = useState(null);
-  const [deliveryMode, setDeliveryMode] = useState("now");
-  const [selectedSchedule, setSelectedSchedule] = useState(null);
   const [appliedCoupon, setAppliedCoupon] = useState(null);
   const [showCouponModal, setShowCouponModal] = useState(false);
   const [showAddressList, setShowAddressList] = useState(false);
@@ -54,6 +53,108 @@ const MultiCart = () => {
   const activeCarts = Object.entries(allCarts || {}).filter(
     ([, cart]) => cart.items && Object.keys(cart.items).length > 0,
   );
+
+  const [selectedSchedule, setSelectedSchedule] = useState(() => {
+    try {
+      const scheduledCart = Object.entries(allCarts || {}).find(([, c]) => c.schedule);
+      if (scheduledCart && scheduledCart[1]?.schedule) {
+        return scheduledCart[1].schedule;
+      }
+      for (const [sId] of Object.entries(allCarts || {})) {
+        const saved = sessionStorage.getItem(`selectedSchedule_${sId}`);
+        if (saved) return JSON.parse(saved);
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  });
+
+  const [deliveryMode, setDeliveryMode] = useState(() => {
+    try {
+      const scheduledCart = Object.entries(allCarts || {}).find(
+        ([, c]) => c.schedule || c.deliveryMode === "schedule"
+      );
+      if (scheduledCart) return "schedule";
+      for (const [sId] of Object.entries(allCarts || {})) {
+        const saved = sessionStorage.getItem(`selectedSchedule_${sId}`);
+        const savedMode = sessionStorage.getItem(`deliveryMode_${sId}`);
+        if (saved || savedMode === "schedule") return "schedule";
+      }
+      return "now";
+    } catch {
+      return "now";
+    }
+  });
+
+  useEffect(() => {
+    if (activeCarts.length === 0) return;
+
+    const scheduledCart = activeCarts.find(([, c]) => c.schedule);
+    if (scheduledCart && scheduledCart[1]?.schedule) {
+      setSelectedSchedule(scheduledCart[1].schedule);
+      setDeliveryMode("schedule");
+      return;
+    }
+
+    for (const [sId] of activeCarts) {
+      try {
+        const saved = sessionStorage.getItem(`selectedSchedule_${sId}`);
+        const savedMode = sessionStorage.getItem(`deliveryMode_${sId}`);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          setSelectedSchedule(parsed);
+          setDeliveryMode("schedule");
+          dispatch(setShopSchedule({ shopId: sId, schedule: parsed }));
+          break;
+        } else if (savedMode === "schedule") {
+          setDeliveryMode("schedule");
+          break;
+        }
+      } catch {
+      }
+    }
+  }, [activeCarts, dispatch]);
+
+  const handleDeliveryModeChange = (mode) => {
+    setDeliveryMode(mode);
+    activeCarts.forEach(([sId]) => {
+      sessionStorage.setItem(`deliveryMode_${sId}`, mode);
+      if (mode === "now") {
+        sessionStorage.removeItem(`selectedSchedule_${sId}`);
+        dispatch(clearShopSchedule(sId));
+      }
+    });
+    if (mode === "now") {
+      setSelectedSchedule(null);
+    }
+  };
+
+  const handleSelectSchedule = (slotInfo) => {
+    setSelectedSchedule(slotInfo);
+    setDeliveryMode("schedule");
+    activeCarts.forEach(([sId]) => {
+      if (slotInfo) {
+        sessionStorage.setItem(`selectedSchedule_${sId}`, JSON.stringify(slotInfo));
+        sessionStorage.setItem(`deliveryMode_${sId}`, "schedule");
+        dispatch(setShopSchedule({ shopId: sId, schedule: slotInfo }));
+      } else {
+        sessionStorage.removeItem(`selectedSchedule_${sId}`);
+        sessionStorage.setItem(`deliveryMode_${sId}`, "now");
+        dispatch(clearShopSchedule(sId));
+      }
+    });
+  };
+
+  const scheduleAvailability = useMemo(() => {
+    if (deliveryMode !== "schedule" || !selectedSchedule) return { available: true };
+    return isScheduleSlotAvailable({
+      selectedSchedule,
+      openTime: activeCarts[0]?.[1]?.shop?.openTime || "09:00",
+      closeTime: activeCarts[0]?.[1]?.shop?.closeTime || "22:00",
+      minLeadMinutes: 60,
+    });
+  }, [deliveryMode, selectedSchedule, activeCarts]);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -255,12 +356,26 @@ const MultiCart = () => {
         );
         return;
       }
-      if (deliveryMode === "schedule" && !selectedSchedule) {
-        glassToast(
-          "Please choose a delivery time slot for your scheduled order.",
-          "error",
-        );
-        return;
+      if (deliveryMode === "schedule") {
+        if (!selectedSchedule) {
+          glassToast(
+            "Please choose a delivery time slot for your scheduled order.",
+            "error",
+          );
+          return;
+        }
+
+        const availability = isScheduleSlotAvailable({
+          selectedSchedule,
+          openTime: activeCarts[0]?.[1]?.shop?.openTime || "09:00",
+          closeTime: activeCarts[0]?.[1]?.shop?.closeTime || "22:00",
+          minLeadMinutes: 60,
+        });
+
+        if (!availability.available) {
+          glassToast(availability.reason, "error");
+          return;
+        }
       }
       const payload = {
         cartItems: orderItems,
@@ -273,6 +388,7 @@ const MultiCart = () => {
         cookingInstruction,
         isScheduled: deliveryMode === "schedule",
         scheduledDate: selectedSchedule ? selectedSchedule.dateLabel : null,
+        scheduledDateStr: selectedSchedule ? selectedSchedule.dateStr : null,
         scheduledTimeSlot: selectedSchedule ? selectedSchedule.timeSlot : null,
         scheduledDeliveryTime: selectedSchedule
           ? new Date(`${selectedSchedule.dateStr}T12:00:00Z`)
@@ -294,6 +410,11 @@ const MultiCart = () => {
       }
 
       if (paymentMethod === "COD") {
+        activeCarts.forEach(([sId]) => {
+          sessionStorage.removeItem(`selectedSchedule_${sId}`);
+          sessionStorage.removeItem(`deliveryMode_${sId}`);
+          dispatch(clearShopSchedule(sId));
+        });
         dispatch(clearAllCart());
         dispatch(addMyOrder(data.order));
         glassToast("Order placed successfully!", "success");
@@ -357,6 +478,11 @@ const MultiCart = () => {
             if (verifyResponse.data.success) {
               orderHandled = true;
               const verifiedOrder = verifyResponse.data.order;
+              activeCarts.forEach(([sId]) => {
+                sessionStorage.removeItem(`selectedSchedule_${sId}`);
+                sessionStorage.removeItem(`deliveryMode_${sId}`);
+                dispatch(clearShopSchedule(sId));
+              });
               dispatch(clearAllCart());
               dispatch(addMyOrder(verifiedOrder));
               glassToast("Payment successful! Order placed.", "success");
@@ -424,7 +550,6 @@ const MultiCart = () => {
 
       <div className="max-w-6xl mx-auto px-3.5 sm:px-6 py-4 sm:py-6 lg:py-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-start">
-          {/* Left Column: Address, Delivery Mode, Cart Items, Cooking instructions & Notice */}
           <div className="lg:col-span-7 xl:col-span-8 space-y-4 sm:space-y-5">
         <div
           ref={addressContainerRef}
@@ -559,9 +684,9 @@ const MultiCart = () => {
           <DeliveryModeCard
             shop={activeCarts[0][1]?.shop}
             deliveryMode={deliveryMode}
-            setDeliveryMode={setDeliveryMode}
+            setDeliveryMode={handleDeliveryModeChange}
             selectedSchedule={selectedSchedule}
-            setSelectedSchedule={setSelectedSchedule}
+            setSelectedSchedule={handleSelectSchedule}
           />
         )}
 
@@ -737,7 +862,6 @@ const MultiCart = () => {
         </div>
       </div>
 
-      {/* Right Column: Coupon, Tip, Bill Details, Desktop Checkout */}
       <div className="lg:col-span-5 xl:col-span-4 space-y-4 sm:space-y-5 lg:sticky lg:top-20">
         {appliedCoupon ? (
           <div className="w-full bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50/50 dark:from-emerald-950/40 dark:via-teal-950/30 dark:to-emerald-950/20 border border-emerald-200 dark:border-emerald-800/60 rounded-2xl p-4 shadow-sm flex items-center justify-between">
@@ -920,7 +1044,6 @@ const MultiCart = () => {
           </AnimatePresence>
         </div>
 
-        {/* Desktop Checkout Action Card */}
         <div className="hidden lg:block bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-3xl p-5 shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
@@ -974,7 +1097,6 @@ const MultiCart = () => {
     </div>
   </div>
 
-  {/* Mobile Fixed Bottom Checkout Bar */}
   <div className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-white dark:bg-zinc-900 p-3 sm:p-4 pb-safe shadow-[0_-4px_20px_-10px_rgba(0,0,0,0.15)] border-t border-gray-100 dark:border-zinc-800 rounded-t-2xl transition-colors">
     <div className="max-w-3xl mx-auto flex items-center justify-between gap-3 relative"
       ref={paymentMenuRef}>
@@ -1037,9 +1159,15 @@ const MultiCart = () => {
         <div className="flex flex-col items-start leading-tight min-w-0 truncate">
           <span className="text-xs sm:text-base truncate">
             {allShopsDeliverable
-              ? paymentMethod === "COD"
-                ? "Place Order"
-                : "Pay Online"
+              ? deliveryMode === "schedule" && selectedSchedule
+                ? !scheduleAvailability.available
+                  ? "Slot Expired - Select New Slot"
+                  : paymentMethod === "COD"
+                    ? "Place Scheduled Order"
+                    : "Pay & Schedule Order"
+                : paymentMethod === "COD"
+                  ? "Place Order"
+                  : "Pay Online"
               : "Not available for delivery"}
           </span>
         </div>

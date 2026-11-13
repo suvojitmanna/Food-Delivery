@@ -106,3 +106,84 @@ export const getScheduleSlotsForShop = ({
     hasAvailableSlots: slots.some((s) => !s.disabled),
   };
 };
+
+export const isScheduleSlotAvailable = ({
+  selectedSchedule,
+  openTime = "09:00",
+  closeTime = "22:00",
+  minLeadMinutes = 60,
+}) => {
+  if (!selectedSchedule || !selectedSchedule.timeSlot) {
+    return {
+      available: false,
+      reason: "No delivery slot selected.",
+    };
+  }
+
+  const now = new Date();
+  const todayStr = now.toISOString().split("T")[0];
+  const targetDateStr = selectedSchedule.dateStr;
+
+  if (targetDateStr && targetDateStr < todayStr) {
+    return {
+      available: false,
+      reason: "This delivery date has already passed. Please select an available delivery slot.",
+    };
+  }
+
+  const isToday =
+    !targetDateStr ||
+    targetDateStr === todayStr ||
+    selectedSchedule.dateLabel?.toLowerCase() === "today";
+
+  const times = selectedSchedule.timeSlot.split("-").map((s) => s.trim());
+  if (times.length < 2) {
+    return {
+      available: false,
+      reason: "Invalid delivery time slot format.",
+    };
+  }
+
+  const slotStartMin = parseTimeToMinutes(times[0]);
+  const slotEndMin = parseTimeToMinutes(times[1]);
+  const currentTotalMins = now.getHours() * 60 + now.getMinutes();
+
+  if (isToday) {
+    if (currentTotalMins >= slotStartMin) {
+      return {
+        available: false,
+        reason: `This schedule slot (${selectedSchedule.timeSlot}) has already passed and is no longer available. Please select a later delivery time.`,
+      };
+    }
+
+    if (slotStartMin < currentTotalMins + minLeadMinutes) {
+      return {
+        available: false,
+        reason: `This schedule slot (${selectedSchedule.timeSlot}) is no longer available as scheduled orders require at least 1 hour advance notice. Please select a later delivery time.`,
+      };
+    }
+  }
+
+  const openMins = parseTimeToMinutes(openTime);
+  const closeMins = parseTimeToMinutes(closeTime);
+  const earliestAllowedSlotStart = openMins + 30;
+  const latestAllowedSlotEnd = closeMins - 30;
+
+  if (slotStartMin < earliestAllowedSlotStart) {
+    return {
+      available: false,
+      reason: `Scheduled delivery must start at least 30 minutes after shop opening (${formatMinutesTo12h(earliestAllowedSlotStart)}).`,
+    };
+  }
+
+  if (slotEndMin > latestAllowedSlotEnd) {
+    return {
+      available: false,
+      reason: `Scheduled delivery must end at least 30 minutes before shop closing (${formatMinutesTo12h(latestAllowedSlotEnd)}).`,
+    };
+  }
+
+  return {
+    available: true,
+  };
+};

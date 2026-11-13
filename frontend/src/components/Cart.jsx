@@ -13,7 +13,7 @@ import {
   FiEdit3,
   FiInfo,
 } from "react-icons/fi";
-import { addToCart, clearAllCart, removeFromCart } from "../redux/cartSlice";
+import { addToCart, clearAllCart, removeFromCart, setShopSchedule, clearShopSchedule } from "../redux/cartSlice";
 import axios from "axios";
 import { glassToast, serverUrl } from "../config";
 import { addMyOrder } from "../redux/userSlice";
@@ -22,20 +22,56 @@ import { TbEdit } from "react-icons/tb";
 import DeliveryModeCard from "./DeliveryModeCard";
 import CouponModal from "./CouponModal";
 import { calculateCouponDiscount } from "../utils/dummyCoupons";
+import { isScheduleSlotAvailable } from "../utils/scheduleHelper";
 import { VegIcon, CartEmptyState, CartHeader } from "./cart/index.js";
 
 const Cart = () => {
   const { id, shopId } = useParams();
+  const effectiveShopId = shopId || id;
+  const navigate = useNavigate();
+  const dispatch = useDispatch();
+
+  const cart = useSelector(
+    (state) => state.cart.carts[effectiveShopId] || (shopId ? state.cart.carts[shopId] : undefined)
+  );
+  const { shopInMyCity } = useSelector((state) => state.user);
+  const shop = shopInMyCity?.find((item) => item._id === effectiveShopId) || cart?.shop;
+  const targetShopId = effectiveShopId || shop?._id;
+
   const [paymentMethod, setPaymentMethod] = useState("COD");
   const [tipAmount, setTipAmount] = useState(0);
   const [cookingInstruction, setCookingInstruction] = useState("");
   const [showAddressList, setShowAddressList] = useState(false);
-  const navigate = useNavigate();
-  const dispatch = useDispatch();
   const [addresses, setAddresses] = useState([]);
   const [selectedAddress, setSelectedAddress] = useState(null);
-  const [deliveryMode, setDeliveryMode] = useState("now");
-  const [selectedSchedule, setSelectedSchedule] = useState(null);
+
+  const [selectedSchedule, setSelectedSchedule] = useState(() => {
+    try {
+      if (cart?.schedule) return cart.schedule;
+      if (targetShopId) {
+        const saved = sessionStorage.getItem(`selectedSchedule_${targetShopId}`);
+        if (saved) return JSON.parse(saved);
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  });
+
+  const [deliveryMode, setDeliveryMode] = useState(() => {
+    try {
+      if (cart?.schedule || cart?.deliveryMode === "schedule") return "schedule";
+      if (targetShopId) {
+        const saved = sessionStorage.getItem(`selectedSchedule_${targetShopId}`);
+        const savedMode = sessionStorage.getItem(`deliveryMode_${targetShopId}`);
+        if (saved || savedMode === "schedule") return "schedule";
+      }
+      return "now";
+    } catch {
+      return "now";
+    }
+  });
+
   const [appliedCoupon, setAppliedCoupon] = useState(null);
   const [showCouponModal, setShowCouponModal] = useState(false);
   const [showBill, setShowBill] = useState(false);
@@ -43,9 +79,69 @@ const Cart = () => {
   const [showPaymentMenu, setShowPaymentMenu] = useState(false);
   const paymentMenuRef = useRef(null);
   const addressContainerRef = useRef(null);
-  const cart = useSelector((state) => state.cart.carts[shopId]);
-  const { shopInMyCity } = useSelector((state) => state.user);
-  const shop = shopInMyCity?.find((item) => item._id === (id || shopId));
+
+  useEffect(() => {
+    if (!targetShopId) return;
+
+    if (cart?.schedule) {
+      setSelectedSchedule(cart.schedule);
+      setDeliveryMode("schedule");
+      return;
+    }
+
+    try {
+      const saved = sessionStorage.getItem(`selectedSchedule_${targetShopId}`);
+      const savedMode = sessionStorage.getItem(`deliveryMode_${targetShopId}`);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        setSelectedSchedule(parsed);
+        setDeliveryMode("schedule");
+        dispatch(setShopSchedule({ shopId: targetShopId, schedule: parsed }));
+      } else if (savedMode) {
+        setDeliveryMode(savedMode);
+      }
+    } catch (e) {
+      console.log(e);
+    }
+  }, [targetShopId, cart?.schedule, dispatch]);
+
+  const handleDeliveryModeChange = (mode) => {
+    setDeliveryMode(mode);
+    if (targetShopId) {
+      sessionStorage.setItem(`deliveryMode_${targetShopId}`, mode);
+      if (mode === "now") {
+        sessionStorage.removeItem(`selectedSchedule_${targetShopId}`);
+        setSelectedSchedule(null);
+        dispatch(clearShopSchedule(targetShopId));
+      }
+    }
+  };
+
+  const handleSelectSchedule = (slotInfo) => {
+    setSelectedSchedule(slotInfo);
+    setDeliveryMode("schedule");
+    if (targetShopId) {
+      if (slotInfo) {
+        sessionStorage.setItem(`selectedSchedule_${targetShopId}`, JSON.stringify(slotInfo));
+        sessionStorage.setItem(`deliveryMode_${targetShopId}`, "schedule");
+        dispatch(setShopSchedule({ shopId: targetShopId, schedule: slotInfo }));
+      } else {
+        sessionStorage.removeItem(`selectedSchedule_${targetShopId}`);
+        sessionStorage.setItem(`deliveryMode_${targetShopId}`, "now");
+        dispatch(clearShopSchedule(targetShopId));
+      }
+    }
+  };
+
+  const scheduleAvailability = useMemo(() => {
+    if (deliveryMode !== "schedule" || !selectedSchedule) return { available: true };
+    return isScheduleSlotAvailable({
+      selectedSchedule,
+      openTime: shop?.openTime || "09:00",
+      closeTime: shop?.closeTime || "22:00",
+      minLeadMinutes: 60,
+    });
+  }, [deliveryMode, selectedSchedule, shop?.openTime, shop?.closeTime]);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -103,7 +199,6 @@ const Cart = () => {
     const addressLng = Number(selectedAddress.longitude);
 
     const dLat = ((addressLat - shopLat) * Math.PI) / 180;
-
     const dLng = ((addressLng - shopLng) * Math.PI) / 180;
 
     const a =
@@ -244,9 +339,23 @@ const Cart = () => {
         navigate("/DeliveryAddressPage");
         return;
       }
-      if (deliveryMode === "schedule" && !selectedSchedule) {
-        glassToast("Please choose a delivery time slot for your scheduled order.", "error");
-        return;
+      if (deliveryMode === "schedule") {
+        if (!selectedSchedule) {
+          glassToast("Please choose a delivery time slot for your scheduled order.", "error");
+          return;
+        }
+
+        const availability = isScheduleSlotAvailable({
+          selectedSchedule,
+          openTime: shop?.openTime || "09:00",
+          closeTime: shop?.closeTime || "22:00",
+          minLeadMinutes: 60,
+        });
+
+        if (!availability.available) {
+          glassToast(availability.reason, "error");
+          return;
+        }
       }
       const cartItems = items.map((item) => ({
         _id: item._id,
@@ -267,6 +376,7 @@ const Cart = () => {
         cookingInstruction,
         isScheduled: deliveryMode === "schedule",
         scheduledDate: selectedSchedule ? selectedSchedule.dateLabel : null,
+        scheduledDateStr: selectedSchedule ? selectedSchedule.dateStr : null,
         scheduledTimeSlot: selectedSchedule ? selectedSchedule.timeSlot : null,
         scheduledDeliveryTime: selectedSchedule
           ? new Date(`${selectedSchedule.dateStr}T12:00:00Z`)
@@ -287,6 +397,11 @@ const Cart = () => {
         return;
       }
       if (paymentMethod === "COD") {
+        if (targetShopId) {
+          sessionStorage.removeItem(`selectedSchedule_${targetShopId}`);
+          sessionStorage.removeItem(`deliveryMode_${targetShopId}`);
+          dispatch(clearShopSchedule(targetShopId));
+        }
         dispatch(clearAllCart());
         dispatch(addMyOrder(data.order));
         navigate("/order-placed", {
@@ -364,6 +479,11 @@ const Cart = () => {
               paymentHandled = true;
 
               const verifiedOrder = verifyResponse.data.order;
+              if (targetShopId) {
+                sessionStorage.removeItem(`selectedSchedule_${targetShopId}`);
+                sessionStorage.removeItem(`deliveryMode_${targetShopId}`);
+                dispatch(clearShopSchedule(targetShopId));
+              }
               dispatch(clearAllCart());
               dispatch(addMyOrder(verifiedOrder));
               glassToast("Payment successful! Order placed.", "success");
@@ -418,11 +538,14 @@ const Cart = () => {
         shop={shop}
         distanceInfo={calculatedDistanceInfo}
         onBack={() => navigate(-1)}
+        selectedSchedule={selectedSchedule}
+        deliveryMode={deliveryMode}
+        isScheduleValid={scheduleAvailability.available}
       />
 
-      <div className="max-w-6xl mx-auto px-3.5 sm:px-6 py-4 sm:py-6 lg:py-8">
+      <div className="max-w-6xl mx-auto px-3.5 sm:px-6 py-4 sm:py-6 lg:py-0">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-start">
-          <div className="lg:col-span-7 xl:col-span-8 space-y-4 sm:space-y-5">
+          <div className="lg:col-span-5 xl:col-span-5 space-y-4 sm:space-y-5 lg:sticky lg:top-19">
             <div
               ref={addressContainerRef}
               className="bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-sm"
@@ -567,11 +690,27 @@ const Cart = () => {
             <DeliveryModeCard
               shop={shop}
               deliveryMode={deliveryMode}
-              setDeliveryMode={setDeliveryMode}
+              setDeliveryMode={handleDeliveryModeChange}
               selectedSchedule={selectedSchedule}
-              setSelectedSchedule={setSelectedSchedule}
+              setSelectedSchedule={handleSelectSchedule}
             />
 
+            <div className="hidden lg:flex bg-gray-100 dark:bg-zinc-900/60 border border-transparent dark:border-zinc-800 rounded-2xl p-4 gap-3 items-start">
+              <FiInfo className="text-gray-500 dark:text-zinc-400 shrink-0 mt-0.5" />
+              <div>
+                <h3 className="font-bold text-gray-700 dark:text-zinc-300 text-xs mb-1">
+                  Review your order and address details to avoid cancellations
+                </h3>
+                <p className="text-gray-500 dark:text-zinc-400 text-[11px] leading-relaxed">
+                  <span className="text-red-500 font-semibold">Note:</span> If you
+                  choose to cancel, you can do it within 60 seconds after placing
+                  order. A 100% cancellation fee will be applicable afterwards.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="lg:col-span-7 xl:col-span-7 space-y-4 sm:space-y-5">
             <div className="bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-sm">
               <div className="space-y-4 sm:space-y-5">
                 <AnimatePresence>
@@ -672,22 +811,6 @@ const Cart = () => {
               </div>
             </div>
 
-            <div className="hidden lg:flex bg-gray-100 dark:bg-zinc-900/60 border border-transparent dark:border-zinc-800 rounded-2xl p-4 gap-3 items-start">
-              <FiInfo className="text-gray-500 dark:text-zinc-400 shrink-0 mt-0.5" />
-              <div>
-                <h3 className="font-bold text-gray-700 dark:text-zinc-300 text-xs mb-1">
-                  Review your order and address details to avoid cancellations
-                </h3>
-                <p className="text-gray-500 dark:text-zinc-400 text-[11px] leading-relaxed">
-                  <span className="text-red-500 font-semibold">Note:</span> If you
-                  choose to cancel, you can do it within 60 seconds after placing
-                  order. A 100% cancellation fee will be applicable afterwards.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="lg:col-span-5 xl:col-span-4 space-y-4 sm:space-y-5 lg:sticky lg:top-20">
             {appliedCoupon ? (
               <div className="w-full bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50/50 dark:from-emerald-950/40 dark:via-teal-950/30 dark:to-emerald-950/20 border border-emerald-200 dark:border-emerald-800/60 rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
@@ -890,11 +1013,10 @@ const Cart = () => {
                       key={m}
                       type="button"
                       onClick={() => setPaymentMethod(m)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                        paymentMethod === m
-                          ? "bg-green-600 text-white shadow-xs"
-                          : "bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700"
-                      }`}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${paymentMethod === m
+                        ? "bg-green-600 text-white shadow-xs"
+                        : "bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700"
+                        }`}
                     >
                       {m === "COD" ? "Cash" : "Online"}
                     </button>
@@ -905,11 +1027,10 @@ const Cart = () => {
               <button
                 onClick={handlePlaceOrder}
                 disabled={!deliveryAvailable}
-                className={`w-full rounded-2xl py-4 px-5 font-bold text-base flex items-center justify-between transition-all shadow-md ${
-                  deliveryAvailable
-                    ? "bg-green-600 hover:bg-green-700 text-white shadow-green-600/25 active:scale-[0.99] cursor-pointer"
-                    : "bg-gray-200 dark:bg-zinc-800 text-gray-400 dark:text-zinc-500 cursor-not-allowed shadow-none"
-                }`}
+                className={`w-full rounded-2xl py-4 px-5 font-bold text-base flex items-center justify-between transition-all shadow-md ${deliveryAvailable
+                  ? "bg-green-600 hover:bg-green-700 text-white shadow-green-600/25 active:scale-[0.99] cursor-pointer"
+                  : "bg-gray-200 dark:bg-zinc-800 text-gray-400 dark:text-zinc-500 cursor-not-allowed shadow-none"
+                  }`}
               >
                 <span>
                   {deliveryAvailable
@@ -1016,9 +1137,15 @@ const Cart = () => {
             <div className="flex flex-col items-start leading-tight min-w-0 pr-1">
               <span className="text-xs sm:text-base truncate">
                 {deliveryAvailable
-                  ? paymentMethod === "COD"
-                    ? "Place Order"
-                    : "Pay Online"
+                  ? deliveryMode === "schedule" && selectedSchedule
+                    ? !scheduleAvailability.available
+                      ? "Slot Expired - Select New Slot"
+                      : paymentMethod === "COD"
+                        ? "Place Scheduled Order"
+                        : "Pay & Schedule Order"
+                    : paymentMethod === "COD"
+                      ? "Place Order"
+                      : "Pay Online"
                   : "Not deliverable"}
               </span>
             </div>

@@ -86,36 +86,37 @@ const ScheduleSlotPicker = ({
           exit={{ y: "100%", opacity: 0 }}
           transition={{ type: "spring", damping: 26, stiffness: 220 }}
           onClick={(e) => e.stopPropagation()}
-          className="relative w-full max-w-lg bg-white dark:bg-zinc-900 rounded-t-[32px] sm:rounded-3xl border border-gray-200 dark:border-zinc-800 shadow-2xl max-h-[90vh] flex flex-col overflow-hidden"
+          className="relative w-full max-w-lg bg-white dark:bg-zinc-900 rounded-t-[32px] sm:rounded-3xl border border-gray-200 dark:border-zinc-800 shadow-2xl max-h-[92vh] sm:max-h-[90vh] flex flex-col overflow-hidden"
         >
-          <div className="px-6 pt-5 pb-4 border-b border-gray-100 dark:border-zinc-800/80">
+          <div className="px-4 sm:px-6 pt-4 sm:pt-5 pb-3 sm:pb-4 border-b border-gray-100 dark:border-zinc-800/80">
             <div className="w-12 h-1.5 bg-gray-300 dark:bg-zinc-700 rounded-full mx-auto mb-3 sm:hidden" />
-            <div className="flex items-start justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-2xl bg-rose-50 dark:bg-rose-950/40 text-[#E23744] dark:text-rose-400 flex items-center justify-center shrink-0">
-                  <FiClock size={22} />
+            <div className="flex items-start justify-between gap-3 sm:gap-4">
+              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-rose-50 dark:bg-rose-950/40 text-[#E23744] dark:text-rose-400 flex items-center justify-center shrink-0">
+                  <FiClock size={20} className="sm:hidden" />
+                  <FiClock size={22} className="hidden sm:block" />
                 </div>
-                <div>
-                  <h3 className="font-extrabold text-base sm:text-lg text-gray-900 dark:text-white">
+                <div className="min-w-0">
+                  <h3 className="font-extrabold text-base sm:text-lg text-gray-900 dark:text-white truncate">
                     Select Delivery Time
                   </h3>
-                  <p className="text-xs text-gray-500 dark:text-zinc-400 flex items-center gap-1 mt-0.5">
-                    <MdStorefront size={13} className="text-[#E23744]" />
-                    <span>{shop?.name || "Restaurant"}</span>
+                  <p className="text-xs text-gray-500 dark:text-zinc-400 flex items-center gap-1 mt-0.5 truncate">
+                    <MdStorefront size={13} className="text-[#E23744] shrink-0" />
+                    <span className="truncate">{shop?.name || "Restaurant"}</span>
                   </p>
                 </div>
               </div>
 
               <button
                 onClick={onClose}
-                className="p-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-400 hover:text-gray-700 dark:hover:text-zinc-200 transition cursor-pointer"
+                className="p-1.5 sm:p-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-400 hover:text-gray-700 dark:hover:text-zinc-200 transition cursor-pointer shrink-0"
               >
                 <FiX size={18} />
               </button>
             </div>
 
-            <div className="mt-3.5 p-3 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/60 dark:border-amber-900/40 flex items-start gap-2.5 text-xs">
-              <FiShield className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" size={15} />
+            <div className="mt-3 p-2.5 sm:p-3 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/60 dark:border-amber-900/40 flex items-start gap-2 text-xs">
+              <FiShield className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" size={14} />
               <div className="text-[11px] text-amber-900 dark:text-amber-200 leading-relaxed">
                 <span className="font-black">Timing Rule: </span>
                 Today's slots start <span className="font-bold underline">1 hour after current time</span> (earliest: {slotData.earliestOneHourTime || slotData.earliestDeliveryFormatted}). Outlet timing: {slotData.openTimeFormatted} – {slotData.closeTimeFormatted}.
@@ -123,11 +124,11 @@ const ScheduleSlotPicker = ({
             </div>
           </div>
 
-          <div className="px-6 pt-4 pb-2">
+          <div className="px-4 sm:px-6 pt-3 sm:pt-4 pb-2">
             <label className="block text-xs font-bold text-gray-400 dark:text-zinc-500 uppercase tracking-wider mb-2">
               Select Delivery Date
             </label>
-            <div className="flex gap-2">
+            <div className="flex gap-1.5 sm:gap-2">
               {dates.map((d) => (
                 <button
                   key={d.dateStr}
@@ -135,20 +136,20 @@ const ScheduleSlotPicker = ({
                     setActiveDate(d.dateStr);
                     setTempSlot(null);
                   }}
-                  className={`flex-1 py-2.5 px-3 rounded-2xl text-xs font-extrabold transition-all cursor-pointer flex flex-col items-center gap-0.5 ${
+                  className={`flex-1 py-2 sm:py-2.5 px-2 sm:px-3 rounded-2xl text-xs font-extrabold transition-all cursor-pointer flex flex-col items-center gap-0.5 ${
                     activeDate === d.dateStr
                       ? "bg-[#E23744] text-white shadow-md shadow-rose-500/20"
                       : "bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-400 hover:bg-gray-200 dark:hover:bg-zinc-700"
                   }`}
                 >
-                  <span className="text-[10px] uppercase font-bold opacity-80">{d.label}</span>
-                  <span className="text-xs font-black">{d.fullDisplay.split(",")[1]?.trim()}</span>
+                  <span className="text-[9px] sm:text-[10px] uppercase font-bold opacity-80">{d.label}</span>
+                  <span className="text-[11px] sm:text-xs font-black truncate w-full text-center">{d.fullDisplay.split(",")[1]?.trim() || d.fullDisplay}</span>
                 </button>
               ))}
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto px-6 py-3 space-y-4 overscroll-contain">
+          <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-2.5 sm:py-3 space-y-3 sm:space-y-4 overscroll-contain">
             {!slotData.hasAvailableSlots && (
               <div className="text-center py-10 text-gray-400 dark:text-zinc-500 space-y-2">
                 <FiAlertCircle size={32} className="mx-auto text-amber-500" />
@@ -176,7 +177,7 @@ const ScheduleSlotPicker = ({
                     <span>{category} Slots</span>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 xs:grid-cols-2 gap-1.5 sm:gap-2">
                     {slots.map((slot, sIdx) => {
                       const isSelected = tempSlot?.label === slot.label;
                       const isDisabled = slot.disabled;
@@ -186,7 +187,7 @@ const ScheduleSlotPicker = ({
                           key={sIdx}
                           disabled={isDisabled}
                           onClick={() => setTempSlot(slot)}
-                          className={`p-3 rounded-2xl border text-xs font-extrabold transition-all flex items-center justify-between cursor-pointer ${
+                          className={`p-2 sm:p-2.5 rounded-xl sm:rounded-2xl border text-xs font-extrabold transition-all flex items-center justify-between cursor-pointer ${
                             isSelected
                               ? "bg-rose-50 dark:bg-rose-950/40 border-[#E23744] text-[#E23744] dark:text-rose-400 shadow-xs"
                               : isDisabled
@@ -194,13 +195,13 @@ const ScheduleSlotPicker = ({
                               : "bg-white dark:bg-zinc-800/70 border-gray-200 dark:border-zinc-700 text-gray-800 dark:text-zinc-200 hover:border-gray-300"
                           }`}
                         >
-                          <div className="text-left">
-                            <div>{slot.label}</div>
+                          <div className="text-left min-w-0 pr-1">
+                            <div className="truncate">{slot.label}</div>
                             {isDisabled && (
-                              <div className="text-[9px] font-normal text-gray-400">Passed</div>
+                              <div className="text-[9px] font-normal text-gray-400 truncate">Passed</div>
                             )}
                           </div>
-                          {isSelected && <FiCheckCircle size={15} className="text-[#E23744]" />}
+                          {isSelected && <FiCheckCircle size={15} className="text-[#E23744] shrink-0" />}
                         </button>
                       );
                     })}
@@ -210,8 +211,8 @@ const ScheduleSlotPicker = ({
             })}
           </div>
 
-          <div className="p-4 sm:p-5 border-t border-gray-100 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-900/50 flex items-center justify-between gap-3">
-            <div>
+          <div className="p-3.5 sm:p-5 border-t border-gray-100 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-900/50 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3">
+            <div className="flex sm:flex-col items-center sm:items-start justify-between">
               <span className="text-[10px] uppercase font-bold text-gray-400 dark:text-zinc-500 block">
                 Selected Window
               </span>
@@ -227,7 +228,7 @@ const ScheduleSlotPicker = ({
             <button
               disabled={!tempSlot}
               onClick={handleConfirm}
-              className="px-6 py-3 rounded-2xl bg-gradient-to-r from-[#E23744] to-rose-600 hover:from-rose-600 hover:to-rose-700 text-white font-black text-xs sm:text-sm shadow-md shadow-rose-500/25 transition active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              className="w-full sm:w-auto px-5 sm:px-6 py-2.5 sm:py-3 rounded-xl sm:rounded-2xl bg-gradient-to-r from-[#E23744] to-rose-600 hover:from-rose-600 hover:to-rose-700 text-white font-black text-xs sm:text-sm shadow-md shadow-rose-500/25 transition active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer text-center"
             >
               Confirm Delivery Slot
             </button>

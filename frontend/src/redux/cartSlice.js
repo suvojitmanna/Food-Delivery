@@ -26,6 +26,8 @@ const cartSlice = createSlice({
                     shop,
                     items: {},
                 };
+            } else if (!state.carts[shopId].shop?.name && shop) {
+                state.carts[shopId].shop = shop;
             }
 
             const shopCart = state.carts[shopId];
@@ -60,6 +62,28 @@ const cartSlice = createSlice({
             }
         },
 
+        setShopSchedule: (state, action) => {
+            const { shopId, schedule } = action.payload || {};
+            if (!shopId) return;
+
+            if (!state.carts[shopId]) {
+                state.carts[shopId] = {
+                    shop: { _id: shopId },
+                    items: {},
+                };
+            }
+            state.carts[shopId].schedule = schedule;
+            state.carts[shopId].deliveryMode = schedule ? "schedule" : "now";
+        },
+
+        clearShopSchedule: (state, action) => {
+            const shopId = action.payload;
+            if (state.carts[shopId]) {
+                delete state.carts[shopId].schedule;
+                state.carts[shopId].deliveryMode = "now";
+            }
+        },
+
         clearShopCart: (state, action) => {
             delete state.carts[action.payload];
         },
@@ -73,6 +97,8 @@ const cartSlice = createSlice({
 export const {
     addToCart,
     removeFromCart,
+    setShopSchedule,
+    clearShopSchedule,
     clearShopCart,
     clearAllCart,
 } = cartSlice.actions;
