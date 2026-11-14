@@ -11,7 +11,7 @@ const genToken = async (userId) => {
         );
         return token;
     } catch (error) {
-        console.log(error);
+        console.error("Token generation error:", error);
     }
 };
 

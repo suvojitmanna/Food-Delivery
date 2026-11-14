@@ -1,20 +1,19 @@
 import axios from "axios";
-import React from "react";
 import { FaTrashAlt } from "react-icons/fa";
 import { FaPen } from "react-icons/fa6";
 import { useNavigate } from "react-router-dom";
-import { serverUrl } from "../App";
+import { serverUrl } from "../config";
 import { setMyShopData } from "../redux/ownerSlice";
 import { useDispatch } from "react-redux";
 import toast from "react-hot-toast";
 
-const ownerItemCard = ({ data }) => {
+const OwnerItemCard = ({ data }) => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
   const handleDeleteItem = async () => {
     const isConfirmed = window.confirm(
-      "Are you sure you want to delete this item? This action cannot be undone.",
+      "Are you sure you want to delete this item? This action cannot be undone."
     );
 
     if (!isConfirmed) return;
@@ -23,13 +22,13 @@ const ownerItemCard = ({ data }) => {
         `${serverUrl}/api/item/delete/${data._id}`,
         {
           withCredentials: true,
-        },
+        }
       );
 
       dispatch(setMyShopData(result.data.shop));
       toast.success("Item Deleted");
     } catch (error) {
-      console.log(error);
+      console.error(error);
       toast.error("Item deletion failed");
     }
   };
@@ -44,14 +43,11 @@ const ownerItemCard = ({ data }) => {
         />
       </div>
       <div className="flex flex-col justify-between p-3 flex-1 min-w-0">
-        {" "}
-        {/* Added min-w-0 to allow text-truncation/clamping to work properly inside flex */}
         <div>
           <h2 className="text-base font-semibold text-[#ff4d2d] truncate">
             {data.name}
           </h2>
 
-          {/* Meta details group */}
           <div className="text-sm text-gray-600 mt-0.5 space-y-0.5">
             <p>
               <span className="font-medium text-gray-700">Category: </span>
@@ -63,7 +59,6 @@ const ownerItemCard = ({ data }) => {
             </p>
           </div>
 
-          {/* Added Description Section */}
           {data.description && (
             <p className="text-xs text-gray-500 mt-2 line-clamp-2 leading-relaxed">
               {data.description}
@@ -92,4 +87,4 @@ const ownerItemCard = ({ data }) => {
   );
 };
 
-export default ownerItemCard;
+export default OwnerItemCard;

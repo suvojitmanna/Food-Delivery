@@ -1,11 +1,11 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { FaPlus, FaBowlFood } from "react-icons/fa6";
 import { IoArrowBackOutline } from "react-icons/io5";
 import { MdOutlineImage } from "react-icons/md";
 import { useSelector, useDispatch } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { serverUrl } from "../App";
+import { serverUrl } from "../config";
 import axios from "axios";
 import { setMyShopData } from "../redux/ownerSlice";
 
@@ -44,7 +44,6 @@ const AddItem = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
-  // --- STATE VARIABLES ---
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
   const [originalPrice, setOriginalPrice] = useState("");
@@ -58,7 +57,6 @@ const AddItem = () => {
   const [frontendImage, setFrontendImage] = useState(null);
   const [loading, setLoading] = useState(false);
 
-  // Local image file preview handler
   const handleImage = (e) => {
     const file = e.target.files[0];
     if (file) {
@@ -89,7 +87,6 @@ const AddItem = () => {
       formData.append("description", description);
       formData.append("preparationTime", preparationTime);
 
-      // Append the new fields to FormData
       if (gst) formData.append("gst", gst);
       formData.append("hasPackingFee", hasPackingFee);
 
@@ -107,7 +104,6 @@ const AddItem = () => {
       );
 
       dispatch(setMyShopData(result.data.shop));
-      console.log(result);
       navigate("/");
     } catch (error) {
       console.error("Failed to add menu item:", error);
@@ -119,18 +115,17 @@ const AddItem = () => {
   const isFormValid = name.trim() && price && category && type && backendImage;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-orange-50 via-white to-orange-100 flex items-center justify-center px-4 py-10 relative overflow-hidden">
-      <div className="absolute top-0 left-0 w-72 h-72 bg-orange-200/30 blur-3xl rounded-full" />
-      <div className="absolute bottom-0 right-0 w-72 h-72 bg-orange-300/20 blur-3xl rounded-full" />
+    <div className="min-h-screen bg-[#FAF9F6] dark:bg-[#0c0c0e] flex items-center justify-center px-4 py-10 sm:py-16 relative overflow-hidden transition-colors duration-200">
+      <div className="absolute top-0 left-0 w-72 h-72 bg-orange-200/20 dark:bg-orange-950/20 blur-3xl rounded-full" />
+      <div className="absolute bottom-0 right-0 w-72 h-72 bg-orange-300/10 dark:bg-orange-900/10 blur-3xl rounded-full" />
 
-      {/* Navigation Back Button */}
       <motion.div
         whileHover={{ x: -3 }}
         whileTap={{ scale: 0.92 }}
         onClick={() => navigate(-1)}
         className="fixed top-4 left-4 sm:top-6 sm:left-6 z-30 cursor-pointer"
       >
-        <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-white/90 backdrop-blur-md shadow-lg border border-orange-100 flex items-center justify-center hover:bg-white transition-all">
+        <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-white/90 dark:bg-zinc-800/90 backdrop-blur-md shadow-lg border border-orange-100 dark:border-zinc-700 flex items-center justify-center hover:bg-white dark:hover:bg-zinc-800 transition-all">
           <IoArrowBackOutline
             size={22}
             className="sm:w-7 sm:h-7 text-[#ff4d2d] stroke-[2.5]"
@@ -144,7 +139,7 @@ const AddItem = () => {
         transition={{ duration: 0.4 }}
         className="relative z-10 w-full max-w-2xl"
       >
-        <div className="bg-white/90 backdrop-blur-xl border border-orange-100 shadow-2xl rounded-[32px] overflow-hidden">
+        <div className="bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xl border border-orange-100/60 dark:border-zinc-800 shadow-2xl rounded-[32px] overflow-hidden">
           <div
             className="relative px-8 py-16 overflow-hidden rounded-[34px] border border-white/10 shadow-[0_20px_80px_rgba(0,0,0,0.12)] group"
             style={{
@@ -163,7 +158,7 @@ const AddItem = () => {
               <div className="absolute top-0 -left-[120%] h-full w-[60%] rotate-12 bg-gradient-to-r from-transparent via-white/10 to-transparent blur-2xl group-hover:left-[140%] transition-all duration-[2500ms]" />
             </div>
             <div className="relative z-10 flex flex-col items-center">
-              {/* avatar */}
+
               <div className="relative w-28 h-28 rounded-[28px] p-[1.5px] bg-gradient-to-br from-white/40 via-white/10 to-transparent shadow-[0_10px_40px_rgba(0,0,0,0.25)] mb-6 group-hover:scale-105 transition-all duration-500">
                 <div className="absolute inset-0 rounded-[28px] bg-gradient-to-tr from-[#ff4d2d]/30 to-orange-500/20 opacity-0 group-hover:opacity-100 blur-xl transition-all duration-500" />
 
@@ -182,17 +177,14 @@ const AddItem = () => {
                 </div>
               </div>
 
-              {/* badge */}
               <div className="mb-4 px-4 py-1.5 rounded-full border border-white/10 bg-white/5 backdrop-blur-md text-xs uppercase tracking-[0.25em] text-orange-200 font-semibold">
                 Premium Dashboard
               </div>
 
-              {/* title */}
               <h1 className="text-4xl sm:text-5xl font-black tracking-tight text-white text-center leading-tight">
                 Add New Item
               </h1>
 
-              {/* subtitle */}
               <p className="mt-4 text-sm sm:text-base text-zinc-300 text-center max-w-lg leading-relaxed font-medium">
                 {myShopData?.name ? (
                   <>
@@ -208,9 +200,8 @@ const AddItem = () => {
             </div>
           </div>
 
-          {/* Corrected Single Form */}
           <form onSubmit={handleSubmit} className="p-8 md:p-10 space-y-6">
-            {/* Name input */}
+
             <div>
               <label className="text-sm font-semibold text-gray-700 mb-2 block">
                 Dish Name *
@@ -225,7 +216,6 @@ const AddItem = () => {
               />
             </div>
 
-            {/* Price Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div>
                 <label className="text-sm font-semibold text-gray-700 mb-2 block">
@@ -262,9 +252,8 @@ const AddItem = () => {
               </div>
             </div>
 
-            {/* Taxes & Charges Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5 p-5 bg-gray-50/50 rounded-3xl border border-gray-100">
-              {/* GST Percentage */}
+
               <div>
                 <label className="text-sm font-semibold text-gray-700 mb-2 block">
                   GST Percentage (%)
@@ -286,7 +275,6 @@ const AddItem = () => {
                 </div>
               </div>
 
-              {/* Packing Fee Toggle */}
               <div>
                 <label className="text-sm font-semibold text-gray-700 mb-2 block">
                   Extra Charges
@@ -304,7 +292,6 @@ const AddItem = () => {
                     Apply ₹10 Packing Fee
                   </span>
 
-                  {/* iOS-style Toggle Switch */}
                   <div
                     className={`w-12 h-6 rounded-full p-1 transition-colors duration-300 ease-in-out flex items-center ${
                       hasPackingFee
@@ -322,7 +309,6 @@ const AddItem = () => {
               </div>
             </div>
 
-            {/* Category & Cook Time Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div>
                 <label className="text-sm font-semibold text-gray-700 mb-2 block">
@@ -363,7 +349,6 @@ const AddItem = () => {
               </div>
             </div>
 
-            {/* Food Type Selector (Veg vs Non-Veg mapping) */}
             <div>
               <label className="text-sm font-semibold text-gray-700 mb-2 block">
                 Food Type
@@ -386,7 +371,6 @@ const AddItem = () => {
               </div>
             </div>
 
-            {/* Image Drag/Upload dropzone */}
             <div>
               <label className="text-sm font-semibold text-gray-700 mb-2 block">
                 Dish Image *
@@ -420,7 +404,6 @@ const AddItem = () => {
               </label>
             </div>
 
-            {/* Description textarea */}
             <div>
               <label className="text-sm font-semibold text-gray-700 mb-2 block">
                 Description
@@ -434,7 +417,6 @@ const AddItem = () => {
               />
             </div>
 
-            {/* Submit Action */}
             <motion.button
               whileHover={
                 !loading && isFormValid
@@ -454,7 +436,7 @@ const AddItem = () => {
                     : "bg-gradient-to-r from-[#ff4d2d] to-orange-500 shadow-lg shadow-orange-200 hover:shadow-orange-300 cursor-pointer"
                 }`}
             >
-              {/* shimmer */}
+
               {!loading && isFormValid && (
                 <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full animate-[shimmer_2s_infinite]" />
               )}

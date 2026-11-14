@@ -1,0 +1,1684 @@
+import { useState, useEffect, useMemo, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
+import { useSelector, useDispatch } from "react-redux";
+import axios from "axios";
+import {
+  FiTrendingUp,
+  FiShoppingBag,
+  FiUsers,
+  FiDollarSign,
+  FiSearch,
+  FiTrash2,
+  FiPlus,
+  FiRefreshCw,
+  FiChevronRight,
+  FiEye,
+  FiAlertCircle,
+  FiArrowLeft,
+  FiSun,
+  FiMoon,
+  FiTag,
+} from "react-icons/fi";
+import { MdStorefront, MdOutlineDeliveryDining } from "react-icons/md";
+import { FaCrown, FaUtensils, FaMotorcycle } from "react-icons/fa6";
+import { serverUrl, glassToast, playNotificationSound } from "../config";
+import AdminCouponsTab from "../components/AdminCouponsTab";
+import { setUserData, toggleTheme } from "../redux/userSlice";
+import socket from "../socket";
+
+const VingoOwner = () => {
+  const navigate = useNavigate();
+  const dispatch = useDispatch();
+  const { userData, theme } = useSelector((state) => state.user);
+
+  const [activeTab, setActiveTab] = useState("overview");
+  const [refreshing, setRefreshing] = useState(false);
+
+  const [stats, setStats] = useState({
+    totalUsers: 0,
+    totalOwners: 0,
+    totalDeliveryBoys: 0,
+    onlineDeliveryBoys: 0,
+    totalShops: 0,
+    openShops: 0,
+    totalMenuItems: 0,
+    totalOrders: 0,
+    activeOrders: 0,
+    deliveredOrders: 0,
+    cancelledOrders: 0,
+    totalRevenue: 0,
+    platformCommission: 0,
+  });
+  const [recentOrders, setRecentOrders] = useState([]);
+  const [recentShops, setRecentShops] = useState([]);
+
+  const [shops, setShops] = useState([]);
+  const [deliveryBoys, setDeliveryBoys] = useState([]);
+  const [allOrders, setAllOrders] = useState([]);
+  const [menuItems, setMenuItems] = useState([]);
+  const [usersList, setUsersList] = useState([]);
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const [orderStatusFilter, setOrderStatusFilter] = useState("all");
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [userRoleFilter, setUserRoleFilter] = useState("all");
+
+  const [showAddItemModal, setShowAddItemModal] = useState(false);
+  const [newItemData, setNewItemData] = useState({
+    shopId: "",
+    name: "",
+    price: "",
+    originalPrice: "",
+    category: "Fast Food",
+    type: "Veg",
+    description: "",
+    image: "",
+  });
+
+  const fetchOverview = useCallback(async () => {
+    try {
+      setRefreshing(true);
+      const { data } = await axios.get(`${serverUrl}/api/admin/overview`, {
+        withCredentials: true,
+      });
+      if (data.success) {
+        setStats(data.stats);
+        setRecentOrders(data.recentOrders || []);
+        setRecentShops(data.recentShops || []);
+      }
+    } catch (error) {
+      console.error("Failed to fetch admin overview:", error);
+    } finally {
+      setRefreshing(false);
+    }
+  }, []);
+
+  const fetchShops = useCallback(async () => {
+    try {
+      const { data } = await axios.get(`${serverUrl}/api/admin/shops`, {
+        withCredentials: true,
+      });
+      if (data.success) {
+        setShops(data.shops || []);
+      }
+    } catch (error) {
+      console.error("Failed to fetch shops:", error);
+    }
+  }, []);
+
+  const fetchDeliveryBoys = useCallback(async () => {
+    try {
+      const { data } = await axios.get(`${serverUrl}/api/admin/delivery-boys`, {
+        withCredentials: true,
+      });
+      if (data.success) {
+        setDeliveryBoys(data.deliveryBoys || []);
+      }
+    } catch (error) {
+      console.error("Failed to fetch delivery boys:", error);
+    }
+  }, []);
+
+  const fetchOrders = useCallback(async () => {
+    try {
+      const { data } = await axios.get(`${serverUrl}/api/admin/orders`, {
+        params: { status: orderStatusFilter, search: searchQuery },
+        withCredentials: true,
+      });
+      if (data.success) {
+        setAllOrders(data.orders || []);
+      }
+    } catch (error) {
+      console.error("Failed to fetch orders:", error);
+    }
+  }, [orderStatusFilter, searchQuery]);
+
+  const fetchMenuItems = useCallback(async () => {
+    try {
+      const { data } = await axios.get(`${serverUrl}/api/admin/items`, {
+        withCredentials: true,
+      });
+      if (data.success) {
+        setMenuItems(data.items || []);
+      }
+    } catch (error) {
+      console.error("Failed to fetch items:", error);
+    }
+  }, []);
+
+  const fetchUsers = useCallback(async () => {
+    try {
+      const { data } = await axios.get(`${serverUrl}/api/admin/users`, {
+        withCredentials: true,
+      });
+      if (data.success) {
+        setUsersList(data.users || []);
+      }
+    } catch (error) {
+      console.error("Failed to fetch users:", error);
+    }
+  }, []);
+
+  useEffect(() => {
+    let ignore = false;
+    const init = async () => {
+      try {
+        const { data } = await axios.get(`${serverUrl}/api/admin/overview`, {
+          withCredentials: true,
+        });
+        if (!ignore && data.success) {
+          setStats(data.stats);
+          setRecentOrders(data.recentOrders || []);
+          setRecentShops(data.recentShops || []);
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    };
+    init();
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let ignore = false;
+    const loadTab = async () => {
+      try {
+        if (activeTab === "shops") {
+          const { data } = await axios.get(`${serverUrl}/api/admin/shops`, { withCredentials: true });
+          if (!ignore && data.success) setShops(data.shops || []);
+        } else if (activeTab === "delivery") {
+          const { data } = await axios.get(`${serverUrl}/api/admin/delivery-boys`, { withCredentials: true });
+          if (!ignore && data.success) setDeliveryBoys(data.deliveryBoys || []);
+        } else if (activeTab === "orders") {
+          const { data } = await axios.get(`${serverUrl}/api/admin/orders`, {
+            params: { status: orderStatusFilter, search: searchQuery },
+            withCredentials: true,
+          });
+          if (!ignore && data.success) setAllOrders(data.orders || []);
+        } else if (activeTab === "menu") {
+          const { data } = await axios.get(`${serverUrl}/api/admin/items`, { withCredentials: true });
+          if (!ignore && data.success) setMenuItems(data.items || []);
+        } else if (activeTab === "users") {
+          const { data } = await axios.get(`${serverUrl}/api/admin/users`, { withCredentials: true });
+          if (!ignore && data.success) setUsersList(data.users || []);
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    };
+    loadTab();
+    return () => {
+      ignore = true;
+    };
+  }, [activeTab, orderStatusFilter, searchQuery]);
+
+  useEffect(() => {
+    if (!socket) return;
+
+    const handleNewOrder = (data) => {
+      playNotificationSound();
+      glassToast(`🔔 New Order on Vingo! #${data._id?.slice(-6) || ""}`, "success");
+      setStats((prev) => ({
+        ...prev,
+        totalOrders: prev.totalOrders + 1,
+        activeOrders: prev.activeOrders + 1,
+      }));
+      setRecentOrders((prev) => [data, ...prev.slice(0, 9)]);
+      setAllOrders((prev) => [data, ...prev]);
+    };
+
+    const handleUpdateStatus = (data) => {
+      setAllOrders((prev) =>
+        prev.map((ord) => {
+          if (ord._id?.toString() === data.orderId?.toString()) {
+            return {
+              ...ord,
+              orderStatus: data.orderStatus || data.status,
+              shopOrders: ord.shopOrders?.map((so) => ({
+                ...so,
+                status: data.status,
+              })),
+            };
+          }
+          return ord;
+        })
+      );
+    };
+
+    socket.on("newOrder", handleNewOrder);
+    socket.on("update-status", handleUpdateStatus);
+
+    return () => {
+      socket.off("newOrder", handleNewOrder);
+      socket.off("update-status", handleUpdateStatus);
+    };
+  }, []);
+
+  const handleClaimAdmin = async () => {
+    try {
+      const { data } = await axios.post(
+        `${serverUrl}/api/admin/claim-admin`,
+        {},
+        { withCredentials: true }
+      );
+      if (data.success) {
+        dispatch(setUserData({ ...userData, role: "admin" }));
+        glassToast("👑 You are now the Vingo Platform Owner (Admin)!", "success");
+        fetchOverview();
+      }
+    } catch (error) {
+      glassToast(error.response?.data?.message || "Failed to claim admin role", "error");
+    }
+  };
+
+  const handleToggleShopStatus = async (shop) => {
+    try {
+      const updatedStatus = !shop.isOpen;
+      const { data } = await axios.put(
+        `${serverUrl}/api/admin/shops/${shop._id}`,
+        { isOpen: updatedStatus },
+        { withCredentials: true }
+      );
+      if (data.success) {
+        setShops((prev) =>
+          prev.map((s) => (s._id === shop._id ? { ...s, isOpen: updatedStatus } : s))
+        );
+        glassToast(`${shop.name} is now ${updatedStatus ? "OPEN" : "CLOSED"}`);
+      }
+    } catch {
+      glassToast("Failed to update shop status", "error");
+    }
+  };
+
+  const handleDeleteShop = async (shopId) => {
+    if (!window.confirm("Are you sure you want to permanently delete this restaurant and all its dishes?")) return;
+    try {
+      const { data } = await axios.delete(`${serverUrl}/api/admin/shops/${shopId}`, {
+        withCredentials: true,
+      });
+      if (data.success) {
+        setShops((prev) => prev.filter((s) => s._id !== shopId));
+        glassToast("Restaurant deleted successfully", "success");
+      }
+    } catch {
+      glassToast("Failed to delete restaurant", "error");
+    }
+  };
+
+  const handleToggleBoyOnline = async (boy) => {
+    try {
+      const updatedOnline = !boy.isOnline;
+      const { data } = await axios.put(
+        `${serverUrl}/api/admin/delivery-boys/${boy._id}`,
+        { isOnline: updatedOnline },
+        { withCredentials: true }
+      );
+      if (data.success) {
+        setDeliveryBoys((prev) =>
+          prev.map((b) => (b._id === boy._id ? { ...b, isOnline: updatedOnline } : b))
+        );
+        glassToast(`${boy.fullName} marked as ${updatedOnline ? "ONLINE" : "OFFLINE"}`);
+      }
+    } catch {
+      glassToast("Failed to update status", "error");
+    }
+  };
+
+  const handleDeleteDeliveryBoy = async (boyId) => {
+    if (!window.confirm("Are you sure you want to delete this delivery partner account?")) return;
+    try {
+      const { data } = await axios.delete(`${serverUrl}/api/admin/delivery-boys/${boyId}`, {
+        withCredentials: true,
+      });
+      if (data.success) {
+        setDeliveryBoys((prev) => prev.filter((b) => b._id !== boyId));
+        glassToast("Delivery partner removed", "success");
+      }
+    } catch {
+      glassToast("Failed to delete delivery partner", "error");
+    }
+  };
+
+  const handleUpdateOrderStatus = async (orderId, newStatus) => {
+    try {
+      const { data } = await axios.put(
+        `${serverUrl}/api/admin/orders/${orderId}/status`,
+        { status: newStatus },
+        { withCredentials: true }
+      );
+      if (data.success) {
+        setAllOrders((prev) =>
+          prev.map((o) => (o._id === orderId ? { ...o, orderStatus: newStatus } : o))
+        );
+        glassToast(`Order status updated to ${newStatus}`, "success");
+      }
+    } catch {
+      glassToast("Failed to update order status", "error");
+    }
+  };
+
+  const handleToggleItemAvailability = async (item) => {
+    try {
+      const updated = !item.isAvailable;
+      const { data } = await axios.put(
+        `${serverUrl}/api/admin/items/${item._id}`,
+        { isAvailable: updated },
+        { withCredentials: true }
+      );
+      if (data.success) {
+        setMenuItems((prev) =>
+          prev.map((i) => (i._id === item._id ? { ...i, isAvailable: updated } : i))
+        );
+        glassToast(`${item.name} is now ${updated ? "IN STOCK" : "OUT OF STOCK"}`);
+      }
+    } catch {
+      glassToast("Failed to update item availability", "error");
+    }
+  };
+
+  const handleDeleteItem = async (itemId) => {
+    if (!window.confirm("Are you sure you want to delete this dish from the menu?")) return;
+    try {
+      const { data } = await axios.delete(`${serverUrl}/api/admin/items/${itemId}`, {
+        withCredentials: true,
+      });
+      if (data.success) {
+        setMenuItems((prev) => prev.filter((i) => i._id !== itemId));
+        glassToast("Dish removed from menu", "success");
+      }
+    } catch {
+      glassToast("Failed to delete dish", "error");
+    }
+  };
+
+  const handleAddItem = async (e) => {
+    e.preventDefault();
+    try {
+      const { data } = await axios.post(`${serverUrl}/api/admin/items`, newItemData, {
+        withCredentials: true,
+      });
+      if (data.success) {
+        setMenuItems((prev) => [data.item, ...prev]);
+        setShowAddItemModal(false);
+        setNewItemData({
+          shopId: "",
+          name: "",
+          price: "",
+          originalPrice: "",
+          category: "Fast Food",
+          type: "Veg",
+          description: "",
+          image: "",
+        });
+        glassToast("Dish added to menu successfully!", "success");
+      }
+    } catch (error) {
+      glassToast(error.response?.data?.message || "Failed to add dish", "error");
+    }
+  };
+
+  const handleUpdateUserRole = async (userId, newRole) => {
+    try {
+      const { data } = await axios.put(
+        `${serverUrl}/api/admin/users/${userId}/role`,
+        { role: newRole },
+        { withCredentials: true }
+      );
+      if (data.success) {
+        setUsersList((prev) =>
+          prev.map((u) => (u._id === userId ? { ...u, role: newRole } : u))
+        );
+        glassToast(`User role updated to ${newRole}`, "success");
+      }
+    } catch {
+      glassToast("Failed to update user role", "error");
+    }
+  };
+
+  const handleDeleteUser = async (userId) => {
+    if (!window.confirm("Are you sure you want to delete this user?")) return;
+    try {
+      const { data } = await axios.delete(`${serverUrl}/api/admin/users/${userId}`, {
+        withCredentials: true,
+      });
+      if (data.success) {
+        setUsersList((prev) => prev.filter((u) => u._id !== userId));
+        glassToast("User deleted successfully", "success");
+      }
+    } catch {
+      glassToast("Failed to delete user", "error");
+    }
+  };
+
+  const filteredShops = useMemo(() => {
+    return shops.filter((s) => {
+      const q = searchQuery.toLowerCase();
+      return (
+        s.name?.toLowerCase().includes(q) ||
+        s.city?.toLowerCase().includes(q) ||
+        s.owner?.fullName?.toLowerCase().includes(q)
+      );
+    });
+  }, [shops, searchQuery]);
+
+  const filteredDeliveryBoys = useMemo(() => {
+    return deliveryBoys.filter((b) => {
+      const q = searchQuery.toLowerCase();
+      return (
+        b.fullName?.toLowerCase().includes(q) ||
+        b.mobile?.toLowerCase().includes(q) ||
+        b.vehicleNumber?.toLowerCase().includes(q)
+      );
+    });
+  }, [deliveryBoys, searchQuery]);
+
+  const filteredMenuItems = useMemo(() => {
+    return menuItems.filter((i) => {
+      const q = searchQuery.toLowerCase();
+      const matchSearch =
+        i.name?.toLowerCase().includes(q) ||
+        i.shop?.name?.toLowerCase().includes(q) ||
+        i.category?.toLowerCase().includes(q);
+      const matchCategory =
+        categoryFilter === "all" || i.category?.toLowerCase() === categoryFilter.toLowerCase();
+      return matchSearch && matchCategory;
+    });
+  }, [menuItems, searchQuery, categoryFilter]);
+
+  const filteredUsers = useMemo(() => {
+    return usersList.filter((u) => {
+      const q = searchQuery.toLowerCase();
+      const matchSearch =
+        u.fullName?.toLowerCase().includes(q) ||
+        u.email?.toLowerCase().includes(q) ||
+        u.mobile?.toLowerCase().includes(q);
+      const matchRole = userRoleFilter === "all" || u.role === userRoleFilter;
+      return matchSearch && matchRole;
+    });
+  }, [usersList, searchQuery, userRoleFilter]);
+
+  return (
+    <div className="w-full min-h-screen bg-[#f8fafc] dark:bg-[#0c0c0e] text-slate-800 dark:text-zinc-100 transition-colors duration-200 font-sans pb-16">
+            <header className="sticky top-0 z-40 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md border-b border-gray-200 dark:border-zinc-800 px-4 sm:px-8 py-3.5 flex items-center justify-between shadow-sm">
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => navigate("/")}
+            className="p-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700 transition cursor-pointer"
+            title="Go to Home"
+          >
+            <FiArrowLeft size={18} />
+          </button>
+
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#E23744] to-rose-500 flex items-center justify-center text-white shadow-md shadow-rose-500/20">
+              <FaCrown size={18} />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-black text-lg tracking-tight text-gray-900 dark:text-white">
+                  VINGO
+                </span>
+                <span className="text-[10px] uppercase font-black px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/50 text-[#E23744] dark:text-rose-400 border border-rose-200 dark:border-rose-900/40">
+                  HQ Owner
+                </span>
+              </div>
+              <p className="text-[11px] text-gray-500 dark:text-zinc-400 hidden sm:block">
+                Master Control Center • Restaurants, Partners & Orders
+              </p>
+            </div>
+          </div>
+        </div>
+
+                <div className="flex items-center gap-3">
+                    <div className="hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/40 text-xs font-semibold">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            Live Real-time
+          </div>
+
+                    <button
+            onClick={() => dispatch(toggleTheme())}
+            className="p-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700 transition cursor-pointer"
+            title="Toggle theme"
+          >
+            {theme === "dark" ? <FiSun size={18} /> : <FiMoon size={18} />}
+          </button>
+
+                    <button
+            onClick={() => {
+              fetchOverview();
+              if (activeTab === "shops") fetchShops();
+              if (activeTab === "delivery") fetchDeliveryBoys();
+              if (activeTab === "orders") fetchOrders();
+              if (activeTab === "menu") fetchMenuItems();
+              if (activeTab === "users") fetchUsers();
+              glassToast("Dashboard data refreshed", "success");
+            }}
+            disabled={refreshing}
+            className="p-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700 transition cursor-pointer"
+            title="Refresh"
+          >
+            <FiRefreshCw size={18} className={refreshing ? "animate-spin" : ""} />
+          </button>
+
+                    <div className="flex items-center gap-2 pl-2 border-l border-gray-200 dark:border-zinc-800">
+            <div className="w-8 h-8 rounded-full bg-rose-100 dark:bg-rose-950/60 text-[#E23744] flex items-center justify-center font-black text-xs">
+              {userData?.fullName ? userData.fullName[0].toUpperCase() : "A"}
+            </div>
+            <div className="hidden lg:block text-left">
+              <p className="text-xs font-bold leading-tight truncate max-w-[120px] text-gray-800 dark:text-zinc-100">
+                {userData?.fullName || "Admin"}
+              </p>
+              <span className="text-[10px] text-gray-400 capitalize">
+                Role: {userData?.role || "Admin"}
+              </span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+            {userData?.role !== "admin" && (
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-4">
+          <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950/30 dark:to-orange-950/30 border border-amber-200 dark:border-amber-800/40 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-xl bg-amber-500 text-white shrink-0">
+                <FiAlertCircle size={20} />
+              </div>
+              <div>
+                <h4 className="text-sm font-bold text-amber-900 dark:text-amber-200">
+                  You are viewing Vingo Owner page with role: "{userData?.role || "user"}"
+                </h4>
+                <p className="text-xs text-amber-700 dark:text-amber-300">
+                  To unlock full master platform administration, click the button to claim Vingo Owner (Admin) access.
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={handleClaimAdmin}
+              className="px-4 py-2 bg-gradient-to-r from-[#E23744] to-rose-600 text-white font-bold text-xs rounded-xl shadow hover:shadow-md transition active:scale-95 cursor-pointer whitespace-nowrap"
+            >
+              👑 Claim Vingo Owner Access
+            </button>
+          </div>
+        </div>
+      )}
+
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
+                <div className="flex overflow-x-auto scrollbar-hide gap-2 p-1.5 bg-white dark:bg-zinc-900 rounded-2xl border border-gray-200 dark:border-zinc-800 shadow-sm">
+          {[
+            { id: "overview", label: "Executive Overview", icon: FiTrendingUp },
+            { id: "orders", label: "All Platform Orders", icon: FiShoppingBag, count: stats.activeOrders },
+            { id: "shops", label: "Restaurants & Shops", icon: MdStorefront, count: stats.totalShops },
+            { id: "delivery", label: "Delivery Partners", icon: MdOutlineDeliveryDining, count: stats.totalDeliveryBoys },
+            { id: "menu", label: "Food Dishes & Menus", icon: FaUtensils, count: stats.totalMenuItems },
+            { id: "users", label: "Registered Customers", icon: FiUsers, count: stats.totalUsers },
+            { id: "coupons", label: "Coupons & Offers", icon: FiTag },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => {
+                  setActiveTab(tab.id);
+                  setSearchQuery("");
+                }}
+                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all whitespace-nowrap cursor-pointer ${
+                  isActive
+                    ? "bg-[#E23744] text-white shadow-md shadow-rose-500/20"
+                    : "text-gray-600 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800"
+                }`}
+              >
+                <Icon size={16} />
+                <span>{tab.label}</span>
+                {tab.count !== undefined && (
+                  <span
+                    className={`ml-1 px-1.5 py-0.5 rounded-md text-[10px] font-black ${
+                      isActive
+                        ? "bg-white/20 text-white"
+                        : "bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-400"
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+                {activeTab === "overview" && (
+          <div className="space-y-6 animate-in fade-in duration-300">
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                            <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-col justify-between">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-gray-500 dark:text-zinc-400">
+                    Gross GMV Revenue
+                  </span>
+                  <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400">
+                    <FiDollarSign size={18} />
+                  </div>
+                </div>
+                <div className="mt-3">
+                  <h3 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white">
+                    ₹{stats.totalRevenue?.toLocaleString()}
+                  </h3>
+                  <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold mt-1">
+                    Platform Est. Cut (15%): ₹{stats.platformCommission?.toLocaleString()}
+                  </p>
+                </div>
+              </div>
+
+                            <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-col justify-between">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-gray-500 dark:text-zinc-400">
+                    Total Platform Orders
+                  </span>
+                  <div className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-[#E23744] dark:text-rose-400">
+                    <FiShoppingBag size={18} />
+                  </div>
+                </div>
+                <div className="mt-3">
+                  <h3 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white">
+                    {stats.totalOrders}
+                  </h3>
+                  <div className="flex items-center gap-2 mt-1">
+                    <span className="text-[11px] text-blue-600 dark:text-blue-400 font-bold">
+                      {stats.activeOrders} Active
+                    </span>
+                    <span className="text-gray-300 dark:text-zinc-700">•</span>
+                    <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold">
+                      {stats.deliveredOrders} Delivered
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+                            <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-col justify-between">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-gray-500 dark:text-zinc-400">
+                    Onboarded Restaurants
+                  </span>
+                  <div className="p-2 rounded-xl bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400">
+                    <MdStorefront size={18} />
+                  </div>
+                </div>
+                <div className="mt-3">
+                  <h3 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white">
+                    {stats.totalShops}
+                  </h3>
+                  <p className="text-[11px] text-orange-600 dark:text-orange-400 font-semibold mt-1">
+                    {stats.openShops} Shops currently Open
+                  </p>
+                </div>
+              </div>
+
+                            <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-col justify-between">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-gray-500 dark:text-zinc-400">
+                    Delivery Fleet
+                  </span>
+                  <div className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400">
+                    <FaMotorcycle size={18} />
+                  </div>
+                </div>
+                <div className="mt-3">
+                  <h3 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white">
+                    {stats.totalDeliveryBoys}
+                  </h3>
+                  <p className="text-[11px] text-indigo-600 dark:text-indigo-400 font-semibold mt-1">
+                    {stats.onlineDeliveryBoys} Partners on duty right now
+                  </p>
+                </div>
+              </div>
+            </div>
+
+                        <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h4 className="font-bold text-sm text-gray-900 dark:text-white">
+                  Vingo Quick Controls
+                </h4>
+                <p className="text-xs text-gray-500 dark:text-zinc-400">
+                  Fast management shortcuts for immediate platform interventions
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  onClick={() => {
+                    setActiveTab("menu");
+                    setShowAddItemModal(true);
+                  }}
+                  className="px-4 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-[#E23744] dark:text-rose-400 border border-rose-200 dark:border-rose-900/40 text-xs font-bold flex items-center gap-1.5 hover:bg-rose-100 dark:hover:bg-rose-900/40 transition cursor-pointer"
+                >
+                  <FiPlus size={15} /> Add Dish to Any Shop
+                </button>
+                <button
+                  onClick={() => setActiveTab("orders")}
+                  className="px-4 py-2 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900/40 text-xs font-bold flex items-center gap-1.5 hover:bg-blue-100 dark:hover:bg-blue-900/40 transition cursor-pointer"
+                >
+                  <FiShoppingBag size={15} /> Inspect Live Orders
+                </button>
+                <button
+                  onClick={() => setActiveTab("shops")}
+                  className="px-4 py-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 text-xs font-bold flex items-center gap-1.5 hover:bg-gray-200 dark:hover:bg-zinc-700 transition cursor-pointer"
+                >
+                  <MdStorefront size={15} /> Manage All Shops
+                </button>
+              </div>
+            </div>
+
+                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                            <div className="lg:col-span-2 p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm space-y-4">
+                <div className="flex items-center justify-between pb-2 border-b border-gray-100 dark:border-zinc-800">
+                  <div>
+                    <h4 className="font-bold text-sm text-gray-900 dark:text-white flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
+                      Recent Incoming Orders
+                    </h4>
+                    <p className="text-xs text-gray-400">Live platform orders updated automatically</p>
+                  </div>
+                  <button
+                    onClick={() => setActiveTab("orders")}
+                    className="text-xs font-bold text-[#E23744] hover:underline flex items-center gap-1 cursor-pointer"
+                  >
+                    View All Orders <FiChevronRight />
+                  </button>
+                </div>
+
+                <div className="space-y-3">
+                  {recentOrders.length > 0 ? (
+                    recentOrders.map((ord) => {
+                      const shopOrder = ord.shopOrders?.[0];
+                      const status = ord.orderStatus || shopOrder?.status || "pending";
+                      return (
+                        <div
+                          key={ord._id}
+                          className="p-3.5 rounded-xl border border-gray-100 dark:border-zinc-800 hover:border-gray-200 dark:hover:border-zinc-700 bg-gray-50/50 dark:bg-zinc-800/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 transition"
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-[#E23744] flex items-center justify-center font-black text-xs shrink-0">
+                              #{ord._id?.slice(-4).toUpperCase()}
+                            </div>
+                            <div>
+                              <p className="text-xs font-bold text-gray-900 dark:text-white">
+                                {ord.user?.fullName || "Guest Customer"}
+                              </p>
+                              <p className="text-[11px] text-gray-500 dark:text-zinc-400">
+                                {shopOrder?.shop?.name || "Restaurant"} • {ord.deliveryAddress?.city || "Local"}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
+                            <div className="text-right">
+                              <span className="text-xs font-black text-gray-900 dark:text-white">
+                                ₹{ord.totalAmount}
+                              </span>
+                              <p className="text-[10px] text-gray-400 uppercase">
+                                {ord.paymentMethod || "COD"}
+                              </p>
+                            </div>
+
+                            <span
+                              className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                                status === "delivered"
+                                  ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 border border-emerald-200 dark:border-emerald-900/40"
+                                  : status === "cancelled"
+                                  ? "bg-rose-50 dark:bg-rose-950/40 text-rose-600 border border-rose-200 dark:border-rose-900/40"
+                                  : "bg-amber-50 dark:bg-amber-950/40 text-amber-600 border border-amber-200 dark:border-amber-900/40"
+                              }`}
+                            >
+                              {status}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })
+                  ) : (
+                    <p className="text-center py-8 text-xs text-gray-400">No orders placed yet</p>
+                  )}
+                </div>
+              </div>
+
+                            <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm space-y-4">
+                <div className="flex items-center justify-between pb-2 border-b border-gray-100 dark:border-zinc-800">
+                  <h4 className="font-bold text-sm text-gray-900 dark:text-white">
+                    Active Restaurants
+                  </h4>
+                  <button
+                    onClick={() => setActiveTab("shops")}
+                    className="text-xs font-bold text-[#E23744] hover:underline cursor-pointer"
+                  >
+                    View All
+                  </button>
+                </div>
+
+                <div className="space-y-3">
+                  {recentShops.length > 0 ? (
+                    recentShops.map((shop) => (
+                      <div
+                        key={shop._id}
+                        className="flex items-center justify-between p-2.5 rounded-xl border border-gray-100 dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800/40 transition"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <img
+                            src={shop.image}
+                            alt={shop.name}
+                            className="w-10 h-10 rounded-xl object-cover bg-gray-100 dark:bg-zinc-800"
+                          />
+                          <div>
+                            <p className="text-xs font-bold text-gray-900 dark:text-white truncate max-w-[130px]">
+                              {shop.name}
+                            </p>
+                            <p className="text-[10px] text-gray-400 truncate max-w-[130px]">
+                              {shop.city} • Owner: {shop.owner?.fullName || "N/A"}
+                            </p>
+                          </div>
+                        </div>
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                            shop.isOpen
+                              ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600"
+                              : "bg-gray-100 dark:bg-zinc-800 text-gray-400"
+                          }`}
+                        >
+                          {shop.isOpen ? "Open" : "Closed"}
+                        </span>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-center py-8 text-xs text-gray-400">No restaurants onboarded</p>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+                {activeTab === "orders" && (
+          <div className="space-y-4 animate-in fade-in duration-300">
+                        <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
+              <div className="relative w-full md:w-80">
+                <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                <input
+                  type="text"
+                  placeholder="Search by Order ID, Customer, or Shop..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2 bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-xl text-xs sm:text-sm text-gray-800 dark:text-zinc-100 focus:outline-none focus:border-[#E23744]"
+                />
+              </div>
+
+                            <div className="flex overflow-x-auto scrollbar-hide gap-1.5 w-full md:w-auto">
+                {["all", "pending", "accepted", "preparing", "out for delivery", "delivered", "cancelled"].map(
+                  (st) => (
+                    <button
+                      key={st}
+                      onClick={() => setOrderStatusFilter(st)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize whitespace-nowrap cursor-pointer transition ${
+                        orderStatusFilter === st
+                          ? "bg-[#E23744] text-white shadow-sm"
+                          : "bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-400 hover:bg-gray-200 dark:hover:bg-zinc-700"
+                      }`}
+                    >
+                      {st}
+                    </button>
+                  )
+                )}
+              </div>
+            </div>
+
+                        <div className="rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs sm:text-sm">
+                  <thead className="bg-gray-50 dark:bg-zinc-800/60 text-gray-500 dark:text-zinc-400 uppercase text-[10px] font-black border-b border-gray-100 dark:border-zinc-800">
+                    <tr>
+                      <th className="px-5 py-3.5">Order ID</th>
+                      <th className="px-5 py-3.5">Customer</th>
+                      <th className="px-5 py-3.5">Restaurant</th>
+                      <th className="px-5 py-3.5">Delivery Partner</th>
+                      <th className="px-5 py-3.5">Total & Payment</th>
+                      <th className="px-5 py-3.5">Status Override</th>
+                      <th className="px-5 py-3.5 text-right">Details</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100 dark:divide-zinc-800">
+                    {allOrders.length > 0 ? (
+                      allOrders.map((ord) => {
+                        const shopOrder = ord.shopOrders?.[0];
+                        const currentSt = ord.orderStatus || shopOrder?.status || "pending";
+                        const boy = shopOrder?.assignDeliveryBoy;
+
+                        return (
+                          <tr
+                            key={ord._id}
+                            className="hover:bg-gray-50/80 dark:hover:bg-zinc-800/40 transition"
+                          >
+                            <td className="px-5 py-4 font-mono font-bold text-gray-900 dark:text-white">
+                              #{ord._id?.slice(-6).toUpperCase()}
+                              <p className="font-sans font-normal text-[10px] text-gray-400">
+                                {ord.createdAt ? new Date(ord.createdAt).toLocaleDateString() : ""}
+                              </p>
+                            </td>
+
+                            <td className="px-5 py-4">
+                              <p className="font-bold text-gray-800 dark:text-zinc-100">
+                                {ord.deliveryAddress?.receiverName || ord.user?.fullName || "Guest"}
+                              </p>
+                              <p className="text-[11px] text-gray-400">
+                                +91 {ord.deliveryAddress?.mobileNumber || ord.user?.mobile || "N/A"}
+                              </p>
+                              <p className="text-[10px] text-gray-400 truncate max-w-[140px]">
+                                {ord.deliveryAddress?.streetArea || ord.deliveryAddress?.city}
+                              </p>
+                            </td>
+
+                            <td className="px-5 py-4">
+                              <p className="font-bold text-gray-800 dark:text-zinc-100">
+                                {shopOrder?.shop?.name || "Restaurant"}
+                              </p>
+                              <p className="text-[11px] text-gray-400">
+                                {shopOrder?.shop?.city || ""}
+                              </p>
+                            </td>
+
+                            <td className="px-5 py-4">
+                              {boy ? (
+                                <div>
+                                  <p className="font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                                    <MdOutlineDeliveryDining size={14} />
+                                    {boy.fullName || boy.name}
+                                  </p>
+                                  <p className="text-[11px] text-gray-400">
+                                    +91 {boy.mobile || "N/A"}
+                                  </p>
+                                </div>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-600 border border-amber-200 dark:border-amber-800/40">
+                                  Not Assigned
+                                </span>
+                              )}
+                            </td>
+
+                            <td className="px-5 py-4">
+                              <span className="font-black text-gray-900 dark:text-white">
+                                ₹{ord.totalAmount}
+                              </span>
+                              <div className="flex items-center gap-1 mt-0.5">
+                                <span className="text-[10px] uppercase font-bold text-gray-400">
+                                  {ord.paymentMethod || "COD"}
+                                </span>
+                                <span className="text-gray-300 dark:text-zinc-700">•</span>
+                                <span
+                                  className={`text-[10px] font-bold capitalize ${
+                                    ord.paymentStatus === "paid" ? "text-emerald-600" : "text-amber-500"
+                                  }`}
+                                >
+                                  {ord.paymentStatus || "Pending"}
+                                </span>
+                              </div>
+                            </td>
+
+                            <td className="px-5 py-4">
+                              <select
+                                value={currentSt}
+                                onChange={(e) => handleUpdateOrderStatus(ord._id, e.target.value)}
+                                className="px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs font-bold capitalize text-gray-800 dark:text-zinc-200 focus:outline-none cursor-pointer"
+                              >
+                                <option value="pending">Pending</option>
+                                <option value="accepted">Accepted</option>
+                                <option value="preparing">Preparing</option>
+                                <option value="out for delivery">Out for Delivery</option>
+                                <option value="delivered">Delivered</option>
+                                <option value="cancelled">Cancelled</option>
+                              </select>
+                            </td>
+
+                            <td className="px-5 py-4 text-right">
+                              <button
+                                onClick={() => navigate(`/track-order/${ord._id}`)}
+                                className="p-2 rounded-xl bg-gray-100 dark:bg-zinc-800 hover:bg-[#E23744] hover:text-white text-gray-600 dark:text-zinc-300 transition cursor-pointer"
+                                title="Open Live Order Tracking"
+                              >
+                                <FiEye size={15} />
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    ) : (
+                      <tr>
+                        <td colSpan={7} className="py-12 text-center text-gray-400">
+                          No orders matching current filter
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+                {activeTab === "shops" && (
+          <div className="space-y-4 animate-in fade-in duration-300">
+                        <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex items-center justify-between gap-4">
+              <div className="relative w-full md:w-80">
+                <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                <input
+                  type="text"
+                  placeholder="Search restaurants by name, city, owner..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2 bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-xl text-xs sm:text-sm text-gray-800 dark:text-zinc-100 focus:outline-none focus:border-[#E23744]"
+                />
+              </div>
+
+              <div className="text-xs font-bold text-gray-500 dark:text-zinc-400">
+                Total: {filteredShops.length} Restaurants
+              </div>
+            </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filteredShops.length > 0 ? (
+                filteredShops.map((shop) => (
+                  <div
+                    key={shop._id}
+                    className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-col justify-between space-y-4"
+                  >
+                    <div className="flex items-start gap-3.5">
+                      <img
+                        src={shop.image}
+                        alt={shop.name}
+                        className="w-16 h-16 rounded-2xl object-cover bg-gray-100 dark:bg-zinc-800 shrink-0"
+                      />
+                      <div className="flex-1 truncate">
+                        <div className="flex items-center justify-between">
+                          <h4 className="font-bold text-sm text-gray-900 dark:text-white truncate">
+                            {shop.name}
+                          </h4>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              shop.isOpen
+                                ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600"
+                                : "bg-gray-100 dark:bg-zinc-800 text-gray-400"
+                            }`}
+                          >
+                            {shop.isOpen ? "Open" : "Closed"}
+                          </span>
+                        </div>
+                        <p className="text-xs text-gray-500 dark:text-zinc-400 mt-0.5">
+                          {shop.city}, {shop.state || ""}
+                        </p>
+                        <p className="text-[11px] text-gray-400 truncate mt-0.5">
+                          {shop.address}
+                        </p>
+                      </div>
+                    </div>
+
+                                        <div className="p-3 rounded-xl bg-gray-50 dark:bg-zinc-800/40 text-xs space-y-1">
+                      <p className="text-gray-500 dark:text-zinc-400 font-medium">
+                        Owner: <span className="font-bold text-gray-800 dark:text-zinc-200">{shop.owner?.fullName || "N/A"}</span>
+                      </p>
+                      <p className="text-gray-500 dark:text-zinc-400">
+                        Phone: <span className="text-gray-800 dark:text-zinc-200">+91 {shop.owner?.mobile || "N/A"}</span>
+                      </p>
+                      <p className="text-gray-500 dark:text-zinc-400 truncate">
+                        Email: <span className="text-gray-800 dark:text-zinc-200">{shop.owner?.email || "N/A"}</span>
+                      </p>
+                    </div>
+
+                                        <div className="pt-2 border-t border-gray-100 dark:border-zinc-800 flex items-center justify-between gap-2">
+                      <button
+                        onClick={() => handleToggleShopStatus(shop)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                          shop.isOpen
+                            ? "bg-amber-50 dark:bg-amber-950/40 text-amber-600 hover:bg-amber-100"
+                            : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 hover:bg-emerald-100"
+                        }`}
+                      >
+                        {shop.isOpen ? "Force Close" : "Mark Open"}
+                      </button>
+
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          onClick={() => navigate(`/menu/${shop._id}`)}
+                          className="p-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700 transition cursor-pointer"
+                          title="View Customer Menu"
+                        >
+                          <FiEye size={15} />
+                        </button>
+                        <button
+                          onClick={() => handleDeleteShop(shop._id)}
+                          className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-[#E23744] hover:bg-rose-100 dark:hover:bg-rose-900/40 transition cursor-pointer"
+                          title="Delete Restaurant"
+                        >
+                          <FiTrash2 size={15} />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <p className="col-span-full py-16 text-center text-gray-400">
+                  No restaurants found
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
+                {activeTab === "delivery" && (
+          <div className="space-y-4 animate-in fade-in duration-300">
+                        <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex items-center justify-between gap-4">
+              <div className="relative w-full md:w-80">
+                <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                <input
+                  type="text"
+                  placeholder="Search delivery boys by name, phone, vehicle..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2 bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-xl text-xs sm:text-sm text-gray-800 dark:text-zinc-100 focus:outline-none focus:border-[#E23744]"
+                />
+              </div>
+
+              <div className="text-xs font-bold text-gray-500 dark:text-zinc-400">
+                Fleet Size: {filteredDeliveryBoys.length}
+              </div>
+            </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filteredDeliveryBoys.length > 0 ? (
+                filteredDeliveryBoys.map((boy) => {
+                  const coordinates = boy.location?.coordinates;
+                  const hasCoordinates = coordinates && coordinates.length === 2;
+
+                  return (
+                    <div
+                      key={boy._id}
+                      className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-col justify-between space-y-4"
+                    >
+                      <div className="flex items-start gap-3.5">
+                        <div className="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-black text-base shrink-0">
+                          {boy.fullName ? boy.fullName[0].toUpperCase() : "D"}
+                        </div>
+                        <div className="flex-1 truncate">
+                          <div className="flex items-center justify-between">
+                            <h4 className="font-bold text-sm text-gray-900 dark:text-white truncate">
+                              {boy.fullName || boy.name}
+                            </h4>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                boy.isOnline
+                                  ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 animate-pulse"
+                                  : "bg-gray-100 dark:bg-zinc-800 text-gray-400"
+                              }`}
+                            >
+                              {boy.isOnline ? "Online" : "Offline"}
+                            </span>
+                          </div>
+                          <p className="text-xs text-gray-500 dark:text-zinc-400 mt-0.5">
+                            +91 {boy.mobile || "N/A"}
+                          </p>
+                          <p className="text-[11px] text-gray-400 uppercase font-semibold">
+                            Vehicle: {boy.vehicleNumber || "Not registered"}
+                          </p>
+                        </div>
+                      </div>
+
+                                            <div className="p-3 rounded-xl bg-gray-50 dark:bg-zinc-800/40 text-xs space-y-1.5">
+                        <div className="flex justify-between items-center">
+                          <span className="text-gray-500 dark:text-zinc-400">Total Delivered:</span>
+                          <span className="font-bold text-emerald-600">
+                            {boy.completedOrdersCount || 0} orders
+                          </span>
+                        </div>
+                        {hasCoordinates && (
+                          <div className="flex justify-between items-center text-[11px]">
+                            <span className="text-gray-400">Last GPS:</span>
+                            <span className="text-gray-600 dark:text-zinc-300 font-mono">
+                              {coordinates[1]?.toFixed(3)}, {coordinates[0]?.toFixed(3)}
+                            </span>
+                          </div>
+                        )}
+                        {boy.activeAssignment && (
+                          <div className="pt-1 border-t border-gray-200 dark:border-zinc-700 text-indigo-600 dark:text-indigo-400 font-bold text-[11px]">
+                            Active: {boy.activeAssignment.shop?.name || "Order in transit"}
+                          </div>
+                        )}
+                      </div>
+
+                                            <div className="pt-2 border-t border-gray-100 dark:border-zinc-800 flex items-center justify-between gap-2">
+                        <button
+                          onClick={() => handleToggleBoyOnline(boy)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                            boy.isOnline
+                              ? "bg-amber-50 dark:bg-amber-950/40 text-amber-600 hover:bg-amber-100"
+                              : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 hover:bg-emerald-100"
+                          }`}
+                        >
+                          {boy.isOnline ? "Force Offline" : "Set Online"}
+                        </button>
+
+                        <button
+                          onClick={() => handleDeleteDeliveryBoy(boy._id)}
+                          className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-[#E23744] hover:bg-rose-100 dark:hover:bg-rose-900/40 transition cursor-pointer"
+                          title="Remove Delivery Boy"
+                        >
+                          <FiTrash2 size={15} />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              ) : (
+                <p className="col-span-full py-16 text-center text-gray-400">
+                  No delivery partners found
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
+                {activeTab === "menu" && (
+          <div className="space-y-4 animate-in fade-in duration-300">
+                        <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
+              <div className="relative w-full md:w-80">
+                <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                <input
+                  type="text"
+                  placeholder="Search dishes, restaurant, category..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2 bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-xl text-xs sm:text-sm text-gray-800 dark:text-zinc-100 focus:outline-none focus:border-[#E23744]"
+                />
+              </div>
+
+              <div className="flex items-center gap-3 w-full md:w-auto justify-between md:justify-end">
+                <select
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value)}
+                  className="px-3 py-2 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs font-bold text-gray-700 dark:text-zinc-300"
+                >
+                  <option value="all">All Categories</option>
+                  <option value="Pizza">Pizza</option>
+                  <option value="Burger">Burger</option>
+                  <option value="Biryani">Biryani</option>
+                  <option value="Chinese">Chinese</option>
+                  <option value="Fast Food">Fast Food</option>
+                  <option value="Dessert">Dessert</option>
+                  <option value="Drinks">Drinks</option>
+                </select>
+
+                <button
+                  onClick={() => setShowAddItemModal(true)}
+                  className="px-4 py-2 bg-[#E23744] text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow hover:bg-rose-700 transition cursor-pointer"
+                >
+                  <FiPlus size={15} /> Add New Dish
+                </button>
+              </div>
+            </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+              {filteredMenuItems.length > 0 ? (
+                filteredMenuItems.map((item) => (
+                  <div
+                    key={item._id}
+                    className="rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm overflow-hidden flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="relative h-36 bg-gray-100 dark:bg-zinc-800">
+                        <img
+                          src={item.image}
+                          alt={item.name}
+                          className="w-full h-full object-cover"
+                        />
+                        <span
+                          className={`absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md text-[10px] font-black uppercase shadow ${
+                            item.type === "Veg"
+                              ? "bg-green-600 text-white"
+                              : "bg-red-600 text-white"
+                          }`}
+                        >
+                          {item.type || "Veg"}
+                        </span>
+
+                        <span
+                          className={`absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full text-[10px] font-bold shadow ${
+                            item.isAvailable
+                              ? "bg-emerald-500 text-white"
+                              : "bg-rose-500 text-white"
+                          }`}
+                        >
+                          {item.isAvailable ? "In Stock" : "Unavailable"}
+                        </span>
+                      </div>
+
+                      <div className="p-3.5 space-y-1">
+                        <div className="flex items-center justify-between">
+                          <h4 className="font-bold text-sm text-gray-900 dark:text-white truncate">
+                            {item.name}
+                          </h4>
+                          <span className="font-black text-sm text-[#E23744]">
+                            ₹{item.price}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-gray-400 font-medium">
+                          {item.shop?.name || "Restaurant"} • {item.category}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="p-3 border-t border-gray-100 dark:border-zinc-800 flex items-center justify-between gap-2">
+                      <button
+                        onClick={() => handleToggleItemAvailability(item)}
+                        className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition cursor-pointer ${
+                          item.isAvailable
+                            ? "bg-rose-50 dark:bg-rose-950/40 text-[#E23744]"
+                            : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600"
+                        }`}
+                      >
+                        {item.isAvailable ? "Make Out of Stock" : "Make Available"}
+                      </button>
+
+                      <button
+                        onClick={() => handleDeleteItem(item._id)}
+                        className="p-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-500 dark:text-zinc-400 hover:text-red-600 transition cursor-pointer"
+                        title="Delete Dish"
+                      >
+                        <FiTrash2 size={14} />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <p className="col-span-full py-16 text-center text-gray-400">
+                  No dishes found
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
+                {activeTab === "users" && (
+          <div className="space-y-4 animate-in fade-in duration-300">
+                        <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
+              <div className="relative w-full md:w-80">
+                <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                <input
+                  type="text"
+                  placeholder="Search user by name, email, phone..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2 bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-xl text-xs sm:text-sm text-gray-800 dark:text-zinc-100 focus:outline-none focus:border-[#E23744]"
+                />
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold text-gray-400">Filter Role:</span>
+                {["all", "user", "owner", "deliveryBoy", "admin"].map((r) => (
+                  <button
+                    key={r}
+                    onClick={() => setUserRoleFilter(r)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize cursor-pointer transition ${
+                      userRoleFilter === r
+                        ? "bg-[#E23744] text-white shadow-sm"
+                        : "bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-400 hover:bg-gray-200 dark:hover:bg-zinc-700"
+                    }`}
+                  >
+                    {r}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+                        <div className="rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs sm:text-sm">
+                  <thead className="bg-gray-50 dark:bg-zinc-800/60 text-gray-500 dark:text-zinc-400 uppercase text-[10px] font-black border-b border-gray-100 dark:border-zinc-800">
+                    <tr>
+                      <th className="px-5 py-3.5">User</th>
+                      <th className="px-5 py-3.5">Email</th>
+                      <th className="px-5 py-3.5">Mobile</th>
+                      <th className="px-5 py-3.5">Orders Placed</th>
+                      <th className="px-5 py-3.5">Role Switcher</th>
+                      <th className="px-5 py-3.5 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100 dark:divide-zinc-800">
+                    {filteredUsers.length > 0 ? (
+                      filteredUsers.map((u) => (
+                        <tr
+                          key={u._id}
+                          className="hover:bg-gray-50/80 dark:hover:bg-zinc-800/40 transition"
+                        >
+                          <td className="px-5 py-4">
+                            <div className="flex items-center gap-2.5">
+                              <div className="w-8 h-8 rounded-full bg-rose-50 dark:bg-rose-950/40 text-[#E23744] flex items-center justify-center font-black text-xs">
+                                {u.fullName ? u.fullName[0].toUpperCase() : "U"}
+                              </div>
+                              <div>
+                                <p className="font-bold text-gray-800 dark:text-zinc-100">
+                                  {u.fullName}
+                                </p>
+                                <span className="text-[10px] text-gray-400">
+                                  Joined {u.createdAt ? new Date(u.createdAt).toLocaleDateString() : ""}
+                                </span>
+                              </div>
+                            </div>
+                          </td>
+
+                          <td className="px-5 py-4 text-gray-600 dark:text-zinc-300">
+                            {u.email}
+                          </td>
+
+                          <td className="px-5 py-4 text-gray-600 dark:text-zinc-300">
+                            {u.mobile ? `+91 ${u.mobile}` : "Not provided"}
+                          </td>
+
+                          <td className="px-5 py-4 font-bold text-gray-800 dark:text-zinc-200">
+                            {u.orderCount || 0}
+                          </td>
+
+                          <td className="px-5 py-4">
+                            <select
+                              value={u.role || "user"}
+                              onChange={(e) => handleUpdateUserRole(u._id, e.target.value)}
+                              className="px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs font-bold capitalize text-gray-800 dark:text-zinc-200 focus:outline-none cursor-pointer"
+                            >
+                              <option value="user">Customer (User)</option>
+                              <option value="owner">Restaurant Owner</option>
+                              <option value="deliveryBoy">Delivery Partner</option>
+                              <option value="admin">Platform Owner (Admin)</option>
+                            </select>
+                          </td>
+
+                          <td className="px-5 py-4 text-right">
+                            <button
+                              onClick={() => handleDeleteUser(u._id)}
+                              className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-[#E23744] hover:bg-rose-100 dark:hover:bg-rose-900/40 transition cursor-pointer"
+                              title="Delete User"
+                            >
+                              <FiTrash2 size={15} />
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan={6} className="py-12 text-center text-gray-400">
+                          No users found
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab === "coupons" && (
+          <AdminCouponsTab shops={shops} />
+        )}
+      </div>
+
+      {showAddItemModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="w-full max-w-lg bg-white dark:bg-zinc-900 rounded-3xl p-6 shadow-2xl border border-gray-100 dark:border-zinc-800 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-zinc-800">
+              <h3 className="font-bold text-base text-gray-900 dark:text-white flex items-center gap-2">
+                <FiPlus className="text-[#E23744]" /> Add Dish to Restaurant Menu
+              </h3>
+              <button
+                onClick={() => setShowAddItemModal(false)}
+                className="p-1 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleAddItem} className="space-y-3.5 text-xs sm:text-sm">
+              <div>
+                <label className="block font-bold text-gray-700 dark:text-zinc-300 mb-1">
+                  Select Restaurant *
+                </label>
+                <select
+                  required
+                  value={newItemData.shopId}
+                  onChange={(e) => setNewItemData({ ...newItemData, shopId: e.target.value })}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 focus:outline-none focus:border-[#E23744]"
+                >
+                  <option value="">Select a Restaurant</option>
+                  {shops.map((s) => (
+                    <option key={s._id} value={s._id}>
+                      {s.name} ({s.city})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-bold text-gray-700 dark:text-zinc-300 mb-1">
+                  Dish Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Butter Chicken Pizza"
+                  value={newItemData.name}
+                  onChange={(e) => setNewItemData({ ...newItemData, name: e.target.value })}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 focus:outline-none focus:border-[#E23744]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-gray-700 dark:text-zinc-300 mb-1">
+                    Price (₹) *
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    placeholder="299"
+                    value={newItemData.price}
+                    onChange={(e) => setNewItemData({ ...newItemData, price: e.target.value })}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 focus:outline-none focus:border-[#E23744]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-gray-700 dark:text-zinc-300 mb-1">
+                    Original Price (₹)
+                  </label>
+                  <input
+                    type="number"
+                    placeholder="349"
+                    value={newItemData.originalPrice}
+                    onChange={(e) => setNewItemData({ ...newItemData, originalPrice: e.target.value })}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 focus:outline-none focus:border-[#E23744]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-gray-700 dark:text-zinc-300 mb-1">
+                    Category *
+                  </label>
+                  <select
+                    value={newItemData.category}
+                    onChange={(e) => setNewItemData({ ...newItemData, category: e.target.value })}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 focus:outline-none focus:border-[#E23744]"
+                  >
+                    {["Pizza", "Burger", "Biryani", "Drinks", "Dessert", "Chinese", "Fast Food", "Indian", "Snacks"].map((cat) => (
+                      <option key={cat} value={cat}>{cat}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-gray-700 dark:text-zinc-300 mb-1">
+                    Food Type *
+                  </label>
+                  <select
+                    value={newItemData.type}
+                    onChange={(e) => setNewItemData({ ...newItemData, type: e.target.value })}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 focus:outline-none focus:border-[#E23744]"
+                  >
+                    <option value="Veg">Pure Veg</option>
+                    <option value="Non-Veg">Non-Veg</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-gray-700 dark:text-zinc-300 mb-1">
+                  Dish Image URL *
+                </label>
+                <input
+                  type="url"
+                  required
+                  placeholder="https://images.unsplash.com/photo-..."
+                  value={newItemData.image}
+                  onChange={(e) => setNewItemData({ ...newItemData, image: e.target.value })}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 focus:outline-none focus:border-[#E23744]"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-gray-700 dark:text-zinc-300 mb-1">
+                  Description
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="Fresh ingredients, cooked with authentic spices..."
+                  value={newItemData.description}
+                  onChange={(e) => setNewItemData({ ...newItemData, description: e.target.value })}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 focus:outline-none focus:border-[#E23744]"
+                ></textarea>
+              </div>
+
+              <div className="pt-2 flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setShowAddItemModal(false)}
+                  className="px-4 py-2.5 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 font-bold text-xs cursor-pointer hover:bg-gray-200"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2.5 rounded-xl bg-[#E23744] text-white font-bold text-xs shadow hover:bg-rose-700 transition cursor-pointer"
+                >
+                  Save Dish
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default VingoOwner;

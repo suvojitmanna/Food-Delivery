@@ -27,7 +27,7 @@ const userSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ["user", "owner", "deliveryBoy"],
+      enum: ["user", "owner", "deliveryBoy", "admin"],
       default: "user",
     },
     isProfileComplete: {
@@ -46,6 +46,9 @@ const userSchema = new mongoose.Schema(
       default: false,
     },
     otpExpires: {
+      type: Date,
+    },
+    resetOtpExpire: {
       type: Date,
     },
     socketId: {

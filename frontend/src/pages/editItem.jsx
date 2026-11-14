@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import axios from "axios";
-import { serverUrl } from "../App";
+import { serverUrl } from "../config";
 import { IoArrowBackOutline } from "react-icons/io5";
 import { GrUpdate } from "react-icons/gr";
 import { MdOutlineImage } from "react-icons/md";
@@ -21,7 +21,6 @@ const EditItem = () => {
   const [backendImage, setBackendImage] = useState(null);
   const [frontendImage, setFrontendImage] = useState("");
 
-  // get old item data
   useEffect(() => {
     const fetchItem = async () => {
       try {
@@ -38,14 +37,13 @@ const EditItem = () => {
         setDescription(item.description || "");
         setFrontendImage(item.image || "");
       } catch (error) {
-        console.log(error);
+        console.error("Fetch item error:", error);
       }
     };
 
     fetchItem();
   }, [itemId]);
 
-  // image preview
   const handleImage = (e) => {
     const file = e.target.files[0];
 
@@ -55,7 +53,6 @@ const EditItem = () => {
     }
   };
 
-  // update item
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -74,7 +71,7 @@ const EditItem = () => {
         formData.append("image", backendImage);
       }
 
-      const result = await axios.post(
+      await axios.post(
         `${serverUrl}/api/item/edit-item/${itemId}`,
         formData,
         {
@@ -82,38 +79,34 @@ const EditItem = () => {
         },
       );
 
-      console.log(result.data);
-
       window.location.href = "/";
     } catch (error) {
-      console.log(error);
+      console.error("Edit item error:", error);
     } finally {
       setIsLoading(false);
     }
   };
   const isFormValid = name.trim() && price && category && type;
   return (
-    <div className="min-h-screen bg-gradient-to-br from-orange-50 via-white to-orange-100 flex items-center justify-center px-4 py-10">
-      {/* back button */}
+    <div className="min-h-screen bg-[#FAF9F6] dark:bg-[#0c0c0e] flex items-center justify-center px-4 py-10 sm:py-16 transition-colors duration-200">
       <motion.div
         whileHover={{ x: -3 }}
         whileTap={{ scale: 0.92 }}
         onClick={() => navigate(-1)}
         className="fixed top-5 left-5 z-30 cursor-pointer"
       >
-        <div className="w-11 h-11 rounded-full bg-white shadow-lg flex items-center justify-center">
+        <div className="w-11 h-11 rounded-full bg-white dark:bg-zinc-800 shadow-lg border border-orange-100 dark:border-zinc-700 flex items-center justify-center hover:bg-orange-50 dark:hover:bg-zinc-700 transition">
           <IoArrowBackOutline size={22} className="text-[#ff4d2d]" />
         </div>
       </motion.div>
 
-      {/* card */}
       <motion.div
         initial={{ opacity: 0, y: 35 }}
         animate={{ opacity: 1, y: 0 }}
         className="w-full max-w-2xl"
       >
-        <div className="bg-white shadow-2xl rounded-[30px] overflow-hidden border border-orange-100">
-          {/* top */}
+        <div className="bg-white dark:bg-zinc-900 shadow-2xl rounded-[30px] overflow-hidden border border-orange-100 dark:border-zinc-800">
+
           <div className="relative h-60 overflow-hidden">
             <img
               src={myShopData?.image}
@@ -128,9 +121,8 @@ const EditItem = () => {
             </div>
           </div>
 
-          {/* form */}
           <form onSubmit={handleSubmit} className="p-8 space-y-6">
-            {/* image */}
+
             <div>
               <label className="text-sm font-semibold text-gray-700 block mb-2">
                 Item Image
@@ -164,7 +156,6 @@ const EditItem = () => {
               </label>
             </div>
 
-            {/* item name */}
             <div>
               <label className="text-sm font-semibold text-gray-700 block mb-2">
                 Item Name
@@ -179,7 +170,6 @@ const EditItem = () => {
               />
             </div>
 
-            {/* price */}
             <div>
               <label className="text-sm font-semibold text-gray-700 block mb-2">
                 Price
@@ -194,7 +184,6 @@ const EditItem = () => {
               />
             </div>
 
-            {/* category */}
             <div>
               <label className="text-sm font-semibold text-gray-700 block mb-2">
                 Category
@@ -209,7 +198,6 @@ const EditItem = () => {
               />
             </div>
 
-            {/* type */}
             <div>
               <label className="text-sm font-semibold text-gray-700 block mb-2">
                 Food Type
@@ -226,7 +214,6 @@ const EditItem = () => {
               </select>
             </div>
 
-            {/* description */}
             <div>
               <label className="text-sm font-semibold text-gray-700 block mb-2">
                 Description
@@ -241,26 +228,24 @@ const EditItem = () => {
               />
             </div>
 
-            {/* button */}
             <motion.button
               whileHover={
                 !isLoading
                   ? {
-                      scale: 1.01,
-                      boxShadow: "0px 20px 40px rgba(255, 77, 45, 0.25)",
-                      filter: "brightness(1.04)",
-                    }
+                    scale: 1.01,
+                    boxShadow: "0px 20px 40px rgba(255, 77, 45, 0.25)",
+                    filter: "brightness(1.04)",
+                  }
                   : {}
               }
               whileTap={!isLoading ? { scale: 0.98 } : {}}
               transition={{ type: "spring", stiffness: 400, damping: 25 }}
               type="submit"
               disabled={isLoading}
-              className={`relative overflow-hidden w-full h-14 rounded-2xl text-white font-semibold text-base tracking-wide flex items-center justify-center transition-all ${
-                isLoading || !isFormValid
+              className={`relative overflow-hidden w-full h-14 rounded-2xl text-white font-semibold text-base tracking-wide flex items-center justify-center transition-all ${isLoading || !isFormValid
                   ? "bg-gray-300 cursor-not-allowed"
                   : "bg-gradient-to-r from-[#ff4d2d] to-orange-500 cursor-pointer shadow-lg shadow-orange-200"
-              }`}
+                }`}
             >
               {!isLoading && (
                 <div className="absolute inset-0 w-full h-full bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full animate-[shimmer_2s_infinite]" />

@@ -45,10 +45,16 @@ const shopOrderSchema = new mongoose.Schema(
             type: String,
             enum: [
                 "pending",
+                "placed",
                 "accepted",
+                "confirmed",
                 "preparing",
                 "processing",
+                "ready",
+                "picked",
+                "picked_up",
                 "out for delivery",
+                "out_for_delivery",
                 "delivered",
                 "cancelled",
             ],
@@ -75,6 +81,26 @@ const shopOrderSchema = new mongoose.Schema(
         deliveredAt: {
             type: Date,
             default: null
+        },
+        isScheduled: {
+            type: Boolean,
+            default: false,
+        },
+        scheduledDate: {
+            type: String,
+            default: null,
+        },
+        scheduledTimeSlot: {
+            type: String,
+            default: null,
+        },
+        scheduledDeliveryTime: {
+            type: Date,
+            default: null,
+        },
+        cookingInstruction: {
+            type: String,
+            default: "",
         }
     },
     { timestamps: true }
@@ -86,6 +112,30 @@ const orderSchema = new mongoose.Schema(
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",
             required: true,
+        },
+        cookingInstruction: {
+            type: String,
+            default: "",
+        },
+        isScheduled: {
+            type: Boolean,
+            default: false,
+        },
+        scheduledDate: {
+            type: String,
+            default: null,
+        },
+        scheduledTimeSlot: {
+            type: String,
+            default: null,
+        },
+        scheduledDeliveryTime: {
+            type: Date,
+            default: null,
+        },
+        scheduleNotes: {
+            type: String,
+            default: "",
         },
         paymentMethod: {
             type: String,
@@ -130,6 +180,10 @@ const orderSchema = new mongoose.Schema(
             type: Number,
             default: 0,
         },
+        couponCode: {
+            type: String,
+            default: "",
+        },
         totalAmount: {
             type: Number,
             required: true,
@@ -156,9 +210,16 @@ const orderSchema = new mongoose.Schema(
             enum: [
                 "payment_pending",
                 "pending",
+                "placed",
+                "accepted",
                 "confirmed",
                 "preparing",
+                "processing",
+                "ready",
+                "picked",
+                "picked_up",
                 "out_for_delivery",
+                "out for delivery",
                 "delivered",
                 "cancelled",
             ],

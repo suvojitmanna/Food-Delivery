@@ -1,20 +1,16 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { IoEyeOutline, IoEyeOffOutline } from "react-icons/io5";
 import { FcGoogle } from "react-icons/fc";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
-import { serverUrl } from "../App";
+import { serverUrl } from "../config";
 import { FiLogIn } from "react-icons/fi";
 import toast from "react-hot-toast";
 import { useDispatch } from "react-redux";
 import { setUserData } from "../redux/userSlice";
 
 const Signin = () => {
-  const primaryColor = "#ff4d2d";
-  const bgColor = "#fff9f6";
-  const borderColor = "#ddd";
-
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -39,17 +35,13 @@ const Signin = () => {
       dispatch(setUserData(result.data));
       navigate("/");
       toast.success("Login successful 🎉");
-      console.log(result.data);
     } catch (error) {
       if (error.response?.status === 400) {
         toast.error("No account found 🚫");
-        console.log("No account found");
       } else if (error.response?.status === 404) {
-        console.log("Incorrect Password");
         toast.error("Incorrect Password 🚫");
       } else {
-        console.log(error.response?.data?.message || error.message);
-        toast.error("Something went wrong");
+        toast.error(error.response?.data?.message || "Something went wrong");
       }
     }
   };
@@ -60,8 +52,7 @@ const Signin = () => {
     try {
       window.location.href = `${serverUrl}/api/auth/google`;
     } catch (error) {
-      console.log(error.message);
-
+      console.error("Google login error:", error.message);
       toast.error("Google Login Failed");
     }
   };
@@ -71,23 +62,20 @@ const Signin = () => {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.5 }}
-      className="min-h-screen w-full flex items-center justify-center p-2"
-      style={{ backgroundColor: bgColor }}
+      className="min-h-screen w-full flex items-center justify-center p-4 bg-[#FAF9F6] dark:bg-[#0c0c0e] text-gray-800 dark:text-zinc-200 transition-colors duration-200"
     >
       <motion.div
         initial={{ y: 40, opacity: 0, scale: 0.95 }}
         animate={{ y: 0, opacity: 1, scale: 1 }}
         transition={{ duration: 0.5 }}
-        className="bg-white rounded-2xl shadow-xl w-full max-w-md p-5"
-        style={{ border: `1px solid ${borderColor}` }}
+        className="bg-white dark:bg-zinc-900 rounded-3xl shadow-2xl w-full max-w-md p-6 sm:p-8 border border-gray-100 dark:border-zinc-800 transition-colors"
       >
-        {/* Heading */}
+
         <motion.h1
           initial={{ x: -30, opacity: 0 }}
           animate={{ x: 0, opacity: 1 }}
           transition={{ delay: 0.2 }}
-          className="text-3xl font-bold mb-1"
-          style={{ color: primaryColor }}
+          className="text-3xl font-black mb-1 tracking-tight text-[#E23744]"
         >
           Vingo
         </motion.h1>
@@ -96,7 +84,7 @@ const Signin = () => {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.3 }}
-          className="text-gray-600 mb-3 text-sm"
+          className="text-gray-500 dark:text-zinc-400 mb-6 text-sm"
         >
           Welcome back! Sign in to continue ordering delicious food.
         </motion.p>
@@ -106,16 +94,16 @@ const Signin = () => {
           animate={{ opacity: 1 }}
           transition={{ delay: 0.4 }}
         >
-          {/* Email */}
+
           <motion.div
             initial={{ x: -20, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
             transition={{ delay: 0.5 }}
-            className="mb-3"
+            className="mb-4"
           >
             <label
               htmlFor="email"
-              className="block text-gray-700 font-medium mb-1"
+              className="block text-gray-700 dark:text-zinc-300 font-bold text-xs uppercase tracking-wider mb-1.5"
             >
               Email
             </label>
@@ -124,14 +112,13 @@ const Signin = () => {
               id="email"
               type="email"
               placeholder="Enter your email"
-              className="w-full rounded-xl px-3 py-2 outline-none border focus:ring-2 focus:ring-orange-500 focus:border-orange-500 transition-all duration-300"
+              className="w-full rounded-xl px-3.5 py-2.5 outline-none border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-zinc-500 focus:ring-2 focus:ring-[#E23744]/20 focus:border-[#E23744] transition-all duration-200 text-sm"
               required
               onChange={(e) => setEmail(e.target.value)}
               value={email}
             />
           </motion.div>
 
-          {/* Password */}
           <motion.div
             initial={{ x: 20, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
@@ -140,7 +127,7 @@ const Signin = () => {
           >
             <label
               htmlFor="password"
-              className="block text-gray-700 font-medium mb-1"
+              className="block text-gray-700 dark:text-zinc-300 font-bold text-xs uppercase tracking-wider mb-1.5"
             >
               Password
             </label>
@@ -152,7 +139,7 @@ const Signin = () => {
                 placeholder="Enter your password"
                 minLength={6}
                 autoComplete="new-password"
-                className="w-full rounded-xl pl-3 pr-10 py-2 outline-none border focus:ring-2 focus:ring-orange-500 focus:border-orange-500 transition-all duration-300"
+                className="w-full rounded-xl pl-3.5 pr-10 py-2.5 outline-none border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-zinc-500 focus:ring-2 focus:ring-[#E23744]/20 focus:border-[#E23744] transition-all duration-200 text-sm"
                 required
                 onChange={(e) => setPassword(e.target.value)}
                 value={password}
@@ -162,7 +149,7 @@ const Signin = () => {
                 whileTap={{ scale: 0.9 }}
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 hover:text-gray-600 cursor-pointer"
+                className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 dark:text-zinc-500 hover:text-gray-600 dark:hover:text-zinc-300 cursor-pointer"
               >
                 {showPassword ? (
                   <IoEyeOutline size={20} />
@@ -173,31 +160,29 @@ const Signin = () => {
             </div>
           </motion.div>
 
-          {/* Forgot Password */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.7 }}
-            className="flex justify-end mb-3"
+            className="flex justify-end mb-4"
           >
             <span
               onClick={() => navigate("/forgot-password")}
-              className="text-sm text-[#ff4d2d] cursor-pointer hover:underline"
+              className="text-xs font-semibold text-[#E23744] cursor-pointer hover:underline"
             >
               Forgot Password?
             </span>
           </motion.div>
 
-          {/* Sign In Button */}
           <motion.button
-            whileHover={isFormValid ? { scale: 1.03 } : {}}
-            whileTap={isFormValid ? { scale: 0.95 } : {}}
+            whileHover={isFormValid ? { scale: 1.01 } : {}}
+            whileTap={isFormValid ? { scale: 0.98 } : {}}
             type="submit"
             disabled={!isFormValid}
             className={`
-                        w-full text-white font-bold py-2.5 rounded-xl shadow-md transition-all flex items-center justify-center gap-2
-                        disabled:bg-[#de725f] disabled:text-[#1a1a24]/80 disabled:cursor-not-allowed disabled:shadow-none disabled:opacity-50
-                        ${isFormValid ? "bg-[#ff4d2d] hover:bg-[#e64323] hover:opacity-90 cursor-pointer" : ""}
+                        w-full text-white font-bold py-3 rounded-xl shadow-md transition-all flex items-center justify-center gap-2
+                        disabled:bg-gray-300 dark:disabled:bg-zinc-800 disabled:text-gray-400 dark:disabled:text-zinc-600 disabled:cursor-not-allowed disabled:shadow-none
+                        ${isFormValid ? "bg-[#E23744] hover:bg-[#d02835] shadow-[#E23744]/25 cursor-pointer" : ""}
                       `}
             onClick={handleSignin}
           >
@@ -225,47 +210,26 @@ const Signin = () => {
             </motion.span>
           </motion.button>
 
-          {/* Google Button */}
           <motion.button
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.95 }}
+            whileHover={{ scale: 1.01 }}
+            whileTap={{ scale: 0.98 }}
             type="button"
-            className="w-full mt-3 flex items-center justify-center gap-2 border border-gray-700 rounded-xl px-4 py-2 transition-colors duration-200 cursor-pointer bg-gray-800 text-white hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-500"
+            className="w-full mt-3 flex items-center justify-center gap-2 border border-gray-200 dark:border-zinc-700 rounded-xl px-4 py-2.5 transition-colors duration-200 cursor-pointer bg-white dark:bg-zinc-800 text-gray-700 dark:text-zinc-200 hover:bg-gray-50 dark:hover:bg-zinc-750 font-medium text-sm shadow-sm"
             onClick={handleGoogleLogin}
           >
-            <motion.div
-              animate={{ rotate: [0, 10, -10, 0] }}
-              transition={{
-                duration: 1.5,
-                repeat: Infinity,
-                ease: "easeInOut",
-              }}
-            >
-              <FcGoogle size={20} />
-            </motion.div>
-
-            <motion.span
-              className="font-medium"
-              animate={{ opacity: [1, 0.8, 1] }}
-              transition={{
-                duration: 1.5,
-                repeat: Infinity,
-              }}
-            >
-              Sign in with Google
-            </motion.span>
+            <FcGoogle size={20} />
+            <span>Sign in with Google</span>
           </motion.button>
 
-          {/* Signup Redirect */}
           <motion.p
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.8 }}
-            className="text-center mt-3 text-sm"
+            className="text-center mt-5 text-xs text-gray-500 dark:text-zinc-400"
           >
             Want to create a new account?{" "}
             <span
-              className="text-[#ff4d2d] cursor-pointer hover:underline"
+              className="text-[#E23744] font-bold cursor-pointer hover:underline"
               onClick={() => navigate("/signup")}
             >
               Sign up

@@ -21,3 +21,5 @@ export const roles = [
     color: "#2ECC71",
   },
 ];
+
+export default roles;

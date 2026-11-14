@@ -3,15 +3,10 @@ import userReducer from "./userSlice";
 import ownerReducer from "./ownerSlice";
 import cartReducer from "./cartSlice";
 import mapReducer from "./mapSlice";
-import {
-  persistStore,
-  persistReducer,
-} from "redux-persist";
+import { persistStore, persistReducer } from "redux-persist";
 import createWebStorage from "redux-persist/es/storage/createWebStorage";
 
 const storage = createWebStorage("local");
-
-// Persist USER but exclude socket
 const userPersistConfig = {
   key: "user",
   storage,
@@ -31,10 +26,7 @@ const persistConfig = {
   whitelist: ["user", "owner", "cart"],
 };
 
-const persistedReducer = persistReducer(
-  persistConfig,
-  rootReducer
-);
+const persistedReducer = persistReducer(persistConfig, rootReducer);
 
 export const store = configureStore({
   reducer: persistedReducer,

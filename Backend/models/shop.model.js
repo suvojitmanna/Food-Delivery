@@ -80,6 +80,23 @@ const shopSchema = new mongoose.Schema(
             default: true,
         },
 
+        openTime: {
+            type: String,
+            default: "09:00",
+            trim: true,
+        },
+
+        closeTime: {
+            type: String,
+            default: "22:00",
+            trim: true,
+        },
+
+        scheduleForLater: {
+            type: Boolean,
+            default: true,
+        },
+
         items: [
             {
                 type: mongoose.Schema.Types.ObjectId,

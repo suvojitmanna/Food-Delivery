@@ -34,7 +34,14 @@ const deliverAssignmentSchema = new mongoose.Schema(
 
         status: {
             type: String,
-            enum: ["broadcasted", "assigned", "expired"],
+            enum: [
+                "broadcasted",
+                "assigned",
+                "picked",
+                "completed",
+                "cancelled",
+                "expired",
+            ],
             default: "broadcasted",
         },
 
@@ -48,7 +55,9 @@ const deliverAssignmentSchema = new mongoose.Schema(
     }
 );
 
-const DeliverAssignment = mongoose.model("DeliverAssignment", deliverAssignmentSchema
+const DeliverAssignment = mongoose.model(
+    "DeliverAssignment",
+    deliverAssignmentSchema
 );
 
 export default DeliverAssignment;

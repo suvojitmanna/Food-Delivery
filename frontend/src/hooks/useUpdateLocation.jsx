@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 import axios from "axios";
 import { useSelector } from "react-redux";
-import { serverUrl } from "../App";
+import { serverUrl } from "../config";
+import socket from "../socket";
 
 const UseUpdateLocation = () => {
   const { userData } = useSelector((state) => state.user);
@@ -10,8 +11,12 @@ const UseUpdateLocation = () => {
     if (!userData) return;
 
     const updateLocation = async (lat, lon) => {
+      if (socket && socket.connected) {
+        socket.emit("update-location", { lat, lon });
+      }
+
       try {
-        const result = await axios.post(
+        await axios.post(
           `${serverUrl}/api/user/update-location`,
           { lat, lon },
           { withCredentials: true },
@@ -24,7 +29,7 @@ const UseUpdateLocation = () => {
       }
     };
     if (!navigator.geolocation) {
-      console.log("Geolocation is not supported.");
+      console.warn("Geolocation is not supported.");
       return;
     }
     const watchId = navigator.geolocation.watchPosition(

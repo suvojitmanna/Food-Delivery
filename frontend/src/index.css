@@ -1,13 +1,24 @@
 @import "tailwindcss";
 
-*{
-    scrollbar-width: none;
-    -ms-overflow-style:none
+@custom-variant dark (&:where(.dark, .dark *));
+
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
-::-webkit-scrollbar,
 ::-webkit-scrollbar {
-    display: none;
+  display: none;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 @keyframes marquee {
@@ -23,7 +34,23 @@
   animation: marquee 25s linear infinite;
 }
 
-/* Pause scroll velocity cleanly whenever a user focuses or interacts with a promo card */
 .animate-marquee:hover {
   animation-play-state: paused;
+}
+
+@keyframes floatSoft {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.animate-float-soft {
+  animation: floatSoft 3s ease-in-out infinite;
+}
+
+.mask-gradient {
+  mask-image: linear-gradient(to right, black 85%, transparent 100%);
 }

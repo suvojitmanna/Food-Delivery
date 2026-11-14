@@ -17,7 +17,7 @@ const Routing = ({ start, end, onRouteFound }) => {
         routeWhileDragging: false,
         addWaypoints: false,
         draggableWaypoints: false,
-        fitSelectedRoutes: false, // Prevent map jumping
+        fitSelectedRoutes: false, 
         show: false,
         createMarker: () => null,
         lineOptions: {

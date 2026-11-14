@@ -1,0 +1,56 @@
+import express from "express";
+import { isAuth } from "../middleware/isAuth.js";
+import {
+  getAdminOverview,
+  getAllShops,
+  updateShopStatus,
+  deleteShop,
+  getAllDeliveryBoys,
+  updateDeliveryBoy,
+  deleteDeliveryBoy,
+  getAllUsers,
+  updateUserRole,
+  deleteUser,
+  getAllOrders,
+  updateOrderStatusByAdmin,
+  getAllItems,
+  updateItemByAdmin,
+  deleteItemByAdmin,
+  addItemByAdmin,
+  claimAdminRole,
+  getAdminEarnings,
+  processPlatformPayout,
+} from "../controllers/admin.controller.js";
+
+const adminRouter = express.Router();
+
+adminRouter.use(isAuth);
+
+adminRouter.get("/overview", getAdminOverview);
+
+adminRouter.get("/earnings", getAdminEarnings);
+adminRouter.post("/payout", processPlatformPayout);
+
+adminRouter.get("/shops", getAllShops);
+adminRouter.put("/shops/:shopId", updateShopStatus);
+adminRouter.delete("/shops/:shopId", deleteShop);
+
+adminRouter.get("/delivery-boys", getAllDeliveryBoys);
+adminRouter.put("/delivery-boys/:boyId", updateDeliveryBoy);
+adminRouter.delete("/delivery-boys/:boyId", deleteDeliveryBoy);
+
+adminRouter.get("/users", getAllUsers);
+adminRouter.put("/users/:userId/role", updateUserRole);
+adminRouter.delete("/users/:userId", deleteUser);
+
+adminRouter.get("/orders", getAllOrders);
+adminRouter.put("/orders/:orderId/status", updateOrderStatusByAdmin);
+
+adminRouter.get("/items", getAllItems);
+adminRouter.post("/items", addItemByAdmin);
+adminRouter.put("/items/:itemId", updateItemByAdmin);
+adminRouter.delete("/items/:itemId", deleteItemByAdmin);
+
+adminRouter.post("/claim-admin", claimAdminRole);
+
+export default adminRouter;

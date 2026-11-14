@@ -1,24 +1,24 @@
 import axios from "axios";
 import { useEffect, useRef, useState, useMemo, useCallback } from "react";
-import { FaLocationDot, FaXmark, FaGear, FaChevronDown } from "react-icons/fa6";
+import { FaLocationDot, FaXmark, FaGear, FaChevronDown, FaCrown } from "react-icons/fa6";
 import { IoIosSearch } from "react-icons/io";
-import { MdLogout, MdOutlineDeliveryDining } from "react-icons/md";
+import { MdLogout, MdOutlineDeliveryDining, MdOutlineAccountBalanceWallet } from "react-icons/md";
 import { motion, AnimatePresence } from "framer-motion";
 import { useDispatch, useSelector } from "react-redux";
-import { serverUrl } from "../App";
-import { setUserData } from "../redux/userSlice";
+import { serverUrl } from "../config";
+import { setUserData, toggleTheme } from "../redux/userSlice";
 import { FaPlus, FaUserCircle } from "react-icons/fa";
 import { TbReceipt2 } from "react-icons/tb";
-import { FiMic } from "react-icons/fi";
+import { FiMic, FiSun, FiMoon, FiDollarSign, FiTag, FiCrosshair } from "react-icons/fi";
 import { useNavigate } from "react-router-dom";
 import { RiEBikeLine } from "react-icons/ri";
+import { detectCurrentGPSLocation } from "../utils/location";
 
 const Nav = () => {
-  const { userData, city, myOrders } = useSelector((state) => state.user);
+  const { userData, city, myOrders, theme } = useSelector((state) => state.user);
   const { myShopData } = useSelector((state) => state.owner);
   const dispatch = useDispatch();
   const navigate = useNavigate();
-
   const [showInfo, setShowInfo] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
   const [search, setSearch] = useState("");
@@ -27,28 +27,52 @@ const Nav = () => {
     items: [],
     categories: [],
   });
-
   const [searchLoading, setSearchLoading] = useState(false);
-
   const [selectedLocation, setSelectedLocation] = useState(() => {
     const saved = localStorage.getItem("selectedLocation");
     return saved ? JSON.parse(saved) : null;
   });
-
+  const [showLocationMenu, setShowLocationMenu] = useState(false);
+  const [isGpsLoading, setIsGpsLoading] = useState(false);
   const [isListening, setIsListening] = useState(false);
-  const [hasVoiceSupport, setHasVoiceSupport] = useState(false);
-
+  const hasVoiceSupport =
+    typeof window !== "undefined" &&
+    !!(window.SpeechRecognition || window.webkitSpeechRecognition);
   const dropdownRef = useRef();
   const recognitionRef = useRef(null);
   const desktopSearchRef = useRef(null);
   const mobileSearchRef = useRef(null);
   const searchPanelRef = useRef(null);
   const searchToggleRef = useRef(null);
+  const locationMenuRef = useRef(null);
+  const locationBtnRef = useRef(null);
+
+  const handleQuickGPSDetect = async (e) => {
+    e?.stopPropagation?.();
+    setIsGpsLoading(true);
+    try {
+      const geoKey = import.meta.env.VITE_GEO_API_KEY;
+      await detectCurrentGPSLocation(geoKey);
+      setShowLocationMenu(false);
+    } catch (err) {
+      alert(err.message || "Failed to detect current location.");
+    } finally {
+      setIsGpsLoading(false);
+    }
+  };
 
   useEffect(() => {
     const handleClick = (e) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
         setShowInfo(false);
+      }
+      if (
+        locationMenuRef.current &&
+        !locationMenuRef.current.contains(e.target) &&
+        locationBtnRef.current &&
+        !locationBtnRef.current.contains(e.target)
+      ) {
+        setShowLocationMenu(false);
       }
       if (
         searchPanelRef.current &&
@@ -58,7 +82,6 @@ const Nav = () => {
       ) {
         setShowSearch(false);
         setSearch("");
-
         setSearchResults({
           restaurants: [],
           items: [],
@@ -68,17 +91,13 @@ const Nav = () => {
     };
 
     document.addEventListener("mousedown", handleClick);
-
-    return () => {
-      document.removeEventListener("mousedown", handleClick);
-    };
+    return () => { document.removeEventListener("mousedown", handleClick); };
   }, []);
 
   useEffect(() => {
     const loadLocation = () => {
       try {
         const saved = localStorage.getItem("selectedLocation");
-
         if (saved) {
           const location = JSON.parse(saved);
           setSelectedLocation(location);
@@ -93,9 +112,7 @@ const Nav = () => {
     };
     window.addEventListener("locationChanged", handleLocationChanged);
     window.addEventListener("focus", loadLocation);
-
     loadLocation();
-
     return () => {
       window.removeEventListener("locationChanged", handleLocationChanged);
       window.removeEventListener("focus", loadLocation);
@@ -104,14 +121,15 @@ const Nav = () => {
 
   useEffect(() => {
     const query = search.trim();
-
     if (!query) {
-      setSearchResults({
-        restaurants: [],
-        items: [],
-        categories: [],
-      });
-      return;
+      const resetTimer = setTimeout(() => {
+        setSearchResults({
+          restaurants: [],
+          items: [],
+          categories: [],
+        });
+      }, 0);
+      return () => clearTimeout(resetTimer);
     }
 
     const timer = setTimeout(async () => {
@@ -176,7 +194,6 @@ const Nav = () => {
           },
           withCredentials: true,
         });
-        console.log(data);
         if (data.success) {
           setSearchResults({
             restaurants: data.restaurants || [],
@@ -200,39 +217,32 @@ const Nav = () => {
     }
   }, [showSearch]);
 
-  // speech recognization
   useEffect(() => {
     const SpeechRecognition =
       window.SpeechRecognition || window.webkitSpeechRecognition;
 
     if (SpeechRecognition) {
-      setHasVoiceSupport(true);
       const recognition = new SpeechRecognition();
       recognition.continuous = false;
       recognition.interimResults = false;
       recognition.lang = "en-US";
-
       recognition.onstart = () => setIsListening(true);
-
       recognition.onresult = (event) => {
         const transcript = event.results[0][0].transcript;
         setSearch(transcript.replace(/[.]$/, ""));
       };
 
       recognition.onend = () => setIsListening(false);
-
       recognition.onerror = (event) => {
         console.error("Speech recognition error:", event.error);
         setIsListening(false);
       };
-
       recognitionRef.current = recognition;
     }
   }, []);
 
   const toggleListening = () => {
     if (!recognitionRef.current) return;
-
     if (isListening) {
       recognitionRef.current.stop();
     } else {
@@ -270,23 +280,31 @@ const Nav = () => {
   }, []);
 
   const locationString = useMemo(() => {
-    if (selectedLocation?.city) {
-      return selectedLocation.city;
+    if (selectedLocation) {
+      const cityName = selectedLocation.city || selectedLocation.cityName || selectedLocation.areaName;
+      const area = selectedLocation.areaName && selectedLocation.areaName !== cityName ? selectedLocation.areaName : selectedLocation.buildingName;
+      if (cityName && area && area !== "Current Location") {
+        return `${cityName}, ${area}`;
+      }
+      if (cityName) return cityName;
+      if (selectedLocation.address) return selectedLocation.address;
     }
-    if (selectedLocation?.address) {
-      return selectedLocation.address;
+
+    if (city) {
+      const cityName = city.city || city.town || city.village || city.municipality || city.county;
+      const subArea = city.suburb || city.district || city.neighbourhood || city.state_district;
+
+      if (cityName && subArea && cityName !== subArea) {
+        return `${cityName}, ${subArea}`;
+      }
+      if (cityName) return cityName;
+      if (city.formatted) return city.formatted;
+      if (city.address_line1 || city.address_line2) {
+        return [city.address_line1, city.address_line2].filter(Boolean).join(", ");
+      }
     }
-    return (
-      [
-        city?.county,
-        city?.suburb,
-        city?.street,
-        city?.state_district,
-        city?.state,
-      ]
-        .filter(Boolean)
-        .join(", ") || "Set Location"
-    );
+
+    return "Set Location";
   }, [selectedLocation, city]);
 
   const activeOrders = useMemo(() => {
@@ -319,7 +337,6 @@ const Nav = () => {
     );
   }, [myOrders]);
 
-  // Reusable search results dropdown for both desktop and mobile
   const searchResultsDropdown = (
     <AnimatePresence>
       {search.trim() && (
@@ -327,29 +344,26 @@ const Nav = () => {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 10 }}
-          className="absolute top-14 left-0 w-full bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden z-[100]"
-        >
+          className="absolute top-14 left-0 w-full bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl border border-gray-100 dark:border-zinc-800 overflow-hidden z-[100]">
           {searchLoading ? (
             <div className="p-5 space-y-4">
               {[1, 2, 3].map((item) => (
                 <div
                   key={item}
-                  className="flex items-center gap-3 animate-pulse"
-                >
-                  <div className="w-12 h-12 rounded-xl bg-gray-200" />
+                  className="flex items-center gap-3 animate-pulse">
+                  <div className="w-12 h-12 rounded-xl bg-gray-200 dark:bg-zinc-800" />
                   <div className="flex-1 space-y-2">
-                    <div className="h-3 bg-gray-200 rounded w-1/2" />
-                    <div className="h-2 bg-gray-100 rounded w-1/3" />
+                    <div className="h-3 bg-gray-200 dark:bg-zinc-800 rounded w-1/2" />
+                    <div className="h-2 bg-gray-100 dark:bg-zinc-800/60 rounded w-1/3" />
                   </div>
                 </div>
               ))}
             </div>
           ) : (
             <div className="max-h-[500px] overflow-y-auto">
-              {/* FOOD */}
               {searchResults.items?.length > 0 && (
                 <div className="p-3">
-                  <p className="px-3 py-2 text-xs font-bold text-gray-400 uppercase">
+                  <p className="px-3 py-2 text-xs font-bold text-gray-400 dark:text-zinc-500 uppercase">
                     Food
                   </p>
                   {searchResults.items.map((item) => (
@@ -360,28 +374,26 @@ const Nav = () => {
                         setShowSearch(false);
                         navigate(`/menu/${item.shop?._id}`);
                       }}
-                      className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-orange-50 text-left transition cursor-pointer"
-                    >
+                      className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-orange-50 dark:hover:bg-zinc-800/70 text-left transition cursor-pointer">
                       <img
                         src={item.image}
                         alt={item.name}
-                        className="w-12 h-12 rounded-xl object-cover"
-                      />
+                        className="w-12 h-12 rounded-xl object-cover" />
                       <div className="flex-1 min-w-0">
-                        <p className="font-semibold text-gray-800 truncate">
+                        <p className="font-semibold text-gray-800 dark:text-zinc-100 truncate">
                           {item.name}
                         </p>
-                        <p className="text-xs text-gray-400 truncate">
+                        <p className="text-xs text-gray-400 dark:text-zinc-400 truncate">
                           {item.shop?.name}
                         </p>
-                        <p className="flex items-center gap-1 text-xs text-green-600 font-medium mt-1">
+                        <p className="flex items-center gap-1 text-xs text-green-600 dark:text-green-400 font-medium mt-1">
                           <RiEBikeLine size={16} className="shrink-0" />
                           {Number(item.distance) < 1
                             ? `${Math.round(Number(item.distance) * 1000)} m away`
                             : `${Number(item.distance).toFixed(1)} km away`}
                         </p>
                       </div>
-                      <span className="text-sm font-bold text-gray-700">
+                      <span className="text-sm font-bold text-gray-700 dark:text-zinc-200">
                         ₹{item.price}
                       </span>
                     </button>
@@ -389,10 +401,9 @@ const Nav = () => {
                 </div>
               )}
 
-              {/* RESTAURANTS */}
               {searchResults.restaurants?.length > 0 && (
-                <div className="p-3 border-t-2 border-dashed border-gray-300">
-                  <p className="px-3 py-2 text-xs font-bold text-gray-400 uppercase">
+                <div className="p-3 border-t-2 border-dashed border-gray-200 dark:border-zinc-800">
+                  <p className="px-3 py-2 text-xs font-bold text-gray-400 dark:text-zinc-500 uppercase">
                     Restaurants
                   </p>
                   {searchResults.restaurants.map((shop) => (
@@ -403,22 +414,20 @@ const Nav = () => {
                         setShowSearch(false);
                         navigate(`/menu/${shop._id}`);
                       }}
-                      className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-orange-50 text-left transition cursor-pointer"
-                    >
+                      className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-orange-50 dark:hover:bg-zinc-800/70 text-left transition cursor-pointer">
                       <img
                         src={shop.image}
                         alt={shop.name}
-                        className="w-12 h-12 rounded-xl object-cover"
-                      />
+                        className="w-12 h-12 rounded-xl object-cover" />
                       <div>
-                        <p className="font-semibold text-gray-800">
+                        <p className="font-semibold text-gray-800 dark:text-zinc-100">
                           {shop.name}
                         </p>
-                        <p className="text-xs text-gray-400">
+                        <p className="text-xs text-gray-400 dark:text-zinc-400">
                           {shop.description}
                         </p>
                         {shop.distance != null && (
-                          <p className="flex items-center gap-1 text-xs text-green-600 font-medium mt-1">
+                          <p className="flex items-center gap-1 text-xs text-green-600 dark:text-green-400 font-medium mt-1">
                             <RiEBikeLine size={16} className="shrink-0" />{" "}
                             {Number(shop.distance) < 1
                               ? `${Math.round(Number(shop.distance) * 1000)} m away`
@@ -431,15 +440,14 @@ const Nav = () => {
                 </div>
               )}
 
-              {/* NO RESULT */}
               {!searchResults.items?.length &&
                 !searchResults.restaurants?.length && (
                   <div className="py-10 text-center">
-                    <IoIosSearch className="mx-auto text-4xl text-gray-300" />
-                    <p className="mt-2 font-semibold text-gray-600">
+                    <IoIosSearch className="mx-auto text-4xl text-gray-300 dark:text-zinc-600" />
+                    <p className="mt-2 font-semibold text-gray-600 dark:text-zinc-300">
                       No results found
                     </p>
-                    <p className="text-sm text-gray-400">
+                    <p className="text-sm text-gray-400 dark:text-zinc-500">
                       Try searching for another food or restaurant
                     </p>
                   </div>
@@ -453,50 +461,125 @@ const Nav = () => {
 
   return (
     <>
-      <nav className="fixed top-0 left-0 w-full z-50 border-b border-white/20 bg-white/70 backdrop-blur-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
-        <div className="max-w-7xl mx-auto px-4 md:px-8 h-20 flex items-center justify-between">
+      <nav className="fixed top-0 left-0 w-full z-50 bg-white/40 dark:bg-zinc-950/80 backdrop-blur-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none transition-colors duration-200">
+        <div className="max-w-7xl mx-auto px-4 md:px-8 h-15 flex items-center justify-between">
           <div className="flex items-center gap-8">
             <motion.div
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
               className="flex items-center gap-2 cursor-pointer select-none"
-              onClick={() => navigate("/")}
-            >
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#ff4d2d] to-orange-400 flex items-center justify-center shadow-lg shadow-orange-200">
+              onClick={() => navigate("/")}>
+              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#E23744] to-rose-600 flex items-center justify-center shadow-lg shadow-red-200 dark:shadow-none">
                 <MdOutlineDeliveryDining className="text-white text-2xl" />
               </div>
               <h1 className="text-2xl md:text-3xl font-black tracking-tight">
-                <span className="text-[#ff4d2d]">vin</span>
-                <span className="text-gray-800">go</span>
+                <span className="text-[#E23744] italic font-black text-3xl tracking-tighter">Vingo</span>
               </h1>
             </motion.div>
 
             {userData?.role === "user" && (
               <div
                 ref={searchPanelRef}
-                className="hidden relative lg:flex items-center w-[450px] h-12 rounded-2xl bg-white border border-gray-200 px-4 shadow-sm hover:shadow-md transition-all duration-300 focus-within:border-[#ff4d2d]"
+                className="hidden relative lg:flex items-center w-[450px] h-12 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 px-4 shadow-sm hover:shadow-md transition-all duration-300 focus-within:border-[#ff4d2d] dark:focus-within:border-[#ff4d2d]"
               >
-                <button
-                  type="button"
-                  onClick={() => navigate("/change-location")}
-                  className="flex items-center gap-2 border-r border-gray-200 pr-3 max-w-[38%] cursor-pointer hover:bg-orange-50 rounded-xl px-2 py-1 transition-all group"
-                >
-                  <FaLocationDot className="text-[#ff4d2d] shrink-0" />
-
-                  <span
-                    className="truncate text-xs font-bold uppercase tracking-wider text-gray-500"
-                    title={selectedLocation?.address || "Set Location"}
+                <div className="relative border-r border-gray-200 dark:border-zinc-800 pr-2 max-w-[42%]">
+                  <button
+                    ref={locationBtnRef}
+                    type="button"
+                    onClick={() => setShowLocationMenu((prev) => !prev)}
+                    className="flex items-center gap-2 cursor-pointer hover:bg-orange-50 dark:hover:bg-zinc-800/70 rounded-xl px-2 py-1 transition-all group w-full text-left"
                   >
-                    {selectedLocation?.city ||
-                      selectedLocation?.areaName ||
-                      locationString}
-                  </span>
+                    <FaLocationDot className="text-[#ff4d2d] shrink-0" />
+                    <span
+                      className="truncate text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-zinc-300"
+                      title={selectedLocation?.address || city?.formatted || locationString}
+                    >
+                      {locationString}
+                    </span>
+                    <FaChevronDown
+                      className={`text-gray-400 dark:text-zinc-500 text-[10px] shrink-0 ml-0.5 transition-transform ${
+                        showLocationMenu ? "rotate-180 text-[#ff4d2d]" : "group-hover:text-[#ff4d2d]"
+                      }`}
+                    />
+                  </button>
 
-                  <FaChevronDown className="text-gray-400 text-[10px] shrink-0 ml-0.5 transition-transform group-hover:text-[#ff4d2d] group-hover:translate-y-[1px]" />
-                </button>
+                  <AnimatePresence>
+                    {showLocationMenu && (
+                      <motion.div
+                        ref={locationMenuRef}
+                        initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: 8, scale: 0.96 }}
+                        transition={{ duration: 0.15 }}
+                        className="absolute top-12 left-0 w-72 bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl border border-gray-100 dark:border-zinc-800 p-2.5 z-50 space-y-1.5 text-left"
+                      >
+                        <p className="px-2 pt-1 text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-zinc-500">
+                          Delivery Location
+                        </p>
+
+                        <button
+                          type="button"
+                          onClick={handleQuickGPSDetect}
+                          disabled={isGpsLoading}
+                          className="w-full flex items-center gap-2.5 p-2 rounded-xl hover:bg-orange-50 dark:hover:bg-zinc-800 text-left transition group cursor-pointer"
+                        >
+                          <div className="w-8 h-8 rounded-full bg-orange-100 dark:bg-orange-950/60 text-[#ff4d2d] flex items-center justify-center shrink-0">
+                            <FiCrosshair
+                              className={`text-sm ${
+                                isGpsLoading ? "animate-spin" : "group-hover:scale-110 transition-transform"
+                              }`}
+                            />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-bold text-[#ff4d2d]">
+                              {isGpsLoading ? "Detecting location..." : "Use current GPS location"}
+                            </p>
+                            <p className="text-[10px] text-gray-400 dark:text-zinc-500 truncate">
+                              Auto-detect live coordinates
+                            </p>
+                          </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowLocationMenu(false);
+                            navigate("/change-location");
+                          }}
+                          className="w-full flex items-center gap-2.5 p-2 rounded-xl hover:bg-gray-50 dark:hover:bg-zinc-800 text-left transition group cursor-pointer"
+                        >
+                          <div className="w-8 h-8 rounded-full bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-200 flex items-center justify-center shrink-0">
+                            <FaLocationDot className="text-xs group-hover:scale-110 transition-transform" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-bold text-gray-800 dark:text-zinc-100">
+                              Choose on map
+                            </p>
+                            <p className="text-[10px] text-gray-400 dark:text-zinc-500 truncate">
+                              Search or pin exact address
+                            </p>
+                          </div>
+                        </button>
+
+                        {selectedLocation && (
+                          <div className="mt-1 pt-2 border-t border-gray-100 dark:border-zinc-800/80 px-2">
+                            <p className="text-[10px] text-gray-400 dark:text-zinc-500 uppercase font-semibold">
+                              Current:
+                            </p>
+                            <p className="text-xs font-medium text-gray-700 dark:text-zinc-300 truncate">
+                              {selectedLocation.address ||
+                                selectedLocation.buildingName ||
+                                selectedLocation.city}
+                            </p>
+                          </div>
+                        )}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
 
                 <div className="flex items-center gap-2 flex-1 pl-3 pr-1">
-                  <IoIosSearch className="text-gray-400 text-xl shrink-0" />
+                  <IoIosSearch className="text-gray-400 dark:text-zinc-400 text-xl shrink-0" />
                   <input
                     ref={desktopSearchRef}
                     type="text"
@@ -504,7 +587,7 @@ const Nav = () => {
                     onChange={(e) => setSearch(e.target.value)}
                     onKeyDown={handleKeyDown}
                     placeholder="Search restaurants, food..."
-                    className="w-full bg-transparent outline-none text-sm text-gray-700 placeholder:text-gray-400"
+                    className="w-full bg-transparent outline-none text-sm text-gray-700 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500"
                   />
                   {hasVoiceSupport && (
                     <button
@@ -512,11 +595,10 @@ const Nav = () => {
                       aria-label={
                         isListening ? "Stop listening" : "Start voice search"
                       }
-                      className={`p-1.5 rounded-full transition-all duration-300 ${
-                        isListening
-                          ? "bg-[#ff4d2d]/10 text-[#ff4d2d]"
-                          : "text-gray-400 hover:text-[#ff4d2d] hover:bg-gray-50"
-                      }`}
+                      className={`p-1.5 rounded-full transition-all duration-300 ${isListening
+                        ? "bg-[#ff4d2d]/10 text-[#ff4d2d]"
+                        : "text-gray-400 dark:text-zinc-400 hover:text-[#ff4d2d] hover:bg-gray-50 dark:hover:bg-zinc-800"
+                        }`}
                     >
                       <FiMic
                         className={`text-lg ${isListening ? "animate-pulse scale-110" : ""}`}
@@ -529,19 +611,34 @@ const Nav = () => {
             )}
           </div>
 
-          <div className="flex items-center gap-3 md:gap-5">
+          <div className="flex items-center gap-3 md:gap-4">
+            <motion.button
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+              onClick={() => dispatch(toggleTheme())}
+              aria-label="Toggle dark mode"
+              title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+              className="w-11 h-11 rounded-full flex items-center justify-center bg-gray-100 dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 text-gray-700 dark:text-amber-400 hover:bg-orange-50 dark:hover:bg-zinc-800 transition-all cursor-pointer shadow-sm"
+            >
+              {theme === "dark" ? (
+                <FiSun className="text-xl text-amber-400" />
+              ) : (
+                <FiMoon className="text-xl text-zinc-700" />
+              )}
+            </motion.button>
+
             {userData?.role === "user" && (
               <motion.button
                 ref={searchToggleRef}
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 onClick={() => setShowSearch(!showSearch)}
-                className="lg:hidden w-11 h-11 rounded-full flex items-center justify-center bg-gray-100 hover:bg-[#ff4d2d]/10 transition-all"
+                className="lg:hidden w-11 h-11 rounded-full flex items-center justify-center bg-gray-100 dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 hover:bg-[#ff4d2d]/10 transition-all"
               >
                 {showSearch ? (
                   <FaXmark className="text-xl text-[#ff4d2d]" />
                 ) : (
-                  <IoIosSearch className="text-2xl text-gray-700" />
+                  <IoIosSearch className="text-2xl text-gray-700 dark:text-zinc-200" />
                 )}
               </motion.button>
             )}
@@ -552,7 +649,7 @@ const Nav = () => {
                   <motion.button
                     whileHover={{ scale: 1.05 }}
                     whileTap={{ scale: 0.95 }}
-                    className="flex items-center gap-2 px-4 h-11 bg-[#ff4d2d]/10 border border-gray-200 hover:border-[#ff4d2d] rounded-3xl text-xs font-bold tracking-wider text-[#ff4d2d] shadow-sm transition-all duration-200 cursor-pointer"
+                    className="flex items-center gap-2 px-4 h-11 bg-[#ff4d2d]/10 dark:bg-[#ff4d2d]/15 border border-gray-200 dark:border-zinc-800 hover:border-[#ff4d2d] rounded-3xl text-xs font-bold tracking-wider text-[#ff4d2d] shadow-sm transition-all duration-200 cursor-pointer"
                     onClick={() => navigate("/add-item")}
                   >
                     <span className="font-semibold text-sm">Add Food</span>
@@ -563,7 +660,7 @@ const Nav = () => {
                 <motion.button
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
-                  className="relative hidden lg:flex items-center gap-2 h-11 px-5 rounded-3xl border border-gray-200 bg-[#ff4d2d]/10 hover:border-[#ff4d2d] text-[#ff4d2d] transition-all duration-300 font-semibold text-sm cursor-pointer"
+                  className="relative hidden lg:flex items-center gap-2 h-11 px-5 rounded-3xl border border-gray-200 dark:border-zinc-800 bg-[#ff4d2d]/10 dark:bg-[#ff4d2d]/15 hover:border-[#ff4d2d] text-[#ff4d2d] transition-all duration-300 font-semibold text-sm cursor-pointer"
                   onClick={() => navigate("/my-order")}
                 >
                   <TbReceipt2 size={20} className="shrink-0" />
@@ -574,41 +671,89 @@ const Nav = () => {
                     </span>
                   )}
                 </motion.button>
+
+                <motion.button
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                  className="relative hidden lg:flex items-center gap-2 h-11 px-5 rounded-3xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 transition-all duration-300 font-bold text-sm cursor-pointer shadow-sm"
+                  onClick={() => navigate("/shop-earnings")}
+                >
+                  <FiDollarSign size={18} className="shrink-0" />
+                  <span>Earnings</span>
+                </motion.button>
               </>
             )}
 
             {userData?.role === "user" && (
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                className="relative hidden lg:flex items-center gap-2 h-11 px-5 rounded-3xl border border-gray-200 bg-[#ff4d2d]/10 hover:border-[#ff4d2d] text-[#ff4d2d] transition-all duration-300 font-semibold text-sm cursor-pointer"
-                onClick={() => navigate("/my-order")}
-              >
-                <TbReceipt2 size={20} className="shrink-0" />
-                <span>My Orders</span>
-                {activeOrders.length > 0 && (
-                  <span className="absolute -top-1 -right-1 bg-[#ff4d2d] text-white text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center shadow-lg">
-                    {activeOrders.length}
-                  </span>
-                )}
-              </motion.button>
+              <>
+                <motion.button
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                  className="relative hidden lg:flex items-center gap-2 h-11 px-5 rounded-3xl border border-gray-200 dark:border-zinc-800 bg-[#ff4d2d]/10 dark:bg-[#ff4d2d]/15 hover:border-[#ff4d2d] text-[#ff4d2d] transition-all duration-300 font-semibold text-sm cursor-pointer"
+                  onClick={() => navigate("/my-order")}
+                >
+                  <TbReceipt2 size={20} className="shrink-0" />
+                  <span>My Orders</span>
+                  {activeOrders.length > 0 && (
+                    <span className="absolute -top-1 -right-1 bg-[#ff4d2d] text-white text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center shadow-lg">
+                      {activeOrders.length}
+                    </span>
+                  )}
+                </motion.button>
+              </>
             )}
 
             {userData?.role === "deliveryBoy" && (
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                className="relative hidden lg:flex items-center gap-2 h-11 px-5 rounded-3xl border border-gray-200 bg-[#ff4d2d]/10 hover:border-[#ff4d2d] text-[#ff4d2d] transition-all duration-300 font-semibold text-sm cursor-pointer"
-                onClick={() => navigate("/")}
-              >
-                <MdOutlineDeliveryDining size={22} className="shrink-0" />
-                <span>Deliveries</span>
-                {activeDeliveries.length > 0 && (
-                  <span className="absolute -top-1 -right-1 bg-[#ff4d2d] text-white text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center shadow-lg">
-                    {activeDeliveries.length}
-                  </span>
-                )}
-              </motion.button>
+              <>
+                <motion.button
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                  className="relative hidden lg:flex items-center gap-2 h-11 px-5 rounded-3xl border border-gray-200 dark:border-zinc-800 bg-[#ff4d2d]/10 dark:bg-[#ff4d2d]/15 hover:border-[#ff4d2d] text-[#ff4d2d] transition-all duration-300 font-semibold text-sm cursor-pointer"
+                  onClick={() => navigate("/")}
+                >
+                  <MdOutlineDeliveryDining size={22} className="shrink-0" />
+                  <span>Deliveries</span>
+                  {activeDeliveries.length > 0 && (
+                    <span className="absolute -top-1 -right-1 bg-[#ff4d2d] text-white text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center shadow-lg">
+                      {activeDeliveries.length}
+                    </span>
+                  )}
+                </motion.button>
+
+                <motion.button
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                  className="relative hidden lg:flex items-center gap-2 h-11 px-5 rounded-3xl border border-emerald-200 dark:border-emerald-800/40 bg-emerald-50 dark:bg-emerald-950/40 hover:border-emerald-500 text-emerald-600 dark:text-emerald-400 transition-all duration-300 font-semibold text-sm cursor-pointer"
+                  onClick={() => navigate("/delivery-earnings")}
+                >
+                  <MdOutlineAccountBalanceWallet size={20} className="shrink-0" />
+                  <span>Earnings</span>
+                </motion.button>
+              </>
+            )}
+
+            {userData?.role === "admin" && (
+              <>
+                <motion.button
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                  className="relative hidden lg:flex items-center gap-2 h-11 px-4 rounded-3xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-[#ff4d2d] transition-all duration-300 font-bold text-sm cursor-pointer shadow-sm"
+                  onClick={() => navigate("/vingo-owner")}
+                >
+                  <FaCrown size={16} className="shrink-0 text-amber-500" />
+                  <span>Vingo Owner</span>
+                </motion.button>
+
+                <motion.button
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                  className="relative hidden lg:flex items-center gap-2 h-11 px-4 rounded-3xl border border-emerald-200 dark:border-emerald-800/40 bg-emerald-50 dark:bg-emerald-950/40 hover:border-emerald-500 text-emerald-600 dark:text-emerald-400 transition-all duration-300 font-bold text-sm cursor-pointer shadow-sm"
+                  onClick={() => navigate("/vingo-earnings")}
+                >
+                  <MdOutlineAccountBalanceWallet size={18} className="shrink-0" />
+                  <span>Treasury</span>
+                </motion.button>
+              </>
             )}
 
             <div className="relative" ref={dropdownRef}>
@@ -616,10 +761,10 @@ const Nav = () => {
                 whileHover={{ scale: 1.03 }}
                 whileTap={{ scale: 0.97 }}
                 onClick={() => setShowInfo(!showInfo)}
-                className="relative w-12 h-12 rounded-full bg-gradient-to-br from-gray-100 to-gray-200 overflow-hidden border-2 border-transparent hover:border-[#ff4d2d]/30 transition-all duration-300 shadow-sm flex items-center justify-center cursor-pointer"
+                className="relative w-12 h-12 rounded-full bg-gradient-to-br from-gray-100 to-gray-200 dark:from-zinc-800 dark:to-zinc-700 overflow-hidden border-2 border-transparent hover:border-[#ff4d2d]/30 transition-all duration-300 shadow-sm flex items-center justify-center cursor-pointer"
               >
                 {!userData?.profilePic ? (
-                  <span className="font-bold text-gray-700 text-sm">
+                  <span className="font-bold text-gray-700 dark:text-zinc-200 text-sm">
                     {getInitials(userData?.fullName)}
                   </span>
                 ) : (
@@ -639,28 +784,28 @@ const Nav = () => {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: 15 }}
                     transition={{ duration: 0.2 }}
-                    className="absolute right-0 top-16 w-64 bg-white border border-gray-100 rounded-3xl shadow-2xl overflow-hidden z-50"
+                    className="absolute right-0 top-16 w-64 bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-3xl shadow-2xl overflow-hidden z-50"
                   >
                     <div>
-                      <div className="px-5 py-5 bg-gradient-to-r from-orange-50 to-red-50 border-b border-gray-100 flex justify-between items-center gap-3">
+                      <div className="px-5 py-5 bg-gradient-to-r from-orange-50 to-red-50 dark:from-zinc-800/80 dark:to-zinc-900 border-b border-gray-100 dark:border-zinc-800 flex justify-between items-center gap-3">
                         <div className="truncate flex-1">
-                          <p className="text-xs text-gray-500 font-medium">
+                          <p className="text-xs text-gray-500 dark:text-zinc-400 font-medium">
                             Signed in as
                           </p>
                           <h3
-                            className="text-sm font-bold text-gray-800 mt-0.5 truncate uppercase"
+                            className="text-sm font-bold text-gray-800 dark:text-zinc-100 mt-0.5 truncate uppercase"
                             title={userData?.fullName || "Guest User"}
                           >
                             {userData?.fullName || "Guest User"}
                           </h3>
                           {userData?.role && (
-                            <span className="inline-block mt-1 px-2 py-0.5 bg-orange-100 text-[#ff4d2d] text-[10px] font-bold uppercase tracking-wider rounded-md">
+                            <span className="inline-block mt-1 px-2 py-0.5 bg-orange-100 dark:bg-orange-950/60 text-[#ff4d2d] text-[10px] font-bold uppercase tracking-wider rounded-md">
                               {userData.role}
                             </span>
                           )}
                         </div>
 
-                        <div className="w-12 h-12 rounded-full overflow-hidden border border-gray-200 bg-gray-100 flex items-center justify-center shrink-0 shadow-sm">
+                        <div className="w-12 h-12 rounded-full overflow-hidden border border-gray-200 dark:border-zinc-700 bg-gray-100 dark:bg-zinc-800 flex items-center justify-center shrink-0 shadow-sm">
                           {userData?.profilePic ? (
                             <img
                               src={userData.profilePic}
@@ -679,7 +824,53 @@ const Nav = () => {
                       <motion.button
                         whileHover="hover"
                         style={{ backgroundColor: "transparent" }}
-                        className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-medium text-gray-700 cursor-pointer hover:bg-gray-50"
+                        className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-bold text-[#ff4d2d] dark:text-rose-400 cursor-pointer hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                        onClick={() => {
+                          setShowInfo(false);
+                          navigate("/vingo-owner");
+                        }}
+                      >
+                        <motion.div
+                          variants={{ hover: { scale: 1.15 } }}
+                          transition={{
+                            type: "spring",
+                            stiffness: 300,
+                            damping: 15,
+                          }}
+                          className="flex items-center justify-center text-lg text-amber-500"
+                        >
+                          <FaCrown />
+                        </motion.div>
+                        <span>Vingo Platform Owner</span>
+                      </motion.button>
+
+                      <motion.button
+                        whileHover="hover"
+                        style={{ backgroundColor: "transparent" }}
+                        className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-bold text-emerald-600 dark:text-emerald-400 cursor-pointer hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                        onClick={() => {
+                          setShowInfo(false);
+                          navigate("/vingo-earnings");
+                        }}
+                      >
+                        <motion.div
+                          variants={{ hover: { scale: 1.15 } }}
+                          transition={{
+                            type: "spring",
+                            stiffness: 300,
+                            damping: 15,
+                          }}
+                          className="flex items-center justify-center text-lg text-emerald-500"
+                        >
+                          <MdOutlineAccountBalanceWallet />
+                        </motion.div>
+                        <span>Vingo Platform Treasury</span>
+                      </motion.button>
+
+                      <motion.button
+                        whileHover="hover"
+                        style={{ backgroundColor: "transparent" }}
+                        className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-medium text-gray-700 dark:text-zinc-200 cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800"
                       >
                         <motion.div
                           variants={{ hover: { rotate: 45 } }}
@@ -688,7 +879,7 @@ const Nav = () => {
                             stiffness: 200,
                             damping: 15,
                           }}
-                          className="flex items-center justify-center text-lg"
+                          className="flex items-center justify-center text-lg text-gray-500 dark:text-zinc-400"
                         >
                           <FaGear />
                         </motion.div>
@@ -696,75 +887,150 @@ const Nav = () => {
                       </motion.button>
 
                       {userData?.role === "user" && (
-                        <motion.button
-                          whileHover="hover"
-                          style={{ backgroundColor: "transparent" }}
-                          className="w-full flex lg:hidden items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-medium text-gray-700 cursor-pointer hover:bg-gray-50"
-                          onClick={() => navigate("/my-order")}
-                        >
-                          <motion.div
-                            variants={{ hover: { y: -2 } }}
-                            transition={{
-                              type: "spring",
-                              stiffness: 300,
-                              damping: 15,
+                        <>
+                          <motion.button
+                            whileHover="hover"
+                            style={{ backgroundColor: "transparent" }}
+                            className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-semibold text-amber-600 dark:text-amber-400 cursor-pointer hover:bg-amber-50 dark:hover:bg-amber-950/30"
+                            onClick={() => {
+                              setShowInfo(false);
+                              navigate("/offers");
                             }}
-                            className="flex items-center justify-center text-lg"
                           >
-                            <TbReceipt2 />
-                          </motion.div>
-                          <span>My Orders</span>
-                        </motion.button>
+                            <motion.div
+                              variants={{ hover: { y: -2 } }}
+                              transition={{
+                                type: "spring",
+                                stiffness: 300,
+                                damping: 15,
+                              }}
+                              className="flex items-center justify-center text-lg text-amber-500"
+                            >
+                              <FiTag />
+                            </motion.div>
+                            <span>Offers & Coupons</span>
+                          </motion.button>
+
+                          <motion.button
+                            whileHover="hover"
+                            style={{ backgroundColor: "transparent" }}
+                            className="w-full flex lg:hidden items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-medium text-gray-700 dark:text-zinc-200 cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800"
+                            onClick={() => {
+                              setShowInfo(false);
+                              navigate("/my-order");
+                            }}
+                          >
+                            <motion.div
+                              variants={{ hover: { y: -2 } }}
+                              transition={{
+                                type: "spring",
+                                stiffness: 300,
+                                damping: 15,
+                              }}
+                              className="flex items-center justify-center text-lg text-gray-500 dark:text-zinc-400"
+                            >
+                              <TbReceipt2 />
+                            </motion.div>
+                            <span>My Orders</span>
+                          </motion.button>
+                        </>
                       )}
 
                       {userData?.role === "owner" && (
-                        <motion.button
-                          whileHover="hover"
-                          style={{ backgroundColor: "transparent" }}
-                          className="lg:hidden w-full flex items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-medium text-gray-700 cursor-pointer hover:bg-gray-50"
-                          onClick={() => navigate("/my-order")}
-                        >
-                          <motion.div
-                            variants={{ hover: { y: -2 } }}
-                            transition={{
-                              type: "spring",
-                              stiffness: 300,
-                              damping: 15,
+                        <>
+                          <motion.button
+                            whileHover="hover"
+                            style={{ backgroundColor: "transparent" }}
+                            className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-bold text-emerald-600 dark:text-emerald-400 cursor-pointer hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
+                            onClick={() => {
+                              setShowInfo(false);
+                              navigate("/shop-earnings");
                             }}
-                            className="flex items-center justify-center text-lg"
                           >
-                            <TbReceipt2 />
-                          </motion.div>
-                          <span>My Orders</span>
-                        </motion.button>
+                            <motion.div
+                              variants={{ hover: { scale: 1.15 } }}
+                              transition={{
+                                type: "spring",
+                                stiffness: 300,
+                                damping: 15,
+                              }}
+                              className="flex items-center justify-center text-lg text-emerald-500"
+                            >
+                              <FiDollarSign />
+                            </motion.div>
+                            <span>Restaurant Earnings</span>
+                          </motion.button>
+
+                          <motion.button
+                            whileHover="hover"
+                            style={{ backgroundColor: "transparent" }}
+                            className="lg:hidden w-full flex items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-medium text-gray-700 dark:text-zinc-200 cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800"
+                            onClick={() => navigate("/my-order")}
+                          >
+                            <motion.div
+                              variants={{ hover: { y: -2 } }}
+                              transition={{
+                                type: "spring",
+                                stiffness: 300,
+                                damping: 15,
+                              }}
+                              className="flex items-center justify-center text-lg text-gray-500 dark:text-zinc-400"
+                            >
+                              <TbReceipt2 />
+                            </motion.div>
+                            <span>My Orders</span>
+                          </motion.button>
+                        </>
                       )}
 
                       {userData?.role === "deliveryBoy" && (
-                        <motion.button
-                          whileHover="hover"
-                          style={{ backgroundColor: "transparent" }}
-                          className="lg:hidden w-full flex items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-medium text-gray-700 cursor-pointer hover:bg-gray-50"
-                          onClick={() => navigate("/")}
-                        >
-                          <motion.div
-                            variants={{ hover: { y: -2 } }}
-                            transition={{
-                              type: "spring",
-                              stiffness: 300,
-                              damping: 15,
-                            }}
-                            className="flex items-center justify-center text-lg"
+                        <>
+                          <motion.button
+                            whileHover="hover"
+                            style={{ backgroundColor: "transparent" }}
+                            className="lg:hidden w-full flex items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-medium text-gray-700 dark:text-zinc-200 cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800"
+                            onClick={() => navigate("/")}
                           >
-                            <MdOutlineDeliveryDining />
-                          </motion.div>
-                          <span>Deliveries</span>
-                        </motion.button>
+                            <motion.div
+                              variants={{ hover: { y: -2 } }}
+                              transition={{
+                                type: "spring",
+                                stiffness: 300,
+                                damping: 15,
+                              }}
+                              className="flex items-center justify-center text-lg text-gray-500 dark:text-zinc-400"
+                            >
+                              <MdOutlineDeliveryDining />
+                            </motion.div>
+                            <span>Deliveries</span>
+                          </motion.button>
+
+                          <motion.button
+                            whileHover="hover"
+                            style={{ backgroundColor: "transparent" }}
+                            className="lg:hidden w-full flex items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-medium text-gray-700 dark:text-zinc-200 cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800"
+                            onClick={() => navigate("/delivery-earnings")}
+                          >
+                            <motion.div
+                              variants={{ hover: { y: -2 } }}
+                              transition={{
+                                type: "spring",
+                                stiffness: 300,
+                                damping: 15,
+                              }}
+                              className="flex items-center justify-center text-lg text-emerald-500"
+                            >
+                              <MdOutlineAccountBalanceWallet />
+                            </motion.div>
+                            <span>Earnings</span>
+                          </motion.button>
+                        </>
                       )}
 
                       <motion.button
                         whileHover="hover"
                         onClick={handleLogout}
-                        className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl hover:bg-red-50 transition-all text-sm font-semibold text-red-500 cursor-pointer"
+                        className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl hover:bg-red-50 dark:hover:bg-red-950/30 transition-all text-sm font-semibold text-red-500 cursor-pointer"
                       >
                         <motion.div
                           variants={{ hover: { x: 4 } }}
@@ -798,21 +1064,32 @@ const Nav = () => {
             transition={{ duration: 0.25 }}
             className="lg:hidden fixed top-20 left-0 w-full z-40 px-4"
           >
-            <div className="bg-white rounded-3xl shadow-2xl border border-gray-100 p-4 space-y-3">
-              <button
-                onClick={() => navigate("/change-location")}
-                className="flex items-center gap-2 hover:opacity-80 transition-opacity w-full text-left"
-              >
-                <FaLocationDot className="text-[#ff4d2d] text-sm shrink-0" />
-                <span className="truncate text-xs font-semibold text-gray-500 uppercase tracking-wider">
-                  {locationString}
-                </span>
-                <FaChevronDown className="text-gray-400 text-[10px] shrink-0" />
-              </button>
+            <div className="bg-white dark:bg-zinc-900 rounded-3xl shadow-2xl border border-gray-100 dark:border-zinc-800 p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2 border-b border-gray-100 dark:border-zinc-800 pb-2.5">
+                <button
+                  type="button"
+                  onClick={() => navigate("/change-location")}
+                  className="flex items-center gap-2 hover:opacity-80 transition-opacity flex-1 min-w-0 text-left"
+                >
+                  <FaLocationDot className="text-[#ff4d2d] text-sm shrink-0" />
+                  <span className="truncate text-xs font-semibold text-gray-500 dark:text-zinc-300 uppercase tracking-wider">
+                    {locationString}
+                  </span>
+                  <FaChevronDown className="text-gray-400 dark:text-zinc-500 text-[10px] shrink-0" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleQuickGPSDetect}
+                  disabled={isGpsLoading}
+                  className="px-2.5 py-1.5 rounded-xl bg-orange-50 dark:bg-zinc-800 text-[#ff4d2d] text-xs font-bold flex items-center gap-1.5 hover:bg-orange-100 dark:hover:bg-zinc-700 transition active:scale-95 shrink-0 cursor-pointer"
+                >
+                  <FiCrosshair className={isGpsLoading ? "animate-spin" : ""} />
+                  <span>{isGpsLoading ? "Detecting..." : "GPS"}</span>
+                </button>
+              </div>
 
-              {/* Added relative class here to contain the dropdown */}
-              <div className="relative flex items-center h-12 rounded-2xl bg-gray-50 border border-gray-200 px-3 focus-within:border-[#ff4d2d] focus-within:bg-white transition-all duration-300">
-                <IoIosSearch className="text-gray-400 text-xl shrink-0 ml-1" />
+              <div className="relative flex items-center h-12 rounded-2xl bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 px-3 focus-within:border-[#ff4d2d] focus-within:bg-white dark:focus-within:bg-zinc-850 transition-all duration-300">
+                <IoIosSearch className="text-gray-400 dark:text-zinc-400 text-xl shrink-0 ml-1" />
                 <input
                   ref={mobileSearchRef}
                   type="text"
@@ -820,7 +1097,7 @@ const Nav = () => {
                   onKeyDown={handleKeyDown}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search your favourite food..."
-                  className="w-full h-full px-3 bg-transparent outline-none text-sm text-gray-700 placeholder:text-gray-400"
+                  className="w-full h-full px-3 bg-transparent outline-none text-sm text-gray-700 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500"
                 />
 
                 {hasVoiceSupport && (
@@ -829,11 +1106,10 @@ const Nav = () => {
                     aria-label={
                       isListening ? "Stop listening" : "Start voice search"
                     }
-                    className={`p-1.5 rounded-full transition-all duration-300 shrink-0 ${
-                      isListening
-                        ? "bg-[#ff4d2d]/10 text-[#ff4d2d]"
-                        : "text-gray-400 hover:text-[#ff4d2d] hover:bg-gray-100"
-                    }`}
+                    className={`p-1.5 rounded-full transition-all duration-300 shrink-0 ${isListening
+                      ? "bg-[#ff4d2d]/10 text-[#ff4d2d]"
+                      : "text-gray-400 dark:text-zinc-400 hover:text-[#ff4d2d] hover:bg-gray-100 dark:hover:bg-zinc-700"
+                      }`}
                   >
                     <FiMic
                       className={`text-lg ${isListening ? "animate-pulse scale-110" : ""}`}
