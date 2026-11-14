@@ -75,7 +75,7 @@ export const addItem = async (req, res) => {
       shop: updatedShop,
     });
   } catch (error) {
-    console.log(error);
+    console.error("Add item error:", error);
 
     return res.status(500).json({
       success: false,
@@ -155,7 +155,7 @@ export const editItem = async (req, res) => {
       item,
     });
   } catch (error) {
-    console.log(error);
+    console.error("Add item error:", error);
 
     return res.status(500).json({
       success: false,
@@ -178,7 +178,7 @@ export const getSingleItem = async (req, res) => {
       item,
     });
   } catch (error) {
-    console.log(error);
+    console.error("Add item error:", error);
     res.status(500).json({
       success: false,
       message: "Server Error",
@@ -219,7 +219,7 @@ export const deleteItem = async (req, res) => {
       shop,
     });
   } catch (error) {
-    console.log(error);
+    console.error("Add item error:", error);
     return res.status(500).json({
       success: false,
       message: `Delete item error: ${error.message}`,
@@ -314,8 +314,6 @@ export const globalSearch = async (req, res) => {
         }
 
         if (!Number.isFinite(shopLat) || !Number.isFinite(shopLng)) {
-          console.log("Invalid shop coordinates:", shop.name, shop.location);
-
           return null;
         }
 

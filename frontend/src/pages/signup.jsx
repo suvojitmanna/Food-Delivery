@@ -35,7 +35,6 @@ const Signup = () => {
       );
       dispatch(setUserData(result.data.user));
       toast.success("Signup successful 🎉");
-      console.log(result.data);
       setTimeout(() => {
         navigate("/select-role");
       }, 1000);
@@ -45,7 +44,6 @@ const Signup = () => {
         error.response?.data ||
         error.message ||
         "Something went wrong";
-      console.log(errorMessage);
       toast.error(errorMessage);
     }
   };
@@ -57,8 +55,7 @@ const Signup = () => {
     try {
       window.location.href = `${serverUrl}/api/auth/google`;
     } catch (error) {
-      console.log(error.message);
-
+      console.error("Google signup error:", error.message);
       toast.error("Google Login Failed");
     }
   };

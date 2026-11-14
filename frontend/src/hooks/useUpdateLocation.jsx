@@ -29,7 +29,7 @@ const UseUpdateLocation = () => {
       }
     };
     if (!navigator.geolocation) {
-      console.log("Geolocation is not supported.");
+      console.warn("Geolocation is not supported.");
       return;
     }
     const watchId = navigator.geolocation.watchPosition(

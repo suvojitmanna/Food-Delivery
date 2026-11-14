@@ -5,42 +5,45 @@ import crypto from "crypto";
 import { sendOtpEmail } from "../utils/mail.js";
 import jwt from "jsonwebtoken";
 
+const getCookieOptions = () => ({
+  secure: process.env.NODE_ENV === "production",
+  sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+  maxAge: 7 * 24 * 60 * 60 * 1000,
+  httpOnly: true,
+});
+
 export const signup = async (req, res) => {
   try {
     const { fullName, email, password, mobile, role } = req.body;
     let user = await User.findOne({ email });
     if (user) {
-      return res.status(400).json({ message: "User Already exist." });
+      return res.status(400).json({ success: false, message: "User already exists." });
     }
-    if (password.length < 6) {
+    if (!password || password.length < 6) {
       return res
         .status(400)
-        .json({ message: "password must be at least 6 character." });
+        .json({ success: false, message: "Password must be at least 6 characters." });
     }
-    if (mobile.length < 10) {
+    if (!mobile || mobile.length < 10) {
       return res
         .status(400)
-        .json({ message: "Please input a correct mobile number." });
+        .json({ success: false, message: "Please enter a valid 10-digit mobile number." });
     }
     const hashedPassword = await bcrypt.hash(password, 10);
     user = await User.create({
       fullName,
       email,
-      role,
+      role: role || "user",
       mobile,
       password: hashedPassword,
     });
 
     const token = await genToken(user._id);
-    res.cookie("token", token, {
-      secure: false,
-      sameSite: "lax",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-      httpOnly: true,
-    });
+    res.cookie("token", token, getCookieOptions());
     return res.status(201).json(user);
   } catch (error) {
-    return res.status(500).json(`signup error ${error}`);
+    console.error("Signup Error:", error);
+    return res.status(500).json({ success: false, message: error.message || "Signup failed" });
   }
 };
 
@@ -49,36 +52,38 @@ export const signin = async (req, res) => {
     const { email, password } = req.body;
     let user = await User.findOne({ email });
     if (!user) {
-      return res.status(400).json({ message: "User does not exist." });
+      return res.status(400).json({ success: false, message: "User does not exist." });
     }
 
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
-      return res.status(404).json({ message: "Incorrect Password." });
+      return res.status(401).json({ success: false, message: "Incorrect Password." });
     }
 
     const token = await genToken(user._id);
-    res.cookie("token", token, {
-      secure: false,
-      sameSite: "lax",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-      httpOnly: true,
-    });
+    res.cookie("token", token, getCookieOptions());
     return res.status(200).json(user);
   } catch (error) {
-    return res.status(500).json(`signin error ${error}`);
+    console.error("Signin Error:", error);
+    return res.status(500).json({ success: false, message: error.message || "Signin failed" });
   }
 };
 
 export const signOut = async (req, res) => {
   try {
-    res.clearCookie("token");
+    res.clearCookie("token", {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+    });
 
     return res.status(200).json({
+      success: true,
       message: "Signout Successfully",
     });
   } catch (error) {
-    return res.status(500).json(`signOut error ${error}`);
+    console.error("Signout Error:", error);
+    return res.status(500).json({ success: false, message: error.message || "Signout failed" });
   }
 };
 
@@ -102,7 +107,8 @@ export const sendOtp = async (req, res) => {
     const otp = crypto.randomInt(100000, 999999).toString();
     const otpExpire = Date.now() + 5 * 60 * 1000;
     user.resetOtp = otp;
-    user.resetOtpExpire = otpExpire;
+    user.resetOtpExpire = new Date(otpExpire);
+    user.otpExpires = new Date(otpExpire);
     user.isOtpVerified = false;
 
     await user.save();
@@ -120,7 +126,7 @@ export const sendOtp = async (req, res) => {
       message: "OTP sent successfully",
     });
   } catch (error) {
-    console.log("Send OTP Error:", error.message);
+    console.error("Send OTP Error:", error.message);
 
     return res.status(500).json({
       success: false,
@@ -152,7 +158,8 @@ export const verifyOtp = async (req, res) => {
         message: "Invalid OTP",
       });
     }
-    if (user.resetOtpExpire < Date.now()) {
+    const expiry = user.resetOtpExpire || user.otpExpires;
+    if (!expiry || new Date(expiry).getTime() < Date.now()) {
       return res.status(400).json({
         success: false,
         message: "OTP expired",
@@ -161,6 +168,7 @@ export const verifyOtp = async (req, res) => {
     user.isOtpVerified = true;
     user.resetOtp = undefined;
     user.resetOtpExpire = undefined;
+    user.otpExpires = undefined;
 
     await user.save();
     return res.status(200).json({
@@ -168,7 +176,7 @@ export const verifyOtp = async (req, res) => {
       message: "OTP verified successfully",
     });
   } catch (error) {
-    console.log("Verify OTP Error:", error.message);
+    console.error("Verify OTP Error:", error.message);
 
     return res.status(500).json({
       success: false,
@@ -222,7 +230,7 @@ export const resetPassword = async (req, res) => {
       message: "Password reset successful",
     });
   } catch (error) {
-    console.log("Reset Password Error:", error.message);
+    console.error("Reset Password Error:", error.message);
 
     return res.status(500).json({
       success: false,
@@ -244,20 +252,20 @@ export const googleAuthSuccess = async (req, res) => {
       expiresIn: "7d",
     });
 
-    res.cookie("token", token, {
-      httpOnly: true,
-      secure: false,
-      sameSite: "lax",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
+    res.cookie("token", token, getCookieOptions());
+
+    const clientUrl =
+      process.env.VITE_CLIENT_URL ||
+      process.env.CLIENT_URL ||
+      "http://localhost:5173";
 
     if (!req.user.mobile) {
-      return res.redirect(`${process.env.VITE_CLIENT_URL}/select-role`);
+      return res.redirect(`${clientUrl}/select-role`);
     }
 
-    return res.redirect(process.env.VITE_CLIENT_URL);
+    return res.redirect(clientUrl);
   } catch (error) {
-    console.log(error.message);
+    console.error("Google auth callback error:", error.message);
 
     res.status(500).json({
       success: false,

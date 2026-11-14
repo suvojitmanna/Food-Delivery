@@ -285,11 +285,10 @@ const DeliveryBoyDashboard = () => {
         },
         { withCredentials: true },
       );
-      console.log("OTP Sent:", result.data);
       setShowOtpBox(true);
       toast.success("OTP sent to the customer");
     } catch (error) {
-      console.log("Failed to send OTP:", error);
+      console.error("Failed to send OTP:", error);
       toast.error(error.response?.data?.message || "Failed to send OTP");
     } finally {
       setIsSendingOtp(false);
@@ -321,7 +320,7 @@ const DeliveryBoyDashboard = () => {
 
       toast.success("Order delivered successfully!");
     } catch (error) {
-      console.log("Failed to verify OTP:", error);
+      console.error("Failed to verify OTP:", error);
       toast.error(
         error.response?.data?.message || "Invalid OTP. Please try again.",
       );

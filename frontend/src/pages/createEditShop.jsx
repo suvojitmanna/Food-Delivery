@@ -154,7 +154,7 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
         setAreaName(place.suburb || place.city || place.state || "");
       }
     } catch (error) {
-      console.log(error);
+      console.error("Geocoding reverse lookup error:", error);
     } finally {
       setAddressLoading(false);
     }
@@ -331,7 +331,7 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
       );
       navigate("/");
     } catch (error) {
-      console.log(error);
+      console.error("Save shop error:", error);
       setIsLoading(false);
       glassToast(error.response?.data?.message || "Failed to save shop", "error");
     }

@@ -1,9 +1,7 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import {
   FiPackage,
-  FiTruck,
   FiShoppingBag,
-  FiMapPin,
   FiRefreshCcw,
   FiMoreVertical,
   FiShare2,
@@ -94,7 +92,8 @@ const UserOrderPage = ({ orders = [] }) => {
       if (recognitionRef.current) {
         try {
           recognitionRef.current.abort();
-        } catch {
+        } catch (e) {
+          console.debug("Recognition abort error:", e);
         }
       }
     };
@@ -393,15 +392,15 @@ const UserOrderPage = ({ orders = [] }) => {
         await navigator.clipboard.writeText(shareUrl);
         glassToast("Restaurant link copied!", "success");
       }
-    } catch {
-      console.error(error);
+    } catch (error) {
+      console.error("Share error:", error);
     }
     setActiveDropdown(null);
   };
 
   const handleViewOrderDetails = (orderId) => {
     if (!orderId) return;
-    navigate(`/track-order/${orderId}`);
+    navigate(`/order-details/${orderId}`);
     setActiveDropdown(null);
   };
 
@@ -857,7 +856,8 @@ const UserOrderPage = ({ orders = [] }) => {
                         {shopOrder.items?.map((item, itemIdx) => (
                           <div
                             key={itemIdx}
-                            className="flex items-center justify-between gap-3 p-2.5 sm:p-3 rounded-2xl hover:bg-gray-50 dark:hover:bg-zinc-800/50 transition border border-transparent hover:border-gray-100 dark:hover:border-zinc-800"
+                            onClick={() => handleViewOrderDetails(order._id)}
+                            className="flex items-center justify-between gap-3 p-2.5 sm:p-3 rounded-2xl hover:bg-gray-50 dark:hover:bg-zinc-800/50 transition border border-transparent hover:border-gray-100 dark:hover:border-zinc-800 cursor-pointer group/item"
                           >
                             <div className="flex items-center gap-3 sm:gap-4 min-w-0">
                               <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl overflow-hidden bg-gray-100 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700/60 shrink-0">
@@ -865,7 +865,7 @@ const UserOrderPage = ({ orders = [] }) => {
                                   <img
                                     src={item.image}
                                     alt={item.name}
-                                    className="w-full h-full object-cover"
+                                    className="w-full h-full object-cover group-hover/item:scale-105 transition duration-200"
                                   />
                                 ) : (
                                   <div className="w-full h-full flex items-center justify-center text-gray-400 dark:text-zinc-500">
@@ -875,7 +875,7 @@ const UserOrderPage = ({ orders = [] }) => {
                               </div>
 
                               <div className="min-w-0">
-                                <h5 className="font-bold text-gray-900 dark:text-zinc-100 text-sm sm:text-base leading-snug truncate">
+                                <h5 className="font-bold text-gray-900 dark:text-zinc-100 text-sm sm:text-base leading-snug truncate group-hover/item:text-[#ff4d2d] transition">
                                   {item.name}
                                 </h5>
                                 <div className="flex items-center gap-2 mt-1">
@@ -891,9 +891,10 @@ const UserOrderPage = ({ orders = [] }) => {
 
                             {(isDelivered || isCancelled) && (
                               <button
-                                onClick={() =>
-                                  handleReorderItem(item, shopOrder.shop)
-                                }
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleReorderItem(item, shopOrder.shop);
+                                }}
                                 className="text-xs font-bold text-[#ff4d2d] hover:bg-orange-50 dark:hover:bg-orange-500/10 px-3 py-1.5 rounded-xl border border-orange-200 dark:border-orange-500/30 transition cursor-pointer flex items-center gap-1.5 shrink-0"
                               >
                                 <FiRefreshCcw size={12} />

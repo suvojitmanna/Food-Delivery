@@ -123,24 +123,7 @@ const OrderDeliveredPopup = ({
   };
   const handleSubmit = async () => {
     setIsSubmitting(true);
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-
-    console.log("Submission Data:", {
-      deliveryPartner: {
-        partnerId: deliveryBoy?._id,
-        rating: deliveryRating,
-        tags: selectedDeliveryTags,
-        comment: deliveryComment,
-        tip: selectedTip,
-      },
-      restaurant: {
-        shopName,
-        rating: restaurantRating,
-        tags: selectedRestaurantTags,
-        comment: restaurantComment,
-      },
-    });
-
+    await new Promise((resolve) => setTimeout(resolve, 800));
     setIsSubmitting(false);
     setIsSuccess(true);
     redirectTimeoutRef.current = setTimeout(() => {

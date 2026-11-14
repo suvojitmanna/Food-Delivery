@@ -20,7 +20,7 @@ const uploadOnCloudinary = async (filePath) => {
         if (filePath && fs.existsSync(filePath)) {
             fs.unlinkSync(filePath);
         }
-        console.log("Cloudinary Upload Error:", error);
+        console.error("Cloudinary Upload Error:", error);
         return null;
     }
 };

@@ -119,7 +119,7 @@ const DeliveryAddressPage = () => {
         }));
       }
     } catch (error) {
-      console.log(error);
+      console.error("Reverse geocoding error:", error);
     } finally {
       setAddressLoading(false);
     }
@@ -252,7 +252,7 @@ const DeliveryAddressPage = () => {
         const result = await response.json();
         setSuggestions(result.features || []);
       } catch (err) {
-        console.log(err);
+        console.error("Geocoding search error:", err);
         setSuggestions([]);
       } finally {
         setSearchLoading(false);
@@ -287,7 +287,7 @@ const DeliveryAddressPage = () => {
       }
       applyPlace(result.features[0]);
     } catch (err) {
-      console.log(err);
+      console.error("Geocoding submit error:", err);
     }
   };
 
@@ -397,7 +397,7 @@ const DeliveryAddressPage = () => {
         navigate(-1);
       }
     } catch (error) {
-      console.log(error);
+      console.error("Save address error:", error);
       glassToast(
         error.response?.data?.message || "Failed to save address.",
         "error",

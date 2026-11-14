@@ -155,7 +155,8 @@ const ChangeLocation = () => {
             }));
             setSearchQuery(formatted);
           }
-        } catch {
+        } catch (osmError) {
+          console.debug("OSM reverse geocoding fallback error:", osmError);
         }
         return;
       }
@@ -203,7 +204,8 @@ const ChangeLocation = () => {
       }));
 
       setSearchQuery(formatted);
-    } catch {
+    } catch (error) {
+      console.debug("Reverse geocode error:", error);
     } finally {
       setAddressLoading(false);
     }
@@ -286,7 +288,8 @@ const ChangeLocation = () => {
 
       setSearchQuery(formatted);
       setShowSuggestions(false);
-    } catch {
+    } catch (error) {
+      console.debug("Suggestion selection error:", error);
     }
   };
 
@@ -306,7 +309,8 @@ const ChangeLocation = () => {
         try {
           await reverseGeocode(latitude, longitude);
           setShowSuggestions(false);
-        } catch {
+        } catch (error) {
+          console.debug("Detect location reverse geocode error:", error);
         } finally {
           setIsDetecting(false);
         }

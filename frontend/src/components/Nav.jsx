@@ -167,7 +167,6 @@ const Nav = () => {
           },
           withCredentials: true,
         });
-        console.log(data);
         if (data.success) {
           setSearchResults({
             restaurants: data.restaurants || [],

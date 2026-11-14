@@ -104,7 +104,6 @@ const AddItem = () => {
       );
 
       dispatch(setMyShopData(result.data.shop));
-      console.log(result);
       navigate("/");
     } catch (error) {
       console.error("Failed to add menu item:", error);

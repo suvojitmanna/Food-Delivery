@@ -35,17 +35,13 @@ const Signin = () => {
       dispatch(setUserData(result.data));
       navigate("/");
       toast.success("Login successful 🎉");
-      console.log(result.data);
     } catch (error) {
       if (error.response?.status === 400) {
         toast.error("No account found 🚫");
-        console.log("No account found");
       } else if (error.response?.status === 404) {
-        console.log("Incorrect Password");
         toast.error("Incorrect Password 🚫");
       } else {
-        console.log(error.response?.data?.message || error.message);
-        toast.error("Something went wrong");
+        toast.error(error.response?.data?.message || "Something went wrong");
       }
     }
   };
@@ -56,8 +52,7 @@ const Signin = () => {
     try {
       window.location.href = `${serverUrl}/api/auth/google`;
     } catch (error) {
-      console.log(error.message);
-
+      console.error("Google login error:", error.message);
       toast.error("Google Login Failed");
     }
   };

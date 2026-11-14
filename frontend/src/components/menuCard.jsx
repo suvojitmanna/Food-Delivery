@@ -82,21 +82,25 @@ const MenuCard = () => {
     const targetShopId = shop?._id || id || shopId;
     if (!targetShopId) return;
 
-    if (carts[targetShopId]?.schedule) {
-      setSelectedSchedule(carts[targetShopId].schedule);
-      return;
-    }
-
-    try {
-      const saved = sessionStorage.getItem(`selectedSchedule_${targetShopId}`);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        setSelectedSchedule(parsed);
-        dispatch(setShopSchedule({ shopId: targetShopId, schedule: parsed }));
+    const timer = setTimeout(() => {
+      if (carts[targetShopId]?.schedule) {
+        setSelectedSchedule(carts[targetShopId].schedule);
+        return;
       }
-    } catch (e) {
-      console.log(e);
-    }
+
+      try {
+        const saved = sessionStorage.getItem(`selectedSchedule_${targetShopId}`);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          setSelectedSchedule(parsed);
+          dispatch(setShopSchedule({ shopId: targetShopId, schedule: parsed }));
+        }
+      } catch (e) {
+        console.error("Menu schedule parse error:", e);
+      }
+    }, 0);
+
+    return () => clearTimeout(timer);
   }, [shop?._id, id, shopId, carts, dispatch]);
 
   const scheduleAvailability = useMemo(() => {

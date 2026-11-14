@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import Nav from "./Nav";
-import { calculateShopsDeliveryMetrics } from "../../utils/location.js";
+import { calculateShopsDeliveryMetrics } from "../utils/location.js";
 import {
   HeroBanner,
   InspirationSection,

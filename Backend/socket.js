@@ -3,8 +3,6 @@ import DeliverAssignment from "./models/deliveryAssignment.model.js";
 
 export const socketHandler = (io) => {
   io.on("connection", (socket) => {
-    console.log(`[Socket] Connected: ${socket.id}`);
-
     socket.on("identity", async ({ userId }) => {
       try {
         if (!userId) return;
@@ -20,12 +18,8 @@ export const socketHandler = (io) => {
           { new: true }
         );
 
-        if (!user) {
-          console.log(`[Socket] User not found for identity: ${userId}`);
-          return;
-        }
+        if (!user) return;
 
-        console.log(`[Socket] Identity confirmed for ${user.fullName} (${user.role}) -> ${socket.id}`);
         socket.emit("identity-confirmed", { userId, socketId: socket.id, role: user.role });
       } catch (error) {
         console.error("[Socket] Identity Error:", error);
@@ -35,14 +29,12 @@ export const socketHandler = (io) => {
     socket.on("join-order", ({ orderId }) => {
       if (orderId) {
         socket.join(`order_${orderId}`);
-        console.log(`[Socket] ${socket.id} joined room: order_${orderId}`);
       }
     });
 
     socket.on("leave-order", ({ orderId }) => {
       if (orderId) {
         socket.leave(`order_${orderId}`);
-        console.log(`[Socket] ${socket.id} left room: order_${orderId}`);
       }
     });
 
@@ -100,7 +92,6 @@ export const socketHandler = (io) => {
 
     socket.on("disconnect", async () => {
       try {
-        console.log(`[Socket] Disconnected: ${socket.id}`);
         await User.findOneAndUpdate(
           { socketId: socket.id },
           {

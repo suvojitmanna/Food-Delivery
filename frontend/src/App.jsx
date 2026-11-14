@@ -21,7 +21,7 @@ import ShopEarnings from "./pages/ShopEarnings";
 import DeliveryEarnings from "./pages/DeliveryEarnings";
 import OffersPage from "./pages/OffersPage";
 
-import AllRestaurantCard from "./components/AllRestunantcard";
+import AllRestaurantCard from "./components/AllRestaurantCard";
 import MenuCard from "./components/menuCard";
 import Cart from "./components/Cart";
 import DeliveryAddressPage from "./components/DeliveryAddressPage";
@@ -30,7 +30,7 @@ import MultiCart from "./components/Multicart";
 import FloatingCartBar from "./components/FloatingCart";
 import CartBottomSheet from "./components/CartBottomSheet";
 
-import useGetCurrentUser from "./hooks/userGetCurrentUser";
+import useGetCurrentUser from "./hooks/useGetCurrentUser";
 import useGetCity from "./hooks/useGetCity";
 import useGetMyShop from "./hooks/useGetMyShop";
 import useGetByCity from "./hooks/useGetByCity";
@@ -38,6 +38,7 @@ import useGetItemByCity from "./hooks/useGetItemByCity";
 import useGetMyOrders from "./hooks/useGetMyOrders";
 import UseUpdateLocation from "./hooks/useUpdateLocation";
 import TrackOrder from "./components/trackOrder";
+import OrderDetails from "./components/OrderDetails";
 import ChangeLocation from "./components/changeLocation";
 import socket from "./socket";
 
@@ -78,7 +79,6 @@ const App = () => {
     if (!userData?._id) return;
 
     const handleConnect = () => {
-      console.log("[Client Socket] Connected. Emitting identity for:", userData._id);
       socket.emit("identity", {
         userId: userData._id,
       });
@@ -129,7 +129,7 @@ const App = () => {
     socket.on("delivery-otp", handleDeliveryOtp);
 
     socket.on("connect_error", (error) => {
-      console.log("[Client Socket] Error:", error.message);
+      console.error("[Client Socket] Error:", error.message);
     });
 
     if (!socket.connected) {
@@ -273,8 +273,8 @@ const App = () => {
         <Route path="/my-order" element={<MyOrder />} />
         <Route path="/my-orders" element={<MyOrder />} />
         <Route path="/track-order/:orderId" element={<TrackOrder />} />
-        <Route path="/orders/details/:orderId" element={<TrackOrder />} />
-        <Route path="/order-details/:orderId" element={<TrackOrder />} />
+        <Route path="/orders/details/:orderId" element={<OrderDetails />} />
+        <Route path="/order-details/:orderId" element={<OrderDetails />} />
         <Route
           path="/shop-earnings"
           element={userData ? <ShopEarnings /> : <Navigate to="/signin" />}

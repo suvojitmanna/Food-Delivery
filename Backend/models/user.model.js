@@ -48,6 +48,9 @@ const userSchema = new mongoose.Schema(
     otpExpires: {
       type: Date,
     },
+    resetOtpExpire: {
+      type: Date,
+    },
     socketId: {
       type: String
     },

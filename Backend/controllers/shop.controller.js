@@ -158,7 +158,7 @@ export const createOrEditShop = async (req, res) => {
       shops: allShops,
     });
   } catch (error) {
-    console.log(error);
+    console.error("Create/edit shop error:", error);
 
     return res.status(500).json({
       success: false,
@@ -194,7 +194,7 @@ export const getMyShop = async (req, res) => {
       totalShops: shops.length,
     });
   } catch (error) {
-    console.log("Get My Shop Error:", error);
+    console.error("Get My Shop Error:", error);
 
     return res.status(500).json({
       success: false,
@@ -229,7 +229,7 @@ export const deleteShop = async (req, res) => {
       shops: remainingShops,
     });
   } catch (error) {
-    console.log("Delete Shop Error:", error);
+    console.error("Delete Shop Error:", error);
     return res.status(500).json({
       success: false,
       message: "Failed to delete shop",
@@ -253,7 +253,7 @@ export const getShopByCity = async (req, res) => {
       shops,
     });
   } catch (error) {
-    console.log(error);
+    console.error("Create/edit shop error:", error);
 
     return res.status(500).json({
       success: false,

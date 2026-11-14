@@ -36,7 +36,7 @@ const ForgotPassword = () => {
         setTimer(30);
       }
     } catch (error) {
-      console.log(error.response?.data || error.message);
+      console.error("Send OTP error:", error.response?.data || error.message);
       toast.error(error.response?.data?.message || "Failed to send OTP");
     }
   };
@@ -59,7 +59,7 @@ const ForgotPassword = () => {
         setStep(3);
       }
     } catch (error) {
-      console.log(error.response?.data || error.message);
+      console.error("Verify OTP error:", error.response?.data || error.message);
       toast.error(error.response?.data?.message || "OTP verification failed");
     }
   };
@@ -88,7 +88,7 @@ const ForgotPassword = () => {
         setTimer(30);
       }
     } catch (error) {
-      console.log(error.response?.data || error.message);
+      console.error("Resend OTP error:", error.response?.data || error.message);
       toast.error(error.response?.data?.message || "Failed to resend OTP");
     }
   };
@@ -115,7 +115,7 @@ const ForgotPassword = () => {
         navigate("/");
       }
     } catch (error) {
-      console.log(error.response?.data || error.message);
+      console.error("Reset password error:", error.response?.data || error.message);
       toast.error(error.response?.data?.message || "Password reset failed");
     }
   };

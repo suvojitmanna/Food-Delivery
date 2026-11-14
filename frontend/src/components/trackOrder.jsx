@@ -1,4 +1,4 @@
-import { useMemo, useEffect, useState, useRef, useCallback } from "react";
+import { useMemo, useEffect, useState, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   FiArrowLeft,
@@ -13,9 +13,10 @@ import {
   FiCopy,
   FiCheck,
   FiMaximize2,
-  FiNavigation,
   FiShield,
   FiAlertCircle,
+  FiPlus,
+  FiMinus,
 } from "react-icons/fi";
 import { FaMotorcycle, FaStore, FaUtensils } from "react-icons/fa";
 import { IoIosArrowUp } from "react-icons/io";
@@ -23,7 +24,7 @@ import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import axios from "axios";
-import { serverUrl } from "../config";
+import { serverUrl, glassToast } from "../config";
 import { AnimatePresence, motion } from "framer-motion";
 
 import Boy from "../assets/scooter.png";
@@ -57,25 +58,77 @@ const shopIcon = new L.divIcon({
   popupAnchor: [0, -36],
 });
 
-const MapUpdater = ({ center }) => {
-  const map = useMap();
-  useEffect(() => {
-    if (center && center[0] !== 0 && center[1] !== 0) {
-      map.flyTo(center, map.getZoom(), { animate: true });
-    }
-  }, [center, map]);
-  return null;
-};
-
 const MapBoundsFitter = ({ start, end, trigger }) => {
   const map = useMap();
+  const initialFittedRef = useRef(false);
+  const prevTriggerRef = useRef(trigger);
+
   useEffect(() => {
-    if (trigger && start && end && start[0] !== 0 && end[0] !== 0) {
+    if (!start || !end || start[0] === 0 || end[0] === 0) return;
+
+    const isInitial = !initialFittedRef.current;
+    const isTriggered = trigger !== prevTriggerRef.current;
+
+    if (isInitial || isTriggered) {
+      initialFittedRef.current = true;
+      prevTriggerRef.current = trigger;
       const bounds = L.latLngBounds([start, end]);
       map.fitBounds(bounds, { padding: [60, 60], animate: true, maxZoom: 16 });
     }
   }, [trigger, start, end, map]);
+
   return null;
+};
+
+const MapControlButtons = ({ start, end }) => {
+  const map = useMap();
+
+  const handleZoomIn = () => {
+    map.zoomIn();
+  };
+
+  const handleZoomOut = () => {
+    map.zoomOut();
+  };
+
+  const handleFit = () => {
+    if (start && end && start[0] !== 0 && end[0] !== 0) {
+      const bounds = L.latLngBounds([start, end]);
+      map.fitBounds(bounds, { padding: [60, 60], animate: true, maxZoom: 16 });
+    }
+  };
+
+  return (
+    <div className="absolute top-4 right-4 z-[400] flex flex-col gap-2 pointer-events-auto">
+      <button
+        type="button"
+        onClick={handleZoomIn}
+        aria-label="Zoom in"
+        title="Zoom In (+)"
+        className="w-10 h-10 rounded-2xl bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md text-slate-700 dark:text-zinc-200 flex items-center justify-center shadow-lg border border-white/60 dark:border-zinc-700/60 hover:bg-white dark:hover:bg-zinc-800 transition-all cursor-pointer active:scale-95"
+      >
+        <FiPlus size={18} />
+      </button>
+      <button
+        type="button"
+        onClick={handleZoomOut}
+        aria-label="Zoom out"
+        title="Zoom Out (-)"
+        className="w-10 h-10 rounded-2xl bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md text-slate-700 dark:text-zinc-200 flex items-center justify-center shadow-lg border border-white/60 dark:border-zinc-700/60 hover:bg-white dark:hover:bg-zinc-800 transition-all cursor-pointer active:scale-95"
+      >
+        <FiMinus size={18} />
+      </button>
+      <button
+        type="button"
+        onClick={handleFit}
+        aria-label="Fit entire route"
+        title="Fit Whole Route"
+        className="w-10 h-10 rounded-2xl bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md text-slate-700 dark:text-zinc-200 flex items-center justify-center shadow-lg border border-white/60 dark:border-zinc-700/60 hover:bg-white dark:hover:bg-zinc-800 transition-all cursor-pointer active:scale-95"
+      >
+        <FiMaximize2 size={16} />
+      </button>
+    </div>
+  );
 };
 
 const calculateDistance = (lat1, lon1, lat2, lon2) => {
@@ -112,6 +165,7 @@ const TrackOrder = () => {
   const [copiedOtp, setCopiedOtp] = useState(false);
   const [copiedOrderId, setCopiedOrderId] = useState(false);
   const [fitTrigger, setFitTrigger] = useState(1);
+  const [isPayingOnline, setIsPayingOnline] = useState(false);
 
   useEffect(() => {
     let ignore = false;
@@ -229,8 +283,14 @@ const TrackOrder = () => {
 
   const startLat = showDeliveryBoyDetails ? boyLat : shopLat;
   const startLon = showDeliveryBoyDetails ? boyLon : shopLon;
-  const startPosition = [startLat, startLon];
-  const customerPosition = [customerLat, customerLon];
+  const startPosition = useMemo(
+    () => [startLat, startLon],
+    [startLat, startLon],
+  );
+  const customerPosition = useMemo(
+    () => [customerLat, customerLon],
+    [customerLat, customerLon],
+  );
   const [currentTime, setCurrentTime] = useState(new Date());
 
   const { userData } = useSelector((state) => state.user);
@@ -487,10 +547,25 @@ const TrackOrder = () => {
       }
     };
 
+    const handlePaymentUpdated = (data) => {
+      if (data?.orderId === targetOrderId || data?._id === targetOrderId) {
+        setOrder((prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            paymentMethod: "online",
+            paymentStatus: "paid",
+            payment: true,
+          };
+        });
+      }
+    };
+
     socket.on("update-status", handleUpdateStatus);
     socket.on("delivery-otp", handleDeliveryOtp);
     socket.on("delivery-boy-location", handleDeliveryBoyLocation);
     socket.on("order-cancelled", handleOrderCancelled);
+    socket.on("orderPaymentUpdated", handlePaymentUpdated);
 
     return () => {
       socket.emit("leave-order", { orderId: targetOrderId });
@@ -498,8 +573,104 @@ const TrackOrder = () => {
       socket.off("delivery-otp", handleDeliveryOtp);
       socket.off("delivery-boy-location", handleDeliveryBoyLocation);
       socket.off("order-cancelled", handleOrderCancelled);
+      socket.off("orderPaymentUpdated", handlePaymentUpdated);
     };
   }, [userData?._id, order?._id, orderId]);
+
+  const handlePayOnline = async () => {
+    if (!order?._id || isPayingOnline) return;
+    try {
+      setIsPayingOnline(true);
+      const { data } = await axios.post(
+        `${serverUrl}/api/order/create-razorpay-order/${order._id}`,
+        {},
+        { withCredentials: true },
+      );
+      if (!data?.success || !data?.razorpay) {
+        glassToast(
+          data?.message || "Failed to initialize online payment",
+          "error",
+        );
+        setIsPayingOnline(false);
+        return;
+      }
+
+      const razorpayOptions = {
+        key: data.razorpay.key,
+        amount: data.razorpay.amount,
+        currency: data.razorpay.currency,
+        name: "Food Delivery",
+        description: `Pay Online for Order #${order._id.toString().slice(-6).toUpperCase()}`,
+        order_id: data.razorpay.orderId,
+        prefill: {
+          name: userData?.fullName || order?.user?.fullName || "",
+          contact: userData?.mobile || order?.user?.mobile || "",
+          email: userData?.email || order?.user?.email || "",
+        },
+        theme: {
+          color: "#059669",
+        },
+        handler: async function (response) {
+          try {
+            const verifyRes = await axios.post(
+              `${serverUrl}/api/order/verify-payment`,
+              {
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+                orderId: order._id,
+              },
+              { withCredentials: true },
+            );
+            if (verifyRes?.data?.success) {
+              setOrder((prev) => ({
+                ...prev,
+                paymentMethod: "online",
+                paymentStatus: "paid",
+                payment: true,
+              }));
+              glassToast(
+                "Payment successful! Order marked as Paid Online.",
+                "success",
+              );
+            }
+          } catch (err) {
+            console.error("Payment verification error:", err);
+            glassToast(
+              err.response?.data?.message || "Payment verification failed",
+              "error",
+            );
+          } finally {
+            setIsPayingOnline(false);
+          }
+        },
+        modal: {
+          ondismiss: function () {
+            setIsPayingOnline(false);
+          },
+        },
+      };
+
+      const rzp = new window.Razorpay(razorpayOptions);
+      rzp.on("payment.failed", function (response) {
+        console.error("Razorpay payment failed:", response);
+        glassToast(
+          "Payment was cancelled. Order remains as Cash on Delivery.",
+          "error",
+        );
+        setIsPayingOnline(false);
+      });
+      rzp.open();
+    } catch (err) {
+      console.error("Initiate payment error:", err);
+      glassToast(
+        err.response?.data?.message ||
+          "Could not start payment. Please try again.",
+        "error",
+      );
+      setIsPayingOnline(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -603,16 +774,23 @@ const TrackOrder = () => {
               <MapContainer
                 center={startLat !== 0 ? startPosition : [22.5726, 88.3639]}
                 zoom={14}
+                minZoom={3}
+                maxZoom={19}
+                scrollWheelZoom={true}
+                doubleClickZoom={true}
+                touchZoom={true}
+                dragging={true}
                 style={{ width: "100%", height: "100%" }}
                 zoomControl={false}
               >
-                <MapUpdater
-                  center={startLat !== 0 ? startPosition : [22.5726, 88.3639]}
-                />
                 <MapBoundsFitter
                   start={startPosition}
                   end={customerPosition}
                   trigger={fitTrigger}
+                />
+                <MapControlButtons
+                  start={startPosition}
+                  end={customerPosition}
                 />
                 <TileLayer
                   attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
@@ -677,17 +855,6 @@ const TrackOrder = () => {
                     {showDeliveryBoyDetails ? "Rider Moving" : "Live GPS"}
                   </span>
                 </div>
-              </div>
-
-              <div className="absolute top-4 right-4 z-[400] flex flex-col gap-2 pointer-events-auto">
-                <button
-                  onClick={() => setFitTrigger((prev) => prev + 1)}
-                  aria-label="Fit entire route"
-                  title="Fit whole route"
-                  className="w-10 h-10 rounded-2xl bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md text-slate-700 dark:text-zinc-200 flex items-center justify-center shadow-lg border border-white/60 dark:border-zinc-700/60 hover:bg-white dark:hover:bg-zinc-800 transition-all cursor-pointer active:scale-95"
-                >
-                  <FiMaximize2 size={16} />
-                </button>
               </div>
 
               <div className="absolute bottom-4 inset-x-4 z-[400] pointer-events-none">
@@ -854,6 +1021,15 @@ const TrackOrder = () => {
                     </div>
                     <p className="text-xs text-slate-600 dark:text-zinc-300 font-medium mt-0.5 leading-snug">
                       Share this code with the rider only at your doorstep.
+                      {order?.paymentMethod?.toLowerCase() === "online" || order?.paymentStatus === "paid" ? (
+                        <span className="block text-emerald-600 dark:text-emerald-400 font-bold text-[11px] mt-0.5">
+                          ✓ Paid via Online • No payment needed at delivery
+                        </span>
+                      ) : (
+                        <span className="block text-amber-700 dark:text-amber-400 font-bold text-[11px] mt-0.5">
+                          💵 Pay on Delivery • Pay via Online (UPI) or Cash (₹{grandTotal.toLocaleString("en-IN")})
+                        </span>
+                      )}
                     </p>
                   </div>
                 </div>
@@ -1004,6 +1180,76 @@ const TrackOrder = () => {
               </div>
             )}
 
+            {order?.paymentMethod?.toLowerCase() === "cod" &&
+              !isDelivered &&
+              !isCancelled &&
+              order?.paymentStatus !== "paid" ? (
+                <div className="bg-gradient-to-br from-amber-50/90 via-orange-50/60 to-white dark:from-zinc-900 dark:via-zinc-900/95 dark:to-zinc-900 border border-amber-200/90 dark:border-amber-500/20 rounded-3xl p-5 shadow-sm space-y-3.5 transition-all">
+                  <div className="flex items-start gap-3.5">
+                    <div className="w-11 h-11 rounded-2xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center text-xl shrink-0 shadow-inner">
+                      💳
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h4 className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white">
+                          Cash on Delivery • ₹{grandTotal.toLocaleString("en-IN")}
+                        </h4>
+                        <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                          Payment Pending
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-600 dark:text-zinc-300 mt-1 leading-relaxed">
+                        Avoid looking for exact change at your doorstep. You can switch and pay online right now with UPI, Google Pay, PhonePe, Cards, or Netbanking.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="pt-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                    <button
+                      type="button"
+                      disabled={isPayingOnline}
+                      onClick={handlePayOnline}
+                      className="flex-1 inline-flex items-center justify-center gap-2.5 px-5 py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 active:scale-[0.99] text-white font-extrabold text-sm shadow-md shadow-emerald-600/20 transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                    >
+                      {isPayingOnline ? (
+                        <>
+                          <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                          <span>Opening Online Payment...</span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="text-base">⚡</span>
+                          <span>Pay ₹{grandTotal.toLocaleString("en-IN")} Online Now</span>
+                        </>
+                      )}
+                    </button>
+                    <div className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-zinc-400 py-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                      <span>UPI / Cards / NetBanking</span>
+                    </div>
+                  </div>
+                </div>
+              ) : (order?.paymentMethod?.toLowerCase() === "online" || order?.paymentStatus === "paid") && (
+                <div className="bg-gradient-to-br from-emerald-50/90 via-teal-50/50 to-white dark:from-zinc-900 dark:via-zinc-900 dark:to-zinc-900 border border-emerald-200/90 dark:border-emerald-500/25 rounded-3xl p-5 shadow-sm flex items-start gap-3.5 transition-all">
+                  <div className="w-11 h-11 rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xl shrink-0 shadow-inner">
+                    <FiCheckCircle size={22} className="stroke-[2.5]" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h4 className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white">
+                        Paid via Online • ₹{grandTotal.toLocaleString("en-IN")}
+                      </h4>
+                      <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                        Prepaid Verified
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600 dark:text-zinc-300 mt-1 leading-relaxed">
+                      Payment received successfully. No cash payment needed at your doorstep! Simply share your delivery PIN with the rider when they arrive.
+                    </p>
+                  </div>
+                </div>
+              )}
+
             <div className="bg-white dark:bg-zinc-900 rounded-3xl p-5 shadow-sm border border-slate-200/80 dark:border-zinc-800">
               <div className="flex items-start gap-3.5">
                 <div className="w-10 h-10 rounded-2xl bg-rose-50 dark:bg-rose-950/50 text-[#ff4d2d] flex items-center justify-center shrink-0">
@@ -1147,8 +1393,16 @@ const TrackOrder = () => {
                       Payment & Bill Receipt
                     </span>
                     {order?.paymentMethod && (
-                      <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                        {order.paymentMethod}
+                      <span
+                        className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full border ${
+                          order.paymentMethod?.toLowerCase() === "online" || order?.paymentStatus === "paid"
+                            ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                            : "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20"
+                        }`}
+                      >
+                        {order.paymentMethod?.toLowerCase() === "online" || order?.paymentStatus === "paid"
+                          ? "Paid via Online"
+                          : "Cash"}
                       </span>
                     )}
                   </div>

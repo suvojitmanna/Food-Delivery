@@ -22,6 +22,7 @@ import { IoIosArrowUp, IoIosArrowDown } from "react-icons/io";
 import { TbEdit } from "react-icons/tb";
 import DeliveryModeCard from "./DeliveryModeCard";
 import CouponModal from "./CouponModal";
+import PaymentFailureModal from "./PaymentFailureModal";
 import { calculateCouponDiscount } from "../utils/dummyCoupons";
 import { isScheduleSlotAvailable } from "../utils/scheduleHelper";
 import { VegIcon, CartEmptyState, CartHeader } from "./cart/index.js";
@@ -80,32 +81,38 @@ const Cart = () => {
   const [showBill, setShowBill] = useState(false);
   const billRef = useRef(null);
   const [showPaymentMenu, setShowPaymentMenu] = useState(false);
+  const [showPaymentFailureModal, setShowPaymentFailureModal] = useState(false);
+  const [isPlacingOrder, setIsPlacingOrder] = useState(false);
   const paymentMenuRef = useRef(null);
   const addressContainerRef = useRef(null);
 
   useEffect(() => {
     if (!targetShopId) return;
 
-    if (cart?.schedule) {
-      setSelectedSchedule(cart.schedule);
-      setDeliveryMode("schedule");
-      return;
-    }
-
-    try {
-      const saved = sessionStorage.getItem(`selectedSchedule_${targetShopId}`);
-      const savedMode = sessionStorage.getItem(`deliveryMode_${targetShopId}`);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        setSelectedSchedule(parsed);
+    const timer = setTimeout(() => {
+      if (cart?.schedule) {
+        setSelectedSchedule(cart.schedule);
         setDeliveryMode("schedule");
-        dispatch(setShopSchedule({ shopId: targetShopId, schedule: parsed }));
-      } else if (savedMode) {
-        setDeliveryMode(savedMode);
+        return;
       }
-    } catch (e) {
-      console.log(e);
-    }
+
+      try {
+        const saved = sessionStorage.getItem(`selectedSchedule_${targetShopId}`);
+        const savedMode = sessionStorage.getItem(`deliveryMode_${targetShopId}`);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          setSelectedSchedule(parsed);
+          setDeliveryMode("schedule");
+          dispatch(setShopSchedule({ shopId: targetShopId, schedule: parsed }));
+        } else if (savedMode) {
+          setDeliveryMode(savedMode);
+        }
+      } catch (e) {
+        console.error("Cart schedule parse error:", e);
+      }
+    }, 0);
+
+    return () => clearTimeout(timer);
   }, [targetShopId, cart?.schedule, dispatch]);
 
   const handleDeliveryModeChange = (mode) => {
@@ -179,7 +186,7 @@ const Cart = () => {
           });
         }
       } catch (error) {
-        console.log("Failed to fetch addresses:", error);
+        console.error("Failed to fetch addresses:", error);
       }
     };
     getAddresses();
@@ -340,8 +347,10 @@ const Cart = () => {
     }
   };
 
-  const handlePlaceOrder = async () => {
+  const handlePlaceOrder = async (overrideMethod) => {
     try {
+      setIsPlacingOrder(true);
+      const activePaymentMethod = overrideMethod || paymentMethod;
       if (!selectedAddress) {
         glassToast("Please select a delivery address.", "error");
         navigate("/DeliveryAddressPage");
@@ -375,7 +384,7 @@ const Cart = () => {
       }));
       const payload = {
         cartItems,
-        paymentMethod: paymentMethod === "COD" ? "cod" : "online",
+        paymentMethod: activePaymentMethod === "COD" ? "cod" : "online",
         deliveryAddress: selectedAddress._id,
         totalAmount: grandTotal,
         tipAmount,
@@ -404,7 +413,7 @@ const Cart = () => {
         glassToast(data.message || "Failed to place order.", "error");
         return;
       }
-      if (paymentMethod === "COD") {
+      if (activePaymentMethod === "COD") {
         if (targetShopId) {
           sessionStorage.removeItem(`selectedSchedule_${targetShopId}`);
           sessionStorage.removeItem(`deliveryMode_${targetShopId}`);
@@ -446,12 +455,10 @@ const Cart = () => {
               withCredentials: true,
             },
           );
-
-          glassToast("Payment failed. Order was not placed.", "error");
         } catch (error) {
           console.error("Payment failed API error:", error);
-          glassToast("Payment failed.", "error");
         }
+        setShowPaymentFailureModal(true);
       };
 
       const razorpayOptions = {
@@ -537,6 +544,8 @@ const Cart = () => {
         error.response?.data?.message || "Failed to place order.",
         "error",
       );
+    } finally {
+      setIsPlacingOrder(false);
     }
   };
 
@@ -1312,6 +1321,26 @@ const Cart = () => {
         appliedCoupon={appliedCoupon}
         onApplyCoupon={handleApplyCoupon}
         onRemoveCoupon={handleRemoveCoupon}
+      />
+
+      <PaymentFailureModal
+        isOpen={showPaymentFailureModal}
+        onClose={() => {
+          setShowPaymentFailureModal(false);
+          setPaymentMethod("COD");
+        }}
+        totalAmount={grandTotal}
+        onPayWithCOD={() => {
+          setShowPaymentFailureModal(false);
+          setPaymentMethod("COD");
+          handlePlaceOrder("COD");
+        }}
+        onRetryOnline={() => {
+          setShowPaymentFailureModal(false);
+          setPaymentMethod("Online");
+          handlePlaceOrder("Online");
+        }}
+        isProcessing={isPlacingOrder}
       />
     </div>
   );

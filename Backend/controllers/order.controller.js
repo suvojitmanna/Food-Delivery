@@ -364,6 +364,74 @@ export const placeOrder = async (req, res) => {
   }
 };
 
+export const createRazorpayOrderForExisting = async (req, res) => {
+  try {
+    const { orderId } = req.params;
+    const order = await Order.findById(orderId);
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        message: "Order not found",
+      });
+    }
+    if (order.user.toString() !== req.userId.toString()) {
+      return res.status(403).json({
+        success: false,
+        message: "Unauthorized access to order",
+      });
+    }
+    if (order.paymentStatus === "paid" || order.payment === true) {
+      return res.status(400).json({
+        success: false,
+        message: "This order has already been paid online",
+      });
+    }
+    if (order.orderStatus === "cancelled") {
+      return res.status(400).json({
+        success: false,
+        message: "Cannot pay online for a cancelled order",
+      });
+    }
+    if (order.orderStatus === "delivered") {
+      return res.status(400).json({
+        success: false,
+        message: "This order has already been delivered",
+      });
+    }
+
+    const amountInPaise = Math.round(Number(order.totalAmount) * 100);
+    const razorpayOrder = await instance.orders.create({
+      amount: amountInPaise,
+      currency: "INR",
+      receipt: `rcpt_${order._id.toString().slice(-8)}_${Date.now()}`,
+      notes: {
+        orderId: order._id.toString(),
+        userId: req.userId.toString(),
+      },
+    });
+
+    order.razorpayOrderId = razorpayOrder.id;
+    await order.save();
+
+    return res.status(200).json({
+      success: true,
+      razorpay: {
+        key: process.env.RAZORPAY_KEY_ID,
+        orderId: razorpayOrder.id,
+        amount: razorpayOrder.amount,
+        currency: razorpayOrder.currency,
+      },
+      order,
+    });
+  } catch (error) {
+    console.error("Create Razorpay order for existing error:", error);
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
 export const verifyRazorpayPayment = async (req, res) => {
   try {
     const {
@@ -404,10 +472,14 @@ export const verifyRazorpayPayment = async (req, res) => {
       });
     }
 
+    const wasPaymentPending = order.orderStatus === "payment_pending";
+
     order.paymentMethod = "online";
     order.paymentStatus = "paid";
     order.payment = true;
-    order.orderStatus = "pending";
+    if (wasPaymentPending) {
+      order.orderStatus = "pending";
+    }
     order.razorpayPaymentId = razorpay_payment_id;
     order.razorpaySignature = razorpay_signature;
 
@@ -435,6 +507,14 @@ export const verifyRazorpayPayment = async (req, res) => {
 
     const io = req.app.get("io");
     if (io) {
+      io.emit("orderPaymentUpdated", {
+        orderId: populatedOrder._id.toString(),
+        _id: populatedOrder._id.toString(),
+        paymentMethod: "online",
+        paymentStatus: "paid",
+        payment: true,
+      });
+
       populatedOrder.shopOrders.forEach((shopOrder) => {
         const ownerSocketId = shopOrder.owner?.socketId;
         const ownerId = (shopOrder.owner?._id || shopOrder.owner)?.toString();
@@ -465,14 +545,42 @@ export const verifyRazorpayPayment = async (req, res) => {
           shopOrders: [shopOrder],
         };
 
-        if (ownerSocketId) {
-          io.to(ownerSocketId).emit("newOrder", orderPayload);
-          console.log("New paid online order sent to owner socket:", ownerSocketId);
-        }
-        if (ownerId) {
-          io.to(ownerId).emit("newOrder", orderPayload);
+        if (wasPaymentPending) {
+          if (ownerSocketId) {
+            io.to(ownerSocketId).emit("newOrder", orderPayload);
+          }
+          if (ownerId) {
+            io.to(ownerId).emit("newOrder", orderPayload);
+          }
+        } else {
+          if (ownerSocketId) {
+            io.to(ownerSocketId).emit("orderPaymentUpdated", orderPayload);
+          }
+          if (ownerId) {
+            io.to(ownerId).emit("orderPaymentUpdated", orderPayload);
+          }
         }
       });
+
+      try {
+        const assignment = await DeliverAssignment.findOne({
+          order: order._id,
+          status: { $in: ["assigned", "accepted", "picked_up"] },
+        });
+        if (assignment && assignment.assignedTo) {
+          const deliveryBoyUser = await User.findById(assignment.assignedTo).select("socketId");
+          if (deliveryBoyUser?.socketId) {
+            io.to(deliveryBoyUser.socketId).emit("orderPaymentUpdated", {
+              orderId: order._id.toString(),
+              paymentMethod: "online",
+              paymentStatus: "paid",
+              payment: true,
+            });
+          }
+        }
+      } catch (assignErr) {
+        console.error("Assignment notify error:", assignErr);
+      }
     }
     return res.status(200).json({
       success: true,
@@ -511,10 +619,16 @@ export const paymentFailed = async (req, res) => {
         message: "Payment already completed",
       });
     }
-    await Order.findByIdAndDelete(orderId);
+    if (order.orderStatus === "payment_pending") {
+      await Order.findByIdAndDelete(orderId);
+      return res.status(200).json({
+        success: true,
+        message: "Payment failed. Order was not placed.",
+      });
+    }
     return res.status(200).json({
       success: true,
-      message: "Payment failed. Order was not placed.",
+      message: "Online payment attempt cancelled. Order remains active as Cash on Delivery.",
     });
   } catch (error) {
     console.error("Payment failed error:", error);
@@ -617,7 +731,6 @@ export const cancelOrder = async (req, res) => {
               shopId: shopOrder.shop?._id?.toString(),
               status: "cancelled",
             });
-            console.log("Cancellation sent to owner:", ownerSocketId);
           }
           if (ownerId) {
             io.to(ownerId).emit("order-cancelled", {
@@ -809,7 +922,6 @@ export const cancelOrder = async (req, res) => {
               shopId: shopOrder.shop?._id?.toString(),
               status: "cancelled",
             });
-            console.log("Cancellation sent to owner:", ownerSocketId);
           }
           if (ownerId) {
             io.to(ownerId).emit("order-cancelled", {

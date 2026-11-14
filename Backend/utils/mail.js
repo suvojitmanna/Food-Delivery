@@ -109,11 +109,9 @@ export const sendOtpEmail = async (email, otp) => {
             `
         });
 
-        console.log("OTP Email Sent:", info.messageId);
-
         return true;
     } catch (error) {
-        console.log("Email Error:", error.message);
+        console.error("Email Error:", error.message);
         return false;
     }
 };
@@ -217,11 +215,10 @@ export const sendDeliveryOtpMail = async (user, otp) => {
             `
         });
 
-        console.log("Delivery OTP Email Sent:", info.messageId);
         return true;
 
     } catch (error) {
-        console.log("Delivery Email Error:", error.message);
+        console.error("Delivery Email Error:", error.message);
         return false;
     }
 };

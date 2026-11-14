@@ -49,7 +49,6 @@ const useGetItemByCity = () => {
     const fetchItems = async () => {
       try {
         dispatch(setItemLoading(true));
-        console.log("Fetching items for:", city);
         const result = await axios.get(
           `${serverUrl}/api/item/get-by-city/${encodeURIComponent(city)}`,
           {

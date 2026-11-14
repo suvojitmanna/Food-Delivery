@@ -1,7 +1,8 @@
 import { toast } from "react-hot-toast";
 import { FiCheckCircle, FiAlertCircle } from "react-icons/fi";
 
-export const serverUrl = import.meta.env.VITE_BASE_URL;
+export const serverUrl =
+  import.meta.env.VITE_BASE_URL || "http://localhost:8000";
 
 export const glassToast = (message, type = "success") => {
   toast.custom(

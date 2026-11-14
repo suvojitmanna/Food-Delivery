@@ -317,7 +317,7 @@ const OwnerOrderPage = ({ orders = [] }) => {
         }
       }
     } catch (error) {
-      console.log(error);
+      console.error("Order status update error:", error);
     }
   };
 
@@ -338,7 +338,7 @@ const OwnerOrderPage = ({ orders = [] }) => {
         }));
       }
     } catch (error) {
-      console.log(error);
+      console.error("Get assignment error:", error);
     }
   };
 

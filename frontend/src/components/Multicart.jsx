@@ -25,6 +25,7 @@ import { addMyOrder } from "../redux/userSlice";
 import { FaStar } from "react-icons/fa6";
 import DeliveryModeCard from "./DeliveryModeCard";
 import CouponModal from "./CouponModal";
+import PaymentFailureModal from "./PaymentFailureModal";
 import { calculateCouponDiscount } from "../utils/dummyCoupons";
 import { isScheduleSlotAvailable } from "../utils/scheduleHelper";
 
@@ -49,6 +50,8 @@ const MultiCart = () => {
   const [showAddressList, setShowAddressList] = useState(false);
   const [showBill, setShowBill] = useState(false);
   const [showPaymentMenu, setShowPaymentMenu] = useState(false);
+  const [showPaymentFailureModal, setShowPaymentFailureModal] = useState(false);
+  const [isPlacingOrder, setIsPlacingOrder] = useState(false);
   const addressContainerRef = useRef(null);
   const billRef = useRef(null);
   const paymentMenuRef = useRef(null);
@@ -93,30 +96,35 @@ const MultiCart = () => {
   useEffect(() => {
     if (activeCarts.length === 0) return;
 
-    const scheduledCart = activeCarts.find(([, c]) => c.schedule);
-    if (scheduledCart && scheduledCart[1]?.schedule) {
-      setSelectedSchedule(scheduledCart[1].schedule);
-      setDeliveryMode("schedule");
-      return;
-    }
-
-    for (const [sId] of activeCarts) {
-      try {
-        const saved = sessionStorage.getItem(`selectedSchedule_${sId}`);
-        const savedMode = sessionStorage.getItem(`deliveryMode_${sId}`);
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          setSelectedSchedule(parsed);
-          setDeliveryMode("schedule");
-          dispatch(setShopSchedule({ shopId: sId, schedule: parsed }));
-          break;
-        } else if (savedMode === "schedule") {
-          setDeliveryMode("schedule");
-          break;
-        }
-      } catch {
+    const timer = setTimeout(() => {
+      const scheduledCart = activeCarts.find(([, c]) => c.schedule);
+      if (scheduledCart && scheduledCart[1]?.schedule) {
+        setSelectedSchedule(scheduledCart[1].schedule);
+        setDeliveryMode("schedule");
+        return;
       }
-    }
+
+      for (const [sId] of activeCarts) {
+        try {
+          const saved = sessionStorage.getItem(`selectedSchedule_${sId}`);
+          const savedMode = sessionStorage.getItem(`deliveryMode_${sId}`);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            setSelectedSchedule(parsed);
+            setDeliveryMode("schedule");
+            dispatch(setShopSchedule({ shopId: sId, schedule: parsed }));
+            break;
+          } else if (savedMode === "schedule") {
+            setDeliveryMode("schedule");
+            break;
+          }
+        } catch (error) {
+          console.debug("Session storage schedule parse error:", error);
+        }
+      }
+    }, 0);
+
+    return () => clearTimeout(timer);
   }, [activeCarts, dispatch]);
 
   const handleDeliveryModeChange = (mode) => {
@@ -191,7 +199,7 @@ const MultiCart = () => {
           });
         }
       } catch (error) {
-        console.log("Failed to fetch addresses:", error);
+        console.error("Failed to fetch addresses:", error);
       }
     };
     getAddresses();
@@ -348,8 +356,10 @@ const MultiCart = () => {
     );
   }
 
-  const handlePlaceOrder = async () => {
+  const handlePlaceOrder = async (overrideMethod) => {
     try {
+      setIsPlacingOrder(true);
+      const activePaymentMethod = overrideMethod || paymentMethod;
       if (!selectedAddress) {
         glassToast("Please select a delivery address.", "error");
         navigate("/DeliveryAddressPage");
@@ -386,7 +396,7 @@ const MultiCart = () => {
       }
       const payload = {
         cartItems: orderItems,
-        paymentMethod: paymentMethod === "COD" ? "cod" : "online",
+        paymentMethod: activePaymentMethod === "COD" ? "cod" : "online",
         deliveryAddress: selectedAddress._id,
         totalAmount: grandTotal,
         tipAmount,
@@ -416,7 +426,7 @@ const MultiCart = () => {
         return;
       }
 
-      if (paymentMethod === "COD") {
+      if (activePaymentMethod === "COD") {
         activeCarts.forEach(([sId]) => {
           sessionStorage.removeItem(`selectedSchedule_${sId}`);
           sessionStorage.removeItem(`deliveryMode_${sId}`);
@@ -451,11 +461,10 @@ const MultiCart = () => {
         orderHandled = true;
         try {
           await axios.post(`${serverUrl}/api/order/payment-failed`, { orderId: data.order._id, }, { withCredentials: true, });
-          glassToast("Payment failed. Order was not placed.", "error");
         } catch (error) {
           console.error("Payment failed API error:", error);
-          glassToast("Payment failed.", "error");
         }
+        setShowPaymentFailureModal(true);
       };
 
       const options = {
@@ -522,7 +531,7 @@ const MultiCart = () => {
 
       const razorpay = new window.Razorpay(options);
       razorpay.on("payment.failed", async function (response) {
-        console.log("Razorpay payment failed:", response);
+        console.error("Razorpay payment failed:", response);
         await markPaymentFailed();
       });
       razorpay.open();
@@ -530,6 +539,8 @@ const MultiCart = () => {
       console.error("Place order error:", error);
       glassToast(error.response?.data?.message || "Failed to place order.", "error",
       );
+    } finally {
+      setIsPlacingOrder(false);
     }
   };
 
@@ -1335,6 +1346,26 @@ const MultiCart = () => {
         appliedCoupon={appliedCoupon}
         onApplyCoupon={handleApplyCoupon}
         onRemoveCoupon={handleRemoveCoupon}
+      />
+
+      <PaymentFailureModal
+        isOpen={showPaymentFailureModal}
+        onClose={() => {
+          setShowPaymentFailureModal(false);
+          setPaymentMethod("COD");
+        }}
+        totalAmount={grandTotal}
+        onPayWithCOD={() => {
+          setShowPaymentFailureModal(false);
+          setPaymentMethod("COD");
+          handlePlaceOrder("COD");
+        }}
+        onRetryOnline={() => {
+          setShowPaymentFailureModal(false);
+          setPaymentMethod("Online");
+          handlePlaceOrder("Online");
+        }}
+        isProcessing={isPlacingOrder}
       />
     </div>
   );

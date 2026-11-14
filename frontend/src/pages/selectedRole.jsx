@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { roles } from "../assets/role";
+import { roles } from "../constants/roles";
 import { motion, AnimatePresence } from "framer-motion";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
@@ -49,11 +49,9 @@ export default function RoleSelection() {
       );
 
       dispatch(setUserData(data.user));
-      console.log(data);
-      console.log("Navigate Home");
       navigate("/");
     } catch (error) {
-      console.log(error.response?.data || error.message);
+      console.error("Update role error:", error.response?.data || error.message);
     } finally {
       setIsSubmitting(false);
     }

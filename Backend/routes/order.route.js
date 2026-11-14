@@ -1,10 +1,32 @@
 import express from "express";
 import { isAuth } from "../middleware/isAuth.js";
-import { acceptOrder, cancelOrder, deleteOrder, getAssignment, getCurrentOrder, getDeliveryAssignment, getDeliveryPartnerEarnings, getOrderById, getPlaceOrder, paymentFailed, placeOrder, sendDeliveryOtp, updateOrderStatus, verifyDeliveryOtp, verifyRazorpayPayment } from "../controllers/order.controller.js";
+import {
+  acceptOrder,
+  cancelOrder,
+  createRazorpayOrderForExisting,
+  deleteOrder,
+  getAssignment,
+  getCurrentOrder,
+  getDeliveryAssignment,
+  getDeliveryPartnerEarnings,
+  getOrderById,
+  getPlaceOrder,
+  paymentFailed,
+  placeOrder,
+  sendDeliveryOtp,
+  updateOrderStatus,
+  verifyDeliveryOtp,
+  verifyRazorpayPayment,
+} from "../controllers/order.controller.js";
 
 const orderRouter = express.Router();
 
 orderRouter.post("/place-order", isAuth, placeOrder);
+orderRouter.post(
+  "/create-razorpay-order/:orderId",
+  isAuth,
+  createRazorpayOrderForExisting,
+);
 orderRouter.post("/verify-payment", isAuth, verifyRazorpayPayment);
 orderRouter.post("/payment-failed", isAuth, paymentFailed);
 orderRouter.put("/cancel/:orderId", isAuth, cancelOrder);

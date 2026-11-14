@@ -37,7 +37,7 @@ const EditItem = () => {
         setDescription(item.description || "");
         setFrontendImage(item.image || "");
       } catch (error) {
-        console.log(error);
+        console.error("Fetch item error:", error);
       }
     };
 
@@ -71,7 +71,7 @@ const EditItem = () => {
         formData.append("image", backendImage);
       }
 
-      const result = await axios.post(
+      await axios.post(
         `${serverUrl}/api/item/edit-item/${itemId}`,
         formData,
         {
@@ -79,11 +79,9 @@ const EditItem = () => {
         },
       );
 
-      console.log(result.data);
-
       window.location.href = "/";
     } catch (error) {
-      console.log(error);
+      console.error("Edit item error:", error);
     } finally {
       setIsLoading(false);
     }
