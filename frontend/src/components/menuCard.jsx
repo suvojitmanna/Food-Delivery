@@ -141,8 +141,8 @@ const MenuCard = () => {
       selectedLocation?.latitude != null && selectedLocation?.longitude != null
         ? [Number(selectedLocation.longitude), Number(selectedLocation.latitude)]
         : Array.isArray(selectedLocation?.coordinates) && selectedLocation.coordinates.length >= 2
-        ? selectedLocation.coordinates
-        : userData?.location?.coordinates || null;
+          ? selectedLocation.coordinates
+          : userData?.location?.coordinates || null;
 
     const [enhancedShop] = calculateShopsDeliveryMetrics([shop], userCoords);
 
@@ -288,10 +288,11 @@ const MenuCard = () => {
     );
   }, [rawFilteredItems, searchQuery]);
 
-  const currentShopCart = carts[shop?._id] || { items: {} };
-  const cartCount = currentShopCart.items;
-  const totalItems = Object.values(cartCount).reduce((sum, item) => sum + item.quantity, 0);
-  const totalPrice = Object.values(cartCount).reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const targetShopId = shop?._id || id || shopId;
+  const currentShopCart = carts[targetShopId] || { items: {} };
+  const cartCount = currentShopCart.items || {};
+  const totalItems = Object.values(cartCount).reduce((sum, item) => sum + (item.quantity || 0), 0);
+  const totalPrice = Object.values(cartCount).reduce((sum, item) => sum + (item.price || 0) * (item.quantity || 0), 0);
 
   const activeCarts = useMemo(() => {
     return Object.entries(carts || {}).filter(
@@ -311,7 +312,7 @@ const MenuCard = () => {
     return () => document.removeEventListener("mousedown", handleOutsideClick);
   }, [selectedItem]);
 
-  const handleAdd = (item) => dispatch(addToCart(item));
+  const handleAdd = (item) => dispatch(addToCart({ item, shop: shop || item.shop }));
   const handleVegToggle = () => {
     setVegOnly(!vegOnly);
     if (!vegOnly) setNonVegOnly(false);
@@ -335,7 +336,7 @@ const MenuCard = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] dark:bg-[#0c0c0e] text-slate-800 dark:text-zinc-100 pb-32 font-sans relative transition-colors duration-200">
+    <div className="min-h-screen overflow-x-hidden bg-[#FAF9F6] dark:bg-[#0c0c0e] text-slate-800 dark:text-zinc-100 pb-32 font-sans relative transition-colors duration-200">
       <div className="sticky top-0 bg-[#FAF9F6]/95 dark:bg-[#0c0c0e]/95 backdrop-blur-md z-30 border-b border-gray-100 dark:border-zinc-800">
         <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
           <button
@@ -693,7 +694,7 @@ const MenuCard = () => {
           </div>
 
           <div className="lg:col-span-7 xl:col-span-8 space-y-4">
-            <div className="sticky top-[65px] bg-[#FAF9F6]/95 dark:bg-[#0c0c0e]/95 backdrop-blur-md z-20 flex gap-3 overflow-x-auto scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0 mask-gradient">
+            <div className="sticky top-[65px] bg-[#FAF9F6]/95 dark:bg-[#0c0c0e]/95 backdrop-blur-md z-20 flex gap-3 overflow-x-auto scrollbar-none -mx-3 px-3 sm:mx-0 sm:px-0 mask-gradient">
               <button
                 onClick={handleVegToggle}
                 className={`border rounded-xl px-3 py-2 flex items-center gap-2 shrink-0 transition-colors ${vegOnly ? "bg-green-50 dark:bg-green-950/40 border-green-500" : "bg-white dark:bg-zinc-900 border-gray-200 dark:border-zinc-800"}`}
@@ -861,7 +862,7 @@ const MenuCard = () => {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 10 }}
             className="fixed inset-0 z-50 bg-white dark:bg-zinc-950 flex flex-col">
-            <div className="flex items-center gap-3 px-50 py-4 border-b border-gray-100 dark:border-zinc-800 shadow-sm">
+            <div className="flex items-center gap-5 sm:px-12 lg:px-50 py-4 border-b border-gray-100 dark:border-zinc-800 shadow-sm">
               <button
                 onClick={() => {
                   setIsSearchActive(false);
@@ -896,7 +897,7 @@ const MenuCard = () => {
                 searchResults.map((item) => (
                   <div
                     key={item._id}
-                    className="flex items-center justify-between gap-4 px-50 py-6 border-b border-gray-100 dark:border-zinc-850 bg-white dark:bg-zinc-950">
+                    className="flex items-center justify-between gap-4 sm:px-12 lg:px-50 py-6 border-b border-gray-100 dark:border-zinc-850 bg-white dark:bg-zinc-950">
                     <div className="flex-1 pr-2">
                       {item.type?.toLowerCase() && (
                         <div className="mb-2">
@@ -1133,28 +1134,30 @@ const MenuCard = () => {
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 150, opacity: 0 }}
             transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
-            className="fixed bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 w-[94%] sm:w-[92%] max-w-2xl z-30">
+            className="fixed bottom-3 sm:bottom-5 inset-x-0 mx-auto w-[94%] sm:w-[92%] max-w-2xl z-30">
             <div
-              className="group bg-gradient-to-r from-[#1d8236] to-[#24963F] text-white rounded-2xl shadow-xl shadow-green-950/25 border border-white/15 px-3.5 py-3 sm:px-5 sm:py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-all">
-              <div className="flex flex-col min-w-0 pr-2">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-xs sm:text-[13px] font-bold text-white/95 uppercase tracking-wider">
+              onClick={() => navigate(totalRestaurants > 1 ? "/multi-cart" : `/cart/${targetShopId}`)}
+              className="group bg-gradient-to-r from-[#1d8236] to-[#24963F] text-white rounded-2xl shadow-xl shadow-green-950/25 border border-white/20 px-3.5 py-2.5 sm:px-5 sm:py-3.5 flex items-center justify-between gap-2.5 sm:gap-4 transition-all cursor-pointer active:scale-[0.99]"
+            >
+              <div className="flex flex-col min-w-0 pr-1 sm:pr-2">
+                <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                  <span className="text-[11px] sm:text-xs font-bold text-white/90 uppercase tracking-wider whitespace-nowrap">
                     {totalItems} {totalItems > 1 ? "Items" : "Item"}
                   </span>
                   <span className="text-white/40 font-bold">•</span>
-                  <span className="font-extrabold text-base sm:text-lg leading-tight">
+                  <span className="font-extrabold text-sm sm:text-lg leading-tight whitespace-nowrap">
                     ₹{totalPrice.toLocaleString("en-IN")}
                   </span>
                   {totalRestaurants > 1 && (
-                    <span className="bg-amber-400 text-amber-950 text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider">
-                      {totalRestaurants} Restaurants in Cart
+                    <span className="bg-amber-400 text-amber-950 text-[9px] sm:text-[10px] font-black px-1.5 sm:px-2 py-0.5 rounded-full uppercase tracking-wider">
+                      {totalRestaurants} Shops
                     </span>
                   )}
                 </div>
                 {selectedSchedule && (
-                  <div className="mt-1 flex items-center min-w-0">
+                  <div className="mt-0.5 flex items-center min-w-0">
                     <span
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] sm:text-xs font-semibold border truncate max-w-[210px] sm:max-w-md ${scheduleAvailability.available
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-semibold border truncate max-w-[170px] sm:max-w-md ${scheduleAvailability.available
                         ? "bg-black/20 text-emerald-100 border-white/20"
                         : "bg-rose-950/90 text-rose-100 border-rose-400/50 font-bold"
                         }`}>
@@ -1168,32 +1171,41 @@ const MenuCard = () => {
                 )}
               </div>
 
-              <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 {totalRestaurants > 1 ? (
                   <>
                     <button
                       type="button"
-                      onClick={() => navigate(`/cart/${shop?._id}`)}
-                      className="text-xs font-bold bg-white/15 hover:bg-white/25 text-white px-3 py-2 rounded-xl transition-all cursor-pointer whitespace-nowrap"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigate(`/cart/${targetShopId}`);
+                      }}
+                      className="text-[11px] sm:text-xs font-bold bg-white/15 hover:bg-white/25 active:bg-white/30 text-white px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl transition-all cursor-pointer whitespace-nowrap active:scale-95 border border-white/20"
                     >
                       This Cart
                     </button>
                     <button
                       type="button"
-                      onClick={() => navigate("/multi-cart")}
-                      className="flex items-center gap-1.5 text-xs sm:text-[13px] font-black uppercase tracking-wider bg-white text-[#1d8236] hover:bg-emerald-50 px-3.5 sm:px-4 py-2 rounded-xl shadow-md transition-all cursor-pointer whitespace-nowrap active:scale-95"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigate("/multi-cart");
+                      }}
+                      className="flex items-center gap-1 sm:gap-1.5 text-xs sm:text-sm font-black uppercase tracking-wider bg-white text-[#1d8236] hover:bg-emerald-50 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl shadow-md transition-all cursor-pointer whitespace-nowrap active:scale-95"
                     >
-                      <span>Check Out All</span>
-                      <FiChevronRight className="text-base" />
+                      <span>Check Out All ({totalRestaurants})</span>
+                      <FiChevronRight className="text-sm sm:text-base" />
                     </button>
                   </>
                 ) : (
                   <button
                     type="button"
-                    onClick={() => navigate(`/cart/${shop?._id}`)}
-                    className="flex items-center gap-1.5 sm:gap-2 text-sm sm:text-[15px] font-bold tracking-wide shrink-0 bg-white/15 hover:bg-white/25 px-3.5 py-2 rounded-xl transition-all cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      navigate(`/cart/${targetShopId}`);
+                    }}
+                    className="flex items-center gap-1 sm:gap-1.5 text-xs sm:text-sm font-black uppercase tracking-wider bg-emerald-500/15 backdrop-blur-xl border border-emerald-100/30 hover:bg-emerald-100/10 px-3.5 sm:px-4.5 py-2 sm:py-2.5 rounded-xl shadow-md transition-all cursor-pointer whitespace-nowrap active:scale-95"
                   >
-                    <span>Continue</span>
+                    <span className="text-white">Continue</span>
                     <FiChevronRight className="text-base sm:text-lg" />
                   </button>
                 )}
@@ -1202,33 +1214,37 @@ const MenuCard = () => {
           </motion.div>
         )}
 
-        {totalItems === 0 && totalRestaurants > 1 && (
+        {totalItems === 0 && totalRestaurants > 0 && (
           <motion.div
             initial={{ y: 150, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 150, opacity: 0 }}
             transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
-            className="fixed bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 w-[94%] sm:w-[92%] max-w-2xl z-30"
+            className="fixed bottom-3 sm:bottom-5 inset-x-0 mx-auto w-[94%] sm:w-[92%] max-w-2xl z-30"
           >
             <div
-              onClick={() => navigate("/multi-cart")}
+              onClick={() => navigate(totalRestaurants > 1 ? "/multi-cart" : `/cart/${activeCarts[0][0]}`)}
               className="bg-neutral-900/95 dark:bg-zinc-900/95 backdrop-blur-xl text-white rounded-2xl shadow-xl shadow-black/40 border border-neutral-700/60 p-3 sm:px-5 sm:py-3.5 flex justify-between items-center cursor-pointer active:scale-[0.99] transition-all"
             >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-emerald-500 text-white flex items-center justify-center font-bold text-lg shrink-0 shadow-inner">
+              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 pr-2">
+                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-500 text-white flex items-center justify-center font-bold text-base sm:text-lg shrink-0 shadow-inner">
                   🛍️
                 </div>
                 <div className="min-w-0">
                   <h4 className="text-xs sm:text-sm font-bold text-white flex items-center gap-2 truncate">
-                    Items from {totalRestaurants} Restaurants in Cart
+                    {totalRestaurants > 1
+                      ? `Items from ${totalRestaurants} Restaurants in Cart`
+                      : `Items from ${activeCarts[0][1]?.shop?.name || "Restaurant"} in Cart`}
                   </h4>
-                  <p className="text-[11px] text-neutral-400 font-medium truncate">
-                    Ready to checkout your combined food orders
+                  <p className="text-[10px] sm:text-[11px] text-neutral-400 font-medium truncate">
+                    {totalRestaurants > 1
+                      ? "Ready to checkout your combined food orders"
+                      : "Ready to checkout your order"}
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-1 bg-[#24963F] hover:bg-[#1f8236] text-white px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-black uppercase tracking-wider shadow-md transition-all shrink-0">
-                <span>Check Out All</span>
+              <div className="flex items-center gap-1 bg-[#24963F] hover:bg-[#1f8236] text-white px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-black uppercase tracking-wider shadow-md transition-all shrink-0">
+                <span>{totalRestaurants > 1 ? "Check Out All" : "Continue"}</span>
                 <FiChevronRight size={16} />
               </div>
             </div>

@@ -100,6 +100,7 @@ const Cart = () => {
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
   const paymentMenuRef = useRef(null);
   const addressContainerRef = useRef(null);
+  const mobileAddressContainerRef = useRef(null);
 
   useEffect(() => {
     if (!targetShopId) return;
@@ -173,9 +174,12 @@ const Cart = () => {
       if (paymentMenuRef.current &&
         !paymentMenuRef.current.contains(e.target)
       ) { setShowPaymentMenu(false) }
-      if (addressContainerRef.current &&
-        !addressContainerRef.current.contains(e.target)
-      ) { setShowAddressList(false) }
+      const clickedInsideAddress =
+        (addressContainerRef.current && addressContainerRef.current.contains(e.target)) ||
+        (mobileAddressContainerRef.current && mobileAddressContainerRef.current.contains(e.target));
+      if (!clickedInsideAddress) {
+        setShowAddressList(false);
+      }
     };
     document.addEventListener("mousedown", handleClickOutside);
     return () => {
@@ -576,8 +580,155 @@ const Cart = () => {
     }
   };
 
+  const renderAddressCard = (containerRef) => (
+    <div
+      ref={containerRef}
+      className="bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-sm overflow-hidden"
+    >
+      {!showAddressList ? (
+        <div className="flex items-start gap-2.5 sm:gap-3 w-full">
+          <div className="bg-red-50 dark:bg-red-950/50 p-2.5 rounded-2xl text-[#E23744] mt-0.5 shrink-0 border border-red-100 dark:border-red-900/40">
+            <FiMapPin size={20} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-extrabold text-gray-900 dark:text-white text-sm sm:text-base flex items-center gap-2">
+                Delivering to
+                <span className="bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 text-[10px] font-extrabold px-2 py-0.5 rounded-md uppercase tracking-wider">
+                  {selectedAddress?.addressType || "Home"}
+                </span>
+              </h3>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setShowAddressList(true)}
+                  className="text-[#E23744] font-bold text-xs sm:text-sm bg-red-50 dark:bg-red-950/40 px-3 py-1.5 rounded-xl active:scale-95 transition-transform cursor-pointer border border-red-200 dark:border-red-900/50 hover:bg-red-100 dark:hover:bg-red-900/50 shadow-xs"
+                >
+                  Change
+                </button>
+              </div>
+            </div>
+            {selectedAddress ? (
+              <>
+                <p className="text-gray-500 dark:text-zinc-400 text-xs sm:text-sm mt-0.5 line-clamp-2 font-medium">
+                  {selectedAddress.flatNo}, {selectedAddress.streetArea}
+                </p>
+                <p className="text-gray-400 dark:text-zinc-500 text-[11px] sm:text-xs mt-1">
+                  {selectedAddress.receiverName} • {selectedAddress.mobileNumber}
+                </p>
+
+                {shopDistance !== null && (
+                  <div className="mt-1.5">
+                    {deliveryAvailable ? (
+                      <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 rounded-lg border border-emerald-200/80 dark:border-emerald-900/50 w-fit">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                        Delivery available • {calculatedDistanceInfo.distance}
+                      </p>
+                    ) : (
+                      <p className="text-[11px] font-bold text-rose-700 dark:text-rose-300 flex items-center gap-1.5 bg-rose-50 dark:bg-rose-950/40 px-2.5 py-1 rounded-lg border border-rose-200/80 dark:border-rose-900/50 w-fit">
+                        <span className="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+                        Not deliverable • {calculatedDistanceInfo.distance} away
+                      </p>
+                    )}
+                  </div>
+                )}
+              </>
+            ) : (
+              <p className="text-gray-500 dark:text-zinc-400 text-xs sm:text-sm mt-1">
+                No Address Selected
+              </p>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between mb-3 border-b border-gray-100 dark:border-zinc-800 pb-3">
+            <h3 className="font-extrabold text-gray-900 dark:text-white text-base">
+              Choose a delivery address
+            </h3>
+            <button
+              onClick={() => setShowAddressList(false)}
+              className="text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200 p-1 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-full cursor-pointer"
+            >
+              <FiArrowLeft size={20} className="rotate-180" />
+            </button>
+          </div>
+
+          <div className="space-y-3 max-h-[350px] overflow-y-auto scrollbar-hide">
+            {addresses.map((address) => (
+              <div
+                key={address._id}
+                className={`relative flex items-start justify-between p-3.5 rounded-xl border transition-colors cursor-pointer ${selectedAddress?._id === address._id
+                  ? "border-[#E23744] bg-red-50/30 dark:bg-red-950/30"
+                  : "border-gray-200 dark:border-zinc-700 hover:border-gray-300 dark:hover:border-zinc-600"
+                  }`}
+                onClick={() => {
+                  setSelectedAddress(address);
+                  setShowAddressList(false);
+                }}
+              >
+                <div className="flex gap-3">
+                  <FiMapPin
+                    className={`mt-1 ${selectedAddress?._id === address._id
+                      ? "text-[#E23744]"
+                      : "text-gray-400"
+                      }`}
+                    size={18}
+                  />
+                  <div className="flex-1 pr-2">
+                    <div className="flex items-center gap-2">
+                      <h4 className="font-bold text-gray-900 dark:text-zinc-100 text-sm">
+                        {address.addressType || "Home"}
+                      </h4>
+                    </div>
+                    <p className="text-gray-500 dark:text-zinc-400 text-xs mt-1 leading-relaxed">
+                      {address.flatNo}, {address.streetArea}
+                    </p>
+                    <p className="text-gray-400 dark:text-zinc-500 text-xs mt-1 font-medium">
+                      {address.mobileNumber}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1 shrink-0 ml-2">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      navigate(`/DeliveryAddressPage/${address._id}`);
+                    }}
+                    className="px-2 py-1.5 text-xs font-bold text-[#E23744] bg-red-50 dark:bg-red-950/40 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/50 active:scale-95 transition-all cursor-pointer"
+                    title="Edit Address"
+                  >
+                    <TbEdit size={16} />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={(e) => handleDeleteAddress(e, address._id)}
+                    className="px-2 py-1.5 text-xs font-bold text-red-600 bg-red-50 dark:bg-red-950/40 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/50 active:scale-95 transition-all cursor-pointer"
+                    title="Delete Address"
+                  >
+                    <FiTrash2 size={16} />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <button
+            onClick={() => navigate("/DeliveryAddressPage")}
+            className="w-full py-3 mt-2 border-2 border-dotted border-orange-300 dark:border-orange-800 text-orange-600 dark:text-orange-400 bg-orange-50/30 dark:bg-orange-950/20 rounded-xl font-bold text-sm hover:bg-orange-50 dark:hover:bg-orange-950/40 transition-colors cursor-pointer"
+          >
+            + Add New Address
+          </button>
+        </div>
+      )}
+    </div>
+  );
+
   return (
-    <div className="min-h-screen bg-[#f4f4f5] dark:bg-[#0c0c0e] pb-28 lg:pb-16 font-sans text-gray-800 dark:text-zinc-100 selection:bg-red-100 transition-colors duration-200">
+    <div className="min-h-screen overflow-x-hidden bg-[#f4f4f5] dark:bg-[#0c0c0e] pb-28 lg:pb-16 font-sans text-gray-800 dark:text-zinc-100 selection:bg-red-100 transition-colors duration-200">
       <CartHeader
         shop={shop}
         distanceInfo={calculatedDistanceInfo}
@@ -619,163 +770,19 @@ const Cart = () => {
           </div>
         )}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-start">
-          <div className="lg:col-span-5 xl:col-span-5 space-y-4 sm:space-y-5 lg:sticky lg:top-19">
-            <div
-              ref={addressContainerRef}
-              className="bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-sm"
-            >
-              {!showAddressList ? (
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                  <div className="flex items-start gap-2.5 sm:gap-3 min-w-0">
-                    <div className="bg-red-50 dark:bg-red-950/50 p-2.5 rounded-2xl text-[#E23744] mt-0.5 shrink-0 border border-red-100 dark:border-red-900/40">
-                      <FiMapPin size={20} />
-                    </div>
-                    <div className="min-w-0">
-                      <h3 className="font-extrabold text-gray-900 dark:text-white text-sm sm:text-base flex items-center gap-2">
-                        Delivering to
-                        <span className="bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 text-[10px] font-extrabold px-2 py-0.5 rounded-md uppercase tracking-wider">
-                          {selectedAddress?.addressType || "Home"}
-                        </span>
-                      </h3>
-                      {selectedAddress ? (
-                        <>
-                          <p className="text-gray-500 dark:text-zinc-400 text-xs sm:text-sm mt-0.5 line-clamp-2 font-medium">
-                            {selectedAddress.flatNo}, {selectedAddress.streetArea}
-                          </p>
-                          <p className="text-gray-400 dark:text-zinc-500 text-[11px] sm:text-xs mt-1">
-                            {selectedAddress.receiverName} •{" "}
-                            {selectedAddress.mobileNumber}
-                          </p>
+          <div className="hidden lg:block lg:col-span-5 xl:col-span-5 space-y-4 sm:space-y-5 lg:sticky lg:top-19">
 
-                          {shopDistance !== null && (
-                            <div className="mt-1.5">
-                              {deliveryAvailable ? (
-                                <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 rounded-lg border border-emerald-200/80 dark:border-emerald-900/50 w-fit">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                                  Delivery available • {calculatedDistanceInfo.distance}
-                                </p>
-                              ) : (
-                                <p className="text-[11px] font-bold text-rose-700 dark:text-rose-300 flex items-center gap-1.5 bg-rose-50 dark:bg-rose-950/40 px-2.5 py-1 rounded-lg border border-rose-200/80 dark:border-rose-900/50 w-fit">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
-                                  Not deliverable • {calculatedDistanceInfo.distance} away
-                                </p>
-                              )}
-                            </div>
-                          )}
-                        </>
-                      ) : (
-                        <p className="text-gray-500 dark:text-zinc-400 text-xs sm:text-sm mt-1">
-                          No Address Selected
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
-                    <button
-                      onClick={() => setShowAddressList(true)}
-                      className="text-[#E23744] font-bold text-xs sm:text-sm bg-red-50 dark:bg-red-950/40 px-3 py-1.5 rounded-xl active:scale-95 transition-transform cursor-pointer border border-red-200 dark:border-red-900/50 hover:bg-red-100 dark:hover:bg-red-900/50 shadow-xs"
-                    >
-                      Change
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between mb-3 border-b border-gray-100 dark:border-zinc-800 pb-3">
-                    <h3 className="font-extrabold text-gray-900 dark:text-white text-base">
-                      Choose a delivery address
-                    </h3>
-                    <button
-                      onClick={() => setShowAddressList(false)}
-                      className="text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200 p-1 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-full cursor-pointer"
-                    >
-                      <FiArrowLeft size={20} className="rotate-180" />
-                    </button>
-                  </div>
+            {renderAddressCard(addressContainerRef)}
 
-                  <div className="space-y-3 max-h-[350px] overflow-y-auto scrollbar-hide">
-                    {addresses.map((address) => (
-                      <div
-                        key={address._id}
-                        className={`relative flex items-start justify-between p-3.5 rounded-xl border transition-colors cursor-pointer ${selectedAddress?._id === address._id
-                          ? "border-[#E23744] bg-red-50/30 dark:bg-red-950/30"
-                          : "border-gray-200 dark:border-zinc-700 hover:border-gray-300 dark:hover:border-zinc-600"
-                          }`}
-                        onClick={() => {
-                          setSelectedAddress(address);
-                          setShowAddressList(false);
-                        }}
-                      >
-                        <div className="flex gap-3">
-                          <FiMapPin
-                            className={`mt-1 ${selectedAddress?._id === address._id
-                              ? "text-[#E23744]"
-                              : "text-gray-400"
-                              }`}
-                            size={18}
-                          />
-                          <div className="flex-1 pr-2">
-                            <div className="flex items-center gap-2">
-                              <h4 className="font-bold text-gray-900 dark:text-zinc-100 text-sm">
-                                {address.addressType || "Home"}
-                              </h4>
-                            </div>
-                            <p className="text-gray-500 dark:text-zinc-400 text-xs mt-1 leading-relaxed">
-                              {address.flatNo}, {address.streetArea}
-                            </p>
-                            <p className="text-gray-400 dark:text-zinc-500 text-xs mt-1 font-medium">
-                              {address.mobileNumber}
-                            </p>
-                          </div>
-                        </div>
+            <DeliveryModeCard
+              shop={enhancedShop || shop}
+              deliveryMode={deliveryMode}
+              setDeliveryMode={handleDeliveryModeChange}
+              selectedSchedule={selectedSchedule}
+              setSelectedSchedule={handleSelectSchedule}
+            />
 
-                        <div className="flex items-center gap-1 shrink-0 ml-2">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              navigate(`/DeliveryAddressPage/${address._id}`);
-                            }}
-                            className="px-2 py-1.5 text-xs font-bold text-[#E23744] bg-red-50 dark:bg-red-950/40 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/50 active:scale-95 transition-all cursor-pointer"
-                            title="Edit Address"
-                          >
-                            <TbEdit size={16} />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={(e) => handleDeleteAddress(e, address._id)}
-                            className="px-2 py-1.5 text-xs font-bold text-red-600 bg-red-50 dark:bg-red-950/40 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/50 active:scale-95 transition-all cursor-pointer"
-                            title="Delete Address"
-                          >
-                            <FiTrash2 size={16} />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  <button
-                    onClick={() => navigate("/DeliveryAddressPage")}
-                    className="w-full py-3 mt-2 border-2 border-dotted border-orange-300 dark:border-orange-800 text-orange-600 dark:text-orange-400 bg-orange-50/30 dark:bg-orange-950/20 rounded-xl font-bold text-sm hover:bg-orange-50 dark:hover:bg-orange-950/40 transition-colors cursor-pointer"
-                  >
-                    + Add New Address
-                  </button>
-                </div>
-              )}
-            </div>
-
-            <div className="hidden lg:block">
-              <DeliveryModeCard
-                shop={enhancedShop || shop}
-                deliveryMode={deliveryMode}
-                setDeliveryMode={handleDeliveryModeChange}
-                selectedSchedule={selectedSchedule}
-                setSelectedSchedule={handleSelectSchedule}
-              />
-            </div>
-
-            <div className="hidden lg:flex bg-amber-50/80 dark:bg-zinc-900/80 border border-amber-200/70 dark:border-zinc-800 rounded-2xl p-4 gap-3 items-start shadow-xs">
+            <div className="flex bg-amber-50/80 dark:bg-zinc-900/80 border border-amber-200/70 dark:border-zinc-800 rounded-2xl p-4 gap-3 items-start shadow-xs">
               <FiInfo className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" size={18} />
               <div>
                 <h3 className="font-bold text-gray-800 dark:text-zinc-200 text-xs mb-1">
@@ -1030,6 +1037,10 @@ const Cart = () => {
                 selectedSchedule={selectedSchedule}
                 setSelectedSchedule={handleSelectSchedule}
               />
+            </div>
+
+            <div className="block lg:hidden">
+              {renderAddressCard(mobileAddressContainerRef)}
             </div>
 
             <div className="bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-sm space-y-3.5 transition-colors">

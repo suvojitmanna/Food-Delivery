@@ -580,24 +580,24 @@ const DeliveryAddressPage = () => {
             </div>
 
             <div className="bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-2xl p-4 shadow-sm flex items-start gap-3 md:gap-4 transition-colors">
-              <div className="w-10 h-10 md:w-12 md:h-12 rounded-xl bg-green-50 dark:bg-green-950/40 flex items-center justify-center shrink-0">
-                <FiMapPin className="text-green-600 dark:text-green-400" size={20} />
+              <div className="w-10 h-10 md:w-12 md:h-12 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-150 dark:border-emerald-900/50 flex items-center justify-center shrink-0">
+                <FiMapPin className="text-emerald-600 dark:text-emerald-400" size={20} />
               </div>
               <div className="min-w-0 flex-1">
-                <h3 className="font-bold text-gray-900 dark:text-white text-sm md:text-base">
+                <h3 className="font-extrabold text-gray-900 dark:text-white text-sm md:text-base">
                   Delivery Location
                 </h3>
                 {addressLoading ? (
                   <div className="mt-2 space-y-2">
-                    <div className="h-2 md:h-2.5 w-3/4 rounded-full bg-gray-200 dark:bg-zinc-800 animate-pulse" />
-                    <div className="h-2 md:h-2.5 w-1/2 rounded-full bg-gray-200 dark:bg-zinc-800 animate-pulse" />
+                    <div className="h-2 md:h-2.5 w-3/4 rounded-full bg-gray-200 dark:bg-zinc-700/60 animate-pulse" />
+                    <div className="h-2 md:h-2.5 w-1/2 rounded-full bg-gray-200 dark:bg-zinc-700/60 animate-pulse" />
                   </div>
                 ) : (
                   <>
-                    <p className="text-sm md:text-base font-semibold text-gray-800 dark:text-zinc-200 truncate mt-0.5">
+                    <p className="text-sm md:text-base font-bold text-gray-900 dark:text-zinc-100 truncate mt-0.5">
                       {formData.buildingName || "Selected location"}
                     </p>
-                    <p className="text-xs md:text-sm text-gray-500 dark:text-zinc-400 line-clamp-2 mt-0.5 md:mt-1">
+                    <p className="text-xs md:text-sm text-gray-500 dark:text-zinc-400 line-clamp-2 mt-0.5 md:mt-1 font-medium leading-relaxed">
                       {formData.areaName ||
                         formData.streetArea ||
                         "Drag the pin, search above, or use your current location"}
@@ -630,7 +630,7 @@ const DeliveryAddressPage = () => {
                       value={formData.receiverName}
                       onChange={handleChange}
                       placeholder="Enter Your Name"
-                      className="w-full rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 px-4 py-3.5 outline-none focus:bg-white dark:focus:bg-zinc-850 focus:ring-4 focus:ring-black/5 dark:focus:ring-white/5 focus:border-black dark:focus:border-zinc-400 text-gray-800 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500"
+                      className="w-full rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 px-4 py-3.5 outline-none focus:bg-white dark:focus:bg-zinc-800 focus:ring-4 focus:ring-black/5 dark:focus:ring-white/5 focus:border-black dark:focus:border-zinc-400 text-gray-800 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500"
                       required
                     />
                   </div>
@@ -646,7 +646,7 @@ const DeliveryAddressPage = () => {
                       onChange={handleChange}
                       placeholder="9876543210"
                       maxLength={10}
-                      className="w-full rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 px-4 py-3.5 outline-none focus:bg-white dark:focus:bg-zinc-850 focus:ring-4 focus:ring-black/5 dark:focus:ring-white/5 focus:border-black dark:focus:border-zinc-400 text-gray-800 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500"
+                      className="w-full rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 px-4 py-3.5 outline-none focus:bg-white dark:focus:bg-zinc-800 focus:ring-4 focus:ring-black/5 dark:focus:ring-white/5 focus:border-black dark:focus:border-zinc-400 text-gray-800 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500"
                       required
                     />
                   </div>
@@ -662,7 +662,7 @@ const DeliveryAddressPage = () => {
                       value={formData.flatNo}
                       onChange={handleChange}
                       placeholder="Flat 4B"
-                      className="w-full rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 px-4 py-3.5 outline-none focus:bg-white dark:focus:bg-zinc-850 focus:ring-4 focus:ring-black/5 dark:focus:ring-white/5 focus:border-black dark:focus:border-zinc-400 text-gray-800 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500"
+                      className="w-full rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 px-4 py-3.5 outline-none focus:bg-white dark:focus:bg-zinc-800 focus:ring-4 focus:ring-black/5 dark:focus:ring-white/5 focus:border-black dark:focus:border-zinc-400 text-gray-800 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500"
                       required
                     />
                   </div>
@@ -678,7 +678,7 @@ const DeliveryAddressPage = () => {
                       value={formData.buildingName}
                       onChange={handleChange}
                       placeholder="Building Name"
-                      className="w-full rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-100 dark:bg-zinc-800/60 px-4 py-3.5 text-gray-800 dark:text-zinc-200"
+                      className="w-full rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 px-4 py-3.5 outline-none focus:bg-white dark:focus:bg-zinc-800 focus:ring-4 focus:ring-black/5 dark:focus:ring-white/5 focus:border-black dark:focus:border-zinc-400 text-gray-800 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500"
                     />
                   </div>
 
@@ -693,7 +693,7 @@ const DeliveryAddressPage = () => {
                       value={formData.areaName}
                       onChange={handleChange}
                       placeholder="Area"
-                      className="w-full rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-100 dark:bg-zinc-800/60 px-4 py-3.5 text-gray-800 dark:text-zinc-200"
+                      className="w-full rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 px-4 py-3.5 outline-none focus:bg-white dark:focus:bg-zinc-800 focus:ring-4 focus:ring-black/5 dark:focus:ring-white/5 focus:border-black dark:focus:border-zinc-400 text-gray-800 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500"
                     />
                   </div>
 
@@ -708,7 +708,7 @@ const DeliveryAddressPage = () => {
                       value={formData.landmark}
                       onChange={handleChange}
                       placeholder="Near City Mall"
-                      className="w-full rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 px-4 py-3.5 outline-none focus:bg-white dark:focus:bg-zinc-850 focus:ring-4 focus:ring-black/5 dark:focus:ring-white/5 focus:border-black dark:focus:border-zinc-400 text-gray-800 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500"
+                      className="w-full rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 px-4 py-3.5 outline-none focus:bg-white dark:focus:bg-zinc-800 focus:ring-4 focus:ring-black/5 dark:focus:ring-white/5 focus:border-black dark:focus:border-zinc-400 text-gray-800 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500"
                     />
                   </div>
 
@@ -723,7 +723,7 @@ const DeliveryAddressPage = () => {
                       value={formData.streetArea}
                       onChange={handleChange}
                       placeholder="Salt Lake Sector V"
-                      className="w-full resize-none rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 px-4 py-3.5 outline-none focus:bg-white dark:focus:bg-zinc-850 focus:ring-4 focus:ring-black/5 dark:focus:ring-white/5 focus:border-black dark:focus:border-zinc-400 text-gray-800 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500"
+                      className="w-full resize-none rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 px-4 py-3.5 outline-none focus:bg-white dark:focus:bg-zinc-800 focus:ring-4 focus:ring-black/5 dark:focus:ring-white/5 focus:border-black dark:focus:border-zinc-400 text-gray-800 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500"
                       required
                     />
                   </div>
