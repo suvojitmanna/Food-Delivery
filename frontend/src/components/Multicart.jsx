@@ -14,6 +14,8 @@ import {
   FiEdit3,
   FiInfo,
   FiHeart,
+  FiAward,
+  FiPercent,
 } from "react-icons/fi";
 import { RxCross1 } from "react-icons/rx";
 import { IoIosArrowUp, IoIosArrowDown } from "react-icons/io";
@@ -26,7 +28,13 @@ import { FaStar } from "react-icons/fa6";
 import DeliveryModeCard from "./DeliveryModeCard";
 import CouponModal from "./CouponModal";
 import PaymentFailureModal from "./PaymentFailureModal";
-import { calculateCouponDiscount } from "../utils/dummyCoupons";
+import {
+  calculateCouponDiscount,
+  normalizeCoupons,
+  getMostValuableCoupon,
+  getNearUnlockCoupon,
+  DUMMY_COUPONS,
+} from "../utils/dummyCoupons";
 import { isScheduleSlotAvailable } from "../utils/scheduleHelper";
 
 const VegIcon = () => (
@@ -243,19 +251,35 @@ const MultiCart = () => {
   };
 
   const getShopDistance = (shop) => {
+    let addressLat = selectedAddress?.latitude != null ? Number(selectedAddress.latitude) : null;
+    let addressLng = selectedAddress?.longitude != null ? Number(selectedAddress.longitude) : null;
+
+    if (!Number.isFinite(addressLat) || !Number.isFinite(addressLng)) {
+      try {
+        const saved = localStorage.getItem("selectedLocation");
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed.latitude != null && parsed.longitude != null) {
+            addressLat = Number(parsed.latitude);
+            addressLng = Number(parsed.longitude);
+          }
+        }
+      } catch {
+        addressLat = null;
+      }
+    }
+
+    const shopLat = Number(shop?.location?.latitude ?? shop?.location?.lat);
+    const shopLng = Number(shop?.location?.longitude ?? shop?.location?.lng);
+
     if (
-      selectedAddress?.latitude == null ||
-      selectedAddress?.longitude == null ||
-      shop?.location?.latitude == null ||
-      shop?.location?.longitude == null
+      !Number.isFinite(addressLat) ||
+      !Number.isFinite(addressLng) ||
+      !Number.isFinite(shopLat) ||
+      !Number.isFinite(shopLng)
     ) {
       return null;
     }
-
-    const addressLat = Number(selectedAddress.latitude);
-    const addressLng = Number(selectedAddress.longitude);
-    const shopLat = Number(shop.location.latitude);
-    const shopLng = Number(shop.location.longitude);
 
     return calculateDistance(addressLat, addressLng, shopLat, shopLng);
   };
@@ -303,10 +327,47 @@ const MultiCart = () => {
     };
   }, [activeCarts]);
 
+  const [serverCoupons, setServerCoupons] = useState([]);
+
+  useEffect(() => {
+    let ignore = false;
+    const fetchCoupons = async () => {
+      try {
+        const { data } = await axios.get(`${serverUrl}/api/coupon/available`, {
+          params: { cartTotal: globalItemTotal || 0 },
+          withCredentials: true,
+        });
+        if (!ignore && data.success && data.coupons) {
+          setServerCoupons(data.coupons);
+        }
+      } catch {
+        if (!ignore) setServerCoupons([]);
+      }
+    };
+    fetchCoupons();
+    return () => {
+      ignore = true;
+    };
+  }, [globalItemTotal]);
+
+  const availableCoupons = useMemo(() => {
+    return normalizeCoupons(serverCoupons, DUMMY_COUPONS);
+  }, [serverCoupons]);
+
+  const mostValuableCoupon = useMemo(() => {
+    return getMostValuableCoupon(availableCoupons, globalItemTotal);
+  }, [availableCoupons, globalItemTotal]);
+
+  const nearUnlockCoupon = useMemo(() => {
+    return getNearUnlockCoupon(availableCoupons, globalItemTotal, 200);
+  }, [availableCoupons, globalItemTotal]);
+
   const couponDiscount = calculateCouponDiscount(appliedCoupon, globalItemTotal);
 
-  const handleApplyCoupon = (coupon) => {
+  const handleApplyCoupon = (coupon, discountAmount) => {
     setAppliedCoupon(coupon);
+    const saving = discountAmount || calculateCouponDiscount(coupon, globalItemTotal);
+    glassToast(`🎉 "${coupon.code}" applied! You saved ₹${saving}!`, "success");
   };
 
   const handleRemoveCoupon = () => {
@@ -568,7 +629,7 @@ const MultiCart = () => {
 
       <div className="max-w-6xl mx-auto px-3.5 sm:px-6 py-4 sm:py-6 lg:py-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-start">
-          <div className="lg:col-span-7 xl:col-span-8 space-y-4 sm:space-y-5">
+          <div className="lg:col-span-5 xl:col-span-5 space-y-4 sm:space-y-5 lg:sticky lg:top-19">
             <div
               ref={addressContainerRef}
               className="bg-white dark:bg-zinc-900 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-sm border border-gray-100 dark:border-zinc-800 transition-colors">
@@ -723,6 +784,22 @@ const MultiCart = () => {
               </div>
             )}
 
+            <div className="hidden lg:flex bg-amber-50/80 dark:bg-zinc-900/80 border border-amber-200/70 dark:border-zinc-800 rounded-2xl p-4 gap-3 items-start shadow-xs">
+              <FiInfo className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" size={18} />
+              <div>
+                <h4 className="font-bold text-gray-900 dark:text-zinc-200 text-xs mb-1">
+                  Review your order and address details to avoid cancellations
+                </h4>
+                <p className="text-gray-500 dark:text-zinc-400 text-[11px] leading-relaxed">
+                  <span className="text-[#E23744] font-semibold">Note:</span> If you
+                  choose to cancel, you can do it within 60 seconds after placing
+                  order. A 100% cancellation fee will be applicable afterwards.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="lg:col-span-7 xl:col-span-7 space-y-4 sm:space-y-5">
             {activeCarts.map(([shopId, cart]) => {
               const shopDistance = getShopDistance(cart.shop);
               const shopDeliveryAvailable = shopDistance !== null && shopDistance <= 7;
@@ -880,22 +957,6 @@ const MultiCart = () => {
               </div>
             </div>
 
-            <div className="bg-gray-100 dark:bg-zinc-800/80 rounded-2xl p-4 flex gap-3 items-start border border-gray-200/50 dark:border-zinc-700/50 transition-colors">
-              <FiInfo className="text-gray-500 dark:text-zinc-400 shrink-0 mt-0.5" />
-              <div>
-                <h3 className="font-bold text-gray-700 dark:text-zinc-200 text-xs mb-1">
-                  Review your order and address details to avoid cancellations
-                </h3>
-                <p className="text-gray-500 dark:text-zinc-400 text-[11px] leading-relaxed">
-                  <span className="text-[#E23744] font-semibold">Note:</span> If you
-                  choose to cancel, you can do it within 60 seconds after placing
-                  order. A 100% cancellation fee will be applicable afterwards.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="lg:col-span-5 xl:col-span-4 space-y-4 sm:space-y-5 lg:sticky lg:top-20">
             {appliedCoupon ? (
               <div className="w-full bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50/50 dark:from-emerald-950/30 dark:via-zinc-900 dark:to-emerald-950/20 border border-emerald-200 dark:border-emerald-700/40 rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
@@ -932,6 +993,72 @@ const MultiCart = () => {
                     Remove
                   </button>
                 </div>
+              </div>
+            ) : mostValuableCoupon ? (
+              <div className="w-full bg-gradient-to-r from-amber-50/80 via-rose-50/40 to-orange-50/70 dark:from-amber-950/25 dark:via-zinc-900 dark:to-orange-950/20 border border-amber-200 dark:border-amber-500/30 rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#E23744] to-rose-500 text-white flex items-center justify-center shadow-md shadow-rose-500/20 shrink-0">
+                    <FiAward size={20} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-[10px] font-black uppercase tracking-wider bg-amber-200/90 dark:bg-amber-500/25 text-amber-900 dark:text-amber-200 px-2 py-0.5 rounded-md">
+                        ⭐ Best Offer
+                      </span>
+                      <span className="font-black text-xs sm:text-sm text-gray-900 dark:text-zinc-100 tracking-tight">
+                        Save ₹{mostValuableCoupon.discount} with '{mostValuableCoupon.coupon.code}'
+                      </span>
+                    </div>
+                    <p className="text-xs text-gray-600 dark:text-zinc-300 font-medium mt-0.5 truncate">
+                      {mostValuableCoupon.coupon.title}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2.5 self-end sm:self-auto shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setShowCouponModal(true)}
+                    className="text-xs font-bold text-gray-500 dark:text-zinc-400 hover:text-gray-800 dark:hover:text-zinc-200 px-2 py-1 cursor-pointer"
+                  >
+                    View all ({availableCoupons.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleApplyCoupon(mostValuableCoupon.coupon, mostValuableCoupon.discount)}
+                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#E23744] to-rose-600 hover:from-rose-600 hover:to-rose-700 text-white text-xs font-black uppercase tracking-wider shadow-md shadow-rose-500/20 active:scale-95 transition-all cursor-pointer"
+                  >
+                    Apply
+                  </button>
+                </div>
+              </div>
+            ) : nearUnlockCoupon ? (
+              <div className="w-full bg-gradient-to-r from-amber-500/10 via-orange-500/5 to-amber-500/10 dark:from-amber-500/10 dark:via-zinc-900 dark:to-orange-500/5 border border-amber-300/80 dark:border-amber-500/30 rounded-2xl p-3.5 sm:p-4 shadow-sm flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-2xl bg-amber-500 text-white flex items-center justify-center shadow-xs shrink-0">
+                    <FiPercent size={18} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-[10px] font-black uppercase tracking-wider bg-amber-100 dark:bg-amber-500/20 text-amber-900 dark:text-amber-200 px-2 py-0.5 rounded-md">
+                        Unlock Deals
+                      </span>
+                      <span className="text-xs sm:text-sm font-black text-gray-900 dark:text-zinc-100 truncate">
+                        Add items worth ₹{nearUnlockCoupon.shortfall} more
+                      </span>
+                    </div>
+                    <p className="text-xs text-amber-800 dark:text-amber-300 font-medium mt-0.5 truncate">
+                      To save ₹{nearUnlockCoupon.potentialDiscount} with '{nearUnlockCoupon.coupon.code}'
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowCouponModal(true)}
+                  className="text-xs font-black text-[#E23744] dark:text-rose-400 hover:underline px-2 py-1 shrink-0 cursor-pointer flex items-center gap-1"
+                >
+                  <span>View offers</span>
+                  <FiChevronRight size={14} />
+                </button>
               </div>
             ) : (
               <button
@@ -1249,6 +1376,20 @@ const MultiCart = () => {
                 )}
               </button>
             </div>
+
+            <div className="lg:hidden bg-amber-50/80 dark:bg-zinc-900/80 border border-amber-200/70 dark:border-zinc-800 rounded-2xl p-3.5 sm:p-4 flex gap-3 items-start shadow-xs">
+              <FiInfo className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" size={17} />
+              <div>
+                <h3 className="font-bold text-gray-800 dark:text-zinc-200 text-xs mb-1">
+                  Review your order and address details to avoid cancellations
+                </h3>
+                <p className="text-gray-500 dark:text-zinc-400 text-[11px] leading-relaxed">
+                  <span className="text-[#E23744] font-semibold">Note:</span> If you
+                  choose to cancel, you can do it within 60 seconds after placing
+                  order. A 100% cancellation fee will be applicable afterwards.
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -1346,6 +1487,7 @@ const MultiCart = () => {
         appliedCoupon={appliedCoupon}
         onApplyCoupon={handleApplyCoupon}
         onRemoveCoupon={handleRemoveCoupon}
+        onCouponsLoaded={(loaded) => setServerCoupons(loaded)}
       />
 
       <PaymentFailureModal

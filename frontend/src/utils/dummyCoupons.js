@@ -147,9 +147,102 @@ export const calculateCouponDiscount = (coupon, cartTotal) => {
   return 0;
 };
 
-export const findCouponByCode = (code) => {
+export const findCouponByCode = (code, extraCoupons = []) => {
   if (!code || typeof code !== "string") return null;
   const cleanCode = code.trim().toUpperCase();
+  const fromExtra = Array.isArray(extraCoupons)
+    ? extraCoupons.find((c) => c?.code?.toUpperCase() === cleanCode)
+    : null;
+  if (fromExtra) return fromExtra;
   return DUMMY_COUPONS.find((c) => c.code.toUpperCase() === cleanCode) || null;
 };
+
+export const normalizeCoupons = (serverCoupons = [], fallbackCoupons = DUMMY_COUPONS) => {
+  const serverMapped = (Array.isArray(serverCoupons) ? serverCoupons : []).map((c) => ({
+    id: c._id || c.code,
+    _id: c._id,
+    code: c.code,
+    title: c.title,
+    description:
+      c.description ||
+      (c.discountType === "percentage"
+        ? `${c.discountValue}% OFF up to ₹${c.maxDiscount || "no cap"}`
+        : `Flat ₹${c.discountValue} OFF`),
+    discountType: c.discountType,
+    discountValue: Number(c.discountValue) || 0,
+    maxDiscount: Number(c.maxDiscount) || 0,
+    minOrderValue: Number(c.minOrderValue) || 0,
+    tag: c.scope === "global" ? "GLOBAL DEAL" : "RESTAURANT OFFER",
+    expiry: c.expiryDate
+      ? `Valid till ${new Date(c.expiryDate).toLocaleDateString("en-IN", {
+          day: "numeric",
+          month: "short",
+        })}`
+      : "Limited time",
+    icon: c.scope === "global" ? "🌐" : "🍽️",
+    terms: `Valid on orders above ₹${c.minOrderValue || 0}. Maximum discount: ₹${
+      c.maxDiscount || c.discountValue
+    }.`,
+    isServer: true,
+  }));
+
+  const existingCodes = new Set(serverMapped.map((c) => c.code.toUpperCase()));
+  const fallbackFiltered = fallbackCoupons.filter(
+    (d) => !existingCodes.has(d.code.toUpperCase())
+  );
+
+  return [...serverMapped, ...fallbackFiltered];
+};
+
+export const getMostValuableCoupon = (coupons = [], cartTotal = 0) => {
+  const total = Number(cartTotal) || 0;
+  if (!Array.isArray(coupons) || coupons.length === 0 || total <= 0) return null;
+
+  const applicable = coupons
+    .filter((c) => total >= (Number(c.minOrderValue) || 0))
+    .map((c) => {
+      const discount = calculateCouponDiscount(c, total);
+      return { coupon: c, discount };
+    })
+    .filter((item) => item.discount > 0);
+
+  if (applicable.length === 0) return null;
+
+  applicable.sort((a, b) => {
+    if (b.discount !== a.discount) return b.discount - a.discount;
+    return (Number(a.coupon.minOrderValue) || 0) - (Number(b.coupon.minOrderValue) || 0);
+  });
+
+  return applicable[0];
+};
+
+export const getNearUnlockCoupon = (coupons = [], cartTotal = 0, maxGap = 200) => {
+  const total = Number(cartTotal) || 0;
+  if (!Array.isArray(coupons) || coupons.length === 0) return null;
+
+  const near = coupons
+    .filter((c) => {
+      const min = Number(c.minOrderValue) || 0;
+      const shortfall = min - total;
+      return shortfall > 0 && shortfall <= maxGap;
+    })
+    .map((c) => {
+      const min = Number(c.minOrderValue) || 0;
+      const shortfall = min - total;
+      const potentialDiscount = calculateCouponDiscount(c, min);
+      return {
+        coupon: c,
+        shortfall,
+        potentialDiscount,
+      };
+    })
+    .filter((item) => item.potentialDiscount > 0)
+    .sort((a, b) => {
+      if (a.shortfall !== b.shortfall) return a.shortfall - b.shortfall;
+      return b.potentialDiscount - a.potentialDiscount;
+    });
+
+  return near[0] || null;
+};
+
 

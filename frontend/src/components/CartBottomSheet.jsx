@@ -100,9 +100,14 @@ const CartBottomSheet = ({ open, onClose }) => {
                       navigate('/multi-cart');
                       onClose(); 
                     }}
-                    className="flex-1 h-14 rounded-2xl bg-[#24963F] hover:bg-[#1f8236] text-white font-bold active:scale-95 transition-all shadow-lg shadow-[#24963F]/30 cursor-pointer"
+                    className="flex-1 h-14 rounded-2xl bg-[#24963F] hover:bg-[#1f8236] text-white font-bold active:scale-95 transition-all shadow-lg shadow-[#24963F]/30 cursor-pointer flex items-center justify-center gap-2"
                   >
-                    Checkout All
+                    <span>Check Out All</span>
+                    {cartList.length > 1 && (
+                      <span className="bg-white/20 text-xs px-2.5 py-0.5 rounded-full font-black">
+                        {cartList.length} Restaurants
+                      </span>
+                    )}
                   </button>
                 </div>
               </div>

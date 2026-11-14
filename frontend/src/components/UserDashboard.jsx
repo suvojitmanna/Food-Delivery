@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import Nav from "./Nav";
-import { calculateShopsDeliveryMetrics } from "../utils/location.js";
+import { calculateShopsDeliveryMetrics } from "../utils/location";
 import {
   HeroBanner,
   InspirationSection,
@@ -79,7 +79,15 @@ const UserDashboard = () => {
     "your city";
 
   const rawShops = userState?.shopInMyCity;
-  const userCoordinates = userData?.location?.coordinates;
+  const userCoordinates = useMemo(() => {
+    if (selectedLocation?.latitude != null && selectedLocation?.longitude != null) {
+      return [Number(selectedLocation.longitude), Number(selectedLocation.latitude)];
+    }
+    if (Array.isArray(selectedLocation?.coordinates) && selectedLocation.coordinates.length >= 2) {
+      return selectedLocation.coordinates;
+    }
+    return userData?.location?.coordinates || null;
+  }, [selectedLocation, userData]);
 
   const shops = useMemo(() => {
     return calculateShopsDeliveryMetrics(rawShops || [], userCoordinates);

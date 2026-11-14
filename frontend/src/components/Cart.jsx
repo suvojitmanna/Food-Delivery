@@ -13,6 +13,8 @@ import {
   FiEdit3,
   FiInfo,
   FiHeart,
+  FiAward,
+  FiPercent,
 } from "react-icons/fi";
 import { addToCart, clearAllCart, removeFromCart, setShopSchedule, clearShopSchedule } from "../redux/cartSlice";
 import axios from "axios";
@@ -23,8 +25,15 @@ import { TbEdit } from "react-icons/tb";
 import DeliveryModeCard from "./DeliveryModeCard";
 import CouponModal from "./CouponModal";
 import PaymentFailureModal from "./PaymentFailureModal";
-import { calculateCouponDiscount } from "../utils/dummyCoupons";
+import {
+  calculateCouponDiscount,
+  normalizeCoupons,
+  getMostValuableCoupon,
+  getNearUnlockCoupon,
+  DUMMY_COUPONS,
+} from "../utils/dummyCoupons";
 import { isScheduleSlotAvailable } from "../utils/scheduleHelper";
+import { calculateShopsDeliveryMetrics } from "../utils/location";
 import { VegIcon, CartEmptyState, CartHeader } from "./cart/index.js";
 
 const Cart = () => {
@@ -33,9 +42,15 @@ const Cart = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
+  const allCarts = useSelector((state) => state.cart.carts || {});
   const cart = useSelector(
     (state) => state.cart.carts[effectiveShopId] || (shopId ? state.cart.carts[shopId] : undefined)
   );
+  const activeCartsCount = useMemo(() => {
+    return Object.values(allCarts).filter(
+      (c) => c && c.items && Object.keys(c.items).length > 0
+    ).length;
+  }, [allCarts]);
   const { shopInMyCity } = useSelector((state) => state.user);
   const shop = shopInMyCity?.find((item) => item._id === effectiveShopId) || cart?.shop;
   const targetShopId = effectiveShopId || shop?._id;
@@ -192,78 +207,53 @@ const Cart = () => {
     getAddresses();
   }, []);
 
-  const calculatedDistanceInfo = useMemo(() => {
-    if (
-      !shop?.location?.latitude ||
-      !shop?.location?.longitude ||
-      !selectedAddress?.latitude ||
-      !selectedAddress?.longitude
-    ) {
-      return {
-        distance: "0 km",
-        time: "30-40 mins",
-      };
+  const targetDeliveryCoords = useMemo(() => {
+    if (selectedAddress?.latitude != null && selectedAddress?.longitude != null) {
+      const lat = Number(selectedAddress.latitude);
+      const lon = Number(selectedAddress.longitude);
+      if (Number.isFinite(lat) && Number.isFinite(lon) && (Math.abs(lat) > 0.0001 || Math.abs(lon) > 0.0001)) {
+        return [lon, lat];
+      }
     }
-
-    const R = 6371;
-
-    const shopLat = Number(shop.location.latitude);
-    const shopLng = Number(shop.location.longitude);
-
-    const addressLat = Number(selectedAddress.latitude);
-    const addressLng = Number(selectedAddress.longitude);
-
-    const dLat = ((addressLat - shopLat) * Math.PI) / 180;
-    const dLng = ((addressLng - shopLng) * Math.PI) / 180;
-
-    const a =
-      Math.sin(dLat / 2) ** 2 +
-      Math.cos((shopLat * Math.PI) / 180) *
-      Math.cos((addressLat * Math.PI) / 180) *
-      Math.sin(dLng / 2) ** 2;
-
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-
-    const distance = R * c;
-
-    return {
-      distance: `${distance.toFixed(1)} km`,
-      time:
-        distance <= 7
-          ? `${shop?.deliveryTime || "30-40"} mins`
-          : "Not available",
-    };
-  }, [shop, selectedAddress]);
-
-  const shopDistance = useMemo(() => {
-    if (
-      !shop?.location?.latitude ||
-      !shop?.location?.longitude ||
-      !selectedAddress?.latitude ||
-      !selectedAddress?.longitude
-    ) {
+    if (Array.isArray(selectedAddress?.coordinates) && selectedAddress.coordinates.length >= 2) {
+      return selectedAddress.coordinates;
+    }
+    try {
+      const saved = localStorage.getItem("selectedLocation");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.longitude != null && parsed.latitude != null) {
+          return [Number(parsed.longitude), Number(parsed.latitude)];
+        }
+      }
+    } catch {
       return null;
     }
+    return null;
+  }, [selectedAddress]);
 
-    const R = 6371;
-    const lat1 = Number(shop.location.latitude);
-    const lon1 = Number(shop.location.longitude);
-    const lat2 = Number(selectedAddress.latitude);
-    const lon2 = Number(selectedAddress.longitude);
-    const dLat = ((lat2 - lat1) * Math.PI) / 180;
-    const dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const enhancedShop = useMemo(() => {
+    if (!shop) return null;
+    const [calc] = calculateShopsDeliveryMetrics([shop], targetDeliveryCoords);
+    return calc;
+  }, [shop, targetDeliveryCoords]);
 
-    const a =
-      Math.sin(dLat / 2) ** 2 +
-      Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLon / 2) ** 2;
+  const calculatedDistanceInfo = useMemo(() => {
+    if (!enhancedShop) {
+      return {
+        distance: "0 m",
+        time: "30 mins",
+      };
+    }
+    return {
+      distance: enhancedShop.distance || "0 m",
+      time: enhancedShop.deliveryTime ? `${enhancedShop.deliveryTime} mins` : "30 mins",
+      distanceKm: enhancedShop.distanceKm ?? 0,
+    };
+  }, [enhancedShop]);
 
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    return R * c;
-  }, [shop, selectedAddress]);
-
-  const deliveryAvailable = shopDistance !== null && shopDistance <= 7;
+  const shopDistance = enhancedShop?.distanceKm ?? null;
+  const deliveryAvailable = shopDistance !== null ? shopDistance <= 7 : true;
 
   const items = useMemo(() => Object.values(cart?.items || {}), [cart?.items]);
 
@@ -291,12 +281,49 @@ const Cart = () => {
     [items],
   );
 
+  const [serverCoupons, setServerCoupons] = useState([]);
+
+  useEffect(() => {
+    let ignore = false;
+    const fetchCoupons = async () => {
+      try {
+        const { data } = await axios.get(`${serverUrl}/api/coupon/available`, {
+          params: { shopId: targetShopId || "", cartTotal: itemTotal || 0 },
+          withCredentials: true,
+        });
+        if (!ignore && data.success && data.coupons) {
+          setServerCoupons(data.coupons);
+        }
+      } catch {
+        if (!ignore) setServerCoupons([]);
+      }
+    };
+    fetchCoupons();
+    return () => {
+      ignore = true;
+    };
+  }, [targetShopId, itemTotal]);
+
+  const availableCoupons = useMemo(() => {
+    return normalizeCoupons(serverCoupons, DUMMY_COUPONS);
+  }, [serverCoupons]);
+
+  const mostValuableCoupon = useMemo(() => {
+    return getMostValuableCoupon(availableCoupons, itemTotal);
+  }, [availableCoupons, itemTotal]);
+
+  const nearUnlockCoupon = useMemo(() => {
+    return getNearUnlockCoupon(availableCoupons, itemTotal, 200);
+  }, [availableCoupons, itemTotal]);
+
   const platformFee = 8;
   const deliveryFee = 0;
   const couponDiscount = calculateCouponDiscount(appliedCoupon, itemTotal);
 
-  const handleApplyCoupon = (coupon) => {
+  const handleApplyCoupon = (coupon, discountAmount) => {
     setAppliedCoupon(coupon);
+    const saving = discountAmount || calculateCouponDiscount(coupon, itemTotal);
+    glassToast(`🎉 "${coupon.code}" applied! You saved ₹${saving}!`, "success");
   };
 
   const handleRemoveCoupon = () => {
@@ -561,6 +588,36 @@ const Cart = () => {
       />
 
       <div className="max-w-6xl mx-auto px-3.5 sm:px-6 py-4 sm:py-6 lg:py-0">
+        {activeCartsCount > 1 && (
+          <div className="mb-4 sm:mb-6 w-full bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 text-white rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 shadow-lg shadow-emerald-700/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-fadeIn">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center text-xl shrink-0">
+                🛍️
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-black text-xs sm:text-sm uppercase tracking-wide">
+                    Multi-Restaurant Order Active
+                  </span>
+                  <span className="bg-white/25 text-[11px] font-bold px-2 py-0.5 rounded-full">
+                    {activeCartsCount} Restaurants
+                  </span>
+                </div>
+                <p className="text-xs text-white/90 font-medium mt-0.5 truncate">
+                  You have items selected from {activeCartsCount} restaurants in your cart!
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate("/multi-cart")}
+              className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-white text-emerald-800 hover:bg-emerald-50 font-black text-xs uppercase tracking-wider shadow-md active:scale-95 transition-all cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
+            >
+              <span>Check Out All</span>
+              <FiChevronRight size={16} />
+            </button>
+          </div>
+        )}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-start">
           <div className="lg:col-span-5 xl:col-span-5 space-y-4 sm:space-y-5 lg:sticky lg:top-19">
             <div
@@ -595,12 +652,12 @@ const Cart = () => {
                               {deliveryAvailable ? (
                                 <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 rounded-lg border border-emerald-200/80 dark:border-emerald-900/50 w-fit">
                                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                                  Delivery available • {shopDistance.toFixed(1)} km
+                                  Delivery available • {calculatedDistanceInfo.distance}
                                 </p>
                               ) : (
                                 <p className="text-[11px] font-bold text-rose-700 dark:text-rose-300 flex items-center gap-1.5 bg-rose-50 dark:bg-rose-950/40 px-2.5 py-1 rounded-lg border border-rose-200/80 dark:border-rose-900/50 w-fit">
                                   <span className="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
-                                  Not deliverable • {shopDistance.toFixed(1)} km away
+                                  Not deliverable • {calculatedDistanceInfo.distance} away
                                 </p>
                               )}
                             </div>
@@ -710,7 +767,7 @@ const Cart = () => {
 
             <div className="hidden lg:block">
               <DeliveryModeCard
-                shop={shop}
+                shop={enhancedShop || shop}
                 deliveryMode={deliveryMode}
                 setDeliveryMode={handleDeliveryModeChange}
                 selectedSchedule={selectedSchedule}
@@ -871,6 +928,72 @@ const Cart = () => {
                   </button>
                 </div>
               </div>
+            ) : mostValuableCoupon ? (
+              <div className="w-full bg-gradient-to-r from-amber-50/80 via-rose-50/40 to-orange-50/70 dark:from-amber-950/25 dark:via-zinc-900 dark:to-orange-950/20 border border-amber-200 dark:border-amber-500/30 rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#E23744] to-rose-500 text-white flex items-center justify-center shadow-md shadow-rose-500/20 shrink-0">
+                    <FiAward size={20} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-[10px] font-black uppercase tracking-wider bg-amber-200/90 dark:bg-amber-500/25 text-amber-900 dark:text-amber-200 px-2 py-0.5 rounded-md">
+                        ⭐ Best Offer
+                      </span>
+                      <span className="font-black text-xs sm:text-sm text-gray-900 dark:text-zinc-100 tracking-tight">
+                        Save ₹{mostValuableCoupon.discount} with '{mostValuableCoupon.coupon.code}'
+                      </span>
+                    </div>
+                    <p className="text-xs text-gray-600 dark:text-zinc-300 font-medium mt-0.5 truncate">
+                      {mostValuableCoupon.coupon.title}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2.5 self-end sm:self-auto shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setShowCouponModal(true)}
+                    className="text-xs font-bold text-gray-500 dark:text-zinc-400 hover:text-gray-800 dark:hover:text-zinc-200 px-2 py-1 cursor-pointer"
+                  >
+                    View all ({availableCoupons.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleApplyCoupon(mostValuableCoupon.coupon, mostValuableCoupon.discount)}
+                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#E23744] to-rose-600 hover:from-rose-600 hover:to-rose-700 text-white text-xs font-black uppercase tracking-wider shadow-md shadow-rose-500/20 active:scale-95 transition-all cursor-pointer"
+                  >
+                    Apply
+                  </button>
+                </div>
+              </div>
+            ) : nearUnlockCoupon ? (
+              <div className="w-full bg-gradient-to-r from-amber-500/10 via-orange-500/5 to-amber-500/10 dark:from-amber-500/10 dark:via-zinc-900 dark:to-orange-500/5 border border-amber-300/80 dark:border-amber-500/30 rounded-2xl p-3.5 sm:p-4 shadow-sm flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-2xl bg-amber-500 text-white flex items-center justify-center shadow-xs shrink-0">
+                    <FiPercent size={18} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-[10px] font-black uppercase tracking-wider bg-amber-100 dark:bg-amber-500/20 text-amber-900 dark:text-amber-200 px-2 py-0.5 rounded-md">
+                        Unlock Deals
+                      </span>
+                      <span className="text-xs sm:text-sm font-black text-gray-900 dark:text-zinc-100 truncate">
+                        Add items worth ₹{nearUnlockCoupon.shortfall} more
+                      </span>
+                    </div>
+                    <p className="text-xs text-amber-800 dark:text-amber-300 font-medium mt-0.5 truncate">
+                      To save ₹{nearUnlockCoupon.potentialDiscount} with '{nearUnlockCoupon.coupon.code}'
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowCouponModal(true)}
+                  className="text-xs font-black text-[#E23744] dark:text-rose-400 hover:underline px-2 py-1 shrink-0 cursor-pointer flex items-center gap-1"
+                >
+                  <span>View offers</span>
+                  <FiChevronRight size={14} />
+                </button>
+              </div>
             ) : (
               <button
                 type="button"
@@ -901,7 +1024,7 @@ const Cart = () => {
 
             <div className="block lg:hidden">
               <DeliveryModeCard
-                shop={shop}
+                shop={enhancedShop || shop}
                 deliveryMode={deliveryMode}
                 setDeliveryMode={handleDeliveryModeChange}
                 selectedSchedule={selectedSchedule}
@@ -1198,6 +1321,17 @@ const Cart = () => {
                   </div>
                 )}
               </button>
+
+              {activeCartsCount > 1 && (
+                <button
+                  type="button"
+                  onClick={() => navigate("/multi-cart")}
+                  className="w-full mt-3 py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white font-black text-xs uppercase tracking-wider shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-95"
+                >
+                  <span>Check Out All ({activeCartsCount} Restaurants)</span>
+                  <FiChevronRight size={16} />
+                </button>
+              )}
             </div>
 
             <div className="lg:hidden bg-amber-50/80 dark:bg-zinc-900/80 border border-amber-200/70 dark:border-zinc-800 rounded-2xl p-3.5 sm:p-4 flex gap-3 items-start shadow-xs">
@@ -1218,6 +1352,19 @@ const Cart = () => {
       </div>
 
       <div className="fixed bottom-0 left-0 right-0 z-50 bg-white dark:bg-zinc-900 border-t border-gray-100 dark:border-zinc-800 p-2.5 sm:p-4 pb-safe shadow-[0_-4px_20px_-10px_rgba(0,0,0,0.15)] dark:shadow-none rounded-t-2xl lg:hidden">
+        {activeCartsCount > 1 && (
+          <div
+            onClick={() => navigate("/multi-cart")}
+            className="max-w-3xl mx-auto mb-2.5 bg-gradient-to-r from-emerald-600 to-teal-700 text-white px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center justify-between cursor-pointer shadow-md active:scale-98 transition-transform"
+          >
+            <span className="flex items-center gap-1.5 truncate">
+              🛍️ Items from {activeCartsCount} restaurants in cart
+            </span>
+            <span className="bg-white text-emerald-800 px-2.5 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider shrink-0 flex items-center gap-1">
+              Check Out All <FiChevronRight size={12} />
+            </span>
+          </div>
+        )}
         <div
           className="max-w-3xl mx-auto flex items-center justify-between gap-2 sm:gap-3 relative"
           ref={paymentMenuRef}
@@ -1316,11 +1463,12 @@ const Cart = () => {
       <CouponModal
         isOpen={showCouponModal}
         onClose={() => setShowCouponModal(false)}
-        shopId={id || shopId}
+        shopId={targetShopId || id || shopId}
         cartTotal={itemTotal}
         appliedCoupon={appliedCoupon}
         onApplyCoupon={handleApplyCoupon}
         onRemoveCoupon={handleRemoveCoupon}
+        onCouponsLoaded={(loaded) => setServerCoupons(loaded)}
       />
 
       <PaymentFailureModal

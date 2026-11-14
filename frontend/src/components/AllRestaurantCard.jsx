@@ -38,9 +38,37 @@ const AllRestaurantCard = () => {
   const navigate = useNavigate();
   const userState = useSelector((state) => state.user);
   const { userData } = useSelector((state) => state.user);
-  const municipality = userState?.city?.municipality || "your city";
+  const [selectedLocation, setSelectedLocation] = useState(() => {
+    try {
+      const saved = localStorage.getItem("selectedLocation");
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  useEffect(() => {
+    const handleLocationChanged = (event) => {
+      setSelectedLocation(event.detail);
+    };
+    window.addEventListener("locationChanged", handleLocationChanged);
+    return () => {
+      window.removeEventListener("locationChanged", handleLocationChanged);
+    };
+  }, []);
+
+  const municipality = selectedLocation?.city || userState?.city?.municipality || "your city";
   const rawShops = useMemo(() => userState?.shopInMyCity || [], [userState?.shopInMyCity]);
-  const userCoordinates = userData?.location?.coordinates;
+  const userCoordinates = useMemo(() => {
+    if (selectedLocation?.latitude != null && selectedLocation?.longitude != null) {
+      return [Number(selectedLocation.longitude), Number(selectedLocation.latitude)];
+    }
+    if (Array.isArray(selectedLocation?.coordinates) && selectedLocation.coordinates.length >= 2) {
+      return selectedLocation.coordinates;
+    }
+    return userData?.location?.coordinates || null;
+  }, [selectedLocation, userData]);
+
   const shops = useMemo(() => {
     return calculateShopsDeliveryMetrics(rawShops, userCoordinates);
   }, [rawShops, userCoordinates]);

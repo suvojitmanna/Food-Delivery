@@ -9,9 +9,10 @@ import { serverUrl } from "../config";
 import { setUserData, toggleTheme } from "../redux/userSlice";
 import { FaPlus, FaUserCircle } from "react-icons/fa";
 import { TbReceipt2 } from "react-icons/tb";
-import { FiMic, FiSun, FiMoon, FiDollarSign, FiTag } from "react-icons/fi";
+import { FiMic, FiSun, FiMoon, FiDollarSign, FiTag, FiCrosshair } from "react-icons/fi";
 import { useNavigate } from "react-router-dom";
 import { RiEBikeLine } from "react-icons/ri";
+import { detectCurrentGPSLocation } from "../utils/location";
 
 const Nav = () => {
   const { userData, city, myOrders, theme } = useSelector((state) => state.user);
@@ -31,6 +32,8 @@ const Nav = () => {
     const saved = localStorage.getItem("selectedLocation");
     return saved ? JSON.parse(saved) : null;
   });
+  const [showLocationMenu, setShowLocationMenu] = useState(false);
+  const [isGpsLoading, setIsGpsLoading] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const hasVoiceSupport =
     typeof window !== "undefined" &&
@@ -41,11 +44,35 @@ const Nav = () => {
   const mobileSearchRef = useRef(null);
   const searchPanelRef = useRef(null);
   const searchToggleRef = useRef(null);
+  const locationMenuRef = useRef(null);
+  const locationBtnRef = useRef(null);
+
+  const handleQuickGPSDetect = async (e) => {
+    e?.stopPropagation?.();
+    setIsGpsLoading(true);
+    try {
+      const geoKey = import.meta.env.VITE_GEO_API_KEY;
+      await detectCurrentGPSLocation(geoKey);
+      setShowLocationMenu(false);
+    } catch (err) {
+      alert(err.message || "Failed to detect current location.");
+    } finally {
+      setIsGpsLoading(false);
+    }
+  };
 
   useEffect(() => {
     const handleClick = (e) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
         setShowInfo(false);
+      }
+      if (
+        locationMenuRef.current &&
+        !locationMenuRef.current.contains(e.target) &&
+        locationBtnRef.current &&
+        !locationBtnRef.current.contains(e.target)
+      ) {
+        setShowLocationMenu(false);
       }
       if (
         searchPanelRef.current &&
@@ -455,20 +482,101 @@ const Nav = () => {
                 ref={searchPanelRef}
                 className="hidden relative lg:flex items-center w-[450px] h-12 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 px-4 shadow-sm hover:shadow-md transition-all duration-300 focus-within:border-[#ff4d2d] dark:focus-within:border-[#ff4d2d]"
               >
-                <button
-                  type="button"
-                  onClick={() => navigate("/change-location")}
-                  className="flex items-center gap-2 border-r border-gray-200 dark:border-zinc-800 pr-3 max-w-[38%] cursor-pointer hover:bg-orange-50 dark:hover:bg-zinc-800/70 rounded-xl px-2 py-1 transition-all group"
-                >
-                  <FaLocationDot className="text-[#ff4d2d] shrink-0" />
-                  <span
-                    className="truncate text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-zinc-300"
-                    title={selectedLocation?.address || city?.formatted || locationString}
+                <div className="relative border-r border-gray-200 dark:border-zinc-800 pr-2 max-w-[42%]">
+                  <button
+                    ref={locationBtnRef}
+                    type="button"
+                    onClick={() => setShowLocationMenu((prev) => !prev)}
+                    className="flex items-center gap-2 cursor-pointer hover:bg-orange-50 dark:hover:bg-zinc-800/70 rounded-xl px-2 py-1 transition-all group w-full text-left"
                   >
-                    {locationString}
-                  </span>
-                  <FaChevronDown className="text-gray-400 dark:text-zinc-500 text-[10px] shrink-0 ml-0.5 transition-transform group-hover:text-[#ff4d2d] group-hover:translate-y-[1px]" />
-                </button>
+                    <FaLocationDot className="text-[#ff4d2d] shrink-0" />
+                    <span
+                      className="truncate text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-zinc-300"
+                      title={selectedLocation?.address || city?.formatted || locationString}
+                    >
+                      {locationString}
+                    </span>
+                    <FaChevronDown
+                      className={`text-gray-400 dark:text-zinc-500 text-[10px] shrink-0 ml-0.5 transition-transform ${
+                        showLocationMenu ? "rotate-180 text-[#ff4d2d]" : "group-hover:text-[#ff4d2d]"
+                      }`}
+                    />
+                  </button>
+
+                  <AnimatePresence>
+                    {showLocationMenu && (
+                      <motion.div
+                        ref={locationMenuRef}
+                        initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: 8, scale: 0.96 }}
+                        transition={{ duration: 0.15 }}
+                        className="absolute top-12 left-0 w-72 bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl border border-gray-100 dark:border-zinc-800 p-2.5 z-50 space-y-1.5 text-left"
+                      >
+                        <p className="px-2 pt-1 text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-zinc-500">
+                          Delivery Location
+                        </p>
+
+                        <button
+                          type="button"
+                          onClick={handleQuickGPSDetect}
+                          disabled={isGpsLoading}
+                          className="w-full flex items-center gap-2.5 p-2 rounded-xl hover:bg-orange-50 dark:hover:bg-zinc-800 text-left transition group cursor-pointer"
+                        >
+                          <div className="w-8 h-8 rounded-full bg-orange-100 dark:bg-orange-950/60 text-[#ff4d2d] flex items-center justify-center shrink-0">
+                            <FiCrosshair
+                              className={`text-sm ${
+                                isGpsLoading ? "animate-spin" : "group-hover:scale-110 transition-transform"
+                              }`}
+                            />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-bold text-[#ff4d2d]">
+                              {isGpsLoading ? "Detecting location..." : "Use current GPS location"}
+                            </p>
+                            <p className="text-[10px] text-gray-400 dark:text-zinc-500 truncate">
+                              Auto-detect live coordinates
+                            </p>
+                          </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowLocationMenu(false);
+                            navigate("/change-location");
+                          }}
+                          className="w-full flex items-center gap-2.5 p-2 rounded-xl hover:bg-gray-50 dark:hover:bg-zinc-800 text-left transition group cursor-pointer"
+                        >
+                          <div className="w-8 h-8 rounded-full bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-200 flex items-center justify-center shrink-0">
+                            <FaLocationDot className="text-xs group-hover:scale-110 transition-transform" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-bold text-gray-800 dark:text-zinc-100">
+                              Choose on map
+                            </p>
+                            <p className="text-[10px] text-gray-400 dark:text-zinc-500 truncate">
+                              Search or pin exact address
+                            </p>
+                          </div>
+                        </button>
+
+                        {selectedLocation && (
+                          <div className="mt-1 pt-2 border-t border-gray-100 dark:border-zinc-800/80 px-2">
+                            <p className="text-[10px] text-gray-400 dark:text-zinc-500 uppercase font-semibold">
+                              Current:
+                            </p>
+                            <p className="text-xs font-medium text-gray-700 dark:text-zinc-300 truncate">
+                              {selectedLocation.address ||
+                                selectedLocation.buildingName ||
+                                selectedLocation.city}
+                            </p>
+                          </div>
+                        )}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
 
                 <div className="flex items-center gap-2 flex-1 pl-3 pr-1">
                   <IoIosSearch className="text-gray-400 dark:text-zinc-400 text-xl shrink-0" />
@@ -957,16 +1065,28 @@ const Nav = () => {
             className="lg:hidden fixed top-20 left-0 w-full z-40 px-4"
           >
             <div className="bg-white dark:bg-zinc-900 rounded-3xl shadow-2xl border border-gray-100 dark:border-zinc-800 p-4 space-y-3">
-              <button
-                onClick={() => navigate("/change-location")}
-                className="flex items-center gap-2 hover:opacity-80 transition-opacity w-full text-left"
-              >
-                <FaLocationDot className="text-[#ff4d2d] text-sm shrink-0" />
-                <span className="truncate text-xs font-semibold text-gray-500 dark:text-zinc-300 uppercase tracking-wider">
-                  {locationString}
-                </span>
-                <FaChevronDown className="text-gray-400 dark:text-zinc-500 text-[10px] shrink-0" />
-              </button>
+              <div className="flex items-center justify-between gap-2 border-b border-gray-100 dark:border-zinc-800 pb-2.5">
+                <button
+                  type="button"
+                  onClick={() => navigate("/change-location")}
+                  className="flex items-center gap-2 hover:opacity-80 transition-opacity flex-1 min-w-0 text-left"
+                >
+                  <FaLocationDot className="text-[#ff4d2d] text-sm shrink-0" />
+                  <span className="truncate text-xs font-semibold text-gray-500 dark:text-zinc-300 uppercase tracking-wider">
+                    {locationString}
+                  </span>
+                  <FaChevronDown className="text-gray-400 dark:text-zinc-500 text-[10px] shrink-0" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleQuickGPSDetect}
+                  disabled={isGpsLoading}
+                  className="px-2.5 py-1.5 rounded-xl bg-orange-50 dark:bg-zinc-800 text-[#ff4d2d] text-xs font-bold flex items-center gap-1.5 hover:bg-orange-100 dark:hover:bg-zinc-700 transition active:scale-95 shrink-0 cursor-pointer"
+                >
+                  <FiCrosshair className={isGpsLoading ? "animate-spin" : ""} />
+                  <span>{isGpsLoading ? "Detecting..." : "GPS"}</span>
+                </button>
+              </div>
 
               <div className="relative flex items-center h-12 rounded-2xl bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 px-3 focus-within:border-[#ff4d2d] focus-within:bg-white dark:focus-within:bg-zinc-850 transition-all duration-300">
                 <IoIosSearch className="text-gray-400 dark:text-zinc-400 text-xl shrink-0 ml-1" />

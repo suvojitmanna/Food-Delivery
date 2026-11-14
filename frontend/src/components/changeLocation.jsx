@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import L from "leaflet";
 import { MapContainer, Marker, TileLayer, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
+import { saveSelectedLocation } from "../utils/location";
 
 const DEFAULT_LOCATION = {
   latitude: 22.5726,
@@ -352,23 +353,7 @@ const ChangeLocation = () => {
     if (formData.latitude == null || formData.longitude == null) {
       return;
     }
-    const locationData = {
-      city: formData.city || "",
-      state: formData.state || "",
-      country: formData.country || "",
-      address: formData.address || "",
-      buildingName: formData.buildingName || "",
-      areaName: formData.areaName || "",
-      streetArea: formData.streetArea || "",
-      latitude: Number(formData.latitude),
-      longitude: Number(formData.longitude),
-    };
-    localStorage.setItem("selectedLocation", JSON.stringify(locationData));
-    window.dispatchEvent(
-      new CustomEvent("locationChanged", {
-        detail: locationData,
-      }),
-    );
+    saveSelectedLocation(formData);
     navigate(-1);
   };
 

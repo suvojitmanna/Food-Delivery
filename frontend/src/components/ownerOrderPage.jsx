@@ -28,7 +28,7 @@ import axios from "axios";
 import { serverUrl } from "../config";
 import { useDispatch } from "react-redux";
 import { updateRealtimeOrderStatus } from "../redux/userSlice";
-import { calculateDistance } from "../../utils/location";
+import { calculateDistance } from "../utils/location";
 
 const calculateTime = (distanceKm, avgSpeedKmh = 30) => {
   if (!distanceKm) return null;

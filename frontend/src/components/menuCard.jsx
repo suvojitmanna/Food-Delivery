@@ -17,7 +17,7 @@ import {
 import { useNavigate, useParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { addToCart, removeFromCart, setShopSchedule, clearShopSchedule } from "../redux/cartSlice";
-import { calculateShopsDeliveryMetrics } from "../../utils/location";
+import { calculateShopsDeliveryMetrics } from "../utils/location";
 import {
   parseTimeToMinutes,
   formatMinutesTo12h,
@@ -57,6 +57,25 @@ const MenuCard = () => {
       return null;
     }
   });
+
+  const [selectedLocation, setSelectedLocation] = useState(() => {
+    try {
+      const saved = localStorage.getItem("selectedLocation");
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  useEffect(() => {
+    const handleLocationChanged = (event) => {
+      setSelectedLocation(event.detail);
+    };
+    window.addEventListener("locationChanged", handleLocationChanged);
+    return () => {
+      window.removeEventListener("locationChanged", handleLocationChanged);
+    };
+  }, []);
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -117,19 +136,15 @@ const MenuCard = () => {
   );
   const calculatedDistanceInfo = useMemo(() => {
     if (!shop) return { distance: "2.5 km", time: "30-40 mins" };
-    const userCoords = userData?.location?.coordinates || [
-      userData?.location?.lng || userData?.location?.longitude,
-      userData?.location?.lat || userData?.location?.latitude,
-    ];
-    const shopForUtility = {
-      ...shop,
-      location: {
-        ...shop.location,
-        latitude: shop?.location?.latitude || shop?.location?.lat || shop?.location?.coordinates?.[1],
-        longitude: shop?.location?.longitude || shop?.location?.lng || shop?.location?.coordinates?.[0],
-      },
-    };
-    const [enhancedShop] = calculateShopsDeliveryMetrics([shopForUtility], userCoords);
+
+    const userCoords =
+      selectedLocation?.latitude != null && selectedLocation?.longitude != null
+        ? [Number(selectedLocation.longitude), Number(selectedLocation.latitude)]
+        : Array.isArray(selectedLocation?.coordinates) && selectedLocation.coordinates.length >= 2
+        ? selectedLocation.coordinates
+        : userData?.location?.coordinates || null;
+
+    const [enhancedShop] = calculateShopsDeliveryMetrics([shop], userCoords);
 
     return {
       distance: enhancedShop?.distance || shop?.distance || "2.5 km",
@@ -137,7 +152,7 @@ const MenuCard = () => {
         ? `${enhancedShop.deliveryTime} mins`
         : "30-40 mins",
     };
-  }, [userData, shop]);
+  }, [selectedLocation, userData, shop]);
 
   const openInfo = useMemo(() => {
     const openTimeRaw = shop?.openTime || "09:00";
@@ -278,6 +293,13 @@ const MenuCard = () => {
   const totalItems = Object.values(cartCount).reduce((sum, item) => sum + item.quantity, 0);
   const totalPrice = Object.values(cartCount).reduce((sum, item) => sum + item.price * item.quantity, 0);
 
+  const activeCarts = useMemo(() => {
+    return Object.entries(carts || {}).filter(
+      ([, c]) => c?.items && Object.keys(c.items).length > 0
+    );
+  }, [carts]);
+  const totalRestaurants = activeCarts.length;
+
   useEffect(() => {
     const handleOutsideClick = (e) => {
       if (modalRef.current && !modalRef.current.contains(e.target)) {
@@ -339,10 +361,10 @@ const MenuCard = () => {
 
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-3 sm:pt-6">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-start">
-          <div className="lg:col-span-5 xl:col-span-4 lg:sticky lg:top-20 space-y-4">
+          <div className="lg:col-span-5 xl:col-span-4 lg:sticky lg:top-10 space-y-4">
             <div
               ref={scheduleRef}
-              className="rounded-2xl w-full bg-white dark:bg-zinc-900/80 border border-slate-200/70 dark:border-zinc-800/80 p-3.5 sm:p-5 md:p-6 shadow-[0_4px_20px_rgba(0,0,0,0.03)] dark:shadow-none relative transition-all"
+              className="rounded-2xl w-full bg-white dark:bg-zinc-900/80 border border-slate-200/70 dark:border-zinc-800/80 p-3.5 sm:p-5 md:px-6 md:py-4 shadow-[0_4px_20px_rgba(0,0,0,0.03)] dark:shadow-none relative transition-all"
             >
               <div className="flex justify-between items-start gap-3 sm:gap-4">
                 <div className="flex-1 min-w-0">
@@ -671,7 +693,7 @@ const MenuCard = () => {
           </div>
 
           <div className="lg:col-span-7 xl:col-span-8 space-y-4">
-            <div className="sticky top-[65px] bg-[#FAF9F6]/95 dark:bg-[#0c0c0e]/95 backdrop-blur-md z-20 py-4 flex gap-3 overflow-x-auto scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0 mask-gradient">
+            <div className="sticky top-[65px] bg-[#FAF9F6]/95 dark:bg-[#0c0c0e]/95 backdrop-blur-md z-20 flex gap-3 overflow-x-auto scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0 mask-gradient">
               <button
                 onClick={handleVegToggle}
                 className={`border rounded-xl px-3 py-2 flex items-center gap-2 shrink-0 transition-colors ${vegOnly ? "bg-green-50 dark:bg-green-950/40 border-green-500" : "bg-white dark:bg-zinc-900 border-gray-200 dark:border-zinc-800"}`}
@@ -839,13 +861,13 @@ const MenuCard = () => {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 10 }}
             className="fixed inset-0 z-50 bg-white dark:bg-zinc-950 flex flex-col">
-            <div className="flex items-center gap-3 px-4 py-4 border-b border-gray-100 dark:border-zinc-800 shadow-sm">
+            <div className="flex items-center gap-3 px-50 py-4 border-b border-gray-100 dark:border-zinc-800 shadow-sm">
               <button
                 onClick={() => {
                   setIsSearchActive(false);
                   setSearchQuery("");
                 }}
-                className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-gray-100 dark:hover:bg-zinc-800 text-gray-700 dark:text-zinc-200"
+                className="w-10 h-10 flex items-center justify-center rounded-full bg-gray-100 hover:bg-gray-200 dark:bg-zinc-700 dark:hover:bg-zinc-800 text-gray-700 dark:text-zinc-200 cursor-pointer"
               >
                 <FiArrowLeft className="text-xl" />
               </button>
@@ -874,7 +896,7 @@ const MenuCard = () => {
                 searchResults.map((item) => (
                   <div
                     key={item._id}
-                    className="flex items-start justify-between gap-4 py-6 border-b border-gray-100 dark:border-zinc-850 bg-white dark:bg-zinc-950">
+                    className="flex items-center justify-between gap-4 px-50 py-6 border-b border-gray-100 dark:border-zinc-850 bg-white dark:bg-zinc-950">
                     <div className="flex-1 pr-2">
                       {item.type?.toLowerCase() && (
                         <div className="mb-2">
@@ -1113,9 +1135,8 @@ const MenuCard = () => {
             transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
             className="fixed bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 w-[94%] sm:w-[92%] max-w-2xl z-30">
             <div
-              onClick={() => navigate(`/cart/${shop?._id}`)}
-              className="group bg-gradient-to-r from-[#1d8236] to-[#24963F] hover:from-[#18702e] hover:to-[#1e8336] text-white rounded-2xl shadow-xl shadow-green-950/25 border border-white/15 px-4 py-3 sm:px-5 sm:py-3.5 flex justify-between items-center cursor-pointer active:scale-[0.99] transition-all">
-              <div className="flex flex-col min-w-0 pr-3">
+              className="group bg-gradient-to-r from-[#1d8236] to-[#24963F] text-white rounded-2xl shadow-xl shadow-green-950/25 border border-white/15 px-3.5 py-3 sm:px-5 sm:py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-all">
+              <div className="flex flex-col min-w-0 pr-2">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-xs sm:text-[13px] font-bold text-white/95 uppercase tracking-wider">
                     {totalItems} {totalItems > 1 ? "Items" : "Item"}
@@ -1124,6 +1145,11 @@ const MenuCard = () => {
                   <span className="font-extrabold text-base sm:text-lg leading-tight">
                     ₹{totalPrice.toLocaleString("en-IN")}
                   </span>
+                  {totalRestaurants > 1 && (
+                    <span className="bg-amber-400 text-amber-950 text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider">
+                      {totalRestaurants} Restaurants in Cart
+                    </span>
+                  )}
                 </div>
                 {selectedSchedule && (
                   <div className="mt-1 flex items-center min-w-0">
@@ -1141,9 +1167,69 @@ const MenuCard = () => {
                   </div>
                 )}
               </div>
-              <div className="flex items-center gap-1.5 sm:gap-2 text-sm sm:text-[15px] font-bold tracking-wide shrink-0 bg-white/15 group-hover:bg-white/25 px-3.5 py-2 rounded-xl transition-all">
-                <span>Continue</span>
-                <FiChevronRight className="text-base sm:text-lg group-hover:translate-x-0.5 transition-transform" />
+
+              <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
+                {totalRestaurants > 1 ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/cart/${shop?._id}`)}
+                      className="text-xs font-bold bg-white/15 hover:bg-white/25 text-white px-3 py-2 rounded-xl transition-all cursor-pointer whitespace-nowrap"
+                    >
+                      This Cart
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigate("/multi-cart")}
+                      className="flex items-center gap-1.5 text-xs sm:text-[13px] font-black uppercase tracking-wider bg-white text-[#1d8236] hover:bg-emerald-50 px-3.5 sm:px-4 py-2 rounded-xl shadow-md transition-all cursor-pointer whitespace-nowrap active:scale-95"
+                    >
+                      <span>Check Out All</span>
+                      <FiChevronRight className="text-base" />
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/cart/${shop?._id}`)}
+                    className="flex items-center gap-1.5 sm:gap-2 text-sm sm:text-[15px] font-bold tracking-wide shrink-0 bg-white/15 hover:bg-white/25 px-3.5 py-2 rounded-xl transition-all cursor-pointer"
+                  >
+                    <span>Continue</span>
+                    <FiChevronRight className="text-base sm:text-lg" />
+                  </button>
+                )}
+              </div>
+            </div>
+          </motion.div>
+        )}
+
+        {totalItems === 0 && totalRestaurants > 1 && (
+          <motion.div
+            initial={{ y: 150, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 150, opacity: 0 }}
+            transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
+            className="fixed bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 w-[94%] sm:w-[92%] max-w-2xl z-30"
+          >
+            <div
+              onClick={() => navigate("/multi-cart")}
+              className="bg-neutral-900/95 dark:bg-zinc-900/95 backdrop-blur-xl text-white rounded-2xl shadow-xl shadow-black/40 border border-neutral-700/60 p-3 sm:px-5 sm:py-3.5 flex justify-between items-center cursor-pointer active:scale-[0.99] transition-all"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-emerald-500 text-white flex items-center justify-center font-bold text-lg shrink-0 shadow-inner">
+                  🛍️
+                </div>
+                <div className="min-w-0">
+                  <h4 className="text-xs sm:text-sm font-bold text-white flex items-center gap-2 truncate">
+                    Items from {totalRestaurants} Restaurants in Cart
+                  </h4>
+                  <p className="text-[11px] text-neutral-400 font-medium truncate">
+                    Ready to checkout your combined food orders
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-1 bg-[#24963F] hover:bg-[#1f8236] text-white px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-black uppercase tracking-wider shadow-md transition-all shrink-0">
+                <span>Check Out All</span>
+                <FiChevronRight size={16} />
               </div>
             </div>
           </motion.div>
