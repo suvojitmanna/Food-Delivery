@@ -5,11 +5,11 @@ const CartHeader = ({ shop, distanceInfo, onBack, selectedSchedule, deliveryMode
   const isScheduled = deliveryMode === "schedule" && selectedSchedule;
   const isExpired = isScheduled && !isScheduleValid;
   return (
-    <header className="sticky top-0 z-50 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md shadow-sm dark:shadow-none border-b border-gray-100 dark:border-zinc-800 px-3.5 sm:px-6 py-2.5 sm:py-1.5 flex items-center justify-between">
+    <header className="sticky top-0 z-50 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md shadow-sm dark:shadow-none border-b border-gray-100 dark:border-zinc-800 px-3.5 sm:px-38 py-2.5 sm:py-1.5 flex items-center justify-between">
       <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
         <button
           onClick={onBack}
-          className="p-1.5 -ml-1 rounded-full hover:bg-gray-100 dark:hover:bg-zinc-800 active:scale-90 transition-transform cursor-pointer shrink-0"
+          className="p-1.5 -ml-1 rounded-full bg-gray-100 hover:bg-gray-200 dark:hover:bg-zinc-800 dark:bg-zinc-700  active:scale-90 transition-transform cursor-pointer shrink-0"
         >
           <FiArrowLeft size={22} className="text-gray-800 dark:text-zinc-200" />
         </button>

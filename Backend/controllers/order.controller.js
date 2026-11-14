@@ -197,6 +197,7 @@ export const placeOrder = async (req, res) => {
           scheduledDate: scheduledDate || null,
           scheduledTimeSlot: scheduledTimeSlot || null,
           scheduledDeliveryTime: scheduledDeliveryTime ? new Date(scheduledDeliveryTime) : null,
+          cookingInstruction: (cookingInstruction || "").trim(),
           items: items.map((item) => ({
             item: item.item || item._id,
             name: item.name,
@@ -454,6 +455,12 @@ export const verifyRazorpayPayment = async (req, res) => {
           totalAmount: populatedOrder.totalAmount,
           user: populatedOrder.user,
           deliveryAddress: populatedOrder.deliveryAddress,
+          cookingInstruction: populatedOrder.cookingInstruction || shopOrder.cookingInstruction || "",
+          isScheduled: populatedOrder.isScheduled,
+          scheduledDate: populatedOrder.scheduledDate,
+          scheduledTimeSlot: populatedOrder.scheduledTimeSlot,
+          scheduledDeliveryTime: populatedOrder.scheduledDeliveryTime,
+          scheduleNotes: populatedOrder.scheduleNotes,
           createdAt: populatedOrder.createdAt,
           shopOrders: [shopOrder],
         };
@@ -624,7 +631,7 @@ export const cancelOrder = async (req, res) => {
       return res.status(200).json({
         success: true,
         message: "Order cancelled successfully",
-        order,
+        order: populatedOrder,
       });
     }
     if (order.paymentMethod === "online") {
@@ -717,7 +724,7 @@ export const cancelOrder = async (req, res) => {
         return res.status(200).json({
           success: true,
           message: "Order cancelled. Refund already processed.",
-          order,
+          order: populatedOrder,
         });
       }
       const refund = await instance.payments.refund(order.razorpayPaymentId, {
@@ -816,7 +823,7 @@ export const cancelOrder = async (req, res) => {
       return res.status(200).json({
         success: true,
         message: "Order cancelled and refund initiated successfully.",
-        order,
+        order: populatedOrder,
       });
     }
 
@@ -923,13 +930,20 @@ export const getPlaceOrder = async (req, res) => {
 export const deleteOrder = async (req, res) => {
   try {
     const { id } = req.params;
-    const deletedOrder = await Order.findByIdAndDelete(id);
-    if (!deletedOrder) {
+    const order = await Order.findById(id);
+    if (!order) {
       return res.status(404).json({
         success: false,
         message: "Order not found",
       });
     }
+    if (order.user.toString() !== req.userId.toString()) {
+      return res.status(403).json({
+        success: false,
+        message: "Unauthorized to delete this order",
+      });
+    }
+    await Order.findByIdAndDelete(id);
     return res.status(200).json({
       success: true,
       message: "Order deleted successfully",
@@ -1273,6 +1287,7 @@ export const getDeliveryAssignment = async (req, res) => {
         paymentMethod: assignment.order?.paymentMethod,
         paymentStatus: assignment.order?.paymentStatus,
         totalAmount: assignment.order?.totalAmount,
+        cookingInstruction: assignment.order?.cookingInstruction || shopOrder?.cookingInstruction || "",
         isScheduled: assignment.order?.isScheduled || shopOrder?.isScheduled || false,
         scheduledDate: assignment.order?.scheduledDate || shopOrder?.scheduledDate || null,
         scheduledTimeSlot: assignment.order?.scheduledTimeSlot || shopOrder?.scheduledTimeSlot || null,
@@ -1500,6 +1515,7 @@ export const getCurrentOrder = async (req, res) => {
       deliveryBoy: assignment.assignedTo,
       shop: assignment.shop,
       shopOrder,
+      cookingInstruction: assignment.order?.cookingInstruction || shopOrder?.cookingInstruction || "",
       deliveryAddress: assignment.order.deliveryAddress,
       deliveryBoyLocation,
       customerLocation,
@@ -1541,7 +1557,7 @@ export const getOrderById = async (req, res) => {
         select: "fullName email mobile profilePic",
       })
       .populate({
-        path: "shopOrders.items",
+        path: "shopOrders.items.item",
         model: "Item",
       });
     if (!order) {

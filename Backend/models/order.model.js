@@ -91,6 +91,10 @@ const shopOrderSchema = new mongoose.Schema(
         scheduledDeliveryTime: {
             type: Date,
             default: null,
+        },
+        cookingInstruction: {
+            type: String,
+            default: "",
         }
     },
     { timestamps: true }

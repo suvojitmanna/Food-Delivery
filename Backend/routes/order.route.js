@@ -18,6 +18,6 @@ orderRouter.get("/accept-order/:assignmentId", isAuth, acceptOrder);
 orderRouter.get("/get-order-by-id/:orderId", isAuth, getOrderById);
 orderRouter.post("/send-delivery-otp", isAuth, sendDeliveryOtp);
 orderRouter.post("/send-verify-otp", isAuth, verifyDeliveryOtp);
-orderRouter.delete("/:id", deleteOrder);
+orderRouter.delete("/:id", isAuth, deleteOrder);
 
 export default orderRouter;

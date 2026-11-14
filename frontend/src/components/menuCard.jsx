@@ -456,379 +456,379 @@ const MenuCard = () => {
                 )}
               </div>
 
-          <AnimatePresence>
-            {showSchedule && (
-              <motion.div
-                initial={{ opacity: 0, height: 0, marginTop: 0 }}
-                animate={{ opacity: 1, height: "auto", marginTop: 16 }}
-                exit={{ opacity: 0, height: 0, marginTop: 0 }}
-                transition={{ duration: 0.25, ease: "easeInOut" }}
-                className="overflow-hidden border-t border-slate-200/80 dark:border-zinc-800 pt-3.5"
-              >
-                <div className="bg-slate-50/80 dark:bg-zinc-950/50 rounded-xl p-3.5 sm:p-4 border border-slate-200/60 dark:border-zinc-800">
-                  <div className="flex items-center justify-between pb-2 mb-2.5 border-b border-slate-200/70 dark:border-zinc-800/70">
-                    <div className="flex items-center gap-2">
-                      <div className="w-6 h-6 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-[#E23744] flex items-center justify-center text-xs">
-                        <FiClock />
-                      </div>
-                      <div>
-                        <h4 className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white leading-tight">
-                          Weekly Operating Hours
-                        </h4>
-                        <p className="text-[11px] text-gray-500 dark:text-zinc-400">
-                          Outlet opening and closing schedule
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setShowSchedule(false)}
-                      className="p-1 rounded-md text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200 hover:bg-slate-200/60 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
-                      title="Close schedule"
-                    >
-                      <FiX className="text-sm" />
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-1.5">
-                    {weeklySchedule.map((item) => (
-                      <div
-                        key={item.day}
-                        className={`flex items-center justify-between py-1.5 px-2.5 rounded-lg text-xs transition-colors ${item.isToday
-                          ? "bg-white dark:bg-zinc-900 font-semibold text-gray-900 dark:text-white shadow-xs border border-emerald-300 dark:border-emerald-700/60 ring-1 ring-emerald-500/20"
-                          : "text-gray-600 dark:text-zinc-400 hover:bg-white/50 dark:hover:bg-zinc-900/50"
-                          }`}
-                      >
-                        <div className="flex items-center gap-1.5">
-                          <span className={item.isToday ? "font-bold text-gray-900 dark:text-white" : ""}>
-                            {item.day}
-                          </span>
-                          {item.isToday && (
-                            <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.2 rounded bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-400">
-                              Today
-                            </span>
-                          )}
-                        </div>
-
+              <AnimatePresence>
+                {showSchedule && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0, marginTop: 0 }}
+                    animate={{ opacity: 1, height: "auto", marginTop: 16 }}
+                    exit={{ opacity: 0, height: 0, marginTop: 0 }}
+                    transition={{ duration: 0.25, ease: "easeInOut" }}
+                    className="overflow-hidden border-t border-slate-200/80 dark:border-zinc-800 pt-3.5"
+                  >
+                    <div className="bg-slate-50/80 dark:bg-zinc-950/50 rounded-xl p-3.5 sm:p-4 border border-slate-200/60 dark:border-zinc-800">
+                      <div className="flex items-center justify-between pb-2 mb-2.5 border-b border-slate-200/70 dark:border-zinc-800/70">
                         <div className="flex items-center gap-2">
-                          <span className="font-medium text-gray-700 dark:text-zinc-300">
-                            {item.timings}
-                          </span>
-                          {item.isToday && (
-                            <span
-                              className={`text-[10px] font-bold px-1.5 py-0.2 rounded ${openInfo.isOpen
-                                ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400"
-                                : "bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400"
-                                }`}
-                            >
-                              {openInfo.statusText}
-                            </span>
-                          )}
+                          <div className="w-6 h-6 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-[#E23744] flex items-center justify-center text-xs">
+                            <FiClock />
+                          </div>
+                          <div>
+                            <h4 className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white leading-tight">
+                              Weekly Operating Hours
+                            </h4>
+                            <p className="text-[11px] text-gray-500 dark:text-zinc-400">
+                              Outlet opening and closing schedule
+                            </p>
+                          </div>
                         </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          <AnimatePresence>
-            {showDeliveryPicker && (
-              <motion.div
-                initial={{ opacity: 0, height: 0, marginTop: 0 }}
-                animate={{ opacity: 1, height: "auto", marginTop: 16 }}
-                exit={{ opacity: 0, height: 0, marginTop: 0 }}
-                transition={{ duration: 0.25, ease: "easeInOut" }}
-                className="overflow-hidden border-t border-slate-200/80 dark:border-zinc-800 pt-3.5"
-              >
-                <div className="bg-slate-50/80 dark:bg-zinc-950/50 rounded-xl p-3 sm:p-4 border border-slate-200/60 dark:border-zinc-800">
-                  <div className="flex items-center justify-between pb-2 mb-2 sm:mb-2.5 border-b border-slate-200/70 dark:border-zinc-800/70">
-                    <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 pr-1">
-                      <div className="w-6 h-6 rounded-lg bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 flex items-center justify-center text-xs shrink-0">
-                        <FiClock />
-                      </div>
-                      <div className="min-w-0">
-                        <h4 className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white leading-tight truncate">
-                          Select Delivery Time
-                        </h4>
-                        <p className="text-[10px] sm:text-[11px] text-gray-500 dark:text-zinc-400 truncate">
-                          {activeScheduleDate === availableDates[0]?.dateStr
-                            ? "Available starting 1 hour after current time"
-                            : "Choose your preferred delivery window"}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => setShowFullPickerModal(true)}
-                        className="text-[10px] sm:text-[11px] font-bold text-orange-600 dark:text-orange-400 hover:underline px-1 py-0.5 rounded cursor-pointer whitespace-nowrap"
-                      >
-                        More Slots →
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setShowDeliveryPicker(false)}
-                        className="p-1 rounded-md text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200 hover:bg-slate-200/60 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
-                        title="Close"
-                      >
-                        <FiX className="text-sm" />
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="flex gap-1.5 sm:gap-2 mb-2.5 sm:mb-3">
-                    {availableDates.map((d) => (
-                      <button
-                        key={d.dateStr}
-                        type="button"
-                        onClick={() => setActiveScheduleDate(d.dateStr)}
-                        className={`flex-1 py-1.5 px-1 sm:px-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex flex-col items-center border ${activeScheduleDate === d.dateStr
-                          ? "bg-orange-600 text-white border-orange-600 shadow-xs"
-                          : "bg-white dark:bg-zinc-900 text-gray-700 dark:text-zinc-300 border-slate-200/80 dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800"
-                          }`}
-                      >
-                        <span className="text-[9px] sm:text-[10px] uppercase font-bold opacity-80">{d.label}</span>
-                        <span className="text-[11px] sm:text-xs font-extrabold truncate w-full text-center">{d.fullDisplay.split(",")[1]?.trim() || d.fullDisplay}</span>
-                      </button>
-                    ))}
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5 text-[10px] sm:text-[11px] gap-1 flex-wrap">
-                      <span className="font-bold text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
-                        Available Windows {activeScheduleDate === availableDates[0]?.dateStr && "(Current time + 1 hr)"}
-                      </span>
-                      {activeScheduleDate === availableDates[0]?.dateStr && activeSlotData.earliestOneHourTime && (
-                        <span className="font-semibold text-orange-600 dark:text-orange-400">
-                          Earliest: {activeSlotData.earliestOneHourTime}
-                        </span>
-                      )}
-                    </div>
-
-                    {activeSlotData.availableSlots.length === 0 ? (
-                      <div className="text-center py-5 text-gray-400 dark:text-zinc-500 text-xs bg-white dark:bg-zinc-900/60 rounded-lg border border-dashed border-slate-200 dark:border-zinc-800">
-                        No delivery slots remaining for today. Please select tomorrow.
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-2 gap-1.5 sm:gap-2 max-h-48 overflow-y-auto pr-1">
-                        {activeSlotData.availableSlots.map((slot) => {
-                          const isSelected =
-                            selectedSchedule?.dateStr === activeScheduleDate &&
-                            selectedSchedule?.timeSlot === slot.label;
-                          return (
-                            <button
-                              key={slot.label}
-                              type="button"
-                              onClick={() => handleSelectScheduleSlot(slot)}
-                              className={`p-1.5 sm:p-2 rounded-lg border text-[11px] sm:text-xs font-bold transition-all text-left flex items-center justify-between cursor-pointer ${isSelected
-                                ? "bg-orange-50 dark:bg-orange-950/40 border-orange-500 text-orange-700 dark:text-orange-300 shadow-xs ring-1 ring-orange-400"
-                                : "bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800 text-gray-800 dark:text-zinc-200 hover:border-orange-300"
-                                }`}
-                            >
-                              <span className="truncate">{slot.label}</span>
-                              {isSelected && (
-                                <FiCheckCircle className="text-orange-600 dark:text-orange-400 shrink-0 text-xs ml-1" />
-                              )}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-
-                  {selectedSchedule && (
-                    <div className="mt-3 pt-2.5 border-t border-slate-200/70 dark:border-zinc-800 flex flex-col gap-1.5 text-xs">
-                      {!scheduleAvailability.available && (
-                        <div className="p-2 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 text-[11px] text-rose-700 dark:text-rose-300 font-semibold">
-                          ⚠️ {scheduleAvailability.reason}
-                        </div>
-                      )}
-                      <div className="flex items-center justify-between">
-                        <span className="text-gray-600 dark:text-zinc-400">
-                          Scheduled: <strong className={scheduleAvailability.available ? "text-gray-900 dark:text-white" : "text-rose-600 dark:text-rose-400 line-through"}>{selectedSchedule.dateLabel} • {selectedSchedule.timeSlot}</strong>
-                        </span>
                         <button
                           type="button"
-                          onClick={handleClearSchedule}
-                          className="text-rose-600 dark:text-rose-400 hover:underline font-bold text-xs cursor-pointer"
+                          onClick={() => setShowSchedule(false)}
+                          className="p-1 rounded-md text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200 hover:bg-slate-200/60 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                          title="Close schedule"
                         >
-                          Reset (Deliver Now)
+                          <FiX className="text-sm" />
                         </button>
                       </div>
+
+                      <div className="grid grid-cols-1 gap-1.5">
+                        {weeklySchedule.map((item) => (
+                          <div
+                            key={item.day}
+                            className={`flex items-center justify-between py-1.5 px-2.5 rounded-lg text-xs transition-colors ${item.isToday
+                              ? "bg-white dark:bg-zinc-900 font-semibold text-gray-900 dark:text-white shadow-xs border border-emerald-300 dark:border-emerald-700/60 ring-1 ring-emerald-500/20"
+                              : "text-gray-600 dark:text-zinc-400 hover:bg-white/50 dark:hover:bg-zinc-900/50"
+                              }`}
+                          >
+                            <div className="flex items-center gap-1.5">
+                              <span className={item.isToday ? "font-bold text-gray-900 dark:text-white" : ""}>
+                                {item.day}
+                              </span>
+                              {item.isToday && (
+                                <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.2 rounded bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-400">
+                                  Today
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                              <span className="font-medium text-gray-700 dark:text-zinc-300">
+                                {item.timings}
+                              </span>
+                              {item.isToday && (
+                                <span
+                                  className={`text-[10px] font-bold px-1.5 py-0.2 rounded ${openInfo.isOpen
+                                    ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400"
+                                    : "bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400"
+                                    }`}
+                                >
+                                  {openInfo.statusText}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  )}
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-      </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
-      <div className="lg:col-span-7 xl:col-span-8 space-y-4">
-        <div className="sticky top-[65px] bg-[#FAF9F6]/95 dark:bg-[#0c0c0e]/95 backdrop-blur-md z-20 py-4 flex gap-3 overflow-x-auto scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0 mask-gradient">
-          <button
-            onClick={handleVegToggle}
-            className={`border rounded-xl px-3 py-2 flex items-center gap-2 shrink-0 transition-colors ${vegOnly ? "bg-green-50 dark:bg-green-950/40 border-green-500" : "bg-white dark:bg-zinc-900 border-gray-200 dark:border-zinc-800"}`}
-          >
-            <div
-              className={`w-4 h-4 rounded-sm border flex items-center justify-center ${vegOnly ? "border-green-600" : "border-gray-400 dark:border-zinc-600"}`}
-            >
-              <div
-                className={`w-2 h-2 rounded-full ${vegOnly ? "bg-green-600" : "bg-gray-400 dark:bg-zinc-600"}`}
-              ></div>
-            </div>
-            <span className="text-[13px] font-bold text-gray-700 dark:text-zinc-300 tracking-wide">
-              Veg
-            </span>
-          </button>
-
-          <button
-            onClick={handleNonVegToggle}
-            className={`border rounded-xl px-3 py-2 flex items-center gap-2 shrink-0 transition-colors ${nonVegOnly ? "bg-red-50 dark:bg-red-950/40 border-red-500" : "bg-white dark:bg-zinc-900 border-gray-200 dark:border-zinc-800"}`}
-          >
-            <div
-              className={`w-4 h-4 rounded-sm border flex items-center justify-center ${nonVegOnly ? "border-[#E23744]" : "border-gray-400 dark:border-zinc-600"}`}
-            >
-              <div
-                className={`w-2 h-2 rounded-full ${nonVegOnly ? "bg-[#E23744]" : "bg-gray-400 dark:bg-zinc-600"}`}
-              ></div>
-            </div>
-            <span className="text-[13px] font-bold text-gray-700 dark:text-zinc-300 tracking-wide">
-              Non-Veg
-            </span>
-          </button>
-
-          <div className="w-[1px] h-8 bg-gray-200 dark:bg-zinc-800 shrink-0 self-center mx-1"></div>
-          {categories.map((c) => (
-            <button
-              key={c}
-              onClick={() => setActiveCategory(c)}
-              className={`whitespace-nowrap px-5 py-2 rounded-xl text-[13px] font-bold tracking-wide transition-all shrink-0 border ${activeCategory === c
-                ? "bg-gray-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border-gray-900 dark:border-zinc-100 shadow-md"
-                : "bg-white dark:bg-zinc-900 text-gray-600 dark:text-zinc-400 border-gray-200 dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800"
-                }`}
-            >
-              {c}
-            </button>
-          ))}
-        </div>
-
-        <div className="-mt-1">
-          <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2 pb-2 flex items-center justify-between border-b border-gray-100 dark:border-zinc-800 border-dashed">
-            {activeCategory === "All" ? "Recommended" : activeCategory}
-            <span className="text-sm font-medium text-gray-400 dark:text-zinc-500">
-              {displayItems?.length || 0} items
-            </span>
-          </h2>
-
-          <AnimatePresence mode="popLayout">
-            {displayItems?.map((item, index) => (
-              <motion.div
-                key={item._id || index}
-                layout
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.95 }}
-                className="border-b border-gray-200/70 dark:border-zinc-800 py-5 sm:py-6 last:border-0 group"
-              >
-                <div className="flex items-start justify-between gap-4 sm:gap-8">
-                  <div className="flex-1 pr-2 sm:pr-4">
-                    {item.type?.toLowerCase() && (
-                      <div className="mb-2">
-                        <div className={`w-4 h-4 rounded-sm border flex items-center justify-center ${item.type?.toLowerCase() === "veg" ? "border-[#1D8F24]" : "border-[#E23744]"}`}>
-                          <div className={`w-2 h-2 rounded-full ${item.type?.toLowerCase() === "veg" ? "bg-[#1D8F24]" : "bg-[#E23744]"}`} />
+              <AnimatePresence>
+                {showDeliveryPicker && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0, marginTop: 0 }}
+                    animate={{ opacity: 1, height: "auto", marginTop: 16 }}
+                    exit={{ opacity: 0, height: 0, marginTop: 0 }}
+                    transition={{ duration: 0.25, ease: "easeInOut" }}
+                    className="overflow-hidden border-t border-slate-200/80 dark:border-zinc-800 pt-3.5"
+                  >
+                    <div className="bg-slate-50/80 dark:bg-zinc-900/80 rounded-2xl p-3 sm:p-4 border border-slate-200/80 dark:border-zinc-800 shadow-sm">
+                      <div className="flex items-center justify-between pb-2 mb-2 sm:mb-2.5 border-b border-slate-200/70 dark:border-zinc-800">
+                        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 pr-1">
+                          <div className="w-7 h-7 rounded-lg bg-orange-50 dark:bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-100 dark:border-orange-500/20 flex items-center justify-center text-xs shrink-0">
+                            <FiClock />
+                          </div>
+                          <div className="min-w-0">
+                            <h4 className="text-xs sm:text-sm font-extrabold text-gray-900 dark:text-zinc-50 leading-tight truncate">
+                              Select Delivery Time
+                            </h4>
+                            <p className="text-[10px] sm:text-[11px] text-gray-500 dark:text-zinc-400 truncate">
+                              {activeScheduleDate === availableDates[0]?.dateStr
+                                ? "Available starting 1 hour after current time"
+                                : "Choose your preferred delivery window"}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setShowFullPickerModal(true)}
+                            className="text-[10px] sm:text-[11px] font-extrabold text-orange-600 dark:text-orange-400 hover:underline px-1 py-0.5 rounded cursor-pointer whitespace-nowrap"
+                          >
+                            More Slots →
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setShowDeliveryPicker(false)}
+                            className="p-1 rounded-lg text-gray-400 hover:text-gray-600 dark:text-zinc-400 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                            title="Close"
+                          >
+                            <FiX className="text-sm" />
+                          </button>
                         </div>
                       </div>
-                    )}
-                    <h3 className="text-[17px] sm:text-[19px] font-bold text-gray-800 dark:text-zinc-100 leading-snug">
-                      {item.name}
-                    </h3>
-                    <p className="text-[15px] sm:text-[16px] font-bold text-gray-900 dark:text-white mt-1.5">
-                      ₹{item.price}
-                    </p>
-                    <div className="flex items-center gap-2 mt-2.5">
-                      <div className="flex items-center gap-1 px-1.5 py-0.5 rounded text-white text-[11px] font-bold bg-[#24963F]">
-                        <span>{item.rating || "4.0"}</span>
-                        <FaStar className="text-[9px]" />
-                      </div>
-                      <span className="text-gray-500 dark:text-zinc-400 text-xs font-semibold">
-                        ({item.totalReviews || 3} votes)
-                      </span>
-                    </div>
-                    <div className="mt-3.5">
-                      <p className={`text-gray-500 dark:text-zinc-400 text-[13px] sm:text-[14px] leading-relaxed font-medium ${expandedItem === item._id ? "" : "line-clamp-2"}`}>
-                        {item.description}
-                      </p>
-                      {item.description?.length > 100 && (
-                        <button
-                          onClick={() =>
-                            setExpandedItem(
-                              expandedItem === item._id ? null : item._id,
-                            )
-                          }
-                          className="text-gray-800 dark:text-zinc-300 text-[13px] font-bold mt-1.5 hover:text-gray-600 dark:hover:text-zinc-100 transition-all cursor-pointer">
-                          {expandedItem === item._id
-                            ? "Read less"
-                            : "Read more"}
-                        </button>
-                      )}
-                    </div>
-                  </div>
 
-                  <div className="relative min-w-[130px] sm:min-w-[156px] flex-shrink-0 mt-2">
-                    <div className="relative rounded-2xl overflow-hidden bg-gray-50 dark:bg-zinc-800 shadow-sm border border-gray-100 dark:border-zinc-800">
-                      <img
-                        src={item.image}
-                        alt={item.name}
-                        onClick={() => setSelectedItem(item)}
-                        className="w-[130px] h-[130px] sm:w-[156px] sm:h-[156px] object-cover cursor-pointer hover:scale-105 transition-transform duration-500" />
-                    </div>
-                    <div className="absolute -bottom-4 left-1/2 -translate-x-1/2 w-[110px] sm:w-[120px] h-10 shadow-lg rounded-xl">
-                      {cartCount[item._id] ? (
-                        <div className="flex items-center justify-between w-full h-full bg-white dark:bg-zinc-900 border border-[#E23744] rounded-xl overflow-hidden">
+                      <div className="flex gap-1.5 sm:gap-2 mb-2.5 sm:mb-3">
+                        {availableDates.map((d) => (
                           <button
-                            onClick={() =>
-                              dispatch(
-                                removeFromCart({
-                                  shopId: shop?._id,
-                                  itemId: item._id,
-                                }),
-                              )
-                            }
-                            className="w-1/3 h-full flex items-center justify-center text-xl font-bold text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800">
-                            {" "}−{" "}
+                            key={d.dateStr}
+                            type="button"
+                            onClick={() => setActiveScheduleDate(d.dateStr)}
+                            className={`flex-1 py-2 px-1 sm:px-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex flex-col items-center border ${activeScheduleDate === d.dateStr
+                              ? "bg-orange-600 text-white border-orange-600 shadow-xs"
+                              : "bg-white dark:bg-zinc-800/70 text-gray-700 dark:text-zinc-200 border-slate-200/80 dark:border-zinc-700/80 hover:bg-gray-50 dark:hover:bg-zinc-800"
+                              }`}
+                          >
+                            <span className="text-[9px] sm:text-[10px] uppercase font-bold opacity-80">{d.label}</span>
+                            <span className="text-[11px] sm:text-xs font-extrabold truncate w-full text-center">{d.fullDisplay.split(",")[1]?.trim() || d.fullDisplay}</span>
                           </button>
-                          <span className="w-1/3 h-full flex items-center justify-center text-[15px] font-bold text-[#E23744]">
-                            {cartCount[item._id].quantity}
+                        ))}
+                      </div>
+
+                      <div>
+                        <div className="flex items-center justify-between mb-1.5 text-[10px] sm:text-[11px] gap-1 flex-wrap">
+                          <span className="font-extrabold text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
+                            Available Windows {activeScheduleDate === availableDates[0]?.dateStr && "(Current time + 1 hr)"}
                           </span>
-                          <button
-                            onClick={() => handleAdd(item)}
-                            className="w-1/3 h-full flex items-center justify-center text-xl font-bold text-[#E23744] hover:bg-green-50 dark:hover:bg-zinc-800" >
-                            {" "}+{" "}
-                          </button>
+                          {activeScheduleDate === availableDates[0]?.dateStr && activeSlotData.earliestOneHourTime && (
+                            <span className="font-bold text-orange-600 dark:text-orange-400">
+                              Earliest: {activeSlotData.earliestOneHourTime}
+                            </span>
+                          )}
                         </div>
-                      ) : (
-                        <button
-                          onClick={() => handleAdd(item)}
-                          className="w-full h-full bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 hover:border-[#E23744] dark:hover:border-[#E23744] rounded-xl text-[#E23744] font-bold text-[15px] uppercase tracking-wider shadow-sm transition-colors"
-                        >
-                          Add
-                        </button>
+
+                        {activeSlotData.availableSlots.length === 0 ? (
+                          <div className="text-center py-5 text-gray-400 dark:text-zinc-400 text-xs bg-white dark:bg-zinc-900/60 rounded-xl border border-dashed border-slate-200 dark:border-zinc-800">
+                            No delivery slots remaining for today. Please select tomorrow.
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-2 gap-1.5 sm:gap-2 max-h-48 overflow-y-auto pr-1">
+                            {activeSlotData.availableSlots.map((slot) => {
+                              const isSelected =
+                                selectedSchedule?.dateStr === activeScheduleDate &&
+                                selectedSchedule?.timeSlot === slot.label;
+                              return (
+                                <button
+                                  key={slot.label}
+                                  type="button"
+                                  onClick={() => handleSelectScheduleSlot(slot)}
+                                  className={`p-2 rounded-xl border text-[11px] sm:text-xs font-bold transition-all text-left flex items-center justify-between cursor-pointer ${isSelected
+                                    ? "bg-orange-50 dark:bg-orange-500/15 border-orange-500 text-orange-700 dark:text-orange-300 shadow-xs ring-1 ring-orange-400"
+                                    : "bg-white dark:bg-zinc-800/60 border-slate-200/80 dark:border-zinc-700/80 text-gray-800 dark:text-zinc-200 hover:border-orange-400 dark:hover:border-zinc-500 hover:bg-gray-50/80 dark:hover:bg-zinc-800"
+                                    }`}
+                                >
+                                  <span className="truncate">{slot.label}</span>
+                                  {isSelected && (
+                                    <FiCheckCircle className="text-orange-600 dark:text-orange-400 shrink-0 text-xs ml-1" />
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+
+                      {selectedSchedule && (
+                        <div className="mt-3 pt-2.5 border-t border-slate-200/70 dark:border-zinc-800 flex flex-col gap-1.5 text-xs">
+                          {!scheduleAvailability.available && (
+                            <div className="p-2 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 text-[11px] text-rose-700 dark:text-rose-300 font-semibold">
+                              ⚠️ {scheduleAvailability.reason}
+                            </div>
+                          )}
+                          <div className="flex items-center justify-between">
+                            <span className="text-gray-600 dark:text-zinc-400">
+                              Scheduled: <strong className={scheduleAvailability.available ? "text-gray-900 dark:text-white" : "text-rose-600 dark:text-rose-400 line-through"}>{selectedSchedule.dateLabel} • {selectedSchedule.timeSlot}</strong>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={handleClearSchedule}
+                              className="text-rose-600 dark:text-rose-400 hover:underline font-bold text-xs cursor-pointer"
+                            >
+                              Reset (Deliver Now)
+                            </button>
+                          </div>
+                        </div>
                       )}
                     </div>
-                  </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          </div>
+
+          <div className="lg:col-span-7 xl:col-span-8 space-y-4">
+            <div className="sticky top-[65px] bg-[#FAF9F6]/95 dark:bg-[#0c0c0e]/95 backdrop-blur-md z-20 py-4 flex gap-3 overflow-x-auto scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0 mask-gradient">
+              <button
+                onClick={handleVegToggle}
+                className={`border rounded-xl px-3 py-2 flex items-center gap-2 shrink-0 transition-colors ${vegOnly ? "bg-green-50 dark:bg-green-950/40 border-green-500" : "bg-white dark:bg-zinc-900 border-gray-200 dark:border-zinc-800"}`}
+              >
+                <div
+                  className={`w-4 h-4 rounded-sm border flex items-center justify-center ${vegOnly ? "border-green-600" : "border-gray-400 dark:border-zinc-600"}`}
+                >
+                  <div
+                    className={`w-2 h-2 rounded-full ${vegOnly ? "bg-green-600" : "bg-gray-400 dark:bg-zinc-600"}`}
+                  ></div>
                 </div>
-              </motion.div>
-            ))}
-          </AnimatePresence>
+                <span className="text-[13px] font-bold text-gray-700 dark:text-zinc-300 tracking-wide">
+                  Veg
+                </span>
+              </button>
+
+              <button
+                onClick={handleNonVegToggle}
+                className={`border rounded-xl px-3 py-2 flex items-center gap-2 shrink-0 transition-colors ${nonVegOnly ? "bg-red-50 dark:bg-red-950/40 border-red-500" : "bg-white dark:bg-zinc-900 border-gray-200 dark:border-zinc-800"}`}
+              >
+                <div
+                  className={`w-4 h-4 rounded-sm border flex items-center justify-center ${nonVegOnly ? "border-[#E23744]" : "border-gray-400 dark:border-zinc-600"}`}
+                >
+                  <div
+                    className={`w-2 h-2 rounded-full ${nonVegOnly ? "bg-[#E23744]" : "bg-gray-400 dark:bg-zinc-600"}`}
+                  ></div>
+                </div>
+                <span className="text-[13px] font-bold text-gray-700 dark:text-zinc-300 tracking-wide">
+                  Non-Veg
+                </span>
+              </button>
+
+              <div className="w-[1px] h-8 bg-gray-200 dark:bg-zinc-800 shrink-0 self-center mx-1"></div>
+              {categories.map((c) => (
+                <button
+                  key={c}
+                  onClick={() => setActiveCategory(c)}
+                  className={`whitespace-nowrap px-5 py-2 rounded-xl text-[13px] font-bold tracking-wide transition-all shrink-0 border ${activeCategory === c
+                    ? "bg-gray-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border-gray-900 dark:border-zinc-100 shadow-md"
+                    : "bg-white dark:bg-zinc-900 text-gray-600 dark:text-zinc-400 border-gray-200 dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800"
+                    }`}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+
+            <div className="-mt-1">
+              <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2 pb-2 flex items-center justify-between border-b border-gray-100 dark:border-zinc-800 border-dashed">
+                {activeCategory === "All" ? "Recommended" : activeCategory}
+                <span className="text-sm font-medium text-gray-400 dark:text-zinc-500">
+                  {displayItems?.length || 0} items
+                </span>
+              </h2>
+
+              <AnimatePresence mode="popLayout">
+                {displayItems?.map((item, index) => (
+                  <motion.div
+                    key={item._id || index}
+                    layout
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.95 }}
+                    className="border-b border-gray-200/70 dark:border-zinc-800 py-5 sm:py-6 last:border-0 group"
+                  >
+                    <div className="flex items-start justify-between gap-4 sm:gap-8">
+                      <div className="flex-1 pr-2 sm:pr-4">
+                        {item.type?.toLowerCase() && (
+                          <div className="mb-2">
+                            <div className={`w-4 h-4 rounded-sm border flex items-center justify-center ${item.type?.toLowerCase() === "veg" ? "border-[#1D8F24]" : "border-[#E23744]"}`}>
+                              <div className={`w-2 h-2 rounded-full ${item.type?.toLowerCase() === "veg" ? "bg-[#1D8F24]" : "bg-[#E23744]"}`} />
+                            </div>
+                          </div>
+                        )}
+                        <h3 className="text-[17px] sm:text-[19px] font-bold text-gray-800 dark:text-zinc-100 leading-snug">
+                          {item.name}
+                        </h3>
+                        <p className="text-[15px] sm:text-[16px] font-bold text-gray-900 dark:text-white mt-1.5">
+                          ₹{item.price}
+                        </p>
+                        <div className="flex items-center gap-2 mt-2.5">
+                          <div className="flex items-center gap-1 px-1.5 py-0.5 rounded text-white text-[11px] font-bold bg-[#24963F]">
+                            <span>{item.rating || "4.0"}</span>
+                            <FaStar className="text-[9px]" />
+                          </div>
+                          <span className="text-gray-500 dark:text-zinc-400 text-xs font-semibold">
+                            ({item.totalReviews || 3} votes)
+                          </span>
+                        </div>
+                        <div className="mt-3.5">
+                          <p className={`text-gray-500 dark:text-zinc-400 text-[13px] sm:text-[14px] leading-relaxed font-medium ${expandedItem === item._id ? "" : "line-clamp-2"}`}>
+                            {item.description}
+                          </p>
+                          {item.description?.length > 100 && (
+                            <button
+                              onClick={() =>
+                                setExpandedItem(
+                                  expandedItem === item._id ? null : item._id,
+                                )
+                              }
+                              className="text-gray-800 dark:text-zinc-300 text-[13px] font-bold mt-1.5 hover:text-gray-600 dark:hover:text-zinc-100 transition-all cursor-pointer">
+                              {expandedItem === item._id
+                                ? "Read less"
+                                : "Read more"}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="relative min-w-[130px] sm:min-w-[156px] flex-shrink-0 mt-2">
+                        <div className="relative rounded-2xl overflow-hidden bg-gray-50 dark:bg-zinc-800 shadow-sm border border-gray-100 dark:border-zinc-800">
+                          <img
+                            src={item.image}
+                            alt={item.name}
+                            onClick={() => setSelectedItem(item)}
+                            className="w-[130px] h-[130px] sm:w-[156px] sm:h-[156px] object-cover cursor-pointer hover:scale-105 transition-transform duration-500" />
+                        </div>
+                        <div className="absolute -bottom-4 left-1/2 -translate-x-1/2 w-[110px] sm:w-[120px] h-10 shadow-lg rounded-xl">
+                          {cartCount[item._id] ? (
+                            <div className="flex items-center justify-between w-full h-full bg-white dark:bg-zinc-900 border border-[#E23744] rounded-xl overflow-hidden">
+                              <button
+                                onClick={() =>
+                                  dispatch(
+                                    removeFromCart({
+                                      shopId: shop?._id,
+                                      itemId: item._id,
+                                    }),
+                                  )
+                                }
+                                className="w-1/3 h-full flex items-center justify-center text-xl font-bold text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800">
+                                {" "}−{" "}
+                              </button>
+                              <span className="w-1/3 h-full flex items-center justify-center text-[15px] font-bold text-[#E23744]">
+                                {cartCount[item._id].quantity}
+                              </span>
+                              <button
+                                onClick={() => handleAdd(item)}
+                                className="w-1/3 h-full flex items-center justify-center text-xl font-bold text-[#E23744] hover:bg-green-50 dark:hover:bg-zinc-800" >
+                                {" "}+{" "}
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              onClick={() => handleAdd(item)}
+                              className="w-full h-full bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 hover:border-[#E23744] dark:hover:border-[#E23744] rounded-xl text-[#E23744] font-bold text-[15px] uppercase tracking-wider shadow-sm transition-colors"
+                            >
+                              Add
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+            </div>
+          </div>
         </div>
       </div>
-    </div>
-  </div>
 
-  <AnimatePresence>
+      <AnimatePresence>
         {isSearchActive && (
           <motion.div
             initial={{ opacity: 0, y: 10 }}
@@ -1138,7 +1138,7 @@ const MenuCard = () => {
                 )}
               </div>
               <div className="flex items-center gap-1.5 sm:gap-2 text-sm sm:text-[15px] font-bold tracking-wide shrink-0 bg-white/15 group-hover:bg-white/25 px-3.5 py-2 rounded-xl transition-all">
-                <span>View Cart</span>
+                <span>Continue</span>
                 <FiChevronRight className="text-base sm:text-lg group-hover:translate-x-0.5 transition-transform" />
               </div>
             </div>

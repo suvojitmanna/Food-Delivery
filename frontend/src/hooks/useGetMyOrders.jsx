@@ -17,7 +17,9 @@ const useGetMyOrders = () => {
 
     const fetchMyOrders = async () => {
       try {
-        dispatch(setLoading(true));
+        if (userData?.role === "owner") {
+          dispatch(setLoading(true));
+        }
 
         const { data } = await axios.get(`${serverUrl}/api/order/my-orders`, {
           withCredentials: true,
@@ -27,7 +29,9 @@ const useGetMyOrders = () => {
         console.error("Fetch Orders Error:", error);
         dispatch(setMyOrders([]));
       } finally {
-        dispatch(setLoading(false));
+        if (userData?.role === "owner") {
+          dispatch(setLoading(false));
+        }
       }
     };
 

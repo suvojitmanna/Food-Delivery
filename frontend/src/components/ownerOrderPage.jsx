@@ -585,6 +585,20 @@ const OwnerOrderPage = ({ orders = [] }) => {
                   </div>
                 )}
 
+                {(order.cookingInstruction || shopOrder?.cookingInstruction) && (
+                  <div className="p-3 rounded-xl bg-orange-50/80 dark:bg-orange-950/40 border border-orange-200 dark:border-orange-800/50 flex items-start gap-2.5 text-xs">
+                    <span className="text-base leading-none">👨‍🍳</span>
+                    <div className="min-w-0">
+                      <span className="font-black text-orange-900 dark:text-orange-300 uppercase tracking-wider text-[10px] block">
+                        Kitchen Cooking Instructions
+                      </span>
+                      <p className="text-gray-800 dark:text-zinc-200 font-bold mt-0.5 break-words">
+                        {order.cookingInstruction || shopOrder?.cookingInstruction}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-gray-50/50 dark:bg-zinc-800/40 p-4 rounded-xl border border-transparent dark:border-zinc-700/50">
 
                   <div>

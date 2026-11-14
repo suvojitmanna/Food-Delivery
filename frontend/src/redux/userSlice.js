@@ -84,16 +84,24 @@ const userSlice = createSlice({
             state.myOrders = action.payload;
         },
         addMyOrder: (state, action) => {
-            state.myOrders = [action.payload, ...state.myOrders]
+            const exists = state.myOrders.some(
+                (o) => (o._id?.toString() || o._id) === (action.payload?._id?.toString() || action.payload?._id)
+            );
+            if (!exists && action.payload) {
+                state.myOrders = [action.payload, ...state.myOrders];
+            }
         },
         updateOrderStatus: (state, action) => {
             const { orderId, shopId, status } = action.payload;
-            const order = state.myOrders.find((o) => o._id === orderId
+            const order = state.myOrders.find(
+                (o) => (o._id?.toString() || o._id) === (orderId?.toString() || orderId)
             );
 
-            if (order) {
-                const shopOrder = order.shopOrders.find((s) => s.shop._id === shopId
-                );
+            if (order && Array.isArray(order.shopOrders)) {
+                const shopOrder = order.shopOrders.find((s) => {
+                    const sShopId = (s.shop?._id || s.shop)?.toString();
+                    return !shopId || sShopId === shopId?.toString();
+                });
                 if (shopOrder) {
                     shopOrder.status = status;
                 }

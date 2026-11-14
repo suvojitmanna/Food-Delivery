@@ -165,7 +165,10 @@ const App = () => {
     location.pathname.startsWith("/DeliveryAddressPage") ||
     location.pathname.startsWith("/order-placed") ||
     location.pathname.startsWith("/track-order") ||
+    location.pathname.startsWith("/orders/details") ||
+    location.pathname.startsWith("/order-details") ||
     location.pathname.startsWith("/my-order") ||
+    location.pathname.startsWith("/my-orders") ||
     location.pathname.startsWith("/shop-earnings") ||
     location.pathname.startsWith("/delivery-earnings") ||
     location.pathname.startsWith("/vingo-earnings") ||
@@ -268,7 +271,10 @@ const App = () => {
         />
         <Route path="/order-placed" element={<OrderPlaced />} />
         <Route path="/my-order" element={<MyOrder />} />
+        <Route path="/my-orders" element={<MyOrder />} />
         <Route path="/track-order/:orderId" element={<TrackOrder />} />
+        <Route path="/orders/details/:orderId" element={<TrackOrder />} />
+        <Route path="/order-details/:orderId" element={<TrackOrder />} />
         <Route
           path="/shop-earnings"
           element={userData ? <ShopEarnings /> : <Navigate to="/signin" />}

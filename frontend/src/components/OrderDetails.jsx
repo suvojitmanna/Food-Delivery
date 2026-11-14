@@ -1,0 +1,606 @@
+import { useEffect, useState, useMemo } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import {
+  FiArrowLeft,
+  FiPhone,
+  FiCopy,
+  FiCheck,
+  FiFileText,
+  FiDownload,
+  FiCreditCard,
+  FiCalendar,
+  FiMapPin,
+  FiUser,
+  FiHeadphones,
+  FiAlertCircle,
+  FiClock,
+} from "react-icons/fi";
+import { FaStore, FaMotorcycle } from "react-icons/fa";
+import axios from "axios";
+import { serverUrl } from "../config";
+
+const OrderDetails = () => {
+  const { orderId } = useParams();
+  const navigate = useNavigate();
+  const [order, setOrder] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [copiedId, setCopiedId] = useState(false);
+  const [showSupportModal, setShowSupportModal] = useState(false);
+
+  useEffect(() => {
+    let ignore = false;
+    const fetchOrder = async () => {
+      try {
+        const { data } = await axios.get(
+          `${serverUrl}/api/order/get-order-by-id/${orderId}`,
+          { withCredentials: true },
+        );
+        if (!ignore && data?.success) {
+          setOrder(data.order);
+        }
+      } catch (error) {
+        if (!ignore) {
+          console.error("Error fetching order details:", error);
+        }
+      } finally {
+        if (!ignore) {
+          setLoading(false);
+        }
+      }
+    };
+
+    if (orderId) {
+      fetchOrder();
+    }
+    return () => {
+      ignore = true;
+    };
+  }, [orderId]);
+
+  const shopOrder = order?.shopOrders?.[0];
+  const shop = shopOrder?.shop;
+  const deliveryAddress = order?.deliveryAddress;
+  const user = order?.user;
+
+  const currentStatus = (shopOrder?.status || order?.orderStatus || "pending").toLowerCase();
+  const isDelivered = currentStatus === "delivered";
+  const isCancelled = currentStatus.includes("cancel");
+  const isActive = !isDelivered && !isCancelled;
+
+  const getStatusText = (status) => {
+    if (status.includes("cancel")) return "Order was cancelled";
+    if (status.includes("deliver")) return "Order was delivered";
+    if (status.includes("out") || status.includes("way") || status.includes("pick"))
+      return "Order is out for delivery";
+    if (status.includes("prepar") || status.includes("cook"))
+      return "Order is being prepared";
+    if (status.includes("accept")) return "Order was accepted";
+    return "Order was placed";
+  };
+
+  const handleCopyOrderId = () => {
+    if (!orderId) return;
+    navigator.clipboard.writeText(orderId);
+    setCopiedId(true);
+    setTimeout(() => setCopiedId(false), 2000);
+  };
+
+  const isNonVegItem = (item) => {
+    if (item?.type?.toLowerCase() === "non-veg") return true;
+    if (item?.type?.toLowerCase() === "veg") return false;
+    const name = (item?.name || "").toLowerCase();
+    const nonVegTerms = [
+      "chicken",
+      "mutton",
+      "egg",
+      "fish",
+      "prawn",
+      "beef",
+      "pork",
+      "meat",
+      "chaap",
+      "kebab",
+      "wings",
+      "biryani with chicken",
+      "non-veg",
+    ];
+    return nonVegTerms.some((term) => name.includes(term));
+  };
+
+  const formatPaymentDate = (dateString) => {
+    if (!dateString) return "Recently";
+    const date = new Date(dateString);
+    const options = {
+      month: "long",
+      day: "numeric",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+    };
+    return date.toLocaleDateString("en-US", options);
+  };
+
+  const itemTotal = order?.itemTotal ?? shopOrder?.subtotal ?? 0;
+  const gstTotal = order?.gst ?? 0;
+  const deliveryFee = order?.deliveryFee ?? 0;
+  const platformFee = order?.platformFee ?? 14.99;
+  const grandTotal = order?.totalAmount ?? 0;
+  const couponDiscount = order?.couponDiscount ?? 0;
+  const couponCode = order?.couponCode || "DISCOUNT";
+  const packingFee = order?.packingFee ?? 0;
+
+  const freeDeliverySavings = deliveryFee === 0 ? 29.0 : 0;
+  const totalSavings = (couponDiscount || 0) + freeDeliverySavings;
+
+  const handleDownloadInvoice = () => {
+    if (!order) return;
+    const printWindow = window.open("", "_blank");
+    if (!printWindow) return;
+
+    const receiptHtml = `
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>Invoice #${orderId?.slice(-8)}</title>
+          <style>
+            body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 40px; color: #1f2937; max-width: 600px; margin: 0 auto; line-height: 1.5; }
+            .header { border-bottom: 2px solid #f3f4f6; padding-bottom: 20px; margin-bottom: 24px; }
+            .title { font-size: 24px; font-weight: 800; color: #111827; margin: 0 0 6px 0; }
+            .meta { font-size: 13px; color: #6b7280; }
+            .shop-box { background: #f9fafb; padding: 16px; border-radius: 12px; margin-bottom: 24px; }
+            .shop-name { font-size: 16px; font-weight: 700; margin: 0 0 4px 0; }
+            .item-table { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
+            .item-table th { text-align: left; font-size: 12px; text-transform: uppercase; color: #9ca3af; padding: 8px 0; border-bottom: 1px solid #e5e7eb; }
+            .item-table td { padding: 12px 0; border-bottom: 1px solid #f3f4f6; font-size: 14px; }
+            .bill-row { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 8px; color: #4b5563; }
+            .total-row { display: flex; justify-content: space-between; font-size: 18px; font-weight: 800; color: #111827; border-top: 2px dashed #e5e7eb; padding-top: 14px; margin-top: 14px; }
+            .footer { text-align: center; margin-top: 40px; font-size: 12px; color: #9ca3af; border-top: 1px solid #e5e7eb; padding-top: 20px; }
+            @media print { body { padding: 0; } }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <h1 class="title">Tax Invoice / Receipt</h1>
+            <div class="meta">Order ID: #${orderId}</div>
+            <div class="meta">Date: ${formatPaymentDate(order.createdAt)}</div>
+          </div>
+          <div class="shop-box">
+            <div class="shop-name">${shop?.name || "Restaurant"}</div>
+            <div style="font-size: 13px; color: #6b7280;">${shop?.address || "Address not provided"}</div>
+          </div>
+          <table class="item-table">
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th style="text-align: center;">Qty</th>
+                <th style="text-align: right;">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${(shopOrder?.items || [])
+                .map(
+                  (i) => `
+                <tr>
+                  <td style="font-weight: 600;">${i.name}</td>
+                  <td style="text-align: center;">${i.quantity}</td>
+                  <td style="text-align: right; font-weight: 600;">₹${(i.price * i.quantity).toFixed(2)}</td>
+                </tr>
+              `,
+                )
+                .join("")}
+            </tbody>
+          </table>
+          <div>
+            <div class="bill-row"><span>Item Total</span><span>₹${Number(itemTotal).toFixed(2)}</span></div>
+            ${gstTotal > 0 ? `<div class="bill-row"><span>GST (Govt. Taxes)</span><span>₹${Number(gstTotal).toFixed(2)}</span></div>` : ""}
+            ${packingFee > 0 ? `<div class="bill-row"><span>Restaurant Packaging</span><span>₹${Number(packingFee).toFixed(2)}</span></div>` : ""}
+            <div class="bill-row"><span>Delivery Partner Fee</span><span>${deliveryFee > 0 ? `₹${Number(deliveryFee).toFixed(2)}` : "FREE"}</span></div>
+            <div class="bill-row"><span>Platform Fee</span><span>₹${Number(platformFee).toFixed(2)}</span></div>
+            ${couponDiscount > 0 ? `<div class="bill-row" style="color: #2563eb; font-weight: 700;"><span>Coupon Applied (${couponCode})</span><span>- ₹${Number(couponDiscount).toFixed(2)}</span></div>` : ""}
+            <div class="total-row"><span>Grand Total Paid</span><span>₹${Number(grandTotal).toFixed(2)}</span></div>
+          </div>
+          <div class="footer">
+            <p>Thank you for ordering with Vingo!</p>
+            <p>FSSAI Lic. No. 22821039000924</p>
+          </div>
+          <script>
+            window.onload = function() { window.print(); }
+          </script>
+        </body>
+      </html>
+    `;
+    printWindow.document.write(receiptHtml);
+    printWindow.document.close();
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen w-full flex flex-col items-center justify-center bg-[#0e0e11] text-zinc-400 font-sans">
+        <div className="w-12 h-12 rounded-full border-4 border-[#ff4d2d]/20 border-t-[#ff4d2d] animate-spin mb-3"></div>
+        <p className="text-sm font-semibold tracking-wide text-zinc-300">
+          Loading order details...
+        </p>
+      </div>
+    );
+  }
+
+  if (!order) {
+    return (
+      <div className="min-h-screen w-full flex flex-col items-center justify-center bg-[#0e0e11] px-4 text-center font-sans">
+        <div className="w-14 h-14 rounded-2xl bg-red-500/10 text-red-400 flex items-center justify-center text-2xl mb-3">
+          <FiAlertCircle />
+        </div>
+        <h2 className="text-lg font-bold text-white">Order Not Found</h2>
+        <p className="text-xs text-zinc-400 max-w-xs mt-1 mb-5">
+          We could not locate this order or it may have been deleted.
+        </p>
+        <button
+          onClick={() => navigate("/my-orders")}
+          className="px-5 py-2.5 bg-[#ff4d2d] text-white rounded-xl font-bold text-xs shadow-md shadow-orange-500/20 hover:bg-[#e03d1e] transition cursor-pointer"
+        >
+          Back to My Orders
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen w-full bg-[#0e0e11] text-zinc-100 font-sans pb-12 selection:bg-[#ff4d2d]/30">
+      <header className="sticky top-0 z-40 w-full bg-[#0e0e11]/90 backdrop-blur-md border-b border-zinc-800/80 px-4 py-3.5 transition-colors">
+        <div className="max-w-md mx-auto flex items-center justify-between">
+          <button
+            onClick={() => navigate("/my-orders")}
+            aria-label="Back to orders"
+            className="p-2 -ml-2 text-zinc-200 hover:text-white rounded-full hover:bg-zinc-800/60 transition cursor-pointer"
+          >
+            <FiArrowLeft size={20} />
+          </button>
+
+          <h1 className="text-base sm:text-lg font-bold text-white tracking-tight">
+            Order Details
+          </h1>
+
+          <button
+            onClick={() => setShowSupportModal(true)}
+            className="flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-rose-500 hover:text-rose-400 transition cursor-pointer"
+          >
+            <FiHeadphones size={15} />
+            <span>Support</span>
+          </button>
+        </div>
+      </header>
+
+      <main className="max-w-md mx-auto px-4 pt-4 space-y-3.5">
+        <div className="bg-[#18181b] border border-zinc-800/80 rounded-2xl p-4 flex items-center justify-between gap-3 shadow-sm">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-orange-500/10 text-orange-400 flex items-center justify-center text-xl shrink-0">
+              🛍️
+            </div>
+            <div className="min-w-0">
+              <h3 className="font-bold text-sm sm:text-base text-zinc-100 truncate">
+                {getStatusText(currentStatus)}
+              </h3>
+              {shopOrder?.deliveredAt && isDelivered && (
+                <p className="text-[11px] text-zinc-400 mt-0.5 font-medium">
+                  Delivered on {formatPaymentDate(shopOrder.deliveredAt)}
+                </p>
+              )}
+            </div>
+          </div>
+
+          {isActive && (
+            <button
+              onClick={() => navigate(`/track-order/${orderId}`)}
+              className="px-3 py-1.5 rounded-xl bg-[#ff4d2d] hover:bg-[#e03d1e] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm shadow-orange-500/20 transition cursor-pointer shrink-0"
+            >
+              <FaMotorcycle size={13} />
+              <span>Track Live</span>
+            </button>
+          )}
+        </div>
+
+        <div className="bg-[#18181b] border border-zinc-800/80 rounded-2xl p-4 space-y-3.5 shadow-sm">
+          <div className="flex items-center justify-between gap-3 pb-3 border-b border-zinc-800/70">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-12 h-12 rounded-full overflow-hidden bg-zinc-800 border border-zinc-700/60 shrink-0 flex items-center justify-center">
+                {shop?.image ? (
+                  <img
+                    src={shop.image}
+                    alt={shop.name || "Restaurant"}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <FaStore size={18} className="text-zinc-400" />
+                )}
+              </div>
+
+              <div className="min-w-0">
+                <h3 className="font-bold text-sm sm:text-base text-white truncate">
+                  {shop?.name || "Restaurant"}
+                </h3>
+                <p className="text-xs text-zinc-400 truncate mt-0.5 font-medium">
+                  {shop?.address || "Location unavailable"}
+                </p>
+              </div>
+            </div>
+
+            {shopOrder?.owner?.mobile && (
+              <a
+                href={`tel:${shopOrder.owner.mobile}`}
+                aria-label="Call restaurant"
+                className="w-9 h-9 rounded-full border border-rose-500/40 text-rose-400 hover:bg-rose-500/10 flex items-center justify-center transition cursor-pointer shrink-0"
+              >
+                <FiPhone size={14} />
+              </a>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1.5 text-xs text-zinc-300 font-mono">
+            <span>Order ID: #{orderId?.slice(-10)}</span>
+            <button
+              onClick={handleCopyOrderId}
+              aria-label="Copy order ID"
+              className="p-1 text-zinc-400 hover:text-white transition cursor-pointer rounded"
+              title="Copy Order ID"
+            >
+              {copiedId ? (
+                <FiCheck size={13} className="text-emerald-400" />
+              ) : (
+                <FiCopy size={13} />
+              )}
+            </button>
+          </div>
+
+          <div className="space-y-2.5 pt-1">
+            {shopOrder?.items?.map((item, index) => {
+              const isNonVeg = isNonVegItem(item);
+              return (
+                <div
+                  key={index}
+                  className="flex items-center justify-between gap-3 text-xs sm:text-sm"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {isNonVeg ? (
+                      <div className="w-3.5 h-3.5 border border-rose-600 flex items-center justify-center p-0.5 rounded-xs shrink-0 bg-transparent">
+                        <div className="w-1.5 h-1.5 rounded-full bg-rose-600"></div>
+                      </div>
+                    ) : (
+                      <div className="w-3.5 h-3.5 border border-emerald-500 flex items-center justify-center p-0.5 rounded-xs shrink-0 bg-transparent">
+                        <div className="w-1.5 h-1.5 rounded-full bg-emerald-500"></div>
+                      </div>
+                    )}
+                    <span className="font-medium text-zinc-100 truncate">
+                      {item.quantity} x {item.name}
+                    </span>
+                  </div>
+
+                  <span className="font-semibold text-zinc-100 shrink-0">
+                    ₹{Number(item.price * item.quantity).toFixed(0)}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="bg-[#18181b] border border-zinc-800/80 rounded-2xl overflow-hidden shadow-sm">
+          <div className="p-4 sm:p-5 space-y-3">
+            <div className="flex items-center justify-between pb-1">
+              <div className="flex items-center gap-2">
+                <FiFileText size={17} className="text-zinc-400" />
+                <h3 className="font-bold text-sm sm:text-base text-white">
+                  Bill Summary
+                </h3>
+              </div>
+
+              <button
+                onClick={handleDownloadInvoice}
+                aria-label="Download invoice receipt"
+                className="w-8 h-8 rounded-full hover:bg-zinc-800 flex items-center justify-center text-rose-500 hover:text-rose-400 transition cursor-pointer"
+                title="Download Receipt"
+              >
+                <FiDownload size={16} />
+              </button>
+            </div>
+
+            <div className="space-y-2 text-xs sm:text-sm text-zinc-400 pt-1">
+              <div className="flex justify-between items-center">
+                <span>Item total</span>
+                <span className="text-zinc-200 font-medium">
+                  ₹{Number(itemTotal).toFixed(2)}
+                </span>
+              </div>
+
+              {gstTotal > 0 && (
+                <div className="flex justify-between items-center">
+                  <span>GST (govt. taxes)</span>
+                  <span className="text-zinc-200 font-medium">
+                    ₹{Number(gstTotal).toFixed(2)}
+                  </span>
+                </div>
+              )}
+
+              {packingFee > 0 && (
+                <div className="flex justify-between items-center">
+                  <span>Restaurant packaging</span>
+                  <span className="text-zinc-200 font-medium">
+                    ₹{Number(packingFee).toFixed(2)}
+                  </span>
+                </div>
+              )}
+
+              <div className="flex justify-between items-center">
+                <span>Delivery partner fee</span>
+                <span className="font-medium flex items-center gap-1.5">
+                  {deliveryFee === 0 ? (
+                    <>
+                      <span className="line-through text-zinc-500">₹29.00</span>
+                      <span className="text-sky-400 font-bold">FREE</span>
+                    </>
+                  ) : (
+                    <span className="text-zinc-200 font-medium">
+                      ₹{Number(deliveryFee).toFixed(2)}
+                    </span>
+                  )}
+                </span>
+              </div>
+
+              <div className="flex justify-between items-center">
+                <span>Platform fee</span>
+                <span className="text-zinc-200 font-medium">
+                  ₹{Number(platformFee).toFixed(2)}
+                </span>
+              </div>
+
+              <div className="border-t border-zinc-800/80 pt-3 mt-3 flex justify-between items-center">
+                <span className="font-bold text-sm text-white">Grand total</span>
+                <span className="font-bold text-sm text-white">
+                  ₹{Number(grandTotal + (couponDiscount || 0)).toFixed(2)}
+                </span>
+              </div>
+
+              {couponDiscount > 0 && (
+                <div className="flex justify-between items-center text-sky-400 font-medium">
+                  <span>Coupon applied - {couponCode}</span>
+                  <span>- ₹{Number(couponDiscount).toFixed(2)}</span>
+                </div>
+              )}
+
+              <div className="flex justify-between items-center pt-1 font-bold text-sm sm:text-base text-white">
+                <span>Paid</span>
+                <span>₹{Number(grandTotal).toFixed(2)}</span>
+              </div>
+            </div>
+          </div>
+
+          {totalSavings > 0 && (
+            <div className="relative bg-[#1d4ed8] text-white px-4 py-2.5 flex items-center justify-center gap-2 text-xs sm:text-sm font-bold shadow-inner">
+              <span>🥳</span>
+              <span>You saved ₹{totalSavings.toFixed(2)} on this order!</span>
+            </div>
+          )}
+        </div>
+
+        <div className="bg-[#18181b] border border-zinc-800/80 rounded-2xl p-4 sm:p-5 space-y-4 shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-zinc-800 text-zinc-300 flex items-center justify-center shrink-0 border border-zinc-700/60">
+              <FiUser size={18} />
+            </div>
+            <div className="min-w-0">
+              <h4 className="font-bold text-sm sm:text-base text-white truncate">
+                {user?.fullName ||
+                  deliveryAddress?.receiverName ||
+                  "Account Holder"}
+              </h4>
+              <p className="text-xs text-zinc-400 mt-0.5">
+                {user?.mobile || deliveryAddress?.mobileNumber || "909372XXXX"}
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-3.5 pt-1 text-xs sm:text-sm">
+            <div className="flex items-start gap-3">
+              <div className="w-5 flex items-center justify-center mt-0.5 text-zinc-400 shrink-0">
+                <FiCreditCard size={16} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-zinc-400 text-xs">Payment method</p>
+                <p className="text-zinc-200 font-medium mt-0.5">
+                  Paid via:{" "}
+                  {order?.paymentMethod?.toLowerCase() === "cod"
+                    ? "Cash on Delivery"
+                    : order?.paymentMethod?.toUpperCase() || "UPI"}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3">
+              <div className="w-5 flex items-center justify-center mt-0.5 text-zinc-400 shrink-0">
+                <FiCalendar size={16} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-zinc-400 text-xs">Payment date</p>
+                <p className="text-zinc-200 font-medium mt-0.5">
+                  {formatPaymentDate(order?.createdAt)}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3">
+              <div className="w-5 flex items-center justify-center mt-0.5 text-zinc-400 shrink-0">
+                <FiMapPin size={16} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-zinc-400 text-xs">Delivery address</p>
+                <p className="text-zinc-200 font-medium mt-0.5 leading-snug break-words">
+                  {deliveryAddress?.flatNo && `${deliveryAddress.flatNo}, `}
+                  {deliveryAddress?.buildingName &&
+                    `${deliveryAddress.buildingName}, `}
+                  {deliveryAddress?.streetArea ||
+                    deliveryAddress?.address ||
+                    deliveryAddress?.areaName ||
+                    deliveryAddress?.city ||
+                    "Address recorded"}
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="pt-2 text-center text-zinc-500 text-xs space-y-1">
+          <div className="flex items-center justify-center gap-1.5 font-serif italic text-sm text-zinc-400">
+            <span>fssai</span>
+          </div>
+          <p className="text-[11px] font-mono">Lic. No. 22821039000924</p>
+        </div>
+
+        <div className="pt-2">
+          <button
+            onClick={handleDownloadInvoice}
+            className="w-full py-3.5 rounded-2xl border border-rose-500/50 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.99] cursor-pointer"
+          >
+            <FiDownload size={16} />
+            <span>Invoice</span>
+          </button>
+        </div>
+      </main>
+
+      {showSupportModal && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
+          <div className="bg-[#18181b] border border-zinc-800 rounded-3xl p-5 max-w-sm w-full text-center space-y-4 animate-in fade-in zoom-in-95 duration-200">
+            <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-400 flex items-center justify-center text-xl mx-auto">
+              <FiHeadphones />
+            </div>
+            <div>
+              <h3 className="font-bold text-base text-white">
+                Customer Support
+              </h3>
+              <p className="text-xs text-zinc-400 mt-1">
+                Need help with Order #{orderId?.slice(-8)}? Our customer support
+                team is active 24/7.
+              </p>
+            </div>
+            <div className="space-y-2 pt-1">
+              <a
+                href="tel:1800123456"
+                className="w-full py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs flex items-center justify-center gap-2 transition block"
+              >
+                <FiPhone size={14} />
+                <span>Call Support (Toll-Free)</span>
+              </a>
+              <button
+                onClick={() => setShowSupportModal(false)}
+                className="w-full py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-bold text-xs transition cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default OrderDetails;

@@ -12,6 +12,7 @@ import {
   FiTag,
   FiEdit3,
   FiInfo,
+  FiHeart,
 } from "react-icons/fi";
 import { addToCart, clearAllCart, removeFromCart, setShopSchedule, clearShopSchedule } from "../redux/cartSlice";
 import axios from "axios";
@@ -40,6 +41,8 @@ const Cart = () => {
 
   const [paymentMethod, setPaymentMethod] = useState("COD");
   const [tipAmount, setTipAmount] = useState(0);
+  const [showCustomTip, setShowCustomTip] = useState(false);
+  const [customTipValue, setCustomTipValue] = useState("");
   const [cookingInstruction, setCookingInstruction] = useState("");
   const [showAddressList, setShowAddressList] = useState(false);
   const [addresses, setAddresses] = useState([]);
@@ -165,10 +168,15 @@ const Cart = () => {
           withCredentials: true,
         });
 
-        if (data.success) {
+        if (data.success && data.addresses) {
           setAddresses(data.addresses);
-          const defaultAddress = data.addresses.find((a) => a.isDefault) || data.addresses[0];
-          setSelectedAddress(defaultAddress);
+          setSelectedAddress((prev) => {
+            if (prev?._id) {
+              const match = data.addresses.find((a) => a._id === prev._id);
+              if (match) return match;
+            }
+            return data.addresses.find((a) => a.isDefault) || data.addresses[0] || null;
+          });
         }
       } catch (error) {
         console.log("Failed to fetch addresses:", error);
@@ -553,12 +561,15 @@ const Cart = () => {
               {!showAddressList ? (
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                   <div className="flex items-start gap-2.5 sm:gap-3 min-w-0">
-                    <div className="bg-[#f4f4f5] dark:bg-zinc-800 p-2 rounded-xl text-[#E23744] mt-0.5 shrink-0">
+                    <div className="bg-red-50 dark:bg-red-950/50 p-2.5 rounded-2xl text-[#E23744] mt-0.5 shrink-0 border border-red-100 dark:border-red-900/40">
                       <FiMapPin size={20} />
                     </div>
                     <div className="min-w-0">
                       <h3 className="font-extrabold text-gray-900 dark:text-white text-sm sm:text-base flex items-center gap-2">
-                        Delivering to {selectedAddress?.addressType || "Home"}
+                        Delivering to
+                        <span className="bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 text-[10px] font-extrabold px-2 py-0.5 rounded-md uppercase tracking-wider">
+                          {selectedAddress?.addressType || "Home"}
+                        </span>
                       </h3>
                       {selectedAddress ? (
                         <>
@@ -573,15 +584,14 @@ const Cart = () => {
                           {shopDistance !== null && (
                             <div className="mt-1.5">
                               {deliveryAvailable ? (
-                                <p className="text-[11px] font-bold text-green-600 dark:text-green-400 flex items-center gap-1">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-green-500"></span>
+                                <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 rounded-lg border border-emerald-200/80 dark:border-emerald-900/50 w-fit">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                                   Delivery available • {shopDistance.toFixed(1)} km
                                 </p>
                               ) : (
-                                <p className="text-[11px] font-bold text-red-500 flex items-center gap-1">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-red-500"></span>
-                                  Not deliverable • {shopDistance.toFixed(1)} km
-                                  away
+                                <p className="text-[11px] font-bold text-rose-700 dark:text-rose-300 flex items-center gap-1.5 bg-rose-50 dark:bg-rose-950/40 px-2.5 py-1 rounded-lg border border-rose-200/80 dark:border-rose-900/50 w-fit">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+                                  Not deliverable • {shopDistance.toFixed(1)} km away
                                 </p>
                               )}
                             </div>
@@ -594,12 +604,14 @@ const Cart = () => {
                       )}
                     </div>
                   </div>
-                  <button
-                    onClick={() => setShowAddressList(true)}
-                    className="self-start sm:self-auto text-[#E23744] font-bold text-xs sm:text-sm bg-red-50 dark:bg-red-950/40 px-3 py-1.5 rounded-xl active:scale-95 transition-transform cursor-pointer border-2 border-dotted border-red-300 dark:border-red-800 shrink-0"
-                  >
-                    Change
-                  </button>
+                  <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+                    <button
+                      onClick={() => setShowAddressList(true)}
+                      className="text-[#E23744] font-bold text-xs sm:text-sm bg-red-50 dark:bg-red-950/40 px-3 py-1.5 rounded-xl active:scale-95 transition-transform cursor-pointer border border-red-200 dark:border-red-900/50 hover:bg-red-100 dark:hover:bg-red-900/50 shadow-xs"
+                    >
+                      Change
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -656,7 +668,7 @@ const Cart = () => {
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              navigate(`/DeliveryAddressPage?edit=${address._id}`);
+                              navigate(`/DeliveryAddressPage/${address._id}`);
                             }}
                             className="px-2 py-1.5 text-xs font-bold text-[#E23744] bg-red-50 dark:bg-red-950/40 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/50 active:scale-95 transition-all cursor-pointer"
                             title="Edit Address"
@@ -687,18 +699,20 @@ const Cart = () => {
               )}
             </div>
 
-            <DeliveryModeCard
-              shop={shop}
-              deliveryMode={deliveryMode}
-              setDeliveryMode={handleDeliveryModeChange}
-              selectedSchedule={selectedSchedule}
-              setSelectedSchedule={handleSelectSchedule}
-            />
+            <div className="hidden lg:block">
+              <DeliveryModeCard
+                shop={shop}
+                deliveryMode={deliveryMode}
+                setDeliveryMode={handleDeliveryModeChange}
+                selectedSchedule={selectedSchedule}
+                setSelectedSchedule={handleSelectSchedule}
+              />
+            </div>
 
-            <div className="hidden lg:flex bg-gray-100 dark:bg-zinc-900/60 border border-transparent dark:border-zinc-800 rounded-2xl p-4 gap-3 items-start">
-              <FiInfo className="text-gray-500 dark:text-zinc-400 shrink-0 mt-0.5" />
+            <div className="hidden lg:flex bg-amber-50/80 dark:bg-zinc-900/80 border border-amber-200/70 dark:border-zinc-800 rounded-2xl p-4 gap-3 items-start shadow-xs">
+              <FiInfo className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" size={18} />
               <div>
-                <h3 className="font-bold text-gray-700 dark:text-zinc-300 text-xs mb-1">
+                <h3 className="font-bold text-gray-800 dark:text-zinc-200 text-xs mb-1">
                   Review your order and address details to avoid cancellations
                 </h3>
                 <p className="text-gray-500 dark:text-zinc-400 text-[11px] leading-relaxed">
@@ -788,7 +802,7 @@ const Cart = () => {
 
               <button
                 onClick={() => navigate(`/menu/${shopId}`)}
-                className="w-full mt-3 py-2.5 sm:py-3 flex items-center justify-center gap-2 border-2 border-dashed border-red-300 dark:border-red-900 text-orange-600 dark:text-red-400 bg-orange-50/50 dark:bg-red-950/20 rounded-xl font-bold text-xs sm:text-sm hover:bg-red-100 dark:hover:bg-red-950/40 hover:border-red-400 active:scale-[0.98] transition-all duration-200 cursor-pointer"
+                className="w-full mt-3 py-2.5 sm:py-3 flex items-center justify-center gap-2 border-2 border-dashed border-red-200 dark:border-red-900/60 text-[#E23744] dark:text-red-400 bg-red-50/50 dark:bg-red-950/20 rounded-2xl font-extrabold text-xs sm:text-sm hover:bg-red-100/80 dark:hover:bg-red-950/40 hover:border-red-300 active:scale-[0.98] transition-all duration-200 cursor-pointer shadow-xs"
               >
                 <FiPlus size={16} className="stroke-[3]" />
                 Add more items
@@ -812,21 +826,21 @@ const Cart = () => {
             </div>
 
             {appliedCoupon ? (
-              <div className="w-full bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50/50 dark:from-emerald-950/40 dark:via-teal-950/30 dark:to-emerald-950/20 border border-emerald-200 dark:border-emerald-800/60 rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="w-full bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50/50 dark:from-emerald-950/30 dark:via-zinc-900 dark:to-emerald-950/20 border border-emerald-200 dark:border-emerald-700/40 rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-md shrink-0">
+                  <div className="w-9 h-9 rounded-2xl bg-emerald-600 dark:bg-emerald-500 text-white flex items-center justify-center shadow-md shrink-0">
                     <FiTag size={18} />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-black text-xs sm:text-sm uppercase tracking-wider text-emerald-900 dark:text-emerald-200">
+                      <span className="font-black text-xs sm:text-sm uppercase tracking-wider text-emerald-900 dark:text-emerald-300">
                         '{appliedCoupon.code}' APPLIED
                       </span>
-                      <span className="bg-emerald-200/80 dark:bg-emerald-900/80 text-emerald-800 dark:text-emerald-200 text-[10px] font-black px-2 py-0.5 rounded-full uppercase">
+                      <span className="bg-emerald-200/80 dark:bg-emerald-500/20 border border-transparent dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-[10px] font-black px-2 py-0.5 rounded-full uppercase">
                         ₹{couponDiscount} Saved
                       </span>
                     </div>
-                    <p className="text-xs text-emerald-700 dark:text-emerald-300 font-medium mt-0.5 truncate">
+                    <p className="text-xs text-emerald-700 dark:text-emerald-300/90 font-medium mt-0.5 truncate">
                       {appliedCoupon.title}
                     </p>
                   </div>
@@ -855,7 +869,7 @@ const Cart = () => {
                 className="w-full bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-2xl p-3.5 sm:p-4 shadow-sm flex items-center justify-between hover:border-gray-200 dark:hover:border-zinc-700 active:scale-[0.98] transition-all cursor-pointer group"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="bg-red-50 dark:bg-red-950/50 p-2 sm:p-2.5 rounded-2xl text-[#E23744] dark:text-red-400 group-hover:scale-105 transition-transform shadow-sm shrink-0">
+                  <div className="bg-red-50 dark:bg-rose-500/15 border border-red-100 dark:border-rose-500/20 p-2 sm:p-2.5 rounded-2xl text-[#E23744] dark:text-rose-400 group-hover:scale-105 transition-transform shadow-sm shrink-0">
                     <FiTag size={18} />
                   </div>
                   <div className="text-left min-w-0">
@@ -863,11 +877,11 @@ const Cart = () => {
                       <span className="font-black text-gray-800 dark:text-zinc-100 block text-xs sm:text-sm tracking-tight truncate">
                         View offers / Apply coupon
                       </span>
-                      <span className="bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 text-[9px] sm:text-[10px] font-black px-2 py-0.5 rounded-full uppercase">
+                      <span className="bg-amber-100 dark:bg-amber-500/15 border border-transparent dark:border-amber-500/25 text-amber-800 dark:text-amber-300 text-[9px] sm:text-[10px] font-black px-2 py-0.5 rounded-full uppercase">
                         Save up to 60%
                       </span>
                     </div>
-                    <span className="text-[11px] sm:text-xs text-gray-500 dark:text-zinc-400 font-medium truncate block">
+                    <span className="text-[11px] sm:text-xs text-gray-500 dark:text-zinc-400 font-medium truncate block mt-0.5">
                       Unlock exclusive discounts & promo codes
                     </span>
                   </div>
@@ -876,32 +890,153 @@ const Cart = () => {
               </button>
             )}
 
-            <div className="flex gap-2.5 sm:gap-3 overflow-x-auto scrollbar-none pt-2 sm:pt-3 pb-2 -mx-1 px-1">
-              {[20, 30, 50].map((amount) => (
-                <button
-                  key={amount}
-                  onClick={() => setTipAmount(amount === tipAmount ? 0 : amount)}
-                  className={`flex-shrink-0 relative w-18 sm:w-20 h-11 sm:h-12 rounded-xl border flex items-center justify-center font-bold text-xs sm:text-sm transition-all duration-200 cursor-pointer ${tipAmount === amount
-                    ? "bg-red-50 dark:bg-red-950/40 border-[#E23744] text-[#E23744] dark:text-red-400"
-                    : "bg-white dark:bg-zinc-900 border-gray-200 dark:border-zinc-800 text-gray-700 dark:text-zinc-300 hover:border-gray-300 dark:hover:border-zinc-700"
-                    }`}
-                >
-                  {amount === 30 && (
-                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-10">
-                      <div className="bg-orange-50 dark:bg-orange-950/80 border border-orange-200 dark:border-orange-800 rounded-full px-1.5 sm:px-2 py-0.5 shadow-sm whitespace-nowrap">
-                        <span className="text-orange-600 dark:text-orange-400 text-[9px] sm:text-[10px] font-bold flex items-center gap-1">
-                          🔥 Popular
+            <div className="block lg:hidden">
+              <DeliveryModeCard
+                shop={shop}
+                deliveryMode={deliveryMode}
+                setDeliveryMode={handleDeliveryModeChange}
+                selectedSchedule={selectedSchedule}
+                setSelectedSchedule={handleSelectSchedule}
+              />
+            </div>
+
+            <div className="bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-sm space-y-3.5 transition-colors">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-[#E23744] flex items-center justify-center shrink-0 border border-rose-100 dark:border-rose-900/40">
+                    <FiHeart size={16} className="fill-[#E23744]/20" />
+                  </div>
+                  <div className="min-w-0">
+                    <h4 className="font-extrabold text-xs sm:text-sm text-gray-900 dark:text-white leading-tight">
+                      Tip your delivery partner
+                    </h4>
+                    <p className="text-[11px] text-gray-500 dark:text-zinc-400 font-medium mt-0.5 truncate">
+                      100% of your tip goes to your partner
+                    </p>
+                  </div>
+                </div>
+                {tipAmount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTipAmount(0);
+                      setShowCustomTip(false);
+                      setCustomTipValue("");
+                    }}
+                    className="text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:text-rose-700 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/40 px-2.5 py-1 rounded-lg border border-rose-200 dark:border-rose-900/50 cursor-pointer transition-all active:scale-95 shrink-0"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-4 gap-2 sm:gap-2.5 pt-1">
+                {[
+                  { amount: 20, emoji: "👍" },
+                  { amount: 30, emoji: "🔥", popular: true },
+                  { amount: 50, emoji: "❤️" },
+                ].map((item) => (
+                  <button
+                    key={item.amount}
+                    type="button"
+                    onClick={() => {
+                      setShowCustomTip(false);
+                      setTipAmount(item.amount === tipAmount ? 0 : item.amount);
+                    }}
+                    className={`relative py-2.5 sm:py-3 px-2 rounded-2xl border text-center transition-all duration-200 cursor-pointer flex flex-col items-center justify-center min-h-[58px] sm:min-h-[64px] ${tipAmount === item.amount
+                      ? "bg-red-50 dark:bg-red-950/40 border-[#E23744] text-[#E23744] dark:text-red-300 ring-2 ring-[#E23744]/20 shadow-xs"
+                      : "bg-gray-50/50 dark:bg-zinc-800/40 border-gray-200 dark:border-zinc-800 text-gray-700 dark:text-zinc-300 hover:border-gray-300 dark:hover:border-zinc-700"
+                      }`}
+                  >
+                    {item.popular && (
+                      <div className="absolute -top-2.5 left-1/2 -translate-x-1/2 z-10">
+                        <span className="bg-gradient-to-r from-orange-500 to-amber-500 text-white text-[9px] font-black px-2 py-0.5 rounded-full shadow-sm whitespace-nowrap uppercase tracking-wider animate-pulse">
+                          Popular
                         </span>
                       </div>
-                    </div>
-                  )}
-                  ₹{amount}
-                </button>
-              ))}
+                    )}
+                    <span className="text-xs sm:text-sm">{item.emoji}</span>
+                    <span className="font-extrabold text-xs sm:text-sm mt-0.5">
+                      ₹{item.amount}
+                    </span>
+                  </button>
+                ))}
 
-              <button className="flex-shrink-0 w-18 sm:w-20 h-11 sm:h-12 rounded-xl font-semibold border border-gray-200 dark:border-zinc-800 text-gray-600 dark:text-zinc-400 bg-white dark:bg-zinc-900 hover:border-gray-300 dark:hover:border-zinc-700 transition-colors flex items-center justify-center text-xs sm:text-sm cursor-pointer">
-                Custom
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setShowCustomTip(!showCustomTip)}
+                  className={`relative py-2.5 sm:py-3 px-2 rounded-2xl border text-center transition-all duration-200 cursor-pointer flex flex-col items-center justify-center min-h-[58px] sm:min-h-[64px] ${showCustomTip || (tipAmount > 0 && ![20, 30, 50].includes(tipAmount))
+                    ? "bg-red-50 dark:bg-red-950/40 border-[#E23744] text-[#E23744] dark:text-red-300 ring-2 ring-[#E23744]/20 shadow-xs"
+                    : "bg-gray-50/50 dark:bg-zinc-800/40 border-gray-200 dark:border-zinc-800 text-gray-700 dark:text-zinc-300 hover:border-gray-300 dark:hover:border-zinc-700"
+                    }`}
+                >
+                  <span className="text-xs sm:text-sm">✍️</span>
+                  <span className="font-extrabold text-xs sm:text-sm mt-0.5 truncate max-w-full">
+                    {tipAmount > 0 && ![20, 30, 50].includes(tipAmount) ? `₹${tipAmount}` : "Custom"}
+                  </span>
+                </button>
+              </div>
+
+              <AnimatePresence>
+                {showCustomTip && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    exit={{ opacity: 0, height: 0 }}
+                    className="overflow-hidden pt-1"
+                  >
+                    <div className="flex items-center gap-2 bg-gray-50 dark:bg-zinc-800/60 border border-gray-200 dark:border-zinc-700 rounded-2xl p-1.5 focus-within:border-[#E23744] focus-within:ring-2 focus-within:ring-[#E23744]/20 transition-all">
+                      <span className="text-sm font-extrabold text-gray-500 dark:text-zinc-400 pl-2.5">
+                        ₹
+                      </span>
+                      <input
+                        type="number"
+                        min="1"
+                        max="2000"
+                        autoFocus
+                        value={customTipValue}
+                        onChange={(e) => setCustomTipValue(e.target.value)}
+                        placeholder="Enter tip amount"
+                        className="w-full bg-transparent text-xs sm:text-sm font-bold text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none py-1 appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            const val = parseInt(customTipValue, 10);
+                            if (val > 0) {
+                              setTipAmount(val);
+                              setShowCustomTip(false);
+                            }
+                          }
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const val = parseInt(customTipValue, 10);
+                          if (val > 0) {
+                            setTipAmount(val);
+                            setShowCustomTip(false);
+                          }
+                        }}
+                        className="px-3.5 py-1.5 bg-[#E23744] hover:bg-rose-600 text-white text-xs font-bold rounded-xl cursor-pointer transition-all active:scale-95 shrink-0 shadow-xs"
+                      >
+                        Apply
+                      </button>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              {tipAmount > 0 && (
+                <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/50 text-emerald-800 dark:text-emerald-300 text-xs font-semibold">
+                  <span className="flex items-center gap-1.5 truncate">
+                    <span>❤️</span>
+                    <span className="truncate">₹{tipAmount} tip added for your partner!</span>
+                  </span>
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 shrink-0">
+                    Added
+                  </span>
+                </div>
+              )}
             </div>
 
             <div className="bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-sm" ref={billRef}>
@@ -1034,9 +1169,15 @@ const Cart = () => {
               >
                 <span>
                   {deliveryAvailable
-                    ? paymentMethod === "COD"
-                      ? "Place Order"
-                      : "Pay Online"
+                    ? deliveryMode === "schedule" && selectedSchedule
+                      ? !scheduleAvailability.available
+                        ? "Slot Expired - Select New Slot"
+                        : paymentMethod === "COD"
+                          ? "Place Scheduled Order"
+                          : "Pay & Schedule Order"
+                      : paymentMethod === "COD"
+                        ? "Place Order"
+                        : "Pay Online"
                     : "Not deliverable to address"}
                 </span>
                 {deliveryAvailable && (
@@ -1050,10 +1191,10 @@ const Cart = () => {
               </button>
             </div>
 
-            <div className="lg:hidden bg-gray-100 dark:bg-zinc-900/60 border border-transparent dark:border-zinc-800 rounded-2xl p-3.5 sm:p-4 flex gap-3 items-start">
-              <FiInfo className="text-gray-500 dark:text-zinc-400 shrink-0 mt-0.5" />
+            <div className="lg:hidden bg-amber-50/80 dark:bg-zinc-900/80 border border-amber-200/70 dark:border-zinc-800 rounded-2xl p-3.5 sm:p-4 flex gap-3 items-start shadow-xs">
+              <FiInfo className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" size={17} />
               <div>
-                <h3 className="font-bold text-gray-700 dark:text-zinc-300 text-xs mb-1">
+                <h3 className="font-bold text-gray-800 dark:text-zinc-200 text-xs mb-1">
                   Review your order and address details to avoid cancellations
                 </h3>
                 <p className="text-gray-500 dark:text-zinc-400 text-[11px] leading-relaxed">
