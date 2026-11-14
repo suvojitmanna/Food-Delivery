@@ -232,21 +232,20 @@ const EditItem = () => {
               whileHover={
                 !isLoading
                   ? {
-                      scale: 1.01,
-                      boxShadow: "0px 20px 40px rgba(255, 77, 45, 0.25)",
-                      filter: "brightness(1.04)",
-                    }
+                    scale: 1.01,
+                    boxShadow: "0px 20px 40px rgba(255, 77, 45, 0.25)",
+                    filter: "brightness(1.04)",
+                  }
                   : {}
               }
               whileTap={!isLoading ? { scale: 0.98 } : {}}
               transition={{ type: "spring", stiffness: 400, damping: 25 }}
               type="submit"
               disabled={isLoading}
-              className={`relative overflow-hidden w-full h-14 rounded-2xl text-white font-semibold text-base tracking-wide flex items-center justify-center transition-all ${
-                isLoading || !isFormValid
+              className={`relative overflow-hidden w-full h-14 rounded-2xl text-white font-semibold text-base tracking-wide flex items-center justify-center transition-all ${isLoading || !isFormValid
                   ? "bg-gray-300 cursor-not-allowed"
                   : "bg-gradient-to-r from-[#ff4d2d] to-orange-500 cursor-pointer shadow-lg shadow-orange-200"
-              }`}
+                }`}
             >
               {!isLoading && (
                 <div className="absolute inset-0 w-full h-full bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full animate-[shimmer_2s_infinite]" />

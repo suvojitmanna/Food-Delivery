@@ -164,7 +164,7 @@ const TrackOrder = () => {
 
   const [copiedOtp, setCopiedOtp] = useState(false);
   const [copiedOrderId, setCopiedOrderId] = useState(false);
-  const [fitTrigger, setFitTrigger] = useState(1);
+  const [fitTrigger] = useState(1);
   const [isPayingOnline, setIsPayingOnline] = useState(false);
 
   useEffect(() => {

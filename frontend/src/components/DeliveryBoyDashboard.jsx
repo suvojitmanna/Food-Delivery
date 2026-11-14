@@ -277,7 +277,7 @@ const DeliveryBoyDashboard = () => {
   const sendDeliveryOtp = async () => {
     setIsSendingOtp(true);
     try {
-      const result = await axios.post(
+      await axios.post(
         `${serverUrl}/api/order/send-delivery-otp`,
         {
           orderId: currentOrder.orderId,
