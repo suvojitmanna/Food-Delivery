@@ -113,7 +113,12 @@ const DeliveryBoyTrackOrder = ({ currentOrder }) => {
     let currentIndex = steps.findIndex(
       (s) =>
         s.id === currentStatus ||
-        (s.id === "picked" && currentStatus === "pickup"),
+        (s.id === "accepted" && currentStatus === "confirmed") ||
+        (s.id === "preparing" && currentStatus === "processing") ||
+        (s.id === "picked" &&
+          (currentStatus === "pickup" ||
+            currentStatus === "ready" ||
+            currentStatus === "picked_up")),
     );
     if (currentIndex === -1) currentIndex = 0;
 

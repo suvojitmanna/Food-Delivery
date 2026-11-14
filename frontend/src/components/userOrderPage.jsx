@@ -234,18 +234,42 @@ const UserOrderPage = ({ orders = [] }) => {
             <FiPackage size={12} className="text-purple-500" /> Partial Delivery
           </span>
         );
-      case "processing":
-      case "pending":
-      case "accepted":
-      case "preparing":
       case "ready":
+      case "picked":
+        return (
+          <span
+            className={`${baseStyle} bg-violet-500/10 text-violet-700 dark:text-violet-400 border border-violet-500/20`}
+          >
+            <FiPackage size={12} className="text-violet-500" /> Food Ready / Picked
+          </span>
+        );
+      case "preparing":
+      case "processing":
+        return (
+          <span
+            className={`${baseStyle} bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/20`}
+          >
+            <FiClock size={12} className="text-blue-500" /> Preparing Food
+          </span>
+        );
+      case "accepted":
+      case "confirmed":
+        return (
+          <span
+            className={`${baseStyle} bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border border-indigo-500/20`}
+          >
+            <FiClock size={12} className="text-indigo-500" /> Order Confirmed
+          </span>
+        );
+      case "pending":
+      case "placed":
       default:
         return (
           <span
             className={`${baseStyle} bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20`}
           >
             <FiClock size={12} className="text-amber-500" />{" "}
-            {status || "Processing"}
+            {status || "Order Placed"}
           </span>
         );
     }

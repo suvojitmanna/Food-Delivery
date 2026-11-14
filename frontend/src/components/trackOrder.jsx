@@ -207,9 +207,14 @@ const TrackOrder = () => {
   const currentStatus = (shopOrder?.status || "pending").toLowerCase();
   const isCancelled = currentStatus.includes("cancel");
   const isDelivered = currentStatus === "delivered";
-  const isOutForDeliveryOrLater = ["out for delivery", "delivered"].includes(
-    currentStatus,
-  );
+  const isOutForDeliveryOrLater = [
+    "ready",
+    "picked",
+    "picked_up",
+    "out for delivery",
+    "out_for_delivery",
+    "delivered",
+  ].includes(currentStatus);
   const isAssigningPartner = isOutForDeliveryOrLater && !deliveryBoy;
   const showDeliveryBoyDetails = isOutForDeliveryOrLater && !!deliveryBoy;
 
@@ -316,16 +321,24 @@ const TrackOrder = () => {
   const timeline = useMemo(() => {
     const steps = [
       { id: "pending", label: "Placed" },
-      { id: "accepted", label: "Accepted" },
+      { id: "accepted", label: "Confirmed" },
       { id: "preparing", label: "Preparing" },
+      { id: "picked", label: "Picked Up" },
       { id: "out for delivery", label: "On The Way" },
       { id: "delivered", label: "Delivered" },
     ];
 
     let currentIndex = 0;
-    if (currentStatus === "pending" || currentStatus === "placed") {
+    if (
+      currentStatus === "pending" ||
+      currentStatus === "placed" ||
+      currentStatus === "payment_pending"
+    ) {
       currentIndex = 0;
-    } else if (currentStatus === "accepted") {
+    } else if (
+      currentStatus === "accepted" ||
+      currentStatus === "confirmed"
+    ) {
       currentIndex = 1;
     } else if (
       currentStatus === "preparing" ||
@@ -333,13 +346,20 @@ const TrackOrder = () => {
     ) {
       currentIndex = 2;
     } else if (
-      currentStatus === "out for delivery" ||
-      currentStatus === "pickup" ||
-      currentStatus === "picked"
+      currentStatus === "ready" ||
+      currentStatus === "picked" ||
+      currentStatus === "picked_up"
     ) {
       currentIndex = 3;
-    } else if (currentStatus === "delivered") {
+    } else if (
+      currentStatus === "out for delivery" ||
+      currentStatus === "out_for_delivery" ||
+      currentStatus === "pickup" ||
+      currentStatus === "way"
+    ) {
       currentIndex = 4;
+    } else if (currentStatus === "delivered") {
+      currentIndex = 5;
     }
 
     return steps.map((step, index) => {
@@ -375,37 +395,47 @@ const TrackOrder = () => {
       return {
         badgeText: "Delivered",
         heroTitle: "Order Delivered!",
-        heroSub: "Enjoy your fresh and delicious meal.",
+        heroSub: "Order delivered! Enjoy your meal.",
         themeColor: "from-emerald-600 via-teal-600 to-emerald-700",
         accentColor: "text-emerald-200",
         badgeBg: "bg-emerald-400/20 text-emerald-100 border-emerald-400/30",
       };
     }
-    if (stat.includes("out") || stat.includes("pick") || stat.includes("way")) {
+    if (stat.includes("out") || stat.includes("way")) {
       return {
         badgeText: "Out For Delivery",
         heroTitle: "Rider Is On The Way!",
-        heroSub: "Your food is freshly packed and heading your way.",
+        heroSub: "Rider is heading to your delivery location.",
         themeColor: "from-orange-500 via-rose-500 to-amber-600",
         accentColor: "text-orange-100",
         badgeBg: "bg-white/20 text-white border-white/30",
       };
     }
-    if (stat.includes("prepar")) {
+    if (stat.includes("ready") || stat.includes("pick")) {
+      return {
+        badgeText: "Order Picked Up",
+        heroTitle: "Rider Picked Up Food",
+        heroSub: "Rider has arrived at the restaurant and collected your food.",
+        themeColor: "from-violet-600 via-purple-600 to-indigo-700",
+        accentColor: "text-purple-100",
+        badgeBg: "bg-white/20 text-white border-white/30",
+      };
+    }
+    if (stat.includes("prepar") || stat.includes("process")) {
       return {
         badgeText: "Preparing Food",
-        heroTitle: "Kitchen Is Cooking",
-        heroSub: "The chef is handcrafting your order with care.",
+        heroTitle: "Kitchen Is Preparing Food",
+        heroSub: "The kitchen is cooking and packing your meal fresh.",
         themeColor: "from-amber-500 via-orange-500 to-rose-600",
         accentColor: "text-amber-100",
         badgeBg: "bg-white/20 text-white border-white/30",
       };
     }
-    if (stat.includes("accept")) {
+    if (stat.includes("accept") || stat.includes("confirm")) {
       return {
-        badgeText: "Order Accepted",
+        badgeText: "Order Confirmed",
         heroTitle: "Restaurant Confirmed",
-        heroSub: "Your order was accepted and sent to the kitchen.",
+        heroSub: "Restaurant has confirmed your order and sent to the kitchen.",
         themeColor: "from-blue-600 via-indigo-600 to-purple-600",
         accentColor: "text-indigo-100",
         badgeBg: "bg-white/20 text-white border-white/30",
@@ -413,7 +443,7 @@ const TrackOrder = () => {
     }
     return {
       badgeText: "Order Placed",
-      heroTitle: "Order Received",
+      heroTitle: "We've Received Your Order",
       heroSub: "Waiting for the restaurant to confirm your order.",
       themeColor: "from-orange-500 via-rose-500 to-orange-600",
       accentColor: "text-orange-100",

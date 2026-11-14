@@ -64,6 +64,14 @@ const StatusBadge = ({ status }) => {
           <FiPackage size={14} /> Processing
         </span>
       );
+    case "ready":
+      return (
+        <span
+          className={`${baseClass} bg-violet-50 text-violet-600 border border-violet-100 dark:bg-violet-950/40 dark:text-violet-400 dark:border-violet-900/40`}
+        >
+          <FiBox size={14} /> Food Ready
+        </span>
+      );
     case "picked":
       return (
         <span
@@ -112,27 +120,31 @@ const getAvailableStatusOptions = (currentStatus) => {
   const status = (currentStatus || "pending").toLowerCase();
 
   const allStatuses = [
-    { value: "pending", label: "Pending" },
-    { value: "accepted", label: "Accepted" },
-    { value: "preparing", label: "Preparing" },
-    { value: "processing", label: "Processing" },
-    { value: "out for delivery", label: "Out for Delivery" },
+    { value: "pending", label: "Step 1: Placed (Pending)" },
+    { value: "accepted", label: "Step 2: Confirmed (Accepted)" },
+    { value: "preparing", label: "Step 3: Preparing (Kitchen)" },
+    { value: "ready", label: "Step 4: Food Ready (For Pickup)" },
+    { value: "out for delivery", label: "Step 5: Out for Delivery" },
+    { value: "delivered", label: "Step 6: Delivered" },
     { value: "cancelled", label: "Cancelled" },
   ];
 
   if (status === "delivered")
-    return [{ value: "delivered", label: "Delivered" }];
+    return [{ value: "delivered", label: "Step 6: Delivered" }];
   if (status === "cancelled")
     return allStatuses.filter((s) => s.value === "cancelled");
   if (status === "out for delivery")
-    return allStatuses.filter((s) => s.value === "out for delivery");
+    return allStatuses.filter((s) => s.value === "out for delivery" || s.value === "delivered");
 
   const flow = [
     "pending",
     "accepted",
     "preparing",
     "processing",
+    "ready",
+    "picked",
     "out for delivery",
+    "delivered",
   ];
   const currentIndex = flow.indexOf(status);
 
@@ -269,8 +281,9 @@ const OwnerOrderPage = ({ orders = [] }) => {
         return { text: "text-purple-600", border: "border-purple-200" };
       case "processing":
         return { text: "text-teal-600", border: "border-teal-200" };
+      case "ready":
       case "picked":
-        return { text: "text-indigo-600", border: "border-indigo-200" };
+        return { text: "text-violet-600", border: "border-violet-200" };
       case "out for delivery":
         return { text: "text-orange-600", border: "border-orange-200" };
       case "delivered":
@@ -348,7 +361,12 @@ const OwnerOrderPage = ({ orders = [] }) => {
         const shopOrder = order.shopOrders?.[0];
         const status = (shopOrder?.status || "").toLowerCase();
 
-        if (status === "out for delivery" && shopOrder?.assignment) {
+        if (
+          (status === "out for delivery" ||
+            status === "ready" ||
+            status === "picked") &&
+          shopOrder?.assignment
+        ) {
           if (
             typeof shopOrder.assignment === "object" &&
             Array.isArray(shopOrder.assignment.broadcastedTo) &&
@@ -442,7 +460,7 @@ const OwnerOrderPage = ({ orders = [] }) => {
             <option value="pending">Pending</option>
             <option value="accepted">Accepted</option>
             <option value="preparing">Preparing</option>
-            <option value="processing">Processing</option>
+            <option value="ready">Food Ready / Picked</option>
             <option value="out for delivery">Out for Delivery</option>
             <option value="delivered">Delivered</option>
             <option value="cancelled">Cancelled</option>

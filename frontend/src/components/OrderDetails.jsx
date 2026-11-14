@@ -70,11 +70,14 @@ const OrderDetails = () => {
   const getStatusText = (status) => {
     if (status.includes("cancel")) return "Order was cancelled";
     if (status.includes("deliver")) return "Order was delivered";
-    if (status.includes("out") || status.includes("way") || status.includes("pick"))
+    if (status.includes("out") || status.includes("way"))
       return "Order is out for delivery";
-    if (status.includes("prepar") || status.includes("cook"))
-      return "Order is being prepared";
-    if (status.includes("accept")) return "Order was accepted";
+    if (status.includes("ready") || status.includes("pick"))
+      return "Food is ready & collected by rider";
+    if (status.includes("prepar") || status.includes("cook") || status.includes("process"))
+      return "Food is being prepared in kitchen";
+    if (status.includes("accept") || status.includes("confirm"))
+      return "Order was confirmed";
     return "Order was placed";
   };
 

@@ -1099,14 +1099,22 @@ export const updateOrderStatus = async (req, res) => {
     shopOrder.status = status;
     if (status === "cancelled") {
       order.orderStatus = "cancelled";
-    } else if (status === "out for delivery") {
+    } else if (status === "out for delivery" || status === "out_for_delivery") {
       order.orderStatus = "out for delivery";
+    } else if (status === "accepted" || status === "confirmed") {
+      order.orderStatus = "confirmed";
+    } else if (status === "preparing" || status === "processing") {
+      order.orderStatus = "preparing";
+    } else if (status === "ready" || status === "picked" || status === "picked_up") {
+      order.orderStatus = "ready";
+    } else if (status === "delivered") {
+      order.orderStatus = "delivered";
     }
 
     let deliveryBoyPayload = [];
     let assignment = null;
 
-    if (status === "out for delivery") {
+    if (status === "out for delivery" || status === "ready") {
       if (shopOrder.assignment) {
         assignment = await DeliverAssignment.findById(shopOrder.assignment)
           .populate("broadcastedTo", "fullName mobile email location profilePic vehicleNumber")
