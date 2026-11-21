@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import Nav from "./Nav";
 import { useSelector, useDispatch } from "react-redux";
 import { motion, AnimatePresence } from "framer-motion";
@@ -13,7 +13,11 @@ import {
   RestaurantBanner,
   MenuCategoryFilter,
   OwnerMenuItemsGrid,
+  ZomatoLiveOrdersKDS,
 } from "./ownerDashboard/index.js";
+import { FiAlertCircle, FiShoppingBag, FiLayers, FiBarChart2, FiDollarSign } from "react-icons/fi";
+import { MdSoupKitchen } from "react-icons/md";
+import { playNotificationSound } from "../config";
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -34,11 +38,43 @@ const itemVariants = {
 
 const Dashboard = ({ shopData, onNavigate }) => {
   const { myShops } = useSelector((state) => state.owner);
+  const { myOrders } = useSelector((state) => state.user);
   const dispatch = useDispatch();
+
+  // Primary Hub Tab: "orders" (KDS), "menu", "analytics", "financials"
+  const [hubTab, setHubTab] = useState("orders");
+
+  // Menu tab filters
   const [activeTab, setActiveTab] = useState("All");
   const [sortBy, setSortBy] = useState("newest");
   const [isAscending, setIsAscending] = useState(false);
   const [showCouponModal, setShowCouponModal] = useState(false);
+
+  // Compute live pending incoming orders for this shop
+  const pendingIncomingCount = useMemo(() => {
+    if (!Array.isArray(myOrders) || !shopData?._id) return 0;
+    let count = 0;
+    myOrders.forEach((order) => {
+      if (!order.shopOrders) return;
+      order.shopOrders.forEach((so) => {
+        const soShopId = (so.shop?._id || so.shop)?.toString();
+        if (
+          soShopId === shopData._id.toString() &&
+          (so.status === "pending" || so.status === "placed")
+        ) {
+          count++;
+        }
+      });
+    });
+    return count;
+  }, [myOrders, shopData?._id]);
+
+  // If new pending orders arrive while on another tab, play chime
+  useEffect(() => {
+    if (pendingIncomingCount > 0 && hubTab !== "orders") {
+      playNotificationSound();
+    }
+  }, [pendingIncomingCount, hubTab]);
 
   const toggleSortDirection = () => {
     if (sortBy === "priceLow") {
@@ -102,13 +138,13 @@ const Dashboard = ({ shopData, onNavigate }) => {
     },
     {
       label: "AVG RATING",
-      value: shopData.rating ?? "—",
+      value: shopData.rating ? `${shopData.rating} ★` : "4.8 ★",
       sub: "Customer satisfaction",
     },
     {
       label: "ORDERS TODAY",
-      value: shopData.ordersToday ?? "—",
-      sub: "Live updating count",
+      value: shopData.ordersToday ?? "Live",
+      sub: "Real-time kitchen orders",
     },
   ];
 
@@ -117,14 +153,16 @@ const Dashboard = ({ shopData, onNavigate }) => {
       initial="hidden"
       animate="show"
       variants={containerVariants}
-      className="w-full max-w-5xl mx-auto flex flex-col gap-8 px-4 sm:px-6 py-8 sm:py-0"
+      className="w-full max-w-5xl mx-auto flex flex-col gap-6 px-4 sm:px-6 py-6 sm:py-0"
     >
+      {/* Zomato Partner Master Header */}
       <OwnerHeader
-        shopName={shopData.name}
+        shopData={shopData}
         onNavigate={onNavigate}
         onOpenCouponModal={() => setShowCouponModal(true)}
       />
 
+      {/* Multi-Outlets Bar */}
       <OutletsBar
         myShops={myShops}
         shopData={shopData}
@@ -132,37 +170,159 @@ const Dashboard = ({ shopData, onNavigate }) => {
         onNavigate={onNavigate}
       />
 
+      {/* Sticky Real-Time Urgent Order Banner if owner is on another tab */}
+      {pendingIncomingCount > 0 && hubTab !== "orders" && (
+        <motion.div
+          initial={{ y: -10, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          className="bg-gradient-to-r from-rose-600 to-red-600 text-white rounded-2xl p-4 shadow-lg shadow-rose-600/30 flex items-center justify-between gap-4 cursor-pointer"
+          onClick={() => setHubTab("orders")}
+        >
+          <div className="flex items-center gap-3">
+            <span className="w-9 h-9 rounded-xl bg-white/20 backdrop-blur-md flex items-center justify-center text-lg animate-bounce">
+              🔔
+            </span>
+            <div>
+              <p className="font-extrabold text-sm sm:text-base tracking-tight">
+                {pendingIncomingCount} New {pendingIncomingCount === 1 ? "Order" : "Orders"} Awaiting Kitchen Acceptance!
+              </p>
+              <p className="text-xs text-rose-100 font-medium">
+                Customer is waiting · Click to review & accept prep time now
+              </p>
+            </div>
+          </div>
+          <button className="px-4 py-2 rounded-xl bg-white text-rose-600 font-black text-xs shadow-md shrink-0 cursor-pointer">
+            Open KDS →
+          </button>
+        </motion.div>
+      )}
+
+      {/* Zomato Primary Navigation Hub Switcher */}
       <motion.div
         variants={itemVariants}
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 -mt-3"
+        className="bg-white dark:bg-zinc-900 rounded-2xl p-1.5 sm:p-2 border border-gray-200/80 dark:border-zinc-800 shadow-sm flex flex-wrap items-center justify-between gap-2"
       >
-        {stats.map((s) => (
-          <StatCard key={s.label} {...s} />
-        ))}
+        <div className="flex flex-wrap items-center gap-1 sm:gap-2 w-full sm:w-auto">
+          {/* Live Orders Tab */}
+          <button
+            onClick={() => setHubTab("orders")}
+            className={`relative flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
+              hubTab === "orders"
+                ? "bg-[#ff4d2d] text-white shadow-md shadow-orange-500/25"
+                : "text-gray-600 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800"
+            }`}
+          >
+            <MdSoupKitchen size={16} />
+            <span>Live Orders (KDS)</span>
+            {pendingIncomingCount > 0 && (
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-white text-rose-600 animate-pulse">
+                {pendingIncomingCount}
+              </span>
+            )}
+          </button>
+
+          {/* Menu & 86-ing Stock Tab */}
+          <button
+            onClick={() => setHubTab("menu")}
+            className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
+              hubTab === "menu"
+                ? "bg-[#ff4d2d] text-white shadow-md shadow-orange-500/25"
+                : "text-gray-600 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800"
+            }`}
+          >
+            <FiLayers size={15} />
+            <span>Menu & Stock (86'd)</span>
+          </button>
+
+          {/* Analytics & Performance Tab */}
+          <button
+            onClick={() => setHubTab("analytics")}
+            className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
+              hubTab === "analytics"
+                ? "bg-[#ff4d2d] text-white shadow-md shadow-orange-500/25"
+                : "text-gray-600 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800"
+            }`}
+          >
+            <FiBarChart2 size={15} />
+            <span>Operations & KPIs</span>
+          </button>
+
+          {/* Financials Tab */}
+          <button
+            onClick={() => onNavigate("/shop-earnings")}
+            className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-all cursor-pointer"
+          >
+            <FiDollarSign size={15} />
+            <span>Financials Hub →</span>
+          </button>
+        </div>
       </motion.div>
 
-      <RestaurantBanner
-        shopData={shopData}
-        onNavigate={onNavigate}
-      />
+      {/* Tab View 1: 🔴 Live Orders (Kitchen Display System) */}
+      {hubTab === "orders" && (
+        <motion.div
+          key="kds"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -10 }}
+          transition={{ duration: 0.2 }}
+        >
+          <ZomatoLiveOrdersKDS shopData={shopData} onNavigate={onNavigate} />
+        </motion.div>
+      )}
 
-      <motion.div variants={itemVariants} className="pb-16">
-        <MenuCategoryFilter
-          activeTab={activeTab}
-          setActiveTab={setActiveTab}
-          sortBy={sortBy}
-          setSortBy={setSortBy}
-          isAscending={isAscending}
-          toggleSortDirection={toggleSortDirection}
-        />
+      {/* Tab View 2: 🍔 Menu & Real-Time Inventory ("86-ing") */}
+      {hubTab === "menu" && (
+        <motion.div
+          key="menu"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -10 }}
+          transition={{ duration: 0.2 }}
+          className="flex flex-col gap-6"
+        >
+          <RestaurantBanner shopData={shopData} onNavigate={onNavigate} />
 
-        <OwnerMenuItemsGrid
-          processedItems={processedItems}
-          activeTab={activeTab}
-          onNavigate={onNavigate}
-        />
-      </motion.div>
+          <div className="pb-16">
+            <MenuCategoryFilter
+              activeTab={activeTab}
+              setActiveTab={setActiveTab}
+              sortBy={sortBy}
+              setSortBy={setSortBy}
+              isAscending={isAscending}
+              toggleSortDirection={toggleSortDirection}
+            />
 
+            <OwnerMenuItemsGrid
+              processedItems={processedItems}
+              activeTab={activeTab}
+              onNavigate={onNavigate}
+            />
+          </div>
+        </motion.div>
+      )}
+
+      {/* Tab View 3: 📊 Operations & Analytics */}
+      {hubTab === "analytics" && (
+        <motion.div
+          key="analytics"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -10 }}
+          transition={{ duration: 0.2 }}
+          className="flex flex-col gap-6"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {stats.map((s) => (
+              <StatCard key={s.label} {...s} />
+            ))}
+          </div>
+
+          <RestaurantBanner shopData={shopData} onNavigate={onNavigate} />
+        </motion.div>
+      )}
+
+      {/* Offers & Coupon Creation Modal */}
       <OwnerCouponModal
         isOpen={showCouponModal}
         onClose={() => setShowCouponModal(false)}

@@ -31,6 +31,48 @@ const ownerSlice = createSlice({
     setLoading: (state, action) => {
       state.loading = action.payload;
     },
+
+    updateItemAvailability: (state, action) => {
+      const { itemId, isAvailable } = action.payload;
+      if (state.myShopData?.items) {
+        const item = state.myShopData.items.find(
+          (i) => (i._id || i.id)?.toString() === itemId?.toString()
+        );
+        if (item) {
+          item.isAvailable = isAvailable;
+        }
+      }
+      state.myShops = state.myShops.map((shop) => {
+        if (shop._id?.toString() === state.myShopData?._id?.toString() && shop.items) {
+          return {
+            ...shop,
+            items: shop.items.map((i) =>
+              (i._id || i.id)?.toString() === itemId?.toString()
+                ? { ...i, isAvailable }
+                : i
+            ),
+          };
+        }
+        return shop;
+      });
+    },
+
+    updateShopStatus: (state, action) => {
+      const { isOpen, rushMode } = action.payload;
+      if (state.myShopData) {
+        if (typeof isOpen === "boolean") state.myShopData.isOpen = isOpen;
+        if (typeof rushMode === "boolean") state.myShopData.rushMode = rushMode;
+      }
+      state.myShops = state.myShops.map((s) =>
+        s._id?.toString() === state.myShopData?._id?.toString()
+          ? {
+              ...s,
+              ...(typeof isOpen === "boolean" ? { isOpen } : {}),
+              ...(typeof rushMode === "boolean" ? { rushMode } : {}),
+            }
+          : s
+      );
+    },
   },
 });
 
@@ -39,6 +81,8 @@ export const {
   setMyShops,
   switchActiveShop,
   setLoading,
+  updateItemAvailability,
+  updateShopStatus,
 } = ownerSlice.actions;
 
 export default ownerSlice.reducer;

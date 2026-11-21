@@ -6,11 +6,13 @@ import {
   getShopByCity,
   getShopEarnings,
   deleteShop,
+  toggleShopStatus,
 } from "../controllers/shop.controller.js";
 import upload from "../middleware/multer.js";
 
 const shopRouter = express.Router();
 shopRouter.post("/create-edit", isAuth, upload.single("image"), createOrEditShop);
+shopRouter.post("/toggle-status", isAuth, toggleShopStatus);
 shopRouter.get("/get-my", isAuth, getMyShop);
 shopRouter.get("/get-by-city/:city", isAuth, getShopByCity);
 shopRouter.get("/earnings", isAuth, getShopEarnings);

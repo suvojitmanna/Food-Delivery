@@ -394,3 +394,58 @@ export const globalSearch = async (req, res) => {
     });
   }
 };
+
+export const toggleItemAvailability = async (req, res) => {
+  try {
+    const { itemId } = req.params;
+    const { isAvailable } = req.body;
+
+    const item = await Item.findById(itemId);
+    if (!item) {
+      return res.status(404).json({
+        success: false,
+        message: "Item not found",
+      });
+    }
+
+    const shop = await Shop.findOne({
+      _id: item.shop,
+      owner: req.userId || req.user?._id,
+    });
+
+    if (!shop) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not authorized to update this item",
+      });
+    }
+
+    item.isAvailable =
+      typeof isAvailable === "boolean" ? isAvailable : !item.isAvailable;
+    await item.save();
+
+    const updatedShop = await Shop.findById(shop._id).populate("items");
+
+    const io = req.app.get("io");
+    if (io) {
+      io.emit("item-availability-updated", {
+        itemId: item._id,
+        shopId: shop._id,
+        isAvailable: item.isAvailable,
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: `${item.name} is now ${item.isAvailable ? "In Stock (Available)" : "Out of Stock (Sold Out)"}`,
+      item,
+      shop: updatedShop,
+    });
+  } catch (error) {
+    console.error("Toggle item availability error:", error);
+    return res.status(500).json({
+      success: false,
+      message: error.message || "Failed to update item availability",
+    });
+  }
+};

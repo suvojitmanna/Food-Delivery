@@ -450,3 +450,54 @@ export const getShopEarnings = async (req, res) => {
     });
   }
 };
+
+export const toggleShopStatus = async (req, res) => {
+  try {
+    const { shopId, isOpen, rushMode, deliveryTime } = req.body;
+    const targetShopId = shopId || req.body._id;
+    const query = targetShopId
+      ? { _id: targetShopId, owner: req.user._id }
+      : { owner: req.user._id };
+
+    const shop = await Shop.findOne(query).populate("items");
+    if (!shop) {
+      return res.status(404).json({
+        success: false,
+        message: "Restaurant not found",
+      });
+    }
+
+    if (typeof isOpen === "boolean") {
+      shop.isOpen = isOpen;
+    }
+    if (typeof rushMode === "boolean") {
+      shop.rushMode = rushMode;
+    }
+    if (deliveryTime != null) {
+      shop.deliveryTime = Number(deliveryTime);
+    }
+
+    await shop.save();
+
+    const io = req.app.get("io");
+    if (io) {
+      io.emit("shop-status-updated", {
+        shopId: shop._id,
+        isOpen: shop.isOpen,
+        rushMode: shop.rushMode,
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: `Restaurant is now ${shop.isOpen ? "ONLINE (Accepting Orders)" : "OFFLINE (Store Closed)"}`,
+      shop,
+    });
+  } catch (error) {
+    console.error("Toggle Shop Status Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: error.message || "Failed to toggle shop status",
+    });
+  }
+};
