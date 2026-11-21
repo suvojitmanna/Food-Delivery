@@ -14,7 +14,7 @@ const OutletsBar = ({ myShops, shopData, onSwitchShop, onNavigate }) => {
   return (
     <motion.div
       variants={itemVariants}
-      className="bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md rounded-2xl p-4 border border-orange-100/70 dark:border-zinc-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+      className="bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md rounded-2xl p-4 border border-orange-100/70 dark:border-zinc-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 -mt-3"
     >
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-bold text-gray-700 dark:text-zinc-300 flex items-center gap-1.5">
@@ -26,11 +26,10 @@ const OutletsBar = ({ myShops, shopData, onSwitchShop, onNavigate }) => {
             <button
               key={s._id}
               onClick={() => onSwitchShop(s._id)}
-              className={`px-3 py-1 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                shopData?._id === s._id
+              className={`px-3 py-1 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${shopData?._id === s._id
                   ? "bg-[#ff4d2d] text-white shadow-xs"
-                  : "bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-orange-50"
-              }`}
+                  : "bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-orange-50 dark:hover:bg-zinc-700"
+                }`}
             >
               <span>{s.city || s.name}</span>
               {shopData?._id === s._id && <FiCheck size={12} />}

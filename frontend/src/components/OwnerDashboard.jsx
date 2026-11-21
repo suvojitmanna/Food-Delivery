@@ -117,7 +117,7 @@ const Dashboard = ({ shopData, onNavigate }) => {
       initial="hidden"
       animate="show"
       variants={containerVariants}
-      className="w-full max-w-5xl mx-auto flex flex-col gap-8 px-4 sm:px-6 py-8 sm:py-12"
+      className="w-full max-w-5xl mx-auto flex flex-col gap-8 px-4 sm:px-6 py-8 sm:py-0"
     >
       <OwnerHeader
         shopName={shopData.name}
@@ -134,7 +134,7 @@ const Dashboard = ({ shopData, onNavigate }) => {
 
       <motion.div
         variants={itemVariants}
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 -mt-3"
       >
         {stats.map((s) => (
           <StatCard key={s.label} {...s} />

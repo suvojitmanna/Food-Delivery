@@ -34,8 +34,8 @@ const OwnerItemCard = ({ data }) => {
   };
 
   return (
-    <div className="flex bg-white rounded-xl shadow-md overflow-hidden border border-[#ff4d2d] w-full max-w-2xl">
-      <div className="w-36 flex-shrink-0 bg-gray-50 aspect-square">
+    <div className="flex bg-white dark:bg-zinc-900 rounded-xl shadow-md overflow-hidden border border-[#ff4d2d]/40 dark:border-[#ff4d2d]/50 w-full max-w-2xl transition-colors duration-200">
+      <div className="w-36 flex-shrink-0 bg-gray-50 dark:bg-zinc-800 aspect-square">
         <img
           src={data.image}
           alt={data.name}
@@ -48,19 +48,19 @@ const OwnerItemCard = ({ data }) => {
             {data.name}
           </h2>
 
-          <div className="text-sm text-gray-600 mt-0.5 space-y-0.5">
+          <div className="text-sm text-gray-600 dark:text-zinc-400 mt-0.5 space-y-0.5">
             <p>
-              <span className="font-medium text-gray-700">Category: </span>
+              <span className="font-medium text-gray-700 dark:text-zinc-300">Category: </span>
               {data.category}
             </p>
             <p>
-              <span className="font-medium text-gray-700">Food Type: </span>
+              <span className="font-medium text-gray-700 dark:text-zinc-300">Food Type: </span>
               {data.type}
             </p>
           </div>
 
           {data.description && (
-            <p className="text-xs text-gray-500 mt-2 line-clamp-2 leading-relaxed">
+            <p className="text-xs text-gray-500 dark:text-zinc-400 mt-2 line-clamp-2 leading-relaxed">
               {data.description}
             </p>
           )}
@@ -69,14 +69,16 @@ const OwnerItemCard = ({ data }) => {
           <div className="text-[#ff4d2d] font-bold text-lg">{data.price}</div>
           <div className="flex items-center gap-2">
             <div
-              className="p-2 rounded-full cursor-pointer text-[#ff4d2d] hover:bg-[#ff4d2d]/10 transition-colors"
+              className="p-2 rounded-full cursor-pointer text-[#ff4d2d] hover:bg-[#ff4d2d]/10 dark:hover:bg-[#ff4d2d]/25 transition-colors"
               onClick={() => navigate(`/edit-item/${data._id}`)}
+              title="Edit dish"
             >
               <FaPen size={16} />
             </div>
             <div
-              className="p-2 rounded-full cursor-pointer text-[#ff4d2d] hover:bg-[#ff4d2d]/10 transition-colors"
+              className="p-2 rounded-full cursor-pointer text-[#ff4d2d] hover:bg-[#ff4d2d]/10 dark:hover:bg-[#ff4d2d]/25 transition-colors"
               onClick={handleDeleteItem}
+              title="Delete dish"
             >
               <FaTrashAlt size={16} />
             </div>

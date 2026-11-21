@@ -12,6 +12,8 @@ import {
   FiClock,
   FiPlus,
   FiCheck,
+  FiSun,
+  FiMoon,
 } from "react-icons/fi";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -19,6 +21,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { glassToast, serverUrl } from "../config";
 import axios from "axios";
 import { setMyShopData, setMyShops } from "../redux/ownerSlice";
+import { toggleTheme } from "../redux/userSlice";
 import { GrUpdate } from "react-icons/gr";
 import { MapContainer, Marker, TileLayer, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
@@ -392,8 +395,8 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
       </div>
 
       {!isNewMode && myShops && myShops.length > 1 && (
-        <div className="bg-orange-50/70 border-b border-orange-100 px-8 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <span className="font-bold text-gray-700">Select Outlet to Edit:</span>
+        <div className="bg-orange-50/70 dark:bg-zinc-800/60 border-b border-orange-100 dark:border-zinc-800 px-8 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs transition-colors">
+          <span className="font-bold text-gray-700 dark:text-zinc-300">Select Outlet to Edit:</span>
           <div className="flex flex-wrap gap-2">
             {myShops.map((shopItem) => (
               <button
@@ -405,7 +408,7 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
                 className={`px-3 py-1 rounded-xl font-bold transition cursor-pointer flex items-center gap-1.5 ${
                   currentEditShop?._id === shopItem._id
                     ? "bg-[#ff4d2d] text-white shadow-xs"
-                    : "bg-white border border-gray-200 text-gray-600 hover:border-orange-300"
+                    : "bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-gray-600 dark:text-zinc-300 hover:border-orange-300 dark:hover:border-zinc-600"
                 }`}
               >
                 <span>{shopItem.name}</span>
@@ -421,10 +424,10 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
             <div>
-              <h3 className="text-base font-bold text-gray-900">
+              <h3 className="text-base font-bold text-gray-900 dark:text-white">
                 Restaurant Outlet Location
               </h3>
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-gray-500 dark:text-zinc-400">
                 Pin accurate location for delivery coverage and customer routing
               </p>
             </div>
@@ -435,7 +438,7 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
               whileTap={{ scale: 0.98 }}
               onClick={handleDetectLocation}
               disabled={isDetecting}
-              className="flex items-center gap-2 px-4 py-2 bg-orange-50 border border-orange-200 text-[#ff4d2d] rounded-xl text-xs font-bold hover:bg-orange-100 transition-all cursor-pointer disabled:opacity-50"
+              className="flex items-center gap-2 px-4 py-2 bg-orange-50 dark:bg-zinc-800 border border-orange-200 dark:border-zinc-700 text-[#ff4d2d] rounded-xl text-xs font-bold hover:bg-orange-100 dark:hover:bg-zinc-700 transition-all cursor-pointer disabled:opacity-50"
             >
               <FiCrosshair
                 className={`text-sm ${isDetecting ? "animate-spin" : ""}`}
@@ -448,7 +451,7 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
 
           <div ref={searchWrapRef} className="relative z-20">
             <div className="relative">
-              <FiSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 text-base" />
+              <FiSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 dark:text-zinc-500 text-base" />
               <input
                 type="text"
                 placeholder="Search city, area, landmark, market..."
@@ -457,13 +460,13 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
                 onFocus={() => {
                   if (suggestions.length > 0) setShowSuggestions(true);
                 }}
-                className="w-full h-12 pl-11 pr-10 rounded-2xl border border-gray-200 bg-gray-50 text-sm focus:bg-white focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 outline-none transition-all shadow-xs"
+                className="w-full h-12 pl-11 pr-10 rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 text-sm focus:bg-white dark:focus:bg-zinc-800 focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 dark:focus:ring-orange-950/40 outline-none transition-all shadow-xs placeholder:text-gray-400 dark:placeholder:text-zinc-500"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={handleClearSearch}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-1"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-zinc-400 hover:text-gray-600 dark:hover:text-zinc-200 p-1"
                 >
                   <FiX size={16} />
                 </button>
@@ -476,10 +479,10 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
                   initial={{ opacity: 0, y: -8 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -8 }}
-                  className="absolute left-0 right-0 top-full mt-1.5 bg-white border border-gray-100 rounded-2xl shadow-xl overflow-hidden z-30 max-h-60 overflow-y-auto"
+                  className="absolute left-0 right-0 top-full mt-1.5 bg-white dark:bg-zinc-800 border border-gray-100 dark:border-zinc-700 rounded-2xl shadow-xl overflow-hidden z-30 max-h-60 overflow-y-auto"
                 >
                   {searchLoading && (
-                    <div className="p-3 text-center text-xs text-gray-400">
+                    <div className="p-3 text-center text-xs text-gray-400 dark:text-zinc-400">
                       Searching locations...
                     </div>
                   )}
@@ -487,16 +490,16 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
                     <div
                       key={idx}
                       onClick={() => applyPlace(item)}
-                      className="px-4 py-3 hover:bg-orange-50 cursor-pointer border-b border-gray-50 last:border-0 flex items-start gap-3 transition-colors"
+                      className="px-4 py-3 hover:bg-orange-50 dark:hover:bg-zinc-700/60 cursor-pointer border-b border-gray-50 dark:border-zinc-700/60 last:border-0 flex items-start gap-3 transition-colors"
                     >
                       <FiMapPin className="text-[#ff4d2d] shrink-0 mt-0.5 text-sm" />
                       <div>
-                        <p className="text-xs font-bold text-gray-800">
+                        <p className="text-xs font-bold text-gray-800 dark:text-zinc-100">
                           {item.properties?.formatted?.split(",")[0] ||
                             item.properties?.name ||
                             "Location"}
                         </p>
-                        <p className="text-[11px] text-gray-500 line-clamp-1">
+                        <p className="text-[11px] text-gray-500 dark:text-zinc-400 line-clamp-1">
                           {item.properties?.formatted}
                         </p>
                       </div>
@@ -507,7 +510,7 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
             </AnimatePresence>
           </div>
 
-          <div className="w-full h-56 rounded-2xl overflow-hidden border border-gray-200 shadow-inner relative z-10">
+          <div className="w-full h-56 rounded-2xl overflow-hidden border border-gray-200 dark:border-zinc-700 shadow-inner relative z-10">
             <MapContainer
               center={position}
               zoom={16}
@@ -527,15 +530,15 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
                 icon={customIcon}
               />
             </MapContainer>
-            <div className="absolute bottom-2 left-2 z-1000 bg-white/90 backdrop-blur-sm px-2.5 py-1 rounded-lg shadow-sm text-[10px] text-gray-600 font-medium pointer-events-none flex items-center gap-1">
+            <div className="absolute bottom-2 left-2 z-1000 bg-white/90 dark:bg-zinc-800/90 backdrop-blur-sm px-2.5 py-1 rounded-lg shadow-sm text-[10px] text-gray-600 dark:text-zinc-300 font-medium pointer-events-none flex items-center gap-1 border border-transparent dark:border-zinc-700">
               <FiNavigation className="text-[#ff4d2d]" /> Drag pin to change exact outlet spot
             </div>
           </div>
 
-          <div className="bg-orange-50/50 rounded-xl p-3 border border-orange-100 flex items-center justify-between text-xs text-gray-600">
+          <div className="bg-orange-50/50 dark:bg-zinc-800/50 rounded-xl p-3 border border-orange-100 dark:border-zinc-700/70 flex items-center justify-between text-xs text-gray-600 dark:text-zinc-300">
             <div className="flex items-center gap-2">
               <FiMapPin className="text-[#ff4d2d] shrink-0" />
-              <span className="font-semibold text-gray-800">
+              <span className="font-semibold text-gray-800 dark:text-zinc-200">
                 {buildingName || areaName || citys
                   ? `${buildingName ? buildingName + ", " : ""}${areaName ? areaName + ", " : ""}${citys}`
                   : "Coordinates selected"}
@@ -550,7 +553,7 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
         </div>
 
         <div>
-          <label className="text-sm font-semibold text-gray-700 mb-2 block">
+          <label className="text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-2 block">
             Restaurant Outlet Name
           </label>
           <input
@@ -559,15 +562,15 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
             value={name}
             onChange={(e) => setName(e.target.value)}
             required
-            className="w-full h-14 px-5 rounded-2xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 outline-none transition-all font-medium text-gray-800"
+            className="w-full h-14 px-5 rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 focus:bg-white dark:focus:bg-zinc-800 focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 dark:focus:ring-orange-950/40 outline-none transition-all font-medium text-gray-800 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500"
           />
         </div>
 
         <div>
-          <label className="text-sm font-semibold text-gray-700 mb-2 block">
+          <label className="text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-2 block">
             Storefront Image
           </label>
-          <label className="relative flex flex-col items-center justify-center border-2 border-dashed border-gray-200 hover:border-[#ff4d2d] rounded-2xl p-6 cursor-pointer bg-gray-50 hover:bg-orange-50/30 transition-all overflow-hidden group">
+          <label className="relative flex flex-col items-center justify-center border-2 border-dashed border-gray-200 dark:border-zinc-700 hover:border-[#ff4d2d] dark:hover:border-[#ff4d2d] rounded-2xl p-6 cursor-pointer bg-gray-50 dark:bg-zinc-800/40 hover:bg-orange-50/30 dark:hover:bg-zinc-800/70 transition-all overflow-hidden group">
             {frontendImage ? (
               <div className="relative w-full h-44 rounded-xl overflow-hidden">
                 <img
@@ -583,13 +586,13 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
               </div>
             ) : (
               <>
-                <div className="w-12 h-12 rounded-full bg-orange-100 flex items-center justify-center text-[#ff4d2d] mb-3 group-hover:scale-110 transition-transform">
+                <div className="w-12 h-12 rounded-full bg-orange-100 dark:bg-zinc-700 flex items-center justify-center text-[#ff4d2d] mb-3 group-hover:scale-110 transition-transform">
                   <MdOutlineImage size={24} />
                 </div>
-                <p className="text-sm font-semibold text-gray-700">
+                <p className="text-sm font-semibold text-gray-700 dark:text-zinc-300">
                   Upload restaurant photo or banner
                 </p>
-                <p className="text-xs text-gray-400 mt-1">
+                <p className="text-xs text-gray-400 dark:text-zinc-400 mt-1">
                   PNG, JPG, or WEBP (Max 5MB)
                 </p>
               </>
@@ -605,24 +608,24 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <div>
-            <label className="text-sm font-semibold text-gray-700 mb-2 block">
+            <label className="text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-2 block">
               City / Location
             </label>
             <div className="relative">
-              <HiOutlineLocationMarker className="absolute top-1/2 left-4 -translate-y-1/2 text-gray-400 text-lg" />
+              <HiOutlineLocationMarker className="absolute top-1/2 left-4 -translate-y-1/2 text-gray-400 dark:text-zinc-500 text-lg" />
               <input
                 type="text"
                 placeholder="Enter city (e.g. Kolkata, Bangalore)"
                 value={citys}
                 onChange={(e) => setCitys(e.target.value)}
                 required
-                className="w-full h-14 pl-11 pr-4 rounded-2xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 outline-none transition-all font-medium"
+                className="w-full h-14 pl-11 pr-4 rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 focus:bg-white dark:focus:bg-zinc-800 focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 dark:focus:ring-orange-950/40 outline-none transition-all font-medium placeholder:text-gray-400 dark:placeholder:text-zinc-500"
               />
             </div>
           </div>
 
           <div>
-            <label className="text-sm font-semibold text-gray-700 mb-2 block">
+            <label className="text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-2 block">
               State / Region
             </label>
             <input
@@ -631,13 +634,13 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
               value={state}
               onChange={(e) => setState(e.target.value)}
               required
-              className="w-full h-14 px-5 rounded-2xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 outline-none transition-all font-medium"
+              className="w-full h-14 px-5 rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 focus:bg-white dark:focus:bg-zinc-800 focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 dark:focus:ring-orange-950/40 outline-none transition-all font-medium placeholder:text-gray-400 dark:placeholder:text-zinc-500"
             />
           </div>
         </div>
 
         <div>
-          <label className="text-sm font-semibold text-gray-700 mb-2 block">
+          <label className="text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-2 block">
             Street Address & Outlet Location Details
           </label>
           <textarea
@@ -646,77 +649,77 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
             value={address}
             onChange={(e) => setAdress(e.target.value)}
             required
-            className="w-full px-5 py-4 rounded-2xl border border-gray-200 bg-gray-50 resize-none focus:bg-white focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 outline-none transition-all font-medium text-sm"
+            className="w-full px-5 py-4 rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 resize-none focus:bg-white dark:focus:bg-zinc-800 focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 dark:focus:ring-orange-950/40 outline-none transition-all font-medium text-sm placeholder:text-gray-400 dark:placeholder:text-zinc-500"
           />
         </div>
 
-        <div className="bg-orange-50/80 rounded-3xl p-6 border border-orange-200/70 space-y-5">
+        <div className="bg-orange-50/80 dark:bg-zinc-800/50 rounded-3xl p-6 border border-orange-200/70 dark:border-zinc-700 space-y-5 transition-colors">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-base font-extrabold text-gray-900 flex items-center gap-2">
+              <h3 className="text-base font-extrabold text-gray-900 dark:text-white flex items-center gap-2">
                 <FiClock className="text-[#ff4d2d]" />
                 Operating Timings & Schedule For Later
               </h3>
-              <p className="text-xs text-gray-500 mt-0.5">
+              <p className="text-xs text-gray-500 dark:text-zinc-400 mt-0.5">
                 Define daily opening/closing hours and configure advance pre-orders
               </p>
             </div>
-            <span className="text-[11px] font-bold px-3 py-1 rounded-full bg-white text-gray-800 border border-orange-200 shadow-2xs">
+            <span className="text-[11px] font-bold px-3 py-1 rounded-full bg-white dark:bg-zinc-800 text-gray-800 dark:text-zinc-200 border border-orange-200 dark:border-zinc-700 shadow-2xs">
               {openTime} to {closeTime}
             </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="text-xs font-bold text-gray-700 mb-1.5 block">
+              <label className="text-xs font-bold text-gray-700 dark:text-zinc-300 mb-1.5 block">
                 Daily Opening Time
               </label>
               <div className="relative">
-                <FiClock className="absolute top-1/2 left-4 -translate-y-1/2 text-gray-400 text-base" />
+                <FiClock className="absolute top-1/2 left-4 -translate-y-1/2 text-gray-400 dark:text-zinc-500 text-base" />
                 <input
                   type="time"
                   value={openTime}
                   onChange={(e) => setOpenTime(e.target.value)}
                   required
-                  className="w-full h-12 pl-11 pr-4 rounded-xl border border-gray-200 bg-white text-gray-800 font-bold text-sm focus:border-[#ff4d2d] focus:ring-2 focus:ring-orange-100 outline-none transition shadow-2xs"
+                  className="w-full h-12 pl-11 pr-4 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 font-bold text-sm focus:border-[#ff4d2d] focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-950/40 outline-none transition shadow-2xs"
                 />
               </div>
             </div>
 
             <div>
-              <label className="text-xs font-bold text-gray-700 mb-1.5 block">
+              <label className="text-xs font-bold text-gray-700 dark:text-zinc-300 mb-1.5 block">
                 Daily Closing Time
               </label>
               <div className="relative">
-                <FiClock className="absolute top-1/2 left-4 -translate-y-1/2 text-gray-400 text-base" />
+                <FiClock className="absolute top-1/2 left-4 -translate-y-1/2 text-gray-400 dark:text-zinc-500 text-base" />
                 <input
                   type="time"
                   value={closeTime}
                   onChange={(e) => setCloseTime(e.target.value)}
                   required
-                  className="w-full h-12 pl-11 pr-4 rounded-xl border border-gray-200 bg-white text-gray-800 font-bold text-sm focus:border-[#ff4d2d] focus:ring-2 focus:ring-orange-100 outline-none transition shadow-2xs"
+                  className="w-full h-12 pl-11 pr-4 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 font-bold text-sm focus:border-[#ff4d2d] focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-950/40 outline-none transition shadow-2xs"
                 />
               </div>
             </div>
           </div>
 
-          <div className="pt-4 border-t border-orange-200/60 flex items-center justify-between gap-4">
+          <div className="pt-4 border-t border-orange-200/60 dark:border-zinc-700/60 flex items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-extrabold text-sm text-gray-900">
+                <span className="font-extrabold text-sm text-gray-900 dark:text-white">
                   Schedule For Later Orders
                 </span>
                 <span
                   className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                     scheduleForLater
-                      ? "bg-green-100 text-green-700 border border-green-300"
-                      : "bg-gray-200 text-gray-600"
+                      ? "bg-green-100 text-green-700 border border-green-300 dark:bg-emerald-950/50 dark:text-emerald-400 dark:border-emerald-800"
+                      : "bg-gray-200 dark:bg-zinc-700 text-gray-600 dark:text-zinc-300"
                   }`}
                 >
                   {scheduleForLater ? "Enabled" : "Disabled"}
                 </span>
               </div>
-              <p className="text-xs text-gray-500 mt-1 max-w-md">
+              <p className="text-xs text-gray-500 dark:text-zinc-400 mt-1 max-w-md">
                 When enabled, customers can place scheduled orders in advance. Delivery slots strictly start 30 mins after opening ({openTime}) and end 30 mins before closing ({closeTime}).
               </p>
             </div>
@@ -727,15 +730,15 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
               className={`w-14 h-8 flex items-center rounded-full p-1 transition-colors duration-300 cursor-pointer shrink-0 ${
                 scheduleForLater
                   ? "bg-gradient-to-r from-emerald-500 to-green-600"
-                  : "bg-gray-300"
+                  : "bg-gray-300 dark:bg-zinc-700"
               }`}
               aria-label="Toggle schedule for later"
             >
               <div
-                className={`bg-white w-6 h-6 rounded-full shadow-md transform transition-transform duration-300 flex items-center justify-center text-[10px] font-bold ${
+                className={`bg-white dark:bg-zinc-200 w-6 h-6 rounded-full shadow-md transform transition-transform duration-300 flex items-center justify-center text-[10px] font-bold ${
                   scheduleForLater
                     ? "translate-x-6 text-green-600"
-                    : "translate-x-0 text-gray-400"
+                    : "translate-x-0 text-gray-400 dark:text-zinc-600"
                 }`}
               >
                 {scheduleForLater ? "✓" : "✕"}
@@ -745,7 +748,7 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
         </div>
 
         <div>
-          <label className="text-sm font-semibold text-gray-700 mb-2 block">
+          <label className="text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-2 block">
             Outlet Description & Specialties
           </label>
           <textarea
@@ -753,7 +756,7 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
             placeholder="Highlight your cuisine, popular dishes, kitchen hygiene standards..."
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            className="w-full px-5 py-4 rounded-2xl border border-gray-200 bg-gray-50 resize-none focus:bg-white focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 outline-none transition-all font-medium text-sm"
+            className="w-full px-5 py-4 rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 resize-none focus:bg-white dark:focus:bg-zinc-800 focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 dark:focus:ring-orange-950/40 outline-none transition-all font-medium text-sm placeholder:text-gray-400 dark:placeholder:text-zinc-500"
           />
         </div>
 
@@ -821,8 +824,9 @@ const CreateEditShop = () => {
   const shopIdParam = searchParams.get("shopId");
 
   const { myShopData, myShops } = useSelector((state) => state.owner);
-  const { city } = useSelector((state) => state.user);
+  const { city, theme } = useSelector((state) => state.user);
   const navigate = useNavigate();
+  const dispatch = useDispatch();
 
   const isNewMode = modeParam === "new" || (!myShopData && (!myShops || myShops.length === 0));
 
@@ -847,12 +851,25 @@ const CreateEditShop = () => {
         whileTap={{ scale: 0.92 }}
         onClick={() => navigate("/")}
         className="fixed top-4 left-4 sm:top-6 sm:left-6 z-30 cursor-pointer"
+        title="Back to Dashboard"
       >
         <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-white/90 dark:bg-zinc-800/90 backdrop-blur-md shadow-lg border border-orange-100 dark:border-zinc-700 flex items-center justify-center hover:bg-white dark:hover:bg-zinc-800 transition-all">
           <IoArrowBackOutline
             size={22}
             className="sm:w-7 sm:h-7 text-[#ff4d2d] stroke-[2.5]"
           />
+        </div>
+      </motion.div>
+
+      <motion.div
+        whileHover={{ scale: 1.05 }}
+        whileTap={{ scale: 0.95 }}
+        onClick={() => dispatch(toggleTheme())}
+        className="fixed top-4 right-4 sm:top-6 sm:right-6 z-30 cursor-pointer"
+        title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+      >
+        <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-white/90 dark:bg-zinc-800/90 backdrop-blur-md shadow-lg border border-orange-100 dark:border-zinc-700 flex items-center justify-center hover:bg-white dark:hover:bg-zinc-800 transition-all text-gray-700 dark:text-amber-400">
+          {theme === "dark" ? <FiSun size={20} /> : <FiMoon size={20} />}
         </div>
       </motion.div>
 

@@ -14,10 +14,10 @@ const OwnerHeader = ({ shopName, onNavigate, onOpenCouponModal }) => {
   return (
     <motion.div
       variants={itemVariants}
-      className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-6 border-b border-orange-100/70 dark:border-zinc-800"
+      className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-orange-100/70 dark:border-zinc-800 pb-2 -mt-5"
     >
       <div>
-        <p className="text-[10px] tracking-[0.15em] text-orange-600/70 font-bold mb-1.5 uppercase">
+        <p className="text-[10px] tracking-[0.15em] text-orange-600/70 dark:text-orange-400 font-bold mb-1 uppercase">
           PARTNER DASHBOARD
         </p>
         <h1 className="font-serif text-3xl sm:text-4xl font-black tracking-tight text-gray-900 dark:text-white m-0">
