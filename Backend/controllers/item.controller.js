@@ -276,6 +276,32 @@ export const globalSearch = async (req, res) => {
       });
     }
     const regex = new RegExp(q.trim(), "i");
+    const parseTimeToMinutes = (timeStr = "09:00") => {
+      if (!timeStr) return 540;
+      const isPM = /pm/i.test(timeStr);
+      const isAM = /am/i.test(timeStr);
+      const clean = timeStr.replace(/(am|pm)/i, "").trim();
+      const parts = clean.split(":").map(Number);
+      let h = parts[0] || 0;
+      const m = parts[1] || 0;
+      if (isPM && h < 12) h += 12;
+      if (isAM && h === 12) h = 0;
+      return h * 60 + m;
+    };
+
+    const isShopCurrentlyOpen = (shop) => {
+      if (!shop || shop.isOpen === false) return false;
+      const openMins = parseTimeToMinutes(shop.openTime || "09:00");
+      const closeMins = parseTimeToMinutes(shop.closeTime || "22:00");
+      const now = new Date();
+      const currentMins = now.getHours() * 60 + now.getMinutes();
+      if (openMins < closeMins) {
+        return currentMins >= openMins && currentMins < closeMins;
+      } else {
+        return currentMins >= openMins || currentMins < closeMins;
+      }
+    };
+
     const calculateDistance = (lat1, lon1, lat2, lon2) => {
       const R = 6371;
       const dLat = ((lat2 - lat1) * Math.PI) / 180;
@@ -335,14 +361,14 @@ export const globalSearch = async (req, res) => {
     const itemMatches = await Item.find({
       $or: [{ name: regex }, { description: regex }, { category: regex }],
     })
-      .populate("shop", "name image description location city isOpen")
+      .populate("shop", "name image description location city isOpen openTime closeTime")
       .lean();
 
     const items = itemMatches
       .map((item) => {
         const shop = item.shop;
         if (!shop) return null;
-        if (shop.isOpen !== true) {
+        if (!isShopCurrentlyOpen(shop)) {
           return null;
         }
         if (

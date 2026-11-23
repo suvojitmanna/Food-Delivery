@@ -16,6 +16,32 @@ const instance = new Razorpay({
   key_secret: process.env.RAZORPAY_KEY_SECRET,
 });
 
+const parseTimeToMinutes = (timeStr = "09:00") => {
+  if (!timeStr) return 540;
+  const isPM = /pm/i.test(timeStr);
+  const isAM = /am/i.test(timeStr);
+  const clean = timeStr.replace(/(am|pm)/i, "").trim();
+  const parts = clean.split(":").map(Number);
+  let h = parts[0] || 0;
+  const m = parts[1] || 0;
+  if (isPM && h < 12) h += 12;
+  if (isAM && h === 12) h = 0;
+  return h * 60 + m;
+};
+
+const isShopCurrentlyOpen = (shop) => {
+  if (!shop || shop.isOpen === false) return false;
+  const openMins = parseTimeToMinutes(shop.openTime || "09:00");
+  const closeMins = parseTimeToMinutes(shop.closeTime || "22:00");
+  const now = new Date();
+  const currentMins = now.getHours() * 60 + now.getMinutes();
+  if (openMins < closeMins) {
+    return currentMins >= openMins && currentMins < closeMins;
+  } else {
+    return currentMins >= openMins || currentMins < closeMins;
+  }
+};
+
 export const placeOrder = async (req, res) => {
   try {
     const {
@@ -183,8 +209,8 @@ export const placeOrder = async (req, res) => {
         if (!shop) {
           throw new Error("Shop not found");
         }
-        if (!isScheduled && shop.isOpen === false) {
-          throw new Error(`"${shop.name}" is currently offline and not accepting orders.`);
+        if (!isScheduled && !isShopCurrentlyOpen(shop)) {
+          throw new Error(`"${shop.name}" is currently closed and not accepting instant orders. (Operating hours: ${shop.openTime || "09:00"} – ${shop.closeTime || "22:00"}).`);
         }
         const items = groupedItems[shopId];
         const subtotal = items.reduce(
@@ -2157,8 +2183,7 @@ export const rateOrder = async (req, res) => {
     if (rating) {
       order.rating = Math.min(5, Math.max(1, Number(rating)));
       order.ratingComment = ratingComment || "";
-
-      // Update shop rating for each shop in order
+      
       if (Array.isArray(order.shopOrders)) {
         for (const so of order.shopOrders) {
           const shopId = so.shop?._id || so.shop;

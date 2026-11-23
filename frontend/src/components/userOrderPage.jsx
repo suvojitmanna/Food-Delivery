@@ -570,7 +570,7 @@ const UserOrderPage = ({ orders = [] }) => {
 
   return (
     <div className="w-full pt-2 sm:pt-4 pb-8 space-y-4 sm:space-y-6">
-      {/* 1. TOP SEARCH & VOICE SEARCH */}
+
       <div className="space-y-2.5 sm:space-y-3.5">
         <div className="relative w-full">
           <div className="relative flex items-center">
@@ -621,7 +621,6 @@ const UserOrderPage = ({ orders = [] }) => {
           )}
         </div>
 
-        {/* 2. FILTER TABS: All, Active, Delivered, Cancelled */}
         <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar py-0.5 -mx-1 px-1 sm:mx-0 sm:px-0">
           <button
             onClick={() => setActiveTab("all")}
@@ -709,7 +708,6 @@ const UserOrderPage = ({ orders = [] }) => {
           </button>
         </div>
 
-        {/* Search / Filter result status badge if searching */}
         {(searchTerm || activeTab !== "all") && (
           <div className="flex items-center justify-between gap-2 text-[11px] sm:text-xs text-gray-500 dark:text-zinc-400 px-1 pt-0.5">
             <span className="truncate">
@@ -779,7 +777,7 @@ const UserOrderPage = ({ orders = [] }) => {
               key={order._id}
               className="bg-white dark:bg-zinc-900 rounded-2xl sm:rounded-3xl border border-gray-200/80 dark:border-zinc-800 shadow-xs sm:shadow-[0_4px_20px_-4px_rgba(0,0,0,0.04)] dark:shadow-none hover:shadow-md dark:hover:border-zinc-700/80 transition-all duration-300 overflow-hidden flex flex-col"
             >
-              {/* Order Card Top Header */}
+
               <div className="p-3.5 sm:p-5 border-b border-gray-100 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-950/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
                 <div className="flex items-center justify-between w-full sm:w-auto gap-2">
                   <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
@@ -823,7 +821,6 @@ const UserOrderPage = ({ orders = [] }) => {
                     )}
                   </div>
 
-                  {/* Top-right actions on Mobile */}
                   <div className="flex items-center gap-1.5 sm:hidden shrink-0">
                     <div className="relative order-dropdown-container">
                       <button
@@ -869,7 +866,6 @@ const UserOrderPage = ({ orders = [] }) => {
                   </div>
                 </div>
 
-                {/* Right side on Desktop */}
                 <div className="hidden sm:flex items-center gap-2.5 shrink-0">
                   {getStatusBadge(overallStatus)}
 
@@ -916,7 +912,6 @@ const UserOrderPage = ({ orders = [] }) => {
                   </div>
                 </div>
 
-                {/* Mobile status badge row */}
                 <div className="sm:hidden flex items-center justify-between pt-0.5">
                   <div className="flex items-center gap-2">
                     {getStatusBadge(overallStatus)}
@@ -924,7 +919,6 @@ const UserOrderPage = ({ orders = [] }) => {
                 </div>
               </div>
 
-              {/* Active order live tracking bar */}
               {isActive && (
                 <div className="px-3.5 sm:px-6 py-3 sm:py-4 bg-gradient-to-r from-orange-50/60 via-amber-50/20 to-white dark:from-orange-950/20 dark:via-zinc-900 dark:to-zinc-900 border-b border-gray-100 dark:border-zinc-800">
                   <div className="flex items-center justify-between mb-2.5 sm:mb-3">
@@ -1016,7 +1010,6 @@ const UserOrderPage = ({ orders = [] }) => {
                 </div>
               )}
 
-              {/* Shop Orders list */}
               <div className="divide-y divide-gray-100 dark:divide-zinc-800">
                 {order?.shopOrders?.map((shopOrder, idx) => {
                   const shopStatus = shopOrder.status?.toLowerCase();
@@ -1129,7 +1122,6 @@ const UserOrderPage = ({ orders = [] }) => {
                 })}
               </div>
 
-              {/* Payment failed banner */}
               {order.paymentStatus?.toLowerCase() === "failed" && (
                 <div className="px-3.5 sm:px-6 pb-3.5 sm:pb-5">
                   <div className="bg-rose-50/90 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 rounded-2xl p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 text-xs">
@@ -1148,7 +1140,6 @@ const UserOrderPage = ({ orders = [] }) => {
                 </div>
               )}
 
-              {/* Refund banner */}
               {isCancelled &&
                 (order.paymentMethod?.toLowerCase() !== "cod" ||
                   order.paymentStatus?.toLowerCase() === "paid") && (
@@ -1189,7 +1180,6 @@ const UserOrderPage = ({ orders = [] }) => {
                   </div>
                 )}
 
-              {/* Order bottom actions bar */}
               <div className="p-3.5 sm:p-5 bg-gray-50/70 dark:bg-zinc-950/40 border-t border-gray-100 dark:border-zinc-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4 w-full mt-auto">
                 <div className="flex items-baseline justify-between sm:justify-start gap-2 sm:gap-3">
                   <span className="text-xs sm:text-sm font-semibold uppercase tracking-wider text-gray-400 dark:text-zinc-400">
@@ -1298,7 +1288,6 @@ const UserOrderPage = ({ orders = [] }) => {
         })}
       </div>
 
-      {/* Interactive Rating Modal */}
       {ratingOrder && (
         <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-200">
           <div className="w-full max-w-lg bg-white dark:bg-zinc-900 border-t sm:border border-slate-200 dark:border-zinc-800 rounded-t-3xl sm:rounded-3xl shadow-2xl p-4 sm:p-7 space-y-4 sm:space-y-5 animate-in slide-in-from-bottom sm:zoom-in-95 duration-200 text-slate-800 dark:text-zinc-100 max-h-[92vh] sm:max-h-[90vh] overflow-y-auto no-scrollbar relative">
@@ -1326,7 +1315,6 @@ const UserOrderPage = ({ orders = [] }) => {
               </p>
             </div>
 
-            {/* Food & Restaurant Rating */}
             <div className="bg-gray-50 dark:bg-zinc-800/50 rounded-2xl p-3.5 sm:p-5 border border-gray-100 dark:border-zinc-800 text-center space-y-2.5 sm:space-y-3">
               <div>
                 <h4 className="font-bold text-xs sm:text-sm text-gray-900 dark:text-white">
@@ -1369,7 +1357,6 @@ const UserOrderPage = ({ orders = [] }) => {
                 })}
               </div>
 
-              {/* Quick Tags */}
               <div className="flex flex-wrap items-center justify-center gap-1 sm:gap-1.5 pt-1">
                 {[
                   "Super tasty",
@@ -1404,7 +1391,6 @@ const UserOrderPage = ({ orders = [] }) => {
               </div>
             </div>
 
-            {/* Delivery Partner Rating (if assigned) */}
             {ratingOrder.shopOrders?.[0]?.assignDeliveryBoy && (
               <div className="bg-gray-50 dark:bg-zinc-800/50 rounded-2xl p-3 sm:p-4 border border-gray-100 dark:border-zinc-800 text-center space-y-2">
                 <h4 className="font-bold text-xs sm:text-sm text-gray-900 dark:text-white flex items-center justify-center gap-1.5">
@@ -1442,7 +1428,6 @@ const UserOrderPage = ({ orders = [] }) => {
               </div>
             )}
 
-            {/* Feedback Comment */}
             <div>
               <label className="block text-xs font-bold text-gray-700 dark:text-zinc-300 mb-1">
                 Write a review (optional):
@@ -1456,7 +1441,6 @@ const UserOrderPage = ({ orders = [] }) => {
               />
             </div>
 
-            {/* Actions */}
             <div className="space-y-1.5 sm:space-y-2 pt-1">
               <button
                 disabled={isSubmittingRating}

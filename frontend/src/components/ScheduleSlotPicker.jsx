@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -14,6 +14,7 @@ import { MdStorefront, MdOutlineWbTwilight } from "react-icons/md";
 import {
   getAvailableDates,
   getScheduleSlotsForShop,
+  isShopCurrentlyOpen,
 } from "../utils/scheduleHelper";
 
 const ScheduleSlotPicker = ({
@@ -25,10 +26,24 @@ const ScheduleSlotPicker = ({
   onSelectSlot,
 }) => {
   const dates = useMemo(() => getAvailableDates(), []);
-  const [activeDate, setActiveDate] = useState(
-    selectedDate || dates[0]?.dateStr || new Date().toISOString().split("T")[0]
-  );
+  const isShopOpenNow = isShopCurrentlyOpen(shop);
+  const initialDate = useMemo(() => {
+    if (selectedDate) return selectedDate;
+    if (!isShopOpenNow && dates.length > 1) {
+      return dates[1]?.dateStr;
+    }
+    return dates[0]?.dateStr || new Date().toISOString().split("T")[0];
+  }, [selectedDate, isShopOpenNow, dates]);
+
+  const [activeDate, setActiveDate] = useState(initialDate);
   const [tempSlot, setTempSlot] = useState(selectedSlot || null);
+
+  useEffect(() => {
+    if (open) {
+      setActiveDate(initialDate);
+      setTempSlot(selectedSlot || null);
+    }
+  }, [open, initialDate, selectedSlot]);
 
   const shopOpenTime = shop?.openTime || "09:00";
   const shopCloseTime = shop?.closeTime || "22:00";
@@ -145,8 +160,8 @@ const ScheduleSlotPicker = ({
                   idx === 0
                     ? "TODAY"
                     : idx === 1
-                    ? "TOMORROW"
-                    : (d.fullDisplay.split(",")[0]?.trim() || d.label).toUpperCase();
+                      ? "TOMORROW"
+                      : (d.fullDisplay.split(",")[0]?.trim() || d.label).toUpperCase();
                 const dateText = d.fullDisplay.includes(",")
                   ? d.fullDisplay.split(",")[1]?.trim()
                   : d.fullDisplay;
@@ -160,23 +175,20 @@ const ScheduleSlotPicker = ({
                       setActiveDate(d.dateStr);
                       setTempSlot(null);
                     }}
-                    className={`py-2.5 sm:py-3 px-2 rounded-2xl text-xs font-extrabold transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 border ${
-                      isSelected
-                        ? "bg-gradient-to-r from-[#E23744] to-rose-600 border-[#E23744] text-white shadow-lg shadow-rose-500/25 ring-2 ring-[#E23744]/30"
-                        : "bg-gray-50 dark:bg-zinc-800/60 border-gray-200 dark:border-zinc-700/80 text-gray-700 dark:text-zinc-200 hover:border-gray-300 dark:hover:border-zinc-600 hover:bg-gray-100/70 dark:hover:bg-zinc-800"
-                    }`}
+                    className={`py-2.5 sm:py-3 px-2 rounded-2xl text-xs font-extrabold transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 border ${isSelected
+                      ? "bg-gradient-to-r from-[#E23744] to-rose-600 border-[#E23744] text-white shadow-lg shadow-rose-500/25 ring-2 ring-[#E23744]/30"
+                      : "bg-gray-50 dark:bg-zinc-800/60 border-gray-200 dark:border-zinc-700/80 text-gray-700 dark:text-zinc-200 hover:border-gray-300 dark:hover:border-zinc-600 hover:bg-gray-100/70 dark:hover:bg-zinc-800"
+                      }`}
                   >
                     <span
-                      className={`text-[10px] uppercase font-black tracking-wider truncate w-full text-center ${
-                        isSelected ? "text-white" : "text-gray-400 dark:text-zinc-400"
-                      }`}
+                      className={`text-[10px] uppercase font-black tracking-wider truncate w-full text-center ${isSelected ? "text-white" : "text-gray-400 dark:text-zinc-400"
+                        }`}
                     >
                       {topLabel}
                     </span>
                     <span
-                      className={`text-xs sm:text-sm font-black truncate w-full text-center mt-0.5 ${
-                        isSelected ? "text-white" : "text-gray-900 dark:text-zinc-100"
-                      }`}
+                      className={`text-xs sm:text-sm font-black truncate w-full text-center mt-0.5 ${isSelected ? "text-white" : "text-gray-900 dark:text-zinc-100"
+                        }`}
                     >
                       {dateText}
                     </span>
@@ -231,18 +243,16 @@ const ScheduleSlotPicker = ({
                         <button
                           key={sIdx}
                           onClick={() => setTempSlot(slot)}
-                          className={`p-2.5 sm:p-3 rounded-2xl border text-xs font-extrabold transition-all flex items-center justify-between cursor-pointer ${
-                            isSelected
-                              ? "bg-rose-50 dark:bg-rose-500/15 border-2 border-[#E23744] dark:border-rose-500 text-[#E23744] dark:text-rose-300 ring-2 ring-[#E23744]/20 shadow-md shadow-rose-500/10"
-                              : "bg-white dark:bg-zinc-800/60 border-gray-200 dark:border-zinc-700/80 text-gray-800 dark:text-zinc-200 hover:border-[#E23744] dark:hover:border-zinc-500 hover:bg-gray-50/80 dark:hover:bg-zinc-800 hover:shadow-xs"
-                          }`}
+                          className={`p-2.5 sm:p-3 rounded-2xl border text-xs font-extrabold transition-all flex items-center justify-between cursor-pointer ${isSelected
+                            ? "bg-rose-50 dark:bg-rose-500/15 border-2 border-[#E23744] dark:border-rose-500 text-[#E23744] dark:text-rose-300 ring-2 ring-[#E23744]/20 shadow-md shadow-rose-500/10"
+                            : "bg-white dark:bg-zinc-800/60 border-gray-200 dark:border-zinc-700/80 text-gray-800 dark:text-zinc-200 hover:border-[#E23744] dark:hover:border-zinc-500 hover:bg-gray-50/80 dark:hover:bg-zinc-800 hover:shadow-xs"
+                            }`}
                         >
                           <div className="text-left min-w-0 pr-1 flex-1">
-                            <div className={`truncate font-black ${
-                              isSelected
-                                ? "text-[#E23744] dark:text-rose-200"
-                                : "text-gray-800 dark:text-zinc-100"
-                            }`}>
+                            <div className={`truncate font-black ${isSelected
+                              ? "text-[#E23744] dark:text-rose-200"
+                              : "text-gray-800 dark:text-zinc-100"
+                              }`}>
                               {slot.label}
                             </div>
                           </div>

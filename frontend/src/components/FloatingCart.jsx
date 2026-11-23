@@ -45,7 +45,7 @@ const FloatingCartBar = ({ onOpen }) => {
           whileTap={{ scale: 0.98 }}
           transition={{ type: "spring", stiffness: 300, damping: 25 }}
           onClick={onOpen}
-          className="fixed bottom-1 sm:bottom-6 left-1/2 -translate-x-1/2 z-50 w-[94%] sm:w-[90%] max-w-md bg-neutral-900/95 dark:bg-zinc-900/95 backdrop-blur-xl text-white border border-neutral-700/50 dark:border-zinc-700/60 rounded-2xl sm:rounded-full shadow-2xl shadow-black/40 p-2 sm:p-2.5 pr-3 sm:pr-4 flex items-center justify-between cursor-pointer group overflow-hidden"
+          className="fixed bottom-1 sm:bottom-1 left-1/2 -translate-x-1/2 z-50 w-[94%] sm:w-[90%] max-w-md bg-neutral-900/95 dark:bg-zinc-900/95 backdrop-blur-xl text-white border border-neutral-700/50 dark:border-zinc-700/60 rounded-2xl sm:rounded-full shadow-2xl shadow-black/40 sm:mt- p-2 sm:p-2.5 pr-3 sm:pr-4 flex items-center justify-between cursor-pointer group overflow-hidden"
         >
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
             <div className="relative bg-emerald-500 text-white p-2.5 sm:p-3 rounded-xl sm:rounded-full flex items-center justify-center shadow-inner shrink-0">
@@ -74,11 +74,10 @@ const FloatingCartBar = ({ onOpen }) => {
           <button
             type="button"
             onClick={handleActionClick}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl sm:rounded-full font-black text-xs sm:text-sm transition-all shrink-0 cursor-pointer shadow-md active:scale-95 ${
-              totalRestaurants > 1
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl sm:rounded-full font-black text-xs sm:text-sm transition-all shrink-0 cursor-pointer shadow-md active:scale-95 ${totalRestaurants > 1
                 ? "bg-[#24963F] hover:bg-[#1f8236] text-white"
                 : "bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25"
-            }`}
+              }`}
           >
             <span>{totalRestaurants > 1 ? "Check Out All" : "View Cart"}</span>
             <FiChevronRight className="text-base" />

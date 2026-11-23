@@ -13,6 +13,82 @@ import { FiMic, FiSun, FiMoon, FiDollarSign, FiTag, FiCrosshair } from "react-ic
 import { useNavigate } from "react-router-dom";
 import { RiEBikeLine } from "react-icons/ri";
 import { detectCurrentGPSLocation } from "../utils/location";
+import { getShopTimingInfo } from "../utils/scheduleHelper";
+
+const LocationMenu = ({
+  menuRef,
+  onQuickGPS,
+  isGpsLoading,
+  onChooseOnMap,
+  selectedLocation,
+}) => (
+  <motion.div
+    ref={menuRef}
+    initial={{ opacity: 0, y: 8, scale: 0.96 }}
+    animate={{ opacity: 1, y: 0, scale: 1 }}
+    exit={{ opacity: 0, y: 8, scale: 0.96 }}
+    transition={{ duration: 0.15 }}
+    className="absolute top-12 left-0 w-72 max-w-[calc(100vw-32px)] bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl border border-gray-100 dark:border-zinc-800 p-2.5 z-50 space-y-1.5 text-left"
+  >
+    <p className="px-2 pt-1 text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-zinc-500">
+      Delivery Location
+    </p>
+
+    <button
+      type="button"
+      onClick={onQuickGPS}
+      disabled={isGpsLoading}
+      className="w-full flex items-center gap-2.5 p-2 rounded-xl hover:bg-orange-50 dark:hover:bg-zinc-800 text-left transition group cursor-pointer"
+    >
+      <div className="w-8 h-8 rounded-full bg-orange-100 dark:bg-orange-950/60 text-[#ff4d2d] flex items-center justify-center shrink-0">
+        <FiCrosshair
+          className={`text-sm ${
+            isGpsLoading ? "animate-spin" : "group-hover:scale-110 transition-transform"
+          }`}
+        />
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="text-xs font-bold text-[#ff4d2d]">
+          {isGpsLoading ? "Detecting location..." : "Use current GPS location"}
+        </p>
+        <p className="text-[10px] text-gray-400 dark:text-zinc-500 truncate">
+          Auto-detect live coordinates
+        </p>
+      </div>
+    </button>
+
+    <button
+      type="button"
+      onClick={onChooseOnMap}
+      className="w-full flex items-center gap-2.5 p-2 rounded-xl hover:bg-gray-50 dark:hover:bg-zinc-800 text-left transition group cursor-pointer"
+    >
+      <div className="w-8 h-8 rounded-full bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-200 flex items-center justify-center shrink-0">
+        <FaLocationDot className="text-xs group-hover:scale-110 transition-transform" />
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="text-xs font-bold text-gray-800 dark:text-zinc-100">
+          Choose on map
+        </p>
+        <p className="text-[10px] text-gray-400 dark:text-zinc-500 truncate">
+          Search or pin exact address
+        </p>
+      </div>
+    </button>
+
+    {selectedLocation && (
+      <div className="mt-1 pt-2 border-t border-gray-100 dark:border-zinc-800/80 px-2">
+        <p className="text-[10px] text-gray-400 dark:text-zinc-500 uppercase font-semibold">
+          Current:
+        </p>
+        <p className="text-xs font-medium text-gray-700 dark:text-zinc-300 truncate">
+          {selectedLocation.address ||
+            selectedLocation.buildingName ||
+            selectedLocation.city}
+        </p>
+      </div>
+    )}
+  </motion.div>
+);
 
 const Nav = () => {
   const { userData, city, myOrders, theme } = useSelector((state) => state.user);
@@ -72,9 +148,12 @@ const Nav = () => {
   const desktopSearchRef = useRef(null);
   const mobileSearchRef = useRef(null);
   const searchPanelRef = useRef(null);
+  const mobileSearchPanelRef = useRef(null);
   const searchToggleRef = useRef(null);
   const locationMenuRef = useRef(null);
   const locationBtnRef = useRef(null);
+  const mobileLocationMenuRef = useRef(null);
+  const mobileLocationBtnRef = useRef(null);
 
   const handleQuickGPSDetect = async (e) => {
     e?.stopPropagation?.();
@@ -95,20 +174,26 @@ const Nav = () => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
         setShowInfo(false);
       }
-      if (
-        locationMenuRef.current &&
-        !locationMenuRef.current.contains(e.target) &&
-        locationBtnRef.current &&
-        !locationBtnRef.current.contains(e.target)
-      ) {
+
+      const inDesktopLoc =
+        (locationMenuRef.current && locationMenuRef.current.contains(e.target)) ||
+        (locationBtnRef.current && locationBtnRef.current.contains(e.target));
+      const inMobileLoc =
+        (mobileLocationMenuRef.current && mobileLocationMenuRef.current.contains(e.target)) ||
+        (mobileLocationBtnRef.current && mobileLocationBtnRef.current.contains(e.target));
+
+      if (!inDesktopLoc && !inMobileLoc) {
         setShowLocationMenu(false);
       }
-      if (
-        searchPanelRef.current &&
-        !searchPanelRef.current.contains(e.target) &&
-        searchToggleRef.current &&
-        !searchToggleRef.current.contains(e.target)
-      ) {
+
+      const inDesktopSearch =
+        searchPanelRef.current && searchPanelRef.current.contains(e.target);
+      const inMobileSearch =
+        mobileSearchPanelRef.current && mobileSearchPanelRef.current.contains(e.target);
+      const inSearchToggle =
+        searchToggleRef.current && searchToggleRef.current.contains(e.target);
+
+      if (!inDesktopSearch && !inMobileSearch && !inSearchToggle) {
         setShowSearch(false);
         setSearch("");
         setSearchResults({
@@ -241,8 +326,11 @@ const Nav = () => {
   }, [search, selectedLocation]);
 
   useEffect(() => {
-    if (showSearch && mobileSearchRef.current) {
-      mobileSearchRef.current.focus();
+    if (showSearch) {
+      const timer = setTimeout(() => {
+        mobileSearchRef.current?.focus();
+      }, 50);
+      return () => clearTimeout(timer);
     }
   }, [showSearch]);
 
@@ -435,53 +523,63 @@ const Nav = () => {
                   <p className="px-3 py-2 text-xs font-bold text-gray-400 dark:text-zinc-500 uppercase">
                     Restaurants
                   </p>
-                  {searchResults.restaurants.map((shop) => (
-                    <button
-                      key={shop._id}
-                      onClick={() => {
-                        setSearch("");
-                        setShowSearch(false);
-                        navigate(`/menu/${shop._id}`);
-                      }}
-                      className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-orange-50 dark:hover:bg-zinc-800/70 text-left transition cursor-pointer">
-                      <div className="relative w-12 h-12 shrink-0">
-                        <img
-                          src={shop.image}
-                          alt={shop.name}
-                          className={`w-12 h-12 rounded-xl object-cover ${shop.isOpen === false ? "grayscale contrast-75 brightness-75" : ""}`}
-                        />
-                        {shop.isOpen === false && (
-                          <span
-                            className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-rose-500 border-2 border-white dark:border-zinc-900"
-                            title="Offline"
+                  {searchResults.restaurants.map((shop) => {
+                    const timing = getShopTimingInfo(shop);
+                    const isClosed = !timing.isCurrentlyOpen;
+                    return (
+                      <button
+                        key={shop._id}
+                        onClick={() => {
+                          setSearch("");
+                          setShowSearch(false);
+                          navigate(`/menu/${shop._id}`);
+                        }}
+                        className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-orange-50 dark:hover:bg-zinc-800/70 text-left transition cursor-pointer">
+                        <div className="relative w-12 h-12 shrink-0">
+                          <img
+                            src={shop.image}
+                            alt={shop.name}
+                            className={`w-12 h-12 rounded-xl object-cover ${isClosed ? "grayscale contrast-75 brightness-75" : ""}`}
                           />
-                        )}
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <p className="font-semibold text-gray-800 dark:text-zinc-100">
-                            {shop.name}
-                          </p>
-                          {shop.isOpen === false && (
-                            <span className="text-[10px] px-2 py-0.5 rounded-md font-black uppercase tracking-wider bg-rose-100 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400">
-                              Closed
-                            </span>
+                          {isClosed && (
+                            <span
+                              className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-rose-500 border-2 border-white dark:border-zinc-900"
+                              title="Closed"
+                            />
                           )}
                         </div>
-                        <p className="text-xs text-gray-400 dark:text-zinc-400">
-                          {shop.description}
-                        </p>
-                        {shop.distance != null && (
-                          <p className="flex items-center gap-1 text-xs text-green-600 dark:text-green-400 font-medium mt-1">
-                            <RiEBikeLine size={16} className="shrink-0" />{" "}
-                            {Number(shop.distance) < 1
-                              ? `${Math.round(Number(shop.distance) * 1000)} m away`
-                              : `${Number(shop.distance).toFixed(1)} km away`}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <p className="font-semibold text-gray-800 dark:text-zinc-100 truncate">
+                              {shop.name}
+                            </p>
+                            {isClosed && (
+                              <span className="text-[10px] px-2 py-0.5 rounded-md font-black uppercase tracking-wider bg-rose-100 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400 shrink-0">
+                                Closed
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-gray-400 dark:text-zinc-400 truncate">
+                            {isClosed ? (
+                              <span className="text-rose-600 dark:text-rose-400 font-bold">
+                                {timing.nextOpenText || `Opens at ${timing.formattedOpen}`}
+                              </span>
+                            ) : (
+                              shop.description
+                            )}
                           </p>
-                        )}
-                      </div>
-                    </button>
-                  ))}
+                          {shop.distance != null && (
+                            <p className="flex items-center gap-1 text-xs text-green-600 dark:text-green-400 font-medium mt-1">
+                              <RiEBikeLine size={16} className="shrink-0" />{" "}
+                              {Number(shop.distance) < 1
+                                ? `${Math.round(Number(shop.distance) * 1000)} m away`
+                                : `${Number(shop.distance).toFixed(1)} km away`}
+                            </p>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
 
@@ -506,11 +604,10 @@ const Nav = () => {
 
   return (
     <header
-      className={`fixed top-0 left-0 w-full z-50 transition-all duration-300 transform ${
-        showResponsiveSearch || showSearch
-          ? "translate-y-0 opacity-100 pointer-events-auto"
-          : "-translate-y-full opacity-0 pointer-events-none"
-      }`}
+      className={`fixed top-0 left-0 w-full z-50 transition-all duration-300 transform ${showResponsiveSearch || showSearch
+        ? "translate-y-0 opacity-100 pointer-events-auto"
+        : "-translate-y-full opacity-0 pointer-events-none"
+        }`}
     >
       <nav className="w-full bg-white/95 dark:bg-zinc-950/95 backdrop-blur-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none border-b border-gray-100/80 dark:border-zinc-800/80 transition-colors duration-200">
         <div className="max-w-7xl mx-auto px-4 md:px-8 h-15 flex items-center justify-between">
@@ -548,83 +645,23 @@ const Nav = () => {
                       {locationString}
                     </span>
                     <FaChevronDown
-                      className={`text-gray-400 dark:text-zinc-500 text-[10px] shrink-0 ml-0.5 transition-transform ${
-                        showLocationMenu ? "rotate-180 text-[#ff4d2d]" : "group-hover:text-[#ff4d2d]"
-                      }`}
+                      className={`text-gray-400 dark:text-zinc-500 text-[10px] shrink-0 ml-0.5 transition-transform ${showLocationMenu ? "rotate-180 text-[#ff4d2d]" : "group-hover:text-[#ff4d2d]"
+                        }`}
                     />
                   </button>
 
                   <AnimatePresence>
                     {showLocationMenu && (
-                      <motion.div
-                        ref={locationMenuRef}
-                        initial={{ opacity: 0, y: 8, scale: 0.96 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: 8, scale: 0.96 }}
-                        transition={{ duration: 0.15 }}
-                        className="absolute top-12 left-0 w-72 bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl border border-gray-100 dark:border-zinc-800 p-2.5 z-50 space-y-1.5 text-left"
-                      >
-                        <p className="px-2 pt-1 text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-zinc-500">
-                          Delivery Location
-                        </p>
-
-                        <button
-                          type="button"
-                          onClick={handleQuickGPSDetect}
-                          disabled={isGpsLoading}
-                          className="w-full flex items-center gap-2.5 p-2 rounded-xl hover:bg-orange-50 dark:hover:bg-zinc-800 text-left transition group cursor-pointer"
-                        >
-                          <div className="w-8 h-8 rounded-full bg-orange-100 dark:bg-orange-950/60 text-[#ff4d2d] flex items-center justify-center shrink-0">
-                            <FiCrosshair
-                              className={`text-sm ${
-                                isGpsLoading ? "animate-spin" : "group-hover:scale-110 transition-transform"
-                              }`}
-                            />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-xs font-bold text-[#ff4d2d]">
-                              {isGpsLoading ? "Detecting location..." : "Use current GPS location"}
-                            </p>
-                            <p className="text-[10px] text-gray-400 dark:text-zinc-500 truncate">
-                              Auto-detect live coordinates
-                            </p>
-                          </div>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setShowLocationMenu(false);
-                            navigate("/change-location");
-                          }}
-                          className="w-full flex items-center gap-2.5 p-2 rounded-xl hover:bg-gray-50 dark:hover:bg-zinc-800 text-left transition group cursor-pointer"
-                        >
-                          <div className="w-8 h-8 rounded-full bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-200 flex items-center justify-center shrink-0">
-                            <FaLocationDot className="text-xs group-hover:scale-110 transition-transform" />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-xs font-bold text-gray-800 dark:text-zinc-100">
-                              Choose on map
-                            </p>
-                            <p className="text-[10px] text-gray-400 dark:text-zinc-500 truncate">
-                              Search or pin exact address
-                            </p>
-                          </div>
-                        </button>
-
-                        {selectedLocation && (
-                          <div className="mt-1 pt-2 border-t border-gray-100 dark:border-zinc-800/80 px-2">
-                            <p className="text-[10px] text-gray-400 dark:text-zinc-500 uppercase font-semibold">
-                              Current:
-                            </p>
-                            <p className="text-xs font-medium text-gray-700 dark:text-zinc-300 truncate">
-                              {selectedLocation.address ||
-                                selectedLocation.buildingName ||
-                                selectedLocation.city}
-                            </p>
-                          </div>
-                        )}
-                      </motion.div>
+                      <LocationMenu
+                        menuRef={locationMenuRef}
+                        onQuickGPS={handleQuickGPSDetect}
+                        isGpsLoading={isGpsLoading}
+                        onChooseOnMap={() => {
+                          setShowLocationMenu(false);
+                          navigate("/change-location");
+                        }}
+                        selectedLocation={selectedLocation}
+                      />
                     )}
                   </AnimatePresence>
                 </div>
@@ -1105,56 +1142,99 @@ const Nav = () => {
         </div>
       </nav>
 
-      {userData?.role === "user" && (
-        <div
-          ref={searchPanelRef}
-          className="lg:hidden w-full px-3.5 pt-1 pb-2.5 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-xl border-b border-gray-200/80 dark:border-zinc-800/80 shadow-md"
-        >
-          <div className="relative flex items-center h-11 rounded-xl bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 px-3 focus-within:border-[#ff4d2d] focus-within:bg-white dark:focus-within:bg-zinc-850 transition-all duration-200">
-            <IoIosSearch className="text-gray-400 dark:text-zinc-400 text-xl shrink-0" />
-            <input
-              ref={mobileSearchRef}
-              type="text"
-              value={search}
-              onKeyDown={handleKeyDown}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search food, restaurants, dishes..."
-              className="w-full h-full px-2.5 bg-transparent outline-none text-xs sm:text-sm text-gray-700 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500 font-medium"
-            />
+      <AnimatePresence>
+        {userData?.role === "user" && showSearch && (
+          <motion.div
+            ref={mobileSearchPanelRef}
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.2 }}
+            className="lg:hidden w-full px-3.5 pt-1 pb-2.5 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-xl border-b border-gray-200/80 dark:border-zinc-800/80 shadow-md"
+          >
+            <div className="relative flex items-center h-11 rounded-xl bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 px-2.5 focus-within:border-[#ff4d2d] focus-within:bg-white dark:focus-within:bg-zinc-850 transition-all duration-200">
+              <div className="relative border-r border-gray-200 dark:border-zinc-700 pr-2 mr-2 max-w-[42%] shrink-0">
+                <button
+                  ref={mobileLocationBtnRef}
+                  type="button"
+                  onClick={() => setShowLocationMenu((prev) => !prev)}
+                  className="flex items-center gap-1.5 cursor-pointer hover:bg-orange-50 dark:hover:bg-zinc-700/60 rounded-lg px-1.5 py-1 transition-all group w-full text-left"
+                >
+                  <FaLocationDot className="text-[#ff4d2d] shrink-0 text-xs" />
+                  <span
+                    className="truncate text-[11px] sm:text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-zinc-300"
+                    title={selectedLocation?.address || city?.formatted || locationString}
+                  >
+                    {locationString}
+                  </span>
+                  <FaChevronDown
+                    className={`text-gray-400 dark:text-zinc-500 text-[9px] shrink-0 ml-0.5 transition-transform ${showLocationMenu ? "rotate-180 text-[#ff4d2d]" : "group-hover:text-[#ff4d2d]"
+                      }`}
+                  />
+                </button>
 
-            {search && (
-              <button
-                type="button"
-                onClick={() => setSearch("")}
-                className="p-1 rounded-full text-gray-400 hover:text-gray-600 dark:hover:text-zinc-300 mr-1 cursor-pointer"
-              >
-                <FaXmark className="text-xs" />
-              </button>
-            )}
+                <AnimatePresence>
+                  {showLocationMenu && (
+                    <LocationMenu
+                      menuRef={mobileLocationMenuRef}
+                      onQuickGPS={handleQuickGPSDetect}
+                      isGpsLoading={isGpsLoading}
+                      onChooseOnMap={() => {
+                        setShowLocationMenu(false);
+                        navigate("/change-location");
+                      }}
+                      selectedLocation={selectedLocation}
+                    />
+                  )}
+                </AnimatePresence>
+              </div>
 
-            {hasVoiceSupport && (
-              <button
-                type="button"
-                onClick={toggleListening}
-                aria-label={
-                  isListening ? "Stop listening" : "Start voice search"
-                }
-                className={`p-1.5 rounded-full transition-all duration-300 shrink-0 ${
-                  isListening
-                    ? "bg-[#ff4d2d]/10 text-[#ff4d2d]"
-                    : "text-gray-400 dark:text-zinc-400 hover:text-[#ff4d2d] hover:bg-gray-100 dark:hover:bg-zinc-700"
-                }`}
-              >
-                <FiMic
-                  className={`text-base ${isListening ? "animate-pulse scale-110" : ""}`}
+              <div className="flex items-center gap-1.5 flex-1 min-w-0 pl-1">
+                <IoIosSearch className="text-gray-400 dark:text-zinc-400 text-lg shrink-0" />
+                <input
+                  ref={mobileSearchRef}
+                  type="text"
+                  value={search}
+                  onKeyDown={handleKeyDown}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search food, restaurants..."
+                  className="w-full h-full bg-transparent outline-none text-xs sm:text-sm text-gray-700 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500 font-medium"
                 />
-              </button>
-            )}
 
-            {searchResultsDropdown}
-          </div>
-        </div>
-      )}
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => setSearch("")}
+                    className="p-1 rounded-full text-gray-400 hover:text-gray-600 dark:hover:text-zinc-300 mr-0.5 shrink-0 cursor-pointer"
+                  >
+                    <FaXmark className="text-xs" />
+                  </button>
+                )}
+
+                {hasVoiceSupport && (
+                  <button
+                    type="button"
+                    onClick={toggleListening}
+                    aria-label={
+                      isListening ? "Stop listening" : "Start voice search"
+                    }
+                    className={`p-1.5 rounded-full transition-all duration-300 shrink-0 ${isListening
+                      ? "bg-[#ff4d2d]/10 text-[#ff4d2d]"
+                      : "text-gray-400 dark:text-zinc-400 hover:text-[#ff4d2d] hover:bg-gray-100 dark:hover:bg-zinc-700"
+                      }`}
+                  >
+                    <FiMic
+                      className={`text-base ${isListening ? "animate-pulse scale-110" : ""}`}
+                    />
+                  </button>
+                )}
+              </div>
+
+              {searchResultsDropdown}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </header>
   );
 };

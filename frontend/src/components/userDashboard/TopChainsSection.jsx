@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
+import { isShopCurrentlyOpen } from "../../utils/scheduleHelper";
 
 const TopChainsSection = ({ shops, city, onNavigate }) => {
   const brandsRef = useRef(null);
@@ -13,7 +14,7 @@ const TopChainsSection = ({ shops, city, onNavigate }) => {
     }
   };
 
-  const onlineShops = (shops || []).filter((shop) => shop.isOpen !== false);
+  const onlineShops = (shops || []).filter((shop) => isShopCurrentlyOpen(shop));
   if (onlineShops.length === 0) return null;
 
   return (

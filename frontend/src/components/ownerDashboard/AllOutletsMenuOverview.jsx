@@ -9,20 +9,122 @@ import {
   FiClock,
   FiChevronDown,
   FiChevronUp,
+  FiZap,
+  FiTag,
+  FiDollarSign,
+  FiPower,
 } from "react-icons/fi";
 import { MdStorefront, MdOutlineFastfood } from "react-icons/md";
 import { useDispatch } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { serverUrl, glassToast } from "../../config";
-import { updateItemAvailability } from "../../redux/ownerSlice";
+import { updateItemAvailability, updateShopStatus } from "../../redux/ownerSlice";
+import socket from "../../socket";
 
-const AllOutletsMenuOverview = ({ myShops, activeShopId, onSwitchShop, onNavigate }) => {
+const AllOutletsMenuOverview = ({
+  myShops,
+  activeShopId,
+  onSwitchShop,
+  onNavigate,
+  onOpenCouponModal,
+}) => {
   const dispatch = useDispatch();
-  const navigate = useNavigate();
   const [expandedOutlets, setExpandedOutlets] = useState({});
-  const [filterByStock, setFilterByStock] = useState({}); // { [shopId]: "all" | "available" | "unavailable" }
+  const [filterByStock, setFilterByStock] = useState({});
   const [togglingItemId, setTogglingItemId] = useState(null);
+  const [togglingShopId, setTogglingShopId] = useState(null);
+  const [togglingRushId, setTogglingRushId] = useState(null);
+
+  const handleToggleOnlineStatus = async (shop) => {
+    if (!shop?._id) return;
+    const currentIsOpen = shop.isOpen !== false;
+    const nextIsOpen = !currentIsOpen;
+
+    try {
+      setTogglingShopId(shop._id);
+      dispatch(updateShopStatus({ shopId: shop._id, isOpen: nextIsOpen }));
+
+      socket.emit("update-shop-status", {
+        shopId: shop._id,
+        isOpen: nextIsOpen,
+        rushMode: shop.rushMode,
+        name: shop.name,
+      });
+
+      const res = await axios.post(
+        `${serverUrl}/api/shop/toggle-status`,
+        { shopId: shop._id, isOpen: nextIsOpen },
+        { withCredentials: true }
+      );
+
+      if (res.data?.success) {
+        glassToast(
+          nextIsOpen
+            ? `🟢 ${shop.name} is ONLINE`
+            : `🔴 ${shop.name} is PAUSED`,
+          nextIsOpen ? "success" : "error"
+        );
+      }
+    } catch (error) {
+      dispatch(updateShopStatus({ shopId: shop._id, isOpen: currentIsOpen }));
+      socket.emit("update-shop-status", {
+        shopId: shop._id,
+        isOpen: currentIsOpen,
+        rushMode: shop.rushMode,
+        name: shop.name,
+      });
+      console.error("Status toggle error:", error);
+      glassToast(`Failed to update status for ${shop.name}`, "error");
+    } finally {
+      setTogglingShopId(null);
+    }
+  };
+
+  const handleToggleRushMode = async (shop) => {
+    if (!shop?._id) return;
+    const currentRush = shop.rushMode === true;
+    const nextRush = !currentRush;
+
+    try {
+      setTogglingRushId(shop._id);
+      dispatch(updateShopStatus({ shopId: shop._id, rushMode: nextRush }));
+
+      socket.emit("update-shop-status", {
+        shopId: shop._id,
+        isOpen: shop.isOpen !== false,
+        rushMode: nextRush,
+        name: shop.name,
+      });
+
+      const res = await axios.post(
+        `${serverUrl}/api/shop/toggle-status`,
+        { shopId: shop._id, rushMode: nextRush },
+        { withCredentials: true }
+      );
+
+      if (res.data?.success) {
+        glassToast(
+          nextRush
+            ? `⚡ ${shop.name}: Rush Mode ON (+15m)`
+            : `⚡ ${shop.name}: Rush Mode OFF`,
+          "success"
+        );
+      }
+    } catch (error) {
+      dispatch(updateShopStatus({ shopId: shop._id, rushMode: currentRush }));
+      socket.emit("update-shop-status", {
+        shopId: shop._id,
+        isOpen: shop.isOpen !== false,
+        rushMode: currentRush,
+        name: shop.name,
+      });
+      console.error("Rush mode error:", error);
+      glassToast(`Failed to toggle rush mode for ${shop.name}`, "error");
+    } finally {
+      setTogglingRushId(null);
+    }
+  };
 
   const toggleExpand = (shopId) => {
     setExpandedOutlets((prev) => ({
@@ -69,7 +171,7 @@ const AllOutletsMenuOverview = ({ myShops, activeShopId, onSwitchShop, onNavigat
 
   return (
     <div className="flex flex-col gap-6 w-full">
-      {/* Top Banner & Quick Controls */}
+
       <div className="bg-gradient-to-r from-orange-500 via-[#ff4d2d] to-amber-500 rounded-3xl p-6 sm:p-8 text-white shadow-lg relative overflow-hidden">
         <div className="absolute -top-12 -right-12 w-48 h-48 bg-white/10 rounded-full blur-2xl" />
         <div className="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -95,11 +197,10 @@ const AllOutletsMenuOverview = ({ myShops, activeShopId, onSwitchShop, onNavigat
         </div>
       </div>
 
-      {/* Outlets List with their individual Menus */}
       <div className="flex flex-col gap-6">
         {shopsList.map((shop) => {
           const isActive = shop._id === activeShopId;
-          const isExpanded = expandedOutlets[shop._id] !== false; // expanded by default
+          const isExpanded = expandedOutlets[shop._id] !== false; 
           const items = shop.items || [];
           const availableItems = items.filter((i) => i.isAvailable !== false);
           const outOfStockItems = items.filter((i) => i.isAvailable === false);
@@ -122,7 +223,7 @@ const AllOutletsMenuOverview = ({ myShops, activeShopId, onSwitchShop, onNavigat
                   : "border-gray-200/80 dark:border-zinc-800 hover:border-orange-200"
               }`}
             >
-              {/* Outlet Header Card */}
+
               <div className="p-5 sm:p-6 border-b border-gray-100 dark:border-zinc-800/80 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-5 bg-gradient-to-r from-transparent via-orange-50/10 to-transparent">
                 <div className="flex items-start gap-4 flex-1 min-w-0">
                   <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden bg-gray-100 dark:bg-zinc-800 shrink-0 border border-gray-200/70 dark:border-zinc-700">
@@ -161,7 +262,6 @@ const AllOutletsMenuOverview = ({ myShops, activeShopId, onSwitchShop, onNavigat
                       <span className="truncate">{shop.address || `${shop.city}, ${shop.state}`}</span>
                     </div>
 
-                    {/* Stats Pill Bar */}
                     <div className="flex flex-wrap items-center gap-2 mt-3 text-xs font-bold">
                       <span className="px-2.5 py-1 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300">
                         📋 {items.length} Total Dishes
@@ -180,7 +280,6 @@ const AllOutletsMenuOverview = ({ myShops, activeShopId, onSwitchShop, onNavigat
                   </div>
                 </div>
 
-                {/* Outlet Actions */}
                 <div className="flex flex-wrap items-center gap-2.5 self-end lg:self-center shrink-0">
                   {!isActive && (
                     <button
@@ -216,7 +315,115 @@ const AllOutletsMenuOverview = ({ myShops, activeShopId, onSwitchShop, onNavigat
                 </div>
               </div>
 
-              {/* Collapsible Menu Section for this Outlet */}
+              <div className="px-5 sm:px-6 py-3 bg-gray-50/70 dark:bg-zinc-950/40 border-b border-gray-100 dark:border-zinc-800/80 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-gray-400 dark:text-zinc-500 mr-1">
+                    Outlet Controls:
+                  </span>
+
+                  <button
+                    onClick={() => handleToggleOnlineStatus(shop)}
+                    disabled={togglingShopId === shop._id}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 border cursor-pointer active:scale-95 ${
+                      shop.isOpen !== false
+                        ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-100"
+                        : "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800/60 hover:bg-rose-100"
+                    }`}
+                  >
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        shop.isOpen !== false ? "bg-emerald-500 animate-pulse" : "bg-rose-500"
+                      }`}
+                    />
+                    <span>{shop.isOpen !== false ? "ONLINE (Accepting)" : "OFFLINE (Paused)"}</span>
+                  </button>
+
+                  <button
+                    onClick={() => handleToggleRushMode(shop)}
+                    disabled={togglingRushId === shop._id}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 border cursor-pointer active:scale-95 ${
+                      shop.rushMode === true
+                        ? "bg-amber-500 text-white border-amber-600 shadow-xs hover:bg-amber-600"
+                        : "bg-white dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 border-gray-200 dark:border-zinc-700 hover:bg-gray-100"
+                    }`}
+                  >
+                    <FiZap
+                      size={13}
+                      className={shop.rushMode === true ? "text-white animate-bounce" : "text-amber-500"}
+                    />
+                    <span>{shop.rushMode === true ? "Rush Mode ON (+15m)" : "Rush Mode"}</span>
+                  </button>
+
+                  <button
+                    onClick={() => onNavigate(`/shop-earnings?shopId=${shop._id}`)}
+                    className="px-3 py-1.5 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-xs flex items-center gap-1.5 cursor-pointer active:scale-95 transition"
+                  >
+                    <FiDollarSign size={13} />
+                    <span>Payouts</span>
+                  </button>
+
+                  {onOpenCouponModal && (
+                    <button
+                      onClick={() => onOpenCouponModal(shop)}
+                      className="px-3 py-1.5 rounded-xl text-xs font-bold bg-gradient-to-r from-orange-500 to-rose-500 text-white shadow-xs flex items-center gap-1.5 cursor-pointer active:scale-95 transition"
+                    >
+                      <FiTag size={13} />
+                      <span>Offers</span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-bold text-gray-500 dark:text-zinc-400">
+                    Filter Dishes:
+                  </span>
+                  <div className="flex items-center bg-white dark:bg-zinc-800 p-1 rounded-xl border border-gray-200 dark:border-zinc-700 text-xs font-bold">
+                    <button
+                      onClick={() =>
+                        setFilterByStock((prev) => ({ ...prev, [shop._id]: "all" }))
+                      }
+                      className={`px-2.5 py-1 rounded-lg transition ${
+                        currentStockFilter === "all"
+                          ? "bg-[#ff4d2d] text-white"
+                          : "text-gray-600 dark:text-zinc-400 hover:text-gray-900"
+                      }`}
+                    >
+                      All
+                    </button>
+                    <button
+                      onClick={() =>
+                        setFilterByStock((prev) => ({
+                          ...prev,
+                          [shop._id]: "available",
+                        }))
+                      }
+                      className={`px-2.5 py-1 rounded-lg transition ${
+                        currentStockFilter === "available"
+                          ? "bg-emerald-600 text-white"
+                          : "text-emerald-600 hover:bg-emerald-50 dark:hover:bg-zinc-700"
+                      }`}
+                    >
+                      In Stock
+                    </button>
+                    <button
+                      onClick={() =>
+                        setFilterByStock((prev) => ({
+                          ...prev,
+                          [shop._id]: "unavailable",
+                        }))
+                      }
+                      className={`px-2.5 py-1 rounded-lg transition ${
+                        currentStockFilter === "unavailable"
+                          ? "bg-rose-600 text-white"
+                          : "text-rose-600 hover:bg-rose-50 dark:hover:bg-zinc-700"
+                      }`}
+                    >
+                      Sold Out
+                    </button>
+                  </div>
+                </div>
+              </div>
+
               <AnimatePresence>
                 {isExpanded && (
                   <motion.div
@@ -226,7 +433,7 @@ const AllOutletsMenuOverview = ({ myShops, activeShopId, onSwitchShop, onNavigat
                     transition={{ duration: 0.2 }}
                     className="p-5 sm:p-6 bg-slate-50/50 dark:bg-zinc-950/40"
                   >
-                    {/* Menu Availability Filter Strip */}
+
                     <div className="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-gray-200/60 dark:border-zinc-800">
                       <div className="flex items-center gap-2">
                         <MdOutlineFastfood className="text-orange-500" />
@@ -271,7 +478,6 @@ const AllOutletsMenuOverview = ({ myShops, activeShopId, onSwitchShop, onNavigat
                       </div>
                     </div>
 
-                    {/* Items Grid */}
                     {visibleItems.length === 0 ? (
                       <div className="py-8 text-center flex flex-col items-center justify-center bg-white dark:bg-zinc-900 rounded-2xl border border-dashed border-gray-200 dark:border-zinc-800 p-6">
                         <FiAlertCircle className="text-2xl text-orange-400 mb-2" />
@@ -358,7 +564,6 @@ const AllOutletsMenuOverview = ({ myShops, activeShopId, onSwitchShop, onNavigat
                                     </span>
                                   </div>
 
-                                  {/* Availability Tag */}
                                   <div className="mt-2">
                                     {isAvailable ? (
                                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
@@ -375,7 +580,6 @@ const AllOutletsMenuOverview = ({ myShops, activeShopId, onSwitchShop, onNavigat
                                 </div>
                               </div>
 
-                              {/* Action Footer */}
                               <div className="pt-2.5 border-t border-gray-100 dark:border-zinc-800/80 flex items-center justify-between gap-2">
                                 <button
                                   onClick={(e) => handleToggleStock(e, item, shop._id)}

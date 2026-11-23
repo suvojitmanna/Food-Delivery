@@ -3,6 +3,7 @@ import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import Nav from "./Nav";
 import { calculateShopsDeliveryMetrics } from "../utils/location";
+import { isShopCurrentlyOpen } from "../utils/scheduleHelper";
 import {
   HeroBanner,
   InspirationSection,
@@ -106,7 +107,7 @@ const UserDashboard = () => {
     const isSearching = Boolean(dashboardSearch.trim());
 
     if (!isSearching) {
-      result = result.filter((shop) => shop.isOpen !== false);
+      result = result.filter((shop) => isShopCurrentlyOpen(shop));
     }
 
     if (isSearching) {
@@ -284,7 +285,7 @@ const UserDashboard = () => {
   return (
     <div className="w-full min-h-screen bg-[#F8FAFC] dark:bg-[black] flex flex-col items-center antialiased text-slate-900 dark:text-zinc-100 font-sans overflow-x-hidden transition-colors duration-200">
       <Nav />
-      <main className="w-full max-w-7xl flex flex-col gap-8 px-4 sm:px-6 lg:px-8 pt-24 sm:pt-20 mb-19 sm:mb-5">
+      <main className="w-full max-w-7xl flex flex-col gap-8 px-4 sm:px-6 lg:px-8 pt-8 sm:pt-20 mb-19 sm:mb-5">
         <HeroBanner
           greeting={greeting}
           userName={userData?.fullName}

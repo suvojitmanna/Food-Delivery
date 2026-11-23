@@ -15,6 +15,7 @@ import {
   FiCheckCircle,
   FiSun,
   FiMoon,
+  FiShoppingBag,
 } from "react-icons/fi";
 import { useNavigate, useParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
@@ -27,6 +28,8 @@ import {
   getAvailableDates,
   getScheduleSlotsForShop,
   isScheduleSlotAvailable,
+  getShopTimingInfo,
+  isShopCurrentlyOpen,
 } from "../utils/scheduleHelper";
 import ScheduleSlotPicker from "./ScheduleSlotPicker";
 import { glassToast } from "../config";
@@ -195,59 +198,8 @@ const MenuCard = () => {
   }, [selectedLocation, userData, shop]);
 
   const openInfo = useMemo(() => {
-    const openTimeRaw = shop?.openTime || "09:00";
-    const closeTimeRaw = shop?.closeTime || "22:00";
-    const openMins = parseTimeToMinutes(openTimeRaw);
-    const closeMins = parseTimeToMinutes(closeTimeRaw);
-
-    const formattedOpen = formatMinutesTo12h(openMins).replace(/^0/, "");
-    const formattedClose = formatMinutesTo12h(closeMins).replace(/^0/, "");
-
-    const now = new Date();
-    const currentMins = now.getHours() * 60 + now.getMinutes();
-
-    if (shop?.isOpen === false) {
-      return {
-        isOpen: false,
-        statusText: "Closed",
-        timeText: `Opens at ${formattedOpen}`,
-        formattedOpen,
-        formattedClose,
-      };
-    }
-
-    let isCurrentlyOpen;
-    let timeText;
-
-    if (openMins < closeMins) {
-      if (currentMins >= openMins && currentMins < closeMins) {
-        isCurrentlyOpen = true;
-        timeText = `Closes at ${formattedClose}`;
-      } else if (currentMins < openMins) {
-        isCurrentlyOpen = false;
-        timeText = `Opens at ${formattedOpen}`;
-      } else {
-        isCurrentlyOpen = false;
-        timeText = `Opens tomorrow at ${formattedOpen}`;
-      }
-    } else {
-      if (currentMins >= openMins || currentMins < closeMins) {
-        isCurrentlyOpen = true;
-        timeText = `Closes at ${formattedClose}`;
-      } else {
-        isCurrentlyOpen = false;
-        timeText = `Opens today at ${formattedOpen}`;
-      }
-    }
-
-    return {
-      isOpen: isCurrentlyOpen,
-      statusText: isCurrentlyOpen ? "Open now" : "Closed",
-      timeText,
-      formattedOpen,
-      formattedClose,
-    };
-  }, [shop?.openTime, shop?.closeTime, shop?.isOpen]);
+    return getShopTimingInfo(shop);
+  }, [shop]);
 
   const todayIndex = (new Date().getDay() + 6) % 7;
 
@@ -337,8 +289,11 @@ const MenuCard = () => {
   const targetShopId = shop?._id || id || shopId;
   const currentShopCart = carts[targetShopId] || { items: {} };
   const cartCount = currentShopCart.items || {};
-  const totalItems = Object.values(cartCount).reduce((sum, item) => sum + (item.quantity || 0), 0);
-  const totalPrice = Object.values(cartCount).reduce((sum, item) => sum + (item.price || 0) * (item.quantity || 0), 0);
+  const previousCartList = useMemo(() => Object.values(cartCount).filter(Boolean), [cartCount]);
+  const totalItems = previousCartList.reduce((sum, item) => sum + (item.quantity || 0), 0);
+  const totalPrice = previousCartList.reduce((sum, item) => sum + (item.price || 0) * (item.quantity || 0), 0);
+  const hasPreviousCart = totalItems > 0;
+  const isScheduledForLater = Boolean(selectedSchedule && scheduleAvailability.available);
 
   const activeCarts = useMemo(() => {
     return Object.entries(carts || {}).filter(
@@ -359,9 +314,9 @@ const MenuCard = () => {
   }, [selectedItem]);
 
   const handleAdd = (item) => {
-    if (shop?.isOpen === false && !shop?.scheduleForLater) {
+    if (!openInfo.isOpen && (!selectedSchedule || !scheduleAvailability.available)) {
       glassToast(
-        `⚠️ ${shop?.name || "This restaurant"} is currently closed / offline and not accepting orders`,
+        `⚠️ ${shop?.name || "This restaurant"} is closed. Opens next day at ${openInfo.formattedOpen}.`,
         "error"
       );
       return;
@@ -415,8 +370,8 @@ const MenuCard = () => {
     <div className="min-h-screen bg-[#FAF9F6] dark:bg-black text-slate-800 dark:text-zinc-100 pb-32 font-sans relative transition-colors duration-200">
       <header
         className={`fixed top-0 left-0 w-full z-40 bg-[#FAF9F6]/95 dark:bg-black/95 backdrop-blur-xl border-b border-gray-200/80 dark:border-zinc-800 shadow-sm transition-all duration-300 transform ${showStickySearch
-            ? "translate-y-0 opacity-100 pointer-events-auto"
-            : "-translate-y-full opacity-0 pointer-events-none"
+          ? "translate-y-0 opacity-100 pointer-events-auto"
+          : "-translate-y-full opacity-0 pointer-events-none"
           }`}
       >
         <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-3 sm:gap-4">
@@ -427,25 +382,31 @@ const MenuCard = () => {
             <FiArrowLeft className="text-xl" />
           </button>
           <div className="flex-1 relative max-w-xl mx-auto">
-            <div className="relative flex items-center h-11 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 px-3.5 focus-within:border-[#ff4d2d] transition-all shadow-xs">
-              <FiSearch className="text-gray-400 dark:text-zinc-500 text-base shrink-0" />
-              <input
-                type="text"
-                placeholder="Search dishes in menu..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full h-full px-2.5 bg-transparent outline-none text-xs sm:text-sm text-gray-800 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500 font-medium"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery("")}
-                  className="p-1 rounded-full text-gray-400 hover:text-gray-600 dark:hover:text-zinc-300 mr-1 cursor-pointer"
-                >
-                  <FiX className="text-sm" />
-                </button>
-              )}
-            </div>
+            {!openInfo.isOpen && !isScheduledForLater ? (
+              <div className="flex items-center justify-center h-11 px-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs font-bold text-rose-700 dark:text-rose-300">
+                ⏰ Shop closed • Opens next day at {openInfo.formattedOpen}
+              </div>
+            ) : (
+              <div className="relative flex items-center h-11 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 px-3.5 focus-within:border-[#ff4d2d] transition-all shadow-xs">
+                <FiSearch className="text-gray-400 dark:text-zinc-500 text-base shrink-0" />
+                <input
+                  type="text"
+                  placeholder="Search dishes in menu..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full h-full px-2.5 bg-transparent outline-none text-xs sm:text-sm text-gray-800 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500 font-medium"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    className="p-1 rounded-full text-gray-400 hover:text-gray-600 dark:hover:text-zinc-300 mr-1 cursor-pointer"
+                  >
+                    <FiX className="text-sm" />
+                  </button>
+                )}
+              </div>
+            )}
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <button
@@ -476,7 +437,7 @@ const MenuCard = () => {
 
       <div className="pt-20 max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
 
-        {shop?.isOpen === false && (
+        {!openInfo.isOpen && (
           <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -488,21 +449,21 @@ const MenuCard = () => {
               </span>
               <div>
                 <h4 className="font-black text-sm sm:text-base tracking-tight flex items-center gap-2">
-                  <span>Restaurant is Currently Offline & Closed</span>
+                  <span>Restaurant is Currently Closed</span>
                   <span className="text-[10px] uppercase font-black px-2 py-0.5 rounded-full bg-white/20">
                     Live Status
                   </span>
                 </h4>
                 <p className="text-xs text-rose-100 font-medium mt-0.5 leading-relaxed">
-                  {shop?.name || "This restaurant"} has gone offline and is not accepting instant delivery orders right now.
+                  {shop?.name || "This restaurant"} is closed (Outlet timings: {openInfo.formattedOpen} – {openInfo.formattedClose}). Shop closed • {openInfo.nextOpenText}.
                   {shop?.scheduleForLater
-                    ? " You can still choose a delivery slot and schedule your order for later!"
-                    : " Please check back later when the kitchen goes online."}
+                    ? " You can still choose a delivery slot and schedule your order for tomorrow!"
+                    : " Please check back during operating hours."}
                 </p>
               </div>
             </div>
             <span className="px-3.5 py-1.5 rounded-xl bg-white text-rose-600 font-black text-xs uppercase tracking-wider shrink-0 shadow-md">
-              Store Paused
+              Store Closed
             </span>
           </motion.div>
         )}
@@ -650,7 +611,7 @@ const MenuCard = () => {
                   />
                 </button>
 
-                {shop?.scheduleForLater && (
+                {shop?.scheduleForLater !== false && (
                   <button
                     type="button"
                     onClick={() => {
@@ -670,7 +631,9 @@ const MenuCard = () => {
                         ? !scheduleAvailability.available
                           ? `⚠️ Slot Expired: ${selectedSchedule.timeSlot}`
                           : `📅 Scheduled: ${selectedSchedule.dateLabel} • ${selectedSchedule.timeSlot}`
-                        : `📅 Schedule for later`}
+                        : !openInfo.isOpen
+                          ? `📅 Schedule for next day`
+                          : `📅 Schedule for later`}
                     </span>
                     <FiChevronDown
                       className={`text-xs text-gray-400 group-hover:text-gray-600 dark:text-zinc-400 dark:group-hover:text-zinc-200 transition-transform duration-300 shrink-0 ${showDeliveryPicker ? "rotate-180 text-orange-600 dark:text-orange-400" : ""
@@ -891,6 +854,287 @@ const MenuCard = () => {
           </div>
 
           <div className="lg:col-span-7 xl:col-span-8 space-y-4">
+            {!openInfo.isOpen && !isScheduledForLater ? (
+              hasPreviousCart ? (
+                <div className="bg-white dark:bg-zinc-900 rounded-3xl border border-rose-200/80 dark:border-rose-950/60 p-5 sm:p-8 shadow-lg shadow-rose-500/5 flex flex-col">
+
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-gray-100 dark:border-zinc-800 gap-4">
+                    <div className="flex items-center gap-3.5 sm:gap-4">
+                      <div className="w-13 h-13 sm:w-16 sm:h-16 rounded-2xl bg-rose-50 dark:bg-rose-950/40 text-rose-500 dark:text-rose-400 flex items-center justify-center text-3xl sm:text-4xl shrink-0 border border-rose-100 dark:border-rose-900/40">
+                        <FiClock />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="px-2.5 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5">
+                            <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping" />
+                            <span>Shop Closed</span>
+                          </span>
+                          <span className="text-xs font-semibold text-gray-500 dark:text-zinc-400">
+                            Closes at {openInfo.formattedClose}
+                          </span>
+                        </div>
+                        <h2 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white mt-1">
+                          {shop?.name || "This Restaurant"} is Closed
+                        </h2>
+                        <p className="text-xs sm:text-sm font-bold text-amber-700 dark:text-amber-400 mt-0.5 flex items-center gap-1">
+                          <span>⏰</span>
+                          <span>Opens next day at {openInfo.formattedOpen}</span>
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-5 p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-orange-50 via-amber-50 to-orange-50 dark:from-orange-950/30 dark:via-zinc-900 dark:to-orange-950/30 border border-orange-200/90 dark:border-orange-900/50 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                    <div className="space-y-1">
+                      <div className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wide text-orange-600 dark:text-orange-400">
+                        <span>📅</span>
+                        <span>Schedule for Later or Next Day Order</span>
+                      </div>
+                      <h3 className="text-sm sm:text-base font-extrabold text-gray-900 dark:text-white">
+                        You have {totalItems} {totalItems === 1 ? "item" : "items"} in your cart from this restaurant!
+                      </h3>
+                      <p className="text-xs text-gray-600 dark:text-zinc-400 max-w-xl">
+                        This outlet is currently closed (opens next day at {openInfo.formattedOpen}). You can schedule your order now for tomorrow or a later time during operating hours.
+                      </p>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row gap-2.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setShowFullPickerModal(true)}
+                        className="px-5 py-2.5 bg-[#ff4d2d] hover:bg-[#e04326] text-white font-black rounded-xl text-xs sm:text-sm shadow-md shadow-orange-500/25 transition-all cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap active:scale-95"
+                      >
+                        <FiClock className="text-sm" />
+                        <span>Schedule Next Day Order</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/cart/${targetShopId}`)}
+                        className="px-4 py-2.5 bg-white dark:bg-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-700 text-gray-800 dark:text-zinc-100 font-bold border border-gray-300 dark:border-zinc-700 rounded-xl text-xs sm:text-sm transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-95"
+                      >
+                        <FiShoppingBag className="text-sm text-[#ff4d2d]" />
+                        <span>Go to Cart (₹{totalPrice})</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="mt-6">
+                    <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-zinc-800">
+                      <h3 className="text-sm sm:text-base font-black text-gray-900 dark:text-white flex items-center gap-2">
+                        <span>🛒 Previous Cart Items</span>
+                        <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-300">
+                          {totalItems} {totalItems === 1 ? "item" : "items"}
+                        </span>
+                      </h3>
+                      <span className="text-xs sm:text-sm font-extrabold text-gray-900 dark:text-white">
+                        Subtotal: ₹{totalPrice}
+                      </span>
+                    </div>
+
+                    <div className="divide-y divide-gray-100 dark:divide-zinc-800/80">
+                      {previousCartList.map((item) => (
+                        <div
+                          key={item._id}
+                          className="py-3.5 sm:py-4 flex items-center justify-between gap-3 sm:gap-4"
+                        >
+                          <div className="flex items-center gap-3 min-w-0 flex-1">
+                            {item.image ? (
+                              <img
+                                src={item.image}
+                                alt={item.name}
+                                className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl object-cover shrink-0 border border-gray-100 dark:border-zinc-800 bg-gray-50 dark:bg-zinc-800"
+                              />
+                            ) : (
+                              <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-gray-100 dark:bg-zinc-800 flex items-center justify-center text-xs text-gray-400 shrink-0 font-bold">
+                                Dish
+                              </div>
+                            )}
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 mb-0.5">
+                                {item.type && (
+                                  <div
+                                    className={`w-3 h-3 rounded-xs border flex items-center justify-center shrink-0 ${
+                                      item.type.toLowerCase() === "veg"
+                                        ? "border-[#1D8F24]"
+                                        : "border-[#E23744]"
+                                    }`}
+                                  >
+                                    <div
+                                      className={`w-1.5 h-1.5 rounded-full ${
+                                        item.type.toLowerCase() === "veg"
+                                          ? "bg-[#1D8F24]"
+                                          : "bg-[#E23744]"
+                                      }`}
+                                    />
+                                  </div>
+                                )}
+                                <h4 className="text-xs sm:text-sm font-bold text-gray-800 dark:text-zinc-100 truncate">
+                                  {item.name}
+                                </h4>
+                              </div>
+                              <p className="text-xs text-gray-500 dark:text-zinc-400 font-semibold">
+                                ₹{item.price} each
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-3 shrink-0">
+                            <div className="flex items-center h-8 w-20 sm:w-22 rounded-lg border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 overflow-hidden shadow-2xs">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  dispatch(
+                                    removeFromCart({
+                                      shopId: targetShopId,
+                                      itemId: item._id,
+                                    })
+                                  )
+                                }
+                                className="w-1/3 h-full flex items-center justify-center text-sm font-black text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-700 cursor-pointer"
+                              >
+                                −
+                              </button>
+                              <span className="w-1/3 h-full flex items-center justify-center text-xs font-black text-gray-800 dark:text-white">
+                                {item.quantity}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  dispatch(
+                                    addToCart({
+                                      item,
+                                      shop: shop || item.shop,
+                                    })
+                                  )
+                                }
+                                className="w-1/3 h-full flex items-center justify-center text-sm font-black text-[#ff4d2d] hover:bg-orange-50 dark:hover:bg-orange-950/40 cursor-pointer"
+                              >
+                                +
+                              </button>
+                            </div>
+
+                            <div className="text-right w-16 sm:w-20">
+                              <span className="text-xs sm:text-sm font-black text-gray-900 dark:text-white">
+                                ₹{(item.price || 0) * (item.quantity || 0)}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="mt-5 pt-4 border-t border-gray-100 dark:border-zinc-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                      <button
+                        type="button"
+                        onClick={() => navigate("/")}
+                        className="text-xs font-bold text-gray-600 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white cursor-pointer"
+                      >
+                        ← Explore other open restaurants
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowFullPickerModal(true)}
+                        className="w-full sm:w-auto px-5 py-2.5 bg-[#ff4d2d] hover:bg-[#e04326] text-white font-extrabold rounded-xl text-xs sm:text-sm shadow transition-all cursor-pointer flex items-center justify-center gap-2"
+                      >
+                        <FiClock />
+                        <span>Schedule for Later / Next Day Order</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="bg-white dark:bg-zinc-900 rounded-3xl border border-rose-200/80 dark:border-rose-950/60 p-6 sm:p-10 shadow-lg shadow-rose-500/5 text-center flex flex-col items-center">
+                  <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-rose-50 dark:bg-rose-950/40 text-rose-500 dark:text-rose-400 flex items-center justify-center text-4xl sm:text-5xl mb-5 shadow-inner border border-rose-100 dark:border-rose-900/40 animate-pulse">
+                    <FiClock />
+                  </div>
+
+                  <span className="px-3.5 py-1 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 text-xs sm:text-sm font-extrabold uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />
+                    <span>Shop Currently Closed</span>
+                  </span>
+
+                  <h2 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white tracking-tight mt-1">
+                    {shop?.name || "This Restaurant"} is Closed
+                  </h2>
+
+                  <div className="mt-4 p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 max-w-lg w-full">
+                    <p className="text-sm sm:text-base font-extrabold text-amber-900 dark:text-amber-200 flex items-center justify-center gap-2">
+                      <span>⏰</span>
+                      <span>Shop closed • Opens next day at {openInfo.formattedOpen}</span>
+                    </p>
+                    <p className="text-xs text-amber-700 dark:text-amber-400 mt-1 font-medium">
+                      Operating Hours: {openInfo.formattedOpen} – {openInfo.formattedClose}
+                    </p>
+                  </div>
+
+                  <p className="text-xs sm:text-sm text-gray-500 dark:text-zinc-400 mt-4 max-w-md leading-relaxed">
+                    The menu is not available right now because the outlet has closed for the day (closes at {openInfo.formattedClose}). Please check back tomorrow when the shop opens at {openInfo.formattedOpen}.
+                  </p>
+
+                  <div className="mt-6 p-4 rounded-2xl bg-orange-50/80 dark:bg-zinc-800/80 border border-orange-200/80 dark:border-zinc-700 max-w-md w-full flex flex-col items-center">
+                    <p className="text-xs font-bold text-gray-700 dark:text-zinc-200 mb-2">
+                      📅 Need to order in advance for tomorrow?
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowFullPickerModal(true);
+                      }}
+                      className="w-full py-2.5 px-4 bg-[#ff4d2d] hover:bg-[#e04326] text-white font-bold rounded-xl text-xs sm:text-sm shadow-md shadow-orange-500/20 transition-all cursor-pointer flex items-center justify-center gap-2"
+                    >
+                      <FiClock />
+                      <span>Schedule for Later / Next Day Order</span>
+                    </button>
+                  </div>
+
+                  <div className="mt-6 flex flex-wrap gap-3 justify-center">
+                    <button
+                      type="button"
+                      onClick={() => navigate("/")}
+                      className="px-5 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 text-gray-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs sm:text-sm font-bold transition cursor-pointer"
+                    >
+                      Explore Open Restaurants
+                    </button>
+                  </div>
+                </div>
+              )
+            ) : (
+              <>
+                {!openInfo.isOpen && isScheduledForLater && (
+                  <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-xs">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300 flex items-center justify-center text-lg shrink-0">
+                        📅
+                      </div>
+                      <div>
+                        <p className="text-xs sm:text-sm font-black text-amber-950 dark:text-amber-200">
+                          Pre-order Scheduled: {selectedSchedule.dateLabel} • {selectedSchedule.timeSlot}
+                        </p>
+                        <p className="text-[11px] sm:text-xs text-amber-800 dark:text-amber-400 font-medium">
+                          Shop is closed now • Opens tomorrow at {openInfo.formattedOpen}. Your order will be delivered during your scheduled slot.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setShowFullPickerModal(true)}
+                        className="px-3 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-xs font-bold hover:bg-amber-100/60 cursor-pointer"
+                      >
+                        Change Slot
+                      </button>
+                      {totalItems > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/cart/${targetShopId}`)}
+                          className="px-3.5 py-1.5 rounded-lg bg-[#ff4d2d] hover:bg-[#e04326] text-white text-xs font-bold shadow cursor-pointer"
+                        >
+                          View Cart (₹{totalPrice})
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
             <div
               className={`sticky ${showStickySearch ? "top-[64px]" : "top-0"
                 } transition-[top] duration-200 bg-[#FAF9F6]/95 dark:bg-black/95 backdrop-blur-md z-20 py-2.5 sm:py-3 border-b border-gray-200/70 dark:border-zinc-800/80 -mx-3 px-3 sm:mx-0 sm:px-0 flex items-center gap-2 sm:gap-2.5 overflow-x-auto no-scrollbar`}
@@ -899,8 +1143,8 @@ const MenuCard = () => {
                 type="button"
                 onClick={handleVegToggle}
                 className={`border rounded-xl px-3.5 py-2 flex items-center gap-2 shrink-0 transition-all cursor-pointer ${vegOnly
-                    ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500 text-emerald-700 dark:text-emerald-400 shadow-xs ring-1 ring-emerald-500/20"
-                    : "bg-white dark:bg-zinc-900 border-gray-200/90 dark:border-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-800"
+                  ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500 text-emerald-700 dark:text-emerald-400 shadow-xs ring-1 ring-emerald-500/20"
+                  : "bg-white dark:bg-zinc-900 border-gray-200/90 dark:border-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-800"
                   }`}
               >
                 <div
@@ -921,8 +1165,8 @@ const MenuCard = () => {
                 type="button"
                 onClick={handleNonVegToggle}
                 className={`border rounded-xl px-3.5 py-2 flex items-center gap-2 shrink-0 transition-all cursor-pointer ${nonVegOnly
-                    ? "bg-rose-50 dark:bg-rose-950/40 border-rose-500 text-rose-700 dark:text-rose-400 shadow-xs ring-1 ring-rose-500/20"
-                    : "bg-white dark:bg-zinc-900 border-gray-200/90 dark:border-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-800"
+                  ? "bg-rose-50 dark:bg-rose-950/40 border-rose-500 text-rose-700 dark:text-rose-400 shadow-xs ring-1 ring-rose-500/20"
+                  : "bg-white dark:bg-zinc-900 border-gray-200/90 dark:border-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-800"
                   }`}
               >
                 <div
@@ -947,8 +1191,8 @@ const MenuCard = () => {
                   type="button"
                   onClick={() => setActiveCategory(c)}
                   className={`whitespace-nowrap px-4 sm:px-5 py-2 rounded-xl text-xs sm:text-[13px] font-bold tracking-wide transition-all shrink-0 cursor-pointer border ${activeCategory === c
-                      ? "bg-gray-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border-gray-900 dark:border-zinc-100 shadow-sm"
-                      : "bg-white dark:bg-zinc-900 text-gray-600 dark:text-zinc-400 border-gray-200/90 dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800 hover:text-gray-900 dark:hover:text-white"
+                    ? "bg-gray-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border-gray-900 dark:border-zinc-100 shadow-sm"
+                    : "bg-white dark:bg-zinc-900 text-gray-600 dark:text-zinc-400 border-gray-200/90 dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800 hover:text-gray-900 dark:hover:text-white"
                     }`}
                 >
                   {c}
@@ -1029,9 +1273,8 @@ const MenuCard = () => {
                         <div className="absolute -bottom-4 left-1/2 -translate-x-1/2 w-[110px] sm:w-[120px] h-10 shadow-lg rounded-xl">
                           {cartCount[item._id] ? (
                             <div
-                              className={`flex items-center justify-between w-full h-full bg-white dark:bg-zinc-900 border ${
-                                item.type?.toLowerCase() === "veg" ? "border-[#1D8F24]" : "border-[#E23744]"
-                              } rounded-xl overflow-hidden`}
+                              className={`flex items-center justify-between w-full h-full bg-white dark:bg-zinc-900 border ${item.type?.toLowerCase() === "veg" ? "border-[#1D8F24]" : "border-[#E23744]"
+                                } rounded-xl overflow-hidden`}
                             >
                               <button
                                 onClick={() =>
@@ -1047,19 +1290,17 @@ const MenuCard = () => {
                                 −
                               </button>
                               <span
-                                className={`w-1/3 h-full flex items-center justify-center text-[15px] font-black ${
-                                  item.type?.toLowerCase() === "veg" ? "text-[#1D8F24]" : "text-[#E23744]"
-                                }`}
+                                className={`w-1/3 h-full flex items-center justify-center text-[15px] font-black ${item.type?.toLowerCase() === "veg" ? "text-[#1D8F24]" : "text-[#E23744]"
+                                  }`}
                               >
                                 {cartCount[item._id].quantity}
                               </span>
                               <button
                                 onClick={() => handleAdd(item)}
-                                className={`w-1/3 h-full flex items-center justify-center text-xl font-bold ${
-                                  item.type?.toLowerCase() === "veg"
-                                    ? "text-[#1D8F24] hover:bg-green-50 dark:hover:bg-green-950/30"
-                                    : "text-[#E23744] hover:bg-red-50 dark:hover:bg-rose-950/30"
-                                } cursor-pointer`}
+                                className={`w-1/3 h-full flex items-center justify-center text-xl font-bold ${item.type?.toLowerCase() === "veg"
+                                  ? "text-[#1D8F24] hover:bg-green-50 dark:hover:bg-green-950/30"
+                                  : "text-[#E23744] hover:bg-red-50 dark:hover:bg-rose-950/30"
+                                  } cursor-pointer`}
                               >
                                 +
                               </button>
@@ -1067,11 +1308,10 @@ const MenuCard = () => {
                           ) : (
                             <button
                               onClick={() => handleAdd(item)}
-                              className={`w-full h-full bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 ${
-                                item.type?.toLowerCase() === "veg"
-                                  ? "hover:border-[#1D8F24] dark:hover:border-[#1D8F24] text-[#1D8F24]"
-                                  : "hover:border-[#E23744] dark:hover:border-[#E23744] text-[#E23744]"
-                              } rounded-xl font-black text-[15px] uppercase tracking-wider shadow-sm transition-colors cursor-pointer`}
+                              className={`w-full h-full bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 ${item.type?.toLowerCase() === "veg"
+                                ? "hover:border-[#1D8F24] dark:hover:border-[#1D8F24] text-[#1D8F24]"
+                                : "hover:border-[#E23744] dark:hover:border-[#E23744] text-[#E23744]"
+                                } rounded-xl font-black text-[15px] uppercase tracking-wider shadow-sm transition-colors cursor-pointer`}
                             >
                               Add
                             </button>
@@ -1108,6 +1348,8 @@ const MenuCard = () => {
                 </div>
               )}
             </div>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -1197,9 +1439,8 @@ const MenuCard = () => {
                       <div className="absolute -bottom-4 left-1/2 -translate-x-1/2 w-[110px] h-10 shadow-lg rounded-xl">
                         {cartCount[item._id] ? (
                           <div
-                            className={`flex items-center justify-between w-full h-full bg-white dark:bg-zinc-900 border ${
-                              item.type?.toLowerCase() === "veg" ? "border-[#1D8F24]" : "border-[#E23744]"
-                            } rounded-xl overflow-hidden`}
+                            className={`flex items-center justify-between w-full h-full bg-white dark:bg-zinc-900 border ${item.type?.toLowerCase() === "veg" ? "border-[#1D8F24]" : "border-[#E23744]"
+                              } rounded-xl overflow-hidden`}
                           >
                             <button
                               onClick={() =>
@@ -1215,19 +1456,17 @@ const MenuCard = () => {
                               −
                             </button>
                             <span
-                              className={`w-1/3 h-full flex items-center justify-center text-[15px] font-black ${
-                                item.type?.toLowerCase() === "veg" ? "text-[#1D8F24]" : "text-[#E23744]"
-                              }`}
+                              className={`w-1/3 h-full flex items-center justify-center text-[15px] font-black ${item.type?.toLowerCase() === "veg" ? "text-[#1D8F24]" : "text-[#E23744]"
+                                }`}
                             >
                               {cartCount[item._id].quantity}
                             </span>
                             <button
                               onClick={() => handleAdd(item)}
-                              className={`w-1/3 h-full flex items-center justify-center text-xl font-bold ${
-                                item.type?.toLowerCase() === "veg"
-                                  ? "text-[#1D8F24] hover:bg-green-50 dark:hover:bg-green-950/30"
-                                  : "text-[#E23744] hover:bg-red-50 dark:hover:bg-rose-950/30"
-                              } cursor-pointer`}
+                              className={`w-1/3 h-full flex items-center justify-center text-xl font-bold ${item.type?.toLowerCase() === "veg"
+                                ? "text-[#1D8F24] hover:bg-green-50 dark:hover:bg-green-950/30"
+                                : "text-[#E23744] hover:bg-red-50 dark:hover:bg-rose-950/30"
+                                } cursor-pointer`}
                             >
                               +
                             </button>
@@ -1235,11 +1474,10 @@ const MenuCard = () => {
                         ) : (
                           <button
                             onClick={() => handleAdd(item)}
-                            className={`w-full h-full bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 ${
-                              item.type?.toLowerCase() === "veg"
-                                ? "hover:border-[#1D8F24] dark:hover:border-[#1D8F24] text-[#1D8F24]"
-                                : "hover:border-[#E23744] dark:hover:border-[#E23744] text-[#E23744]"
-                            } rounded-xl font-black text-[15px] uppercase tracking-wider shadow-sm transition-colors cursor-pointer`}
+                            className={`w-full h-full bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 ${item.type?.toLowerCase() === "veg"
+                              ? "hover:border-[#1D8F24] dark:hover:border-[#1D8F24] text-[#1D8F24]"
+                              : "hover:border-[#E23744] dark:hover:border-[#E23744] text-[#E23744]"
+                              } rounded-xl font-black text-[15px] uppercase tracking-wider shadow-sm transition-colors cursor-pointer`}
                           >
                             Add
                           </button>
@@ -1366,9 +1604,8 @@ const MenuCard = () => {
                 <div className="mt-8">
                   {cartCount[selectedItem._id] ? (
                     <div
-                      className={`flex items-center justify-between w-full h-12 bg-white dark:bg-zinc-800 border ${
-                        selectedItem.type?.toLowerCase() === "veg" ? "border-[#1D8F24]" : "border-[#E23744]"
-                      } shadow-sm rounded-xl overflow-hidden`}
+                      className={`flex items-center justify-between w-full h-12 bg-white dark:bg-zinc-800 border ${selectedItem.type?.toLowerCase() === "veg" ? "border-[#1D8F24]" : "border-[#E23744]"
+                        } shadow-sm rounded-xl overflow-hidden`}
                     >
                       <button
                         onClick={() =>
@@ -1384,19 +1621,17 @@ const MenuCard = () => {
                         −
                       </button>
                       <span
-                        className={`w-1/3 h-full flex items-center justify-center text-lg font-black ${
-                          selectedItem.type?.toLowerCase() === "veg" ? "text-[#1D8F24]" : "text-[#E23744]"
-                        }`}
+                        className={`w-1/3 h-full flex items-center justify-center text-lg font-black ${selectedItem.type?.toLowerCase() === "veg" ? "text-[#1D8F24]" : "text-[#E23744]"
+                          }`}
                       >
                         {cartCount[selectedItem._id].quantity}
                       </span>
                       <button
                         onClick={() => handleAdd(selectedItem)}
-                        className={`w-1/3 h-full flex items-center justify-center text-2xl font-bold ${
-                          selectedItem.type?.toLowerCase() === "veg"
-                            ? "text-[#1D8F24] hover:bg-green-50 dark:hover:bg-green-950/30"
-                            : "text-[#E23744] hover:bg-rose-50 dark:hover:bg-rose-950/30"
-                        } cursor-pointer`}
+                        className={`w-1/3 h-full flex items-center justify-center text-2xl font-bold ${selectedItem.type?.toLowerCase() === "veg"
+                          ? "text-[#1D8F24] hover:bg-green-50 dark:hover:bg-green-950/30"
+                          : "text-[#E23744] hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                          } cursor-pointer`}
                       >
                         +
                       </button>
@@ -1404,11 +1639,10 @@ const MenuCard = () => {
                   ) : (
                     <button
                       onClick={() => handleAdd(selectedItem)}
-                      className={`w-full py-3.5 rounded-xl ${
-                        selectedItem.type?.toLowerCase() === "veg"
-                          ? "bg-[#1D8F24] hover:bg-[#18751e]"
-                          : "bg-[#E23744] hover:bg-[#d62e3b]"
-                      } text-white font-black text-[15px] uppercase tracking-wide cursor-pointer`}
+                      className={`w-full py-3.5 rounded-xl ${selectedItem.type?.toLowerCase() === "veg"
+                        ? "bg-[#1D8F24] hover:bg-[#18751e]"
+                        : "bg-[#E23744] hover:bg-[#d62e3b]"
+                        } text-white font-black text-[15px] uppercase tracking-wide cursor-pointer`}
                     >
                       Add Item
                     </button>
@@ -1447,7 +1681,7 @@ const MenuCard = () => {
                     </span>
                   )}
                 </div>
-                {selectedSchedule && (
+                {selectedSchedule ? (
                   <div className="mt-0.5 flex items-center min-w-0">
                     <span
                       className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-semibold border truncate max-w-[170px] sm:max-w-md ${scheduleAvailability.available
@@ -1461,7 +1695,21 @@ const MenuCard = () => {
                       </span>
                     </span>
                   </div>
-                )}
+                ) : !openInfo.isOpen ? (
+                  <div className="mt-0.5 flex items-center min-w-0">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setShowFullPickerModal(true);
+                      }}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-bold bg-amber-400 text-amber-950 hover:bg-amber-300 truncate max-w-[170px] sm:max-w-md cursor-pointer"
+                    >
+                      <FiClock className="text-xs" />
+                      <span className="truncate">Shop closed • Schedule next day</span>
+                    </button>
+                  </div>
+                ) : null}
               </div>
 
               <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -1494,11 +1742,23 @@ const MenuCard = () => {
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      navigate(`/cart/${targetShopId}`);
+                      if (!openInfo.isOpen && !isScheduledForLater) {
+                        setShowFullPickerModal(true);
+                      } else {
+                        navigate(`/cart/${targetShopId}`);
+                      }
                     }}
-                    className="flex items-center gap-1 sm:gap-1.5 text-xs sm:text-sm font-black uppercase tracking-wider bg-emerald-500/15 backdrop-blur-xl border border-emerald-100/30 hover:bg-emerald-100/10 px-3.5 sm:px-4.5 py-2 sm:py-2.5 rounded-xl shadow-md transition-all cursor-pointer whitespace-nowrap active:scale-95"
+                    className={`flex items-center gap-1 sm:gap-1.5 text-xs sm:text-sm font-black uppercase tracking-wider px-3.5 sm:px-4.5 py-2 sm:py-2.5 rounded-xl shadow-md transition-all cursor-pointer whitespace-nowrap active:scale-95 ${
+                      !openInfo.isOpen && !isScheduledForLater
+                        ? "bg-amber-400 text-amber-950 hover:bg-amber-300"
+                        : "bg-emerald-500/15 backdrop-blur-xl border border-emerald-100/30 hover:bg-emerald-100/10 text-white"
+                    }`}
                   >
-                    <span className="text-white">Continue</span>
+                    <span>
+                      {!openInfo.isOpen && !isScheduledForLater
+                        ? "Schedule Order"
+                        : "Continue"}
+                    </span>
                     <FiChevronRight className="text-base sm:text-lg" />
                   </button>
                 )}
