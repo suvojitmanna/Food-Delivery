@@ -563,6 +563,7 @@ const Cart = () => {
               error.response?.data?.message || "Payment verification failed.",
               "error",
             );
+            await handlePaymentFailed();
           }
         },
 
@@ -588,6 +589,9 @@ const Cart = () => {
         error.response?.data?.message || "Failed to place order.",
         "error",
       );
+      if (activePaymentMethod !== "COD") {
+        setShowPaymentFailureModal(true);
+      }
     } finally {
       setIsPlacingOrder(false);
     }

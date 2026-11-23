@@ -159,7 +159,7 @@ const OrderDetails = () => {
       rzp.on("payment.failed", function (response) {
         console.error("Razorpay payment failed:", response);
         glassToast(
-          "Payment was cancelled. Order remains as Cash on Delivery.",
+          "Payment failed. If money was debited, it will be refunded within 4–7 business days. You can pay via Cash on Delivery (COD).",
           "error",
         );
         setIsPayingOnline(false);

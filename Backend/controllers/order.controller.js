@@ -2126,3 +2126,82 @@ export const getDeliveryPartnerEarnings = async (req, res) => {
     });
   }
 };
+
+export const rateOrder = async (req, res) => {
+  try {
+    const { orderId } = req.params;
+    const { rating, ratingComment, deliveryRating, deliveryComment } = req.body;
+
+    if (!rating && !deliveryRating) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a rating.",
+      });
+    }
+
+    const order = await Order.findById(orderId);
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        message: "Order not found",
+      });
+    }
+
+    if (order.user.toString() !== req.userId.toString()) {
+      return res.status(403).json({
+        success: false,
+        message: "Unauthorized to rate this order",
+      });
+    }
+
+    if (rating) {
+      order.rating = Math.min(5, Math.max(1, Number(rating)));
+      order.ratingComment = ratingComment || "";
+
+      // Update shop rating for each shop in order
+      if (Array.isArray(order.shopOrders)) {
+        for (const so of order.shopOrders) {
+          const shopId = so.shop?._id || so.shop;
+          if (shopId) {
+            const shop = await Shop.findById(shopId);
+            if (shop) {
+              const currentTotal = shop.totalReviews || 0;
+              const currentRating = shop.rating || 4.2;
+              const newTotal = currentTotal + 1;
+              const newRating = Number(
+                (((currentRating * currentTotal) + order.rating) / newTotal).toFixed(1)
+              );
+              shop.rating = newRating;
+              shop.totalReviews = newTotal;
+              await shop.save();
+            }
+          }
+        }
+      }
+    }
+
+    if (deliveryRating) {
+      order.deliveryRating = Math.min(5, Math.max(1, Number(deliveryRating)));
+      order.deliveryComment = deliveryComment || "";
+    }
+
+    await order.save();
+
+    const populatedOrder = await Order.findById(orderId)
+      .populate("deliveryAddress")
+      .populate("shopOrders.shop")
+      .populate("shopOrders.assignDeliveryBoy", "fullName mobile profilePic");
+
+    return res.status(200).json({
+      success: true,
+      message: "Thank you for rating your order!",
+      order: populatedOrder,
+    });
+  } catch (error) {
+    console.error("Rate order error:", error);
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};

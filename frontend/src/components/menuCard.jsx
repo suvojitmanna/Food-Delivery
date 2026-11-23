@@ -414,11 +414,10 @@ const MenuCard = () => {
   return (
     <div className="min-h-screen bg-[#FAF9F6] dark:bg-black text-slate-800 dark:text-zinc-100 pb-32 font-sans relative transition-colors duration-200">
       <header
-        className={`fixed top-0 left-0 w-full z-40 bg-[#FAF9F6]/95 dark:bg-black/95 backdrop-blur-xl border-b border-gray-200/80 dark:border-zinc-800 shadow-sm transition-all duration-300 transform ${
-          showStickySearch
+        className={`fixed top-0 left-0 w-full z-40 bg-[#FAF9F6]/95 dark:bg-black/95 backdrop-blur-xl border-b border-gray-200/80 dark:border-zinc-800 shadow-sm transition-all duration-300 transform ${showStickySearch
             ? "translate-y-0 opacity-100 pointer-events-auto"
             : "-translate-y-full opacity-0 pointer-events-none"
-        }`}
+          }`}
       >
         <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-3 sm:gap-4">
           <button
@@ -535,7 +534,7 @@ const MenuCard = () => {
             </span>
           </motion.div>
         )}
-        
+
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-start">
           <div className="lg:col-span-5 xl:col-span-4 lg:sticky lg:top-10 space-y-4">
             <div
@@ -592,9 +591,8 @@ const MenuCard = () => {
                           <FiMapPin className="text-[10px] text-[#ff4d2d]" />
                           <span>{outlet.city || outlet.name}</span>
                           <span
-                            className={`w-1.5 h-1.5 rounded-full ${
-                              outlet.isOpen !== false ? "bg-emerald-500" : "bg-rose-500"
-                            }`}
+                            className={`w-1.5 h-1.5 rounded-full ${outlet.isOpen !== false ? "bg-emerald-500" : "bg-rose-500"
+                              }`}
                           />
                         </button>
                       ))}
@@ -893,47 +891,64 @@ const MenuCard = () => {
           </div>
 
           <div className="lg:col-span-7 xl:col-span-8 space-y-4">
-            <div className="sticky top-[65px] bg-[#FAF9F6]/95 dark:bg-black/95 backdrop-blur-md z-20 flex gap-3 overflow-x-auto scrollbar-none -mx-3 px-3 sm:mx-0 sm:px-0 mask-gradient">
+            <div
+              className={`sticky ${showStickySearch ? "top-[64px]" : "top-0"
+                } transition-[top] duration-200 bg-[#FAF9F6]/95 dark:bg-black/95 backdrop-blur-md z-20 py-2.5 sm:py-3 border-b border-gray-200/70 dark:border-zinc-800/80 -mx-3 px-3 sm:mx-0 sm:px-0 flex items-center gap-2 sm:gap-2.5 overflow-x-auto no-scrollbar`}
+            >
               <button
+                type="button"
                 onClick={handleVegToggle}
-                className={`border rounded-xl px-3 py-2 flex items-center gap-2 shrink-0 transition-colors ${vegOnly ? "bg-green-50 dark:bg-green-950/40 border-green-500" : "bg-white dark:bg-zinc-900 border-gray-200 dark:border-zinc-800"}`}
+                className={`border rounded-xl px-3.5 py-2 flex items-center gap-2 shrink-0 transition-all cursor-pointer ${vegOnly
+                    ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500 text-emerald-700 dark:text-emerald-400 shadow-xs ring-1 ring-emerald-500/20"
+                    : "bg-white dark:bg-zinc-900 border-gray-200/90 dark:border-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-800"
+                  }`}
               >
                 <div
-                  className={`w-4 h-4 rounded-sm border flex items-center justify-center ${vegOnly ? "border-green-600" : "border-gray-400 dark:border-zinc-600"}`}
+                  className={`w-4 h-4 rounded-sm border flex items-center justify-center ${vegOnly ? "border-emerald-600" : "border-gray-400 dark:border-zinc-600"
+                    }`}
                 >
                   <div
-                    className={`w-2 h-2 rounded-full ${vegOnly ? "bg-green-600" : "bg-gray-400 dark:bg-zinc-600"}`}
+                    className={`w-2 h-2 rounded-full ${vegOnly ? "bg-emerald-600" : "bg-gray-400 dark:bg-zinc-600"
+                      }`}
                   ></div>
                 </div>
-                <span className="text-[13px] font-bold text-gray-700 dark:text-zinc-300 tracking-wide">
+                <span className="text-xs sm:text-[13px] font-bold tracking-wide">
                   Veg
                 </span>
               </button>
 
               <button
+                type="button"
                 onClick={handleNonVegToggle}
-                className={`border rounded-xl px-3 py-2 flex items-center gap-2 shrink-0 transition-colors ${nonVegOnly ? "bg-red-50 dark:bg-red-950/40 border-red-500" : "bg-white dark:bg-zinc-900 border-gray-200 dark:border-zinc-800"}`}
+                className={`border rounded-xl px-3.5 py-2 flex items-center gap-2 shrink-0 transition-all cursor-pointer ${nonVegOnly
+                    ? "bg-rose-50 dark:bg-rose-950/40 border-rose-500 text-rose-700 dark:text-rose-400 shadow-xs ring-1 ring-rose-500/20"
+                    : "bg-white dark:bg-zinc-900 border-gray-200/90 dark:border-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-800"
+                  }`}
               >
                 <div
-                  className={`w-4 h-4 rounded-sm border flex items-center justify-center ${nonVegOnly ? "border-[#E23744]" : "border-gray-400 dark:border-zinc-600"}`}
+                  className={`w-4 h-4 rounded-sm border flex items-center justify-center ${nonVegOnly ? "border-[#E23744]" : "border-gray-400 dark:border-zinc-600"
+                    }`}
                 >
                   <div
-                    className={`w-2 h-2 rounded-full ${nonVegOnly ? "bg-[#E23744]" : "bg-gray-400 dark:bg-zinc-600"}`}
+                    className={`w-2 h-2 rounded-full ${nonVegOnly ? "bg-[#E23744]" : "bg-gray-400 dark:bg-zinc-600"
+                      }`}
                   ></div>
                 </div>
-                <span className="text-[13px] font-bold text-gray-700 dark:text-zinc-300 tracking-wide">
+                <span className="text-xs sm:text-[13px] font-bold tracking-wide">
                   Non-Veg
                 </span>
               </button>
 
-              <div className="w-[1px] h-8 bg-gray-200 dark:bg-zinc-800 shrink-0 self-center mx-1"></div>
+              <div className="w-px h-6 bg-gray-200 dark:bg-zinc-800 shrink-0 self-center mx-1"></div>
+
               {categories.map((c) => (
                 <button
                   key={c}
+                  type="button"
                   onClick={() => setActiveCategory(c)}
-                  className={`whitespace-nowrap px-5 py-2 rounded-xl text-[13px] font-bold tracking-wide transition-all shrink-0 border ${activeCategory === c
-                    ? "bg-gray-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border-gray-900 dark:border-zinc-100 shadow-md"
-                    : "bg-white dark:bg-zinc-900 text-gray-600 dark:text-zinc-400 border-gray-200 dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800"
+                  className={`whitespace-nowrap px-4 sm:px-5 py-2 rounded-xl text-xs sm:text-[13px] font-bold tracking-wide transition-all shrink-0 cursor-pointer border ${activeCategory === c
+                      ? "bg-gray-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border-gray-900 dark:border-zinc-100 shadow-sm"
+                      : "bg-white dark:bg-zinc-900 text-gray-600 dark:text-zinc-400 border-gray-200/90 dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800 hover:text-gray-900 dark:hover:text-white"
                     }`}
                 >
                   {c}
@@ -941,10 +956,10 @@ const MenuCard = () => {
               ))}
             </div>
 
-            <div className="-mt-1">
-              <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2 pb-2 flex items-center justify-between border-b border-gray-100 dark:border-zinc-800 border-dashed">
-                {activeCategory === "All" ? "Recommended" : activeCategory}
-                <span className="text-sm font-medium text-gray-400 dark:text-zinc-500">
+            <div className="">
+              <h2 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white pb-2.5 flex items-center justify-between border-b border-gray-100 dark:border-zinc-800">
+                <span>{activeCategory === "All" ? "Recommended" : activeCategory}</span>
+                <span className="text-xs sm:text-sm font-medium text-gray-400 dark:text-zinc-500">
                   {displayItems?.length || 0} items
                 </span>
               </h2>
@@ -1013,7 +1028,11 @@ const MenuCard = () => {
                         </div>
                         <div className="absolute -bottom-4 left-1/2 -translate-x-1/2 w-[110px] sm:w-[120px] h-10 shadow-lg rounded-xl">
                           {cartCount[item._id] ? (
-                            <div className="flex items-center justify-between w-full h-full bg-white dark:bg-zinc-900 border border-[#E23744] rounded-xl overflow-hidden">
+                            <div
+                              className={`flex items-center justify-between w-full h-full bg-white dark:bg-zinc-900 border ${
+                                item.type?.toLowerCase() === "veg" ? "border-[#1D8F24]" : "border-[#E23744]"
+                              } rounded-xl overflow-hidden`}
+                            >
                               <button
                                 onClick={() =>
                                   dispatch(
@@ -1023,22 +1042,36 @@ const MenuCard = () => {
                                     }),
                                   )
                                 }
-                                className="w-1/3 h-full flex items-center justify-center text-xl font-bold text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800">
-                                {" "}−{" "}
+                                className="w-1/3 h-full flex items-center justify-center text-xl font-bold text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800 cursor-pointer"
+                              >
+                                −
                               </button>
-                              <span className="w-1/3 h-full flex items-center justify-center text-[15px] font-bold text-[#E23744]">
+                              <span
+                                className={`w-1/3 h-full flex items-center justify-center text-[15px] font-black ${
+                                  item.type?.toLowerCase() === "veg" ? "text-[#1D8F24]" : "text-[#E23744]"
+                                }`}
+                              >
                                 {cartCount[item._id].quantity}
                               </span>
                               <button
                                 onClick={() => handleAdd(item)}
-                                className="w-1/3 h-full flex items-center justify-center text-xl font-bold text-[#E23744] hover:bg-green-50 dark:hover:bg-zinc-800" >
-                                {" "}+{" "}
+                                className={`w-1/3 h-full flex items-center justify-center text-xl font-bold ${
+                                  item.type?.toLowerCase() === "veg"
+                                    ? "text-[#1D8F24] hover:bg-green-50 dark:hover:bg-green-950/30"
+                                    : "text-[#E23744] hover:bg-red-50 dark:hover:bg-rose-950/30"
+                                } cursor-pointer`}
+                              >
+                                +
                               </button>
                             </div>
                           ) : (
                             <button
                               onClick={() => handleAdd(item)}
-                              className="w-full h-full bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 hover:border-[#E23744] dark:hover:border-[#E23744] rounded-xl text-[#E23744] font-bold text-[15px] uppercase tracking-wider shadow-sm transition-colors"
+                              className={`w-full h-full bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 ${
+                                item.type?.toLowerCase() === "veg"
+                                  ? "hover:border-[#1D8F24] dark:hover:border-[#1D8F24] text-[#1D8F24]"
+                                  : "hover:border-[#E23744] dark:hover:border-[#E23744] text-[#E23744]"
+                              } rounded-xl font-black text-[15px] uppercase tracking-wider shadow-sm transition-colors cursor-pointer`}
                             >
                               Add
                             </button>
@@ -1163,7 +1196,11 @@ const MenuCard = () => {
 
                       <div className="absolute -bottom-4 left-1/2 -translate-x-1/2 w-[110px] h-10 shadow-lg rounded-xl">
                         {cartCount[item._id] ? (
-                          <div className="flex items-center justify-between w-full h-full bg-white dark:bg-zinc-900 border border-[#E23744] rounded-xl overflow-hidden">
+                          <div
+                            className={`flex items-center justify-between w-full h-full bg-white dark:bg-zinc-900 border ${
+                              item.type?.toLowerCase() === "veg" ? "border-[#1D8F24]" : "border-[#E23744]"
+                            } rounded-xl overflow-hidden`}
+                          >
                             <button
                               onClick={() =>
                                 dispatch(
@@ -1173,22 +1210,37 @@ const MenuCard = () => {
                                   }),
                                 )
                               }
-                              className="w-1/3 h-full flex items-center justify-center text-xl font-bold text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800">
+                              className="w-1/3 h-full flex items-center justify-center text-xl font-bold text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800 cursor-pointer"
+                            >
                               −
                             </button>
-                            <span className="w-1/3 h-full flex items-center justify-center text-[15px] font-bold text-[#E23744]">
+                            <span
+                              className={`w-1/3 h-full flex items-center justify-center text-[15px] font-black ${
+                                item.type?.toLowerCase() === "veg" ? "text-[#1D8F24]" : "text-[#E23744]"
+                              }`}
+                            >
                               {cartCount[item._id].quantity}
                             </span>
                             <button
                               onClick={() => handleAdd(item)}
-                              className="w-1/3 h-full flex items-center justify-center text-xl font-bold text-[#E23744] hover:bg-green-50 dark:hover:bg-zinc-800">
+                              className={`w-1/3 h-full flex items-center justify-center text-xl font-bold ${
+                                item.type?.toLowerCase() === "veg"
+                                  ? "text-[#1D8F24] hover:bg-green-50 dark:hover:bg-green-950/30"
+                                  : "text-[#E23744] hover:bg-red-50 dark:hover:bg-rose-950/30"
+                              } cursor-pointer`}
+                            >
                               +
                             </button>
                           </div>
                         ) : (
                           <button
                             onClick={() => handleAdd(item)}
-                            className="w-full h-full bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 hover:border-[#E23744] rounded-xl text-[#E23744] font-bold text-[15px] uppercase tracking-wider shadow-sm transition-colors">
+                            className={`w-full h-full bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 ${
+                              item.type?.toLowerCase() === "veg"
+                                ? "hover:border-[#1D8F24] dark:hover:border-[#1D8F24] text-[#1D8F24]"
+                                : "hover:border-[#E23744] dark:hover:border-[#E23744] text-[#E23744]"
+                            } rounded-xl font-black text-[15px] uppercase tracking-wider shadow-sm transition-colors cursor-pointer`}
+                          >
                             Add
                           </button>
                         )}
@@ -1313,7 +1365,11 @@ const MenuCard = () => {
                 </p>
                 <div className="mt-8">
                   {cartCount[selectedItem._id] ? (
-                    <div className="flex items-center justify-between w-full h-12 bg-white dark:bg-zinc-800 border border-[#E23744] shadow-sm rounded-xl overflow-hidden">
+                    <div
+                      className={`flex items-center justify-between w-full h-12 bg-white dark:bg-zinc-800 border ${
+                        selectedItem.type?.toLowerCase() === "veg" ? "border-[#1D8F24]" : "border-[#E23744]"
+                      } shadow-sm rounded-xl overflow-hidden`}
+                    >
                       <button
                         onClick={() =>
                           dispatch(
@@ -1323,23 +1379,36 @@ const MenuCard = () => {
                             }),
                           )
                         }
-                        className="w-1/3 h-full flex items-center justify-center text-2xl font-bold text-gray-600 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-700 cursor-pointer">
-                        {" "}−{" "}
+                        className="w-1/3 h-full flex items-center justify-center text-2xl font-bold text-gray-600 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-700 cursor-pointer"
+                      >
+                        −
                       </button>
-                      <span className="w-1/3 h-full flex items-center justify-center text-lg font-bold text-[#E23744]">
+                      <span
+                        className={`w-1/3 h-full flex items-center justify-center text-lg font-black ${
+                          selectedItem.type?.toLowerCase() === "veg" ? "text-[#1D8F24]" : "text-[#E23744]"
+                        }`}
+                      >
                         {cartCount[selectedItem._id].quantity}
                       </span>
                       <button
                         onClick={() => handleAdd(selectedItem)}
-                        className="w-1/3 h-full flex items-center justify-center text-2xl font-bold text-[#E23744] hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
+                        className={`w-1/3 h-full flex items-center justify-center text-2xl font-bold ${
+                          selectedItem.type?.toLowerCase() === "veg"
+                            ? "text-[#1D8F24] hover:bg-green-50 dark:hover:bg-green-950/30"
+                            : "text-[#E23744] hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                        } cursor-pointer`}
                       >
-                        {" "}+{" "}
+                        +
                       </button>
                     </div>
                   ) : (
                     <button
                       onClick={() => handleAdd(selectedItem)}
-                      className="w-full py-3.5 rounded-xl bg-[#E23744] hover:bg-[#d62e3b] text-white font-bold text-[15px] uppercase tracking-wide cursor-pointer"
+                      className={`w-full py-3.5 rounded-xl ${
+                        selectedItem.type?.toLowerCase() === "veg"
+                          ? "bg-[#1D8F24] hover:bg-[#18751e]"
+                          : "bg-[#E23744] hover:bg-[#d62e3b]"
+                      } text-white font-black text-[15px] uppercase tracking-wide cursor-pointer`}
                     >
                       Add Item
                     </button>

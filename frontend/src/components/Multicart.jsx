@@ -583,6 +583,8 @@ const MultiCart = () => {
               error.response?.data?.message || "Payment verification failed.",
               "error",
             );
+            paymentCompleted = false;
+            await markPaymentFailed();
           }
         },
         modal: {
@@ -602,8 +604,10 @@ const MultiCart = () => {
       razorpay.open();
     } catch (error) {
       console.error("Place order error:", error);
-      glassToast(error.response?.data?.message || "Failed to place order.", "error",
-      );
+      glassToast(error.response?.data?.message || "Failed to place order.", "error");
+      if (activePaymentMethod !== "COD") {
+        setShowPaymentFailureModal(true);
+      }
     } finally {
       setIsPlacingOrder(false);
     }

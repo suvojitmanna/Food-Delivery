@@ -255,6 +255,26 @@ const orderSchema = new mongoose.Schema(
             type: Number,
             default: 0,
         },
+        rating: {
+            type: Number,
+            default: null,
+            min: 1,
+            max: 5,
+        },
+        ratingComment: {
+            type: String,
+            default: "",
+        },
+        deliveryRating: {
+            type: Number,
+            default: null,
+            min: 1,
+            max: 5,
+        },
+        deliveryComment: {
+            type: String,
+            default: "",
+        },
     },
     {
         timestamps: true,
