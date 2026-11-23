@@ -183,6 +183,9 @@ export const placeOrder = async (req, res) => {
         if (!shop) {
           throw new Error("Shop not found");
         }
+        if (!isScheduled && shop.isOpen === false) {
+          throw new Error(`"${shop.name}" is currently offline and not accepting orders.`);
+        }
         const items = groupedItems[shopId];
         const subtotal = items.reduce(
           (sum, item) => sum + Number(item.price) * Number(item.quantity),

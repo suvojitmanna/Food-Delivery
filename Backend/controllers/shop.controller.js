@@ -147,6 +147,17 @@ export const createOrEditShop = async (req, res) => {
 
     await shop.save();
     await shop.populate("owner items");
+
+    const io = req.app.get("io");
+    if (io) {
+      io.emit("shop-status-updated", {
+        shopId: shop._id.toString(),
+        isOpen: shop.isOpen,
+        rushMode: shop.rushMode,
+        name: shop.name,
+      });
+    }
+
     const allShops = await Shop.find({ owner: req.user._id })
       .populate("owner items")
       .sort({ createdAt: -1 });
@@ -243,7 +254,6 @@ export const getShopByCity = async (req, res) => {
 
     const shops = await Shop.find({
       city: { $regex: new RegExp(`^${city}$`, "i") },
-      isOpen: true,
     })
       .populate("owner")
       .populate("items");
@@ -482,9 +492,10 @@ export const toggleShopStatus = async (req, res) => {
     const io = req.app.get("io");
     if (io) {
       io.emit("shop-status-updated", {
-        shopId: shop._id,
+        shopId: shop._id.toString(),
         isOpen: shop.isOpen,
         rushMode: shop.rushMode,
+        name: shop.name,
       });
     }
 

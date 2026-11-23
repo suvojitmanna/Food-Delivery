@@ -258,6 +258,8 @@ const Cart = () => {
 
   const shopDistance = enhancedShop?.distanceKm ?? null;
   const deliveryAvailable = shopDistance !== null ? shopDistance <= 7 : true;
+  const isRestaurantOffline = shop?.isOpen === false;
+  const canCheckout = deliveryAvailable && !(isRestaurantOffline && deliveryMode !== "schedule");
 
   const items = useMemo(() => Object.values(cart?.items || {}), [cart?.items]);
 
@@ -380,6 +382,13 @@ const Cart = () => {
 
   const handlePlaceOrder = async (overrideMethod) => {
     try {
+      if (isRestaurantOffline && deliveryMode !== "schedule") {
+        glassToast(
+          `⚠️ ${shop?.name || "Restaurant"} is currently offline and not accepting orders.`,
+          "error"
+        );
+        return;
+      }
       setIsPlacingOrder(true);
       const activePaymentMethod = overrideMethod || paymentMethod;
       if (!selectedAddress) {
@@ -1302,16 +1311,31 @@ const Cart = () => {
                 </div>
               </div>
 
+              {isRestaurantOffline && deliveryMode !== "schedule" && (
+                <div className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 rounded-2xl p-4 flex items-center gap-3 text-rose-700 dark:text-rose-300 mb-4 shadow-sm">
+                  <span className="text-2xl animate-pulse">🔴</span>
+                  <div className="text-xs">
+                    <p className="font-extrabold text-sm text-rose-800 dark:text-rose-200">
+                      {shop?.name || "Restaurant"} is Currently Offline
+                    </p>
+                    <p className="mt-0.5 font-medium text-rose-600 dark:text-rose-400">
+                      The restaurant is closed and cannot fulfill instant orders right now.
+                      {shop?.scheduleForLater ? " Switch to 'Schedule for Later' to pick an upcoming delivery slot." : ""}
+                    </p>
+                  </div>
+                </div>
+              )}
+
               <button
                 onClick={handlePlaceOrder}
-                disabled={!deliveryAvailable}
-                className={`w-full rounded-2xl py-4 px-5 font-bold text-base flex items-center justify-between transition-all shadow-md ${deliveryAvailable
+                disabled={!canCheckout}
+                className={`w-full rounded-2xl py-4 px-5 font-bold text-base flex items-center justify-between transition-all shadow-md ${canCheckout
                   ? "bg-green-600 hover:bg-green-700 text-white shadow-green-600/25 active:scale-[0.99] cursor-pointer"
                   : "bg-gray-200 dark:bg-zinc-800 text-gray-400 dark:text-zinc-500 cursor-not-allowed shadow-none"
                   }`}
               >
                 <span>
-                  {deliveryAvailable
+                  {canCheckout
                     ? deliveryMode === "schedule" && selectedSchedule
                       ? !scheduleAvailability.available
                         ? "Slot Expired - Select New Slot"
@@ -1321,9 +1345,11 @@ const Cart = () => {
                       : paymentMethod === "COD"
                         ? "Place Order"
                         : "Pay Online"
-                    : "Not deliverable to address"}
+                    : isRestaurantOffline && deliveryMode !== "schedule"
+                      ? "Restaurant is Offline"
+                      : "Not deliverable to address"}
                 </span>
-                {deliveryAvailable && (
+                {canCheckout && (
                   <div className="flex items-center gap-1.5">
                     <span className="font-extrabold text-lg">
                       ₹{grandTotal.toLocaleString("en-IN")}
@@ -1436,15 +1462,15 @@ const Cart = () => {
 
           <button
             onClick={handlePlaceOrder}
-            disabled={!deliveryAvailable}
-            className={`flex-1 min-w-0 rounded-xl py-3 sm:py-3.5 px-3 sm:px-4 font-bold text-sm sm:text-base flex items-center justify-between transition-transform shadow-lg ${deliveryAvailable
+            disabled={!canCheckout}
+            className={`flex-1 min-w-0 rounded-xl py-3 sm:py-3.5 px-3 sm:px-4 font-bold text-sm sm:text-base flex items-center justify-between transition-transform shadow-lg ${canCheckout
               ? "bg-green-600 hover:bg-green-700 text-white shadow-green-600/20 active:scale-[0.98] cursor-pointer"
               : "bg-gray-300 dark:bg-zinc-800 text-gray-500 dark:text-zinc-500 cursor-not-allowed shadow-none"
               }`}
           >
             <div className="flex flex-col items-start leading-tight min-w-0 pr-1">
               <span className="text-xs sm:text-base truncate">
-                {deliveryAvailable
+                {canCheckout
                   ? deliveryMode === "schedule" && selectedSchedule
                     ? !scheduleAvailability.available
                       ? "Slot Expired - Select New Slot"
@@ -1454,11 +1480,13 @@ const Cart = () => {
                     : paymentMethod === "COD"
                       ? "Place Order"
                       : "Pay Online"
-                  : "Not deliverable"}
+                  : isRestaurantOffline && deliveryMode !== "schedule"
+                    ? "Restaurant is Offline"
+                    : "Not deliverable"}
               </span>
             </div>
 
-            {deliveryAvailable && (
+            {canCheckout && (
               <div className="flex items-center gap-1 shrink-0">
                 <span className="text-xs sm:text-sm font-semibold">
                   ₹{grandTotal.toLocaleString("en-IN")}

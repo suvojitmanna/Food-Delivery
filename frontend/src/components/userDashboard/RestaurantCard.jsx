@@ -11,26 +11,46 @@ const cardVariants = {
 };
 
 const RestaurantCard = ({ shop, isFavorite, onToggleFavorite, onClick }) => {
+  const isOffline = shop?.isOpen === false;
+
   return (
     <motion.div
       variants={cardVariants}
-      whileHover={{ y: -6 }}
+      whileHover={{ y: isOffline ? 0 : -6 }}
       onClick={onClick}
-      className="bg-white dark:bg-zinc-900/90 rounded-[28px] overflow-hidden border border-slate-200/70 dark:border-zinc-800/80 hover:border-orange-300 dark:hover:border-zinc-700 shadow-[0_4px_20px_rgba(0,0,0,0.04)] hover:shadow-[0_16px_36px_rgba(255,77,45,0.09)] dark:hover:shadow-[0_14px_36px_rgba(0,0,0,0.5)] transition-all duration-300 cursor-pointer p-3 sm:p-3.5 group flex flex-col justify-between"
+      className={`bg-white dark:bg-zinc-900/90 rounded-[28px] overflow-hidden border ${
+        isOffline
+          ? "border-rose-200/60 dark:border-rose-950/40 opacity-90"
+          : "border-slate-200/70 dark:border-zinc-800/80 hover:border-orange-300 dark:hover:border-zinc-700"
+      } shadow-[0_4px_20px_rgba(0,0,0,0.04)] hover:shadow-[0_16px_36px_rgba(255,77,45,0.09)] dark:hover:shadow-[0_14px_36px_rgba(0,0,0,0.5)] transition-all duration-300 cursor-pointer p-3 sm:p-3.5 group flex flex-col justify-between`}
     >
       <div>
         <div className="relative aspect-[16/10] rounded-2xl overflow-hidden bg-slate-100 dark:bg-zinc-800">
           <img
             src={shop.image}
             alt={shop.name}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+            className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ${
+              isOffline ? "grayscale contrast-75 brightness-75" : ""
+            }`}
           />
 
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/10 opacity-60 group-hover:opacity-40 transition-opacity" />
 
+          {isOffline && (
+            <div className="absolute inset-0 bg-black/65 backdrop-blur-[2px] flex flex-col items-center justify-center p-3 text-center z-10">
+              <span className="px-3 py-1 rounded-full bg-rose-600 text-white text-xs font-black uppercase tracking-wider shadow-lg flex items-center gap-1.5 animate-pulse">
+                <span className="w-2 h-2 rounded-full bg-white"></span>
+                <span>CLOSED / OFFLINE</span>
+              </span>
+              <span className="text-[11px] text-zinc-300 mt-1 font-semibold">
+                Not accepting orders right now
+              </span>
+            </div>
+          )}
+
           <button
             onClick={(e) => onToggleFavorite(shop._id, e)}
-            className="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/95 dark:bg-zinc-900/90 backdrop-blur-md flex items-center justify-center shadow-md text-slate-600 dark:text-zinc-300 hover:text-[#ff4d2d] transition-transform active:scale-90 cursor-pointer"
+            className="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/95 dark:bg-zinc-900/90 backdrop-blur-md flex items-center justify-center shadow-md text-slate-600 dark:text-zinc-300 hover:text-[#ff4d2d] transition-transform active:scale-90 cursor-pointer z-20"
             aria-label="Toggle favorite"
           >
             <FiHeart
@@ -38,12 +58,14 @@ const RestaurantCard = ({ shop, isFavorite, onToggleFavorite, onClick }) => {
             />
           </button>
 
-          <div className="absolute bottom-2.5 left-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-[10px] font-black px-2.5 py-1 rounded-lg shadow-md uppercase tracking-wider flex items-center gap-1">
-            <FiPercent size={11} />
-            <span>50% OFF up to ₹100</span>
-          </div>
+          {!isOffline && (
+            <div className="absolute bottom-2.5 left-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-[10px] font-black px-2.5 py-1 rounded-lg shadow-md uppercase tracking-wider flex items-center gap-1 z-10">
+              <FiPercent size={11} />
+              <span>50% OFF up to ₹100</span>
+            </div>
+          )}
 
-          <div className="absolute bottom-2.5 right-2.5 bg-black/70 backdrop-blur-md text-white text-[10px] font-bold px-2 py-0.5 rounded-lg shadow-sm flex items-center gap-1">
+          <div className="absolute bottom-2.5 right-2.5 bg-black/70 backdrop-blur-md text-white text-[10px] font-bold px-2 py-0.5 rounded-lg shadow-sm flex items-center gap-1 z-10">
             <FiClock size={10} />
             <span>{shop.deliveryTime || 30} mins</span>
             <span>•</span>
@@ -51,7 +73,7 @@ const RestaurantCard = ({ shop, isFavorite, onToggleFavorite, onClick }) => {
           </div>
 
           {shop.isVeg && (
-            <div className="absolute top-3 left-3 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md px-2 py-0.5 rounded-full text-[10px] font-black text-emerald-600 flex items-center gap-1 shadow-sm">
+            <div className="absolute top-3 left-3 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md px-2 py-0.5 rounded-full text-[10px] font-black text-emerald-600 flex items-center gap-1 shadow-sm z-10">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
               <span>PURE VEG</span>
             </div>
@@ -60,8 +82,15 @@ const RestaurantCard = ({ shop, isFavorite, onToggleFavorite, onClick }) => {
 
         <div className="pt-3 pb-1">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="font-black text-base sm:text-lg text-slate-900 dark:text-white truncate tracking-tight group-hover:text-[#ff4d2d] transition-colors">
-              {shop.name}
+            <h3 className="font-black text-base sm:text-lg text-slate-900 dark:text-white truncate tracking-tight group-hover:text-[#ff4d2d] transition-colors flex items-center gap-1.5">
+              <span>{shop.name}</span>
+              {isOffline ? (
+                <span className="text-[10px] px-1.5 py-0.5 rounded font-extrabold bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 shrink-0">
+                  Offline
+                </span>
+              ) : (
+                <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" title="Online now" />
+              )}
             </h3>
             <div className="bg-emerald-600 text-white text-xs font-black px-2 py-0.5 rounded-lg flex items-center gap-1 shrink-0 shadow-xs">
               <span>{shop.rating || 4.2}</span>
@@ -88,11 +117,24 @@ const RestaurantCard = ({ shop, isFavorite, onToggleFavorite, onClick }) => {
       </div>
 
       <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between text-[11px] text-slate-500 dark:text-zinc-400">
-        <div className="flex items-center gap-1.5 text-slate-600 dark:text-zinc-400 font-medium">
-          <span className="text-xs">🛵</span>
-          <span>Free delivery above ₹199</span>
-        </div>
-        <span className="text-[#ff4d2d] font-bold flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
+        {isOffline ? (
+          <div className="flex items-center gap-1.5 text-rose-600 dark:text-rose-400 font-bold">
+            <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
+            <span>Currently Closed / Offline</span>
+          </div>
+        ) : (
+          <div className="flex items-center gap-1.5 text-slate-600 dark:text-zinc-400 font-medium">
+            <span className="text-xs">🛵</span>
+            <span>Free delivery above ₹199</span>
+          </div>
+        )}
+        <span
+          className={`font-bold flex items-center gap-1 transition-transform ${
+            isOffline
+              ? "text-zinc-400"
+              : "text-[#ff4d2d] group-hover:translate-x-0.5"
+          }`}
+        >
           <span>View Menu</span>
           <FiChevronRight size={12} />
         </span>

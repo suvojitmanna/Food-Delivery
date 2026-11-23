@@ -103,7 +103,7 @@ export const updateDeliveryAddress = async (req, res) => {
       },
       req.body,
       {
-        new: true,
+        returnDocument: "after",
       }
     );
 

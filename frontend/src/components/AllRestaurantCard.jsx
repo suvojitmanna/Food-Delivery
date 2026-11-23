@@ -165,8 +165,13 @@ const AllRestaurantCard = () => {
   };
   const filteredRestaurants = useMemo(() => {
     let data = [...shops];
+    const isSearching = Boolean(search.trim());
 
-    if (search.trim()) {
+    if (!isSearching) {
+      data = data.filter((shop) => shop.isOpen !== false);
+    }
+
+    if (isSearching) {
       data = data.filter((shop) =>
         shop.name?.toLowerCase().includes(search.toLowerCase()),
       );
@@ -392,6 +397,8 @@ const RestaurantCard = ({
     ? prepTime + baseDeliveryTime
     : baseDeliveryTime;
 
+  const isOffline = shop.isOpen === false;
+
   return (
     <motion.div
       layout
@@ -402,8 +409,12 @@ const RestaurantCard = ({
         opacity: { duration: 0.2 },
         layout: { type: "spring", stiffness: 500, damping: 40 },
       }}
-      whileHover={{ y: -6 }}
-      className="group bg-white dark:bg-zinc-900 rounded-3xl overflow-hidden border border-zinc-100 dark:border-zinc-800 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col h-full"
+      whileHover={{ y: isOffline ? 0 : -6 }}
+      className={`group bg-white dark:bg-zinc-900 rounded-3xl overflow-hidden border ${
+        isOffline
+          ? "border-rose-200 dark:border-rose-950/40 opacity-90"
+          : "border-zinc-100 dark:border-zinc-800 hover:border-orange-300 dark:hover:border-zinc-700"
+      } shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col h-full`}
     >
       <div
         className="relative h-52 overflow-hidden bg-zinc-100 dark:bg-zinc-800 shrink-0 cursor-pointer"
@@ -416,9 +427,23 @@ const RestaurantCard = ({
           }
           alt={shop.name}
           loading="lazy"
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
+          className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out ${
+            isOffline ? "grayscale contrast-75 brightness-75" : ""
+          }`}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+
+        {isOffline && (
+          <div className="absolute inset-0 bg-black/65 backdrop-blur-[2px] flex flex-col items-center justify-center p-3 text-center z-10">
+            <span className="px-3 py-1 rounded-full bg-rose-600 text-white text-xs font-black uppercase tracking-wider shadow-lg flex items-center gap-1.5 animate-pulse">
+              <span className="w-2 h-2 rounded-full bg-white"></span>
+              <span>CLOSED / OFFLINE</span>
+            </span>
+            <span className="text-[11px] text-zinc-300 mt-1 font-semibold">
+              Currently not accepting orders
+            </span>
+          </div>
+        )}
 
         <button
           onClick={(e) => {
@@ -426,14 +451,14 @@ const RestaurantCard = ({
             e.stopPropagation();
             onToggleFavorite();
           }}
-          className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md flex items-center justify-center shadow-sm active:scale-90 transition-transform cursor-pointer"
+          className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md flex items-center justify-center shadow-sm active:scale-90 transition-transform cursor-pointer z-20"
         >
           <FaHeart
             className={`text-sm transition-colors ${isFavorite ? "text-[#E23744]" : "text-zinc-500 hover:text-red-400"}`}
           />
         </button>
 
-        <div className="absolute top-4 left-4 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md px-2.5 py-1.5 rounded-xl flex items-center gap-1.5 shadow-sm border border-black/5 dark:border-white/10">
+        <div className="absolute top-4 left-4 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md px-2.5 py-1.5 rounded-xl flex items-center gap-1.5 shadow-sm border border-black/5 dark:border-white/10 z-20">
           <FaStar className="text-amber-500 text-xs" />
           <span className="font-bold text-xs text-zinc-800 dark:text-zinc-100">
             {shop.rating || "4.5"}
@@ -445,12 +470,17 @@ const RestaurantCard = ({
           </span>
         </div>
 
-        <div className="absolute bottom-4 left-4 right-4 text-white">
+        <div className="absolute bottom-4 left-4 right-4 text-white z-10">
           <span className="text-[9px] uppercase tracking-wider text-[#FF5A60] font-bold">
             {shop.city || municipality}
           </span>
-          <h2 className="text-xl font-bold tracking-tight mt-0.5 line-clamp-1">
-            {shop.name}
+          <h2 className="text-xl font-bold tracking-tight mt-0.5 line-clamp-1 flex items-center gap-2">
+            <span>{shop.name}</span>
+            {isOffline && (
+              <span className="text-[10px] px-2 py-0.5 rounded-md bg-rose-600 text-white font-extrabold uppercase shrink-0">
+                Offline
+              </span>
+            )}
           </h2>
         </div>
       </div>

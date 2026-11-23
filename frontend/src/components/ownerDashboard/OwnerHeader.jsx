@@ -6,6 +6,7 @@ import axios from "axios";
 import { serverUrl, glassToast, playNotificationSound } from "../../config";
 import { useDispatch } from "react-redux";
 import { updateShopStatus } from "../../redux/ownerSlice";
+import socket from "../../socket";
 
 const itemVariants = {
   hidden: { opacity: 0, y: 16 },
@@ -31,8 +32,14 @@ const OwnerHeader = ({ shopData, onNavigate, onOpenCouponModal }) => {
       setIsTogglingStatus(true);
       const nextIsOpen = !isOpen;
 
-      // Optimistic update
-      dispatch(updateShopStatus({ isOpen: nextIsOpen }));
+      dispatch(updateShopStatus({ shopId: shopData._id, isOpen: nextIsOpen }));
+
+      socket.emit("update-shop-status", {
+        shopId: shopData._id,
+        isOpen: nextIsOpen,
+        rushMode: shopData.rushMode,
+        name: shopData.name,
+      });
 
       const res = await axios.post(
         `${serverUrl}/api/shop/toggle-status`,
@@ -50,8 +57,13 @@ const OwnerHeader = ({ shopData, onNavigate, onOpenCouponModal }) => {
       }
       setShowStatusModal(false);
     } catch (error) {
-      // Revert on error
-      dispatch(updateShopStatus({ isOpen }));
+      dispatch(updateShopStatus({ shopId: shopData._id, isOpen }));
+      socket.emit("update-shop-status", {
+        shopId: shopData._id,
+        isOpen,
+        rushMode: shopData.rushMode,
+        name: shopData.name,
+      });
       console.error("Status toggle error:", error);
       glassToast("Failed to update store status", "error");
     } finally {
@@ -64,8 +76,14 @@ const OwnerHeader = ({ shopData, onNavigate, onOpenCouponModal }) => {
       setIsTogglingRush(true);
       const nextRush = !isRushMode;
 
-      // Optimistic update
-      dispatch(updateShopStatus({ rushMode: nextRush }));
+      dispatch(updateShopStatus({ shopId: shopData._id, rushMode: nextRush }));
+
+      socket.emit("update-shop-status", {
+        shopId: shopData._id,
+        isOpen: shopData.isOpen !== false,
+        rushMode: nextRush,
+        name: shopData.name,
+      });
 
       const res = await axios.post(
         `${serverUrl}/api/shop/toggle-status`,
@@ -82,7 +100,13 @@ const OwnerHeader = ({ shopData, onNavigate, onOpenCouponModal }) => {
         );
       }
     } catch (error) {
-      dispatch(updateShopStatus({ rushMode: isRushMode }));
+      dispatch(updateShopStatus({ shopId: shopData._id, rushMode: isRushMode }));
+      socket.emit("update-shop-status", {
+        shopId: shopData._id,
+        isOpen: shopData.isOpen !== false,
+        rushMode: isRushMode,
+        name: shopData.name,
+      });
       console.error("Rush mode error:", error);
       glassToast("Failed to toggle rush mode", "error");
     } finally {
@@ -119,9 +143,8 @@ const OwnerHeader = ({ shopData, onNavigate, onOpenCouponModal }) => {
           </h1>
         </div>
 
-        {/* Master Controls: Online/Offline Switch, Rush Mode, Alerts, Quick Actions */}
         <div className="flex flex-wrap items-center gap-2.5 self-start md:self-center">
-          {/* Online / Offline Switch */}
+
           <button
             onClick={() => setShowStatusModal(true)}
             className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-black transition-all shadow-sm cursor-pointer border ${
@@ -139,7 +162,6 @@ const OwnerHeader = ({ shopData, onNavigate, onOpenCouponModal }) => {
             <span>{isOpen ? "ONLINE (Accepting Orders)" : "OFFLINE (Paused)"}</span>
           </button>
 
-          {/* Kitchen Rush Mode Toggle */}
           <button
             onClick={handleToggleRushMode}
             disabled={isTogglingRush}
@@ -154,7 +176,6 @@ const OwnerHeader = ({ shopData, onNavigate, onOpenCouponModal }) => {
             <span>{isRushMode ? "Rush Mode ON (+15m)" : "Rush Mode"}</span>
           </button>
 
-          {/* Kitchen Sound Alert Tester */}
           <button
             onClick={() => {
               playNotificationSound();
@@ -174,7 +195,6 @@ const OwnerHeader = ({ shopData, onNavigate, onOpenCouponModal }) => {
             )}
           </button>
 
-          {/* View Earnings */}
           <motion.button
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
@@ -184,7 +204,6 @@ const OwnerHeader = ({ shopData, onNavigate, onOpenCouponModal }) => {
             💰 Payouts
           </motion.button>
 
-          {/* Offers & Coupons */}
           <motion.button
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
@@ -197,7 +216,6 @@ const OwnerHeader = ({ shopData, onNavigate, onOpenCouponModal }) => {
         </div>
       </motion.div>
 
-      {/* Online/Offline Toggle Confirmation Modal */}
       <AnimatePresence>
         {showStatusModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">

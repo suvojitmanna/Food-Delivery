@@ -26,6 +26,7 @@ import {
   isScheduleSlotAvailable,
 } from "../utils/scheduleHelper";
 import ScheduleSlotPicker from "./ScheduleSlotPicker";
+import { glassToast } from "../config";
 
 const MenuCard = () => {
   const { id, shopId } = useParams();
@@ -312,7 +313,16 @@ const MenuCard = () => {
     return () => document.removeEventListener("mousedown", handleOutsideClick);
   }, [selectedItem]);
 
-  const handleAdd = (item) => dispatch(addToCart({ item, shop: shop || item.shop }));
+  const handleAdd = (item) => {
+    if (shop?.isOpen === false && !shop?.scheduleForLater) {
+      glassToast(
+        `⚠️ ${shop?.name || "This restaurant"} is currently closed / offline and not accepting orders`,
+        "error"
+      );
+      return;
+    }
+    dispatch(addToCart({ item, shop: shop || item.shop }));
+  };
   const handleVegToggle = () => {
     setVegOnly(!vegOnly);
     if (!vegOnly) setNonVegOnly(false);
@@ -361,6 +371,37 @@ const MenuCard = () => {
       </div>
 
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-3 sm:pt-6">
+
+        {shop?.isOpen === false && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mb-5 bg-gradient-to-r from-rose-600 via-red-600 to-rose-700 text-white rounded-2xl p-4 sm:p-5 shadow-lg shadow-rose-600/25 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border border-rose-400/40"
+          >
+            <div className="flex items-center gap-3.5">
+              <span className="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center text-2xl shrink-0 animate-pulse">
+                🔴
+              </span>
+              <div>
+                <h4 className="font-black text-sm sm:text-base tracking-tight flex items-center gap-2">
+                  <span>Restaurant is Currently Offline & Closed</span>
+                  <span className="text-[10px] uppercase font-black px-2 py-0.5 rounded-full bg-white/20">
+                    Live Status
+                  </span>
+                </h4>
+                <p className="text-xs text-rose-100 font-medium mt-0.5 leading-relaxed">
+                  {shop?.name || "This restaurant"} has gone offline and is not accepting instant delivery orders right now.
+                  {shop?.scheduleForLater
+                    ? " You can still choose a delivery slot and schedule your order for later!"
+                    : " Please check back later when the kitchen goes online."}
+                </p>
+              </div>
+            </div>
+            <span className="px-3.5 py-1.5 rounded-xl bg-white text-rose-600 font-black text-xs uppercase tracking-wider shrink-0 shadow-md">
+              Store Paused
+            </span>
+          </motion.div>
+        )}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-start">
           <div className="lg:col-span-5 xl:col-span-4 lg:sticky lg:top-10 space-y-4">
             <div

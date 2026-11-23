@@ -93,7 +93,7 @@ export const SvgIconsShowcase = () => {
 
   return (
     <div className="w-full max-w-6xl mx-auto p-4 sm:p-6 lg:p-8 bg-white dark:bg-zinc-900 rounded-3xl border border-gray-150 dark:border-zinc-800 shadow-sm">
-      {/* Header */}
+
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-gray-100 dark:border-zinc-800">
         <div>
           <span className="text-[10px] font-black uppercase tracking-widest text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-950/40 px-2.5 py-1 rounded-md border border-orange-200/50 dark:border-orange-900/50">
@@ -107,7 +107,6 @@ export const SvgIconsShowcase = () => {
           </p>
         </div>
 
-        {/* Live Controls */}
         <div className="flex items-center gap-3 flex-wrap">
           <div className="flex items-center gap-2 bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 px-3 py-1.5 rounded-xl">
             <span className="text-xs font-bold text-gray-600 dark:text-zinc-300">Size:</span>
@@ -136,7 +135,6 @@ export const SvgIconsShowcase = () => {
         </div>
       </div>
 
-      {/* Search Bar */}
       <div className="my-6">
         <div className="relative">
           <Icons.SearchIcon
@@ -153,7 +151,6 @@ export const SvgIconsShowcase = () => {
         </div>
       </div>
 
-      {/* Icon Groups */}
       <div className="space-y-8">
         {filteredCatalog.map((section) => (
           <div key={section.category}>

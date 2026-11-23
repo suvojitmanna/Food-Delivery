@@ -103,7 +103,13 @@ const UserDashboard = () => {
 
   const filteredShops = useMemo(() => {
     let result = [...(shops || [])];
-    if (dashboardSearch.trim()) {
+    const isSearching = Boolean(dashboardSearch.trim());
+
+    if (!isSearching) {
+      result = result.filter((shop) => shop.isOpen !== false);
+    }
+
+    if (isSearching) {
       const q = dashboardSearch.trim().toLowerCase();
 
       result = result.filter(
@@ -285,18 +291,17 @@ const UserDashboard = () => {
           city={city}
         />
 
-        <InspirationSection
-          city={city}
-          selectedCategory={selectedCategory}
-          onSelectCategory={setSelectedCategory}
-        />
-
         <TopChainsSection
           shops={shops}
           city={city}
           onNavigate={navigate}
         />
 
+        <InspirationSection
+          city={city}
+          selectedCategory={selectedCategory}
+          onSelectCategory={setSelectedCategory}
+        />
         <FilterBar
           selectedSort={selectedSort}
           setSelectedSort={setSelectedSort}

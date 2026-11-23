@@ -13,10 +13,11 @@ const TopChainsSection = ({ shops, city, onNavigate }) => {
     }
   };
 
-  if (!shops || shops.length === 0) return null;
+  const onlineShops = (shops || []).filter((shop) => shop.isOpen !== false);
+  if (onlineShops.length === 0) return null;
 
   return (
-    <section className="w-full -mt-2">
+    <section className="w-full -mt-5">
       <div className="flex items-center justify-between mb-4">
         <div>
           <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
@@ -48,7 +49,7 @@ const TopChainsSection = ({ shops, city, onNavigate }) => {
         ref={brandsRef}
         className="flex items-center gap-4 sm:gap-5 overflow-x-auto scrollbar-none scroll-smooth"
       >
-        {shops.slice(0, 8).map((shop) => (
+        {onlineShops.slice(0, 8).map((shop) => (
           <div
             key={shop._id}
             onClick={() => onNavigate(`/menu/${shop._id}`)}

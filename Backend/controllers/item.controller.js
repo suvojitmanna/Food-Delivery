@@ -283,8 +283,6 @@ export const globalSearch = async (req, res) => {
       return R * c;
     };
     const restaurantMatches = await Shop.find({
-      isOpen: true,
-
       ...(city?.trim()
         ? {
             city: {

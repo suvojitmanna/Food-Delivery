@@ -15,7 +15,7 @@ export const socketHandler = (io) => {
             socketId: socket.id,
             isOnline: true,
           },
-          { new: true }
+          { returnDocument: "after" }
         );
 
         if (!user) return;
@@ -38,6 +38,15 @@ export const socketHandler = (io) => {
       }
     });
 
+    socket.on("update-shop-status", ({ shopId, isOpen, rushMode, name }) => {
+      io.emit("shop-status-updated", {
+        shopId,
+        isOpen,
+        rushMode,
+        name,
+      });
+    });
+
     socket.on("update-location", async ({ lat, lon }) => {
       try {
         if (lat == null || lon == null) return;
@@ -50,7 +59,7 @@ export const socketHandler = (io) => {
               coordinates: [Number(lon), Number(lat)],
             },
           },
-          { new: true }
+          { returnDocument: "after" }
         );
 
         if (user && user.role === "deliveryBoy") {
@@ -98,7 +107,7 @@ export const socketHandler = (io) => {
             socketId: null,
             isOnline: false,
           },
-          { new: true }
+          { returnDocument: "after" }
         );
       } catch (error) {
         console.error("[Socket] Disconnect Error:", error);

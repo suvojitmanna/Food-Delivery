@@ -20,8 +20,7 @@ const OwnerItemCard = ({ data }) => {
     try {
       setIsTogglingStock(true);
       const nextStatus = !isAvailable;
-      
-      // Optimistic update
+
       dispatch(updateItemAvailability({ itemId: data._id, isAvailable: nextStatus }));
 
       const res = await axios.post(
@@ -39,7 +38,6 @@ const OwnerItemCard = ({ data }) => {
         );
       }
     } catch (error) {
-      // Revert optimistic update
       dispatch(updateItemAvailability({ itemId: data._id, isAvailable: isAvailable }));
       console.error("Failed to toggle stock:", error);
       toast.error("Failed to update dish availability");
@@ -80,7 +78,7 @@ const OwnerItemCard = ({ data }) => {
           : "border-amber-200 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/60 opacity-90"
       } w-full overflow-hidden`}
     >
-      {/* Dish Image + Out of stock overlay */}
+
       <div className="relative w-full sm:w-44 h-40 sm:h-auto flex-shrink-0 bg-gray-100 dark:bg-zinc-800">
         <img
           src={data.image}
@@ -100,7 +98,6 @@ const OwnerItemCard = ({ data }) => {
           </div>
         )}
 
-        {/* Veg / Non-Veg Indicator badge */}
         <div className="absolute top-2.5 left-2.5 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md px-2 py-1 rounded-md shadow-sm border border-gray-100 dark:border-zinc-800 flex items-center gap-1.5">
           <span
             className={`w-2.5 h-2.5 rounded-full ${
@@ -113,7 +110,6 @@ const OwnerItemCard = ({ data }) => {
         </div>
       </div>
 
-      {/* Dish Details */}
       <div className="flex flex-col justify-between p-4 flex-1 min-w-0">
         <div>
           <div className="flex items-start justify-between gap-3">
@@ -150,9 +146,8 @@ const OwnerItemCard = ({ data }) => {
           )}
         </div>
 
-        {/* Bottom Actions: Zomato-style In Stock / Out of Stock (86) switch + Edit / Delete */}
         <div className="flex flex-wrap items-center justify-between gap-3 mt-4 pt-3 border-t border-gray-100 dark:border-zinc-800/80">
-          {/* Quick Instant Stock Switch */}
+
           <div className="flex items-center gap-2.5">
             <button
               onClick={handleToggleStock}
@@ -176,7 +171,6 @@ const OwnerItemCard = ({ data }) => {
             </span>
           </div>
 
-          {/* Edit & Delete Action icons */}
           <div className="flex items-center gap-1.5">
             <button
               className="p-2 rounded-xl text-gray-600 dark:text-zinc-300 hover:text-[#ff4d2d] hover:bg-orange-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer border border-transparent hover:border-orange-100 dark:hover:border-zinc-700"

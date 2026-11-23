@@ -41,16 +41,13 @@ const Dashboard = ({ shopData, onNavigate }) => {
   const { myOrders } = useSelector((state) => state.user);
   const dispatch = useDispatch();
 
-  // Primary Hub Tab: "orders" (KDS), "menu", "analytics", "financials"
   const [hubTab, setHubTab] = useState("orders");
 
-  // Menu tab filters
   const [activeTab, setActiveTab] = useState("All");
   const [sortBy, setSortBy] = useState("newest");
   const [isAscending, setIsAscending] = useState(false);
   const [showCouponModal, setShowCouponModal] = useState(false);
 
-  // Compute live pending incoming orders for this shop
   const pendingIncomingCount = useMemo(() => {
     if (!Array.isArray(myOrders) || !shopData?._id) return 0;
     let count = 0;
@@ -69,7 +66,6 @@ const Dashboard = ({ shopData, onNavigate }) => {
     return count;
   }, [myOrders, shopData?._id]);
 
-  // If new pending orders arrive while on another tab, play chime
   useEffect(() => {
     if (pendingIncomingCount > 0 && hubTab !== "orders") {
       playNotificationSound();
@@ -155,14 +151,13 @@ const Dashboard = ({ shopData, onNavigate }) => {
       variants={containerVariants}
       className="w-full max-w-5xl mx-auto flex flex-col gap-6 px-4 sm:px-6 py-6 sm:py-0"
     >
-      {/* Zomato Partner Master Header */}
+
       <OwnerHeader
         shopData={shopData}
         onNavigate={onNavigate}
         onOpenCouponModal={() => setShowCouponModal(true)}
       />
 
-      {/* Multi-Outlets Bar */}
       <OutletsBar
         myShops={myShops}
         shopData={shopData}
@@ -170,7 +165,6 @@ const Dashboard = ({ shopData, onNavigate }) => {
         onNavigate={onNavigate}
       />
 
-      {/* Sticky Real-Time Urgent Order Banner if owner is on another tab */}
       {pendingIncomingCount > 0 && hubTab !== "orders" && (
         <motion.div
           initial={{ y: -10, opacity: 0 }}
@@ -197,13 +191,12 @@ const Dashboard = ({ shopData, onNavigate }) => {
         </motion.div>
       )}
 
-      {/* Zomato Primary Navigation Hub Switcher */}
       <motion.div
         variants={itemVariants}
         className="bg-white dark:bg-zinc-900 rounded-2xl p-1.5 sm:p-2 border border-gray-200/80 dark:border-zinc-800 shadow-sm flex flex-wrap items-center justify-between gap-2"
       >
         <div className="flex flex-wrap items-center gap-1 sm:gap-2 w-full sm:w-auto">
-          {/* Live Orders Tab */}
+
           <button
             onClick={() => setHubTab("orders")}
             className={`relative flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
@@ -221,7 +214,6 @@ const Dashboard = ({ shopData, onNavigate }) => {
             )}
           </button>
 
-          {/* Menu & 86-ing Stock Tab */}
           <button
             onClick={() => setHubTab("menu")}
             className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
@@ -234,7 +226,6 @@ const Dashboard = ({ shopData, onNavigate }) => {
             <span>Menu & Stock (86'd)</span>
           </button>
 
-          {/* Analytics & Performance Tab */}
           <button
             onClick={() => setHubTab("analytics")}
             className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
@@ -247,7 +238,6 @@ const Dashboard = ({ shopData, onNavigate }) => {
             <span>Operations & KPIs</span>
           </button>
 
-          {/* Financials Tab */}
           <button
             onClick={() => onNavigate("/shop-earnings")}
             className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-all cursor-pointer"
@@ -258,7 +248,6 @@ const Dashboard = ({ shopData, onNavigate }) => {
         </div>
       </motion.div>
 
-      {/* Tab View 1: 🔴 Live Orders (Kitchen Display System) */}
       {hubTab === "orders" && (
         <motion.div
           key="kds"
@@ -271,7 +260,6 @@ const Dashboard = ({ shopData, onNavigate }) => {
         </motion.div>
       )}
 
-      {/* Tab View 2: 🍔 Menu & Real-Time Inventory ("86-ing") */}
       {hubTab === "menu" && (
         <motion.div
           key="menu"
@@ -302,7 +290,6 @@ const Dashboard = ({ shopData, onNavigate }) => {
         </motion.div>
       )}
 
-      {/* Tab View 3: 📊 Operations & Analytics */}
       {hubTab === "analytics" && (
         <motion.div
           key="analytics"
@@ -322,7 +309,6 @@ const Dashboard = ({ shopData, onNavigate }) => {
         </motion.div>
       )}
 
-      {/* Offers & Coupon Creation Modal */}
       <OwnerCouponModal
         isOpen={showCouponModal}
         onClose={() => setShowCouponModal(false)}

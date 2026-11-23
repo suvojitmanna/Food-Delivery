@@ -135,6 +135,21 @@ const userSlice = createSlice({
         setSocket: (state, action) => {
             state.socket = action.payload;
         },
+        updateShopInMyCityStatus: (state, action) => {
+            const { shopId, isOpen, rushMode } = action.payload || {};
+            if (Array.isArray(state.shopInMyCity)) {
+                state.shopInMyCity = state.shopInMyCity.map((s) => {
+                    if ((s._id || s.id)?.toString() === shopId?.toString()) {
+                        return {
+                            ...s,
+                            ...(typeof isOpen === "boolean" ? { isOpen } : {}),
+                            ...(typeof rushMode === "boolean" ? { rushMode } : {}),
+                        };
+                    }
+                    return s;
+                });
+            }
+        },
     },
 });
 
@@ -156,7 +171,8 @@ export const {
     updateRealtimeOrderStatus,
     setUserLocation,
     toggleTheme,
-    setTheme
+    setTheme,
+    updateShopInMyCityStatus,
 } = userSlice.actions;
 
 export default userSlice.reducer;

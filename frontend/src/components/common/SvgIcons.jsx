@@ -1,8 +1,5 @@
 import React from "react";
 
-/**
- * Common SVG Icon wrapper component
- */
 const BaseSvg = ({
   size = 20,
   color = "currentColor",
@@ -29,10 +26,6 @@ const BaseSvg = ({
     {children}
   </svg>
 );
-
-// ==========================================
-// 1. NAVIGATION & ARROWS
-// ==========================================
 
 export const ChevronDownIcon = ({ strokeWidth = 2.5, ...props }) => (
   <BaseSvg strokeWidth={strokeWidth} {...props}>
@@ -70,10 +63,6 @@ export const ArrowRightIcon = ({ strokeWidth = 2.5, ...props }) => (
     <path d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
   </BaseSvg>
 );
-
-// ==========================================
-// 2. ACTIONS & UTILITIES
-// ==========================================
 
 export const PlusIcon = ({ strokeWidth = 2.5, ...props }) => (
   <BaseSvg strokeWidth={strokeWidth} {...props}>
@@ -194,10 +183,6 @@ export const SpinnerIcon = ({ size = 20, className = "", ...props }) => (
   </svg>
 );
 
-// ==========================================
-// 3. FOOD, RESTAURANT & CART
-// ==========================================
-
 export const ShoppingBagIcon = ({ strokeWidth = 2.2, ...props }) => (
   <BaseSvg strokeWidth={strokeWidth} {...props}>
     <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
@@ -275,10 +260,6 @@ export const NonVegBadgeIcon = ({ size = 16, className = "" }) => (
   </div>
 );
 
-// ==========================================
-// 4. DELIVERY & LOCATION
-// ==========================================
-
 export const MapPinIcon = ({ strokeWidth = 2, ...props }) => (
   <BaseSvg strokeWidth={strokeWidth} {...props}>
     <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
@@ -329,10 +310,6 @@ export const CalendarIcon = ({ strokeWidth = 2, ...props }) => (
     <line x1="3" y1="10" x2="21" y2="10" />
   </BaseSvg>
 );
-
-// ==========================================
-// 5. ACCOUNT, FINANCIAL & THEME
-// ==========================================
 
 export const WalletIcon = ({ strokeWidth = 2, ...props }) => (
   <BaseSvg strokeWidth={strokeWidth} {...props}>
@@ -393,10 +370,6 @@ export const ZapIcon = ({ strokeWidth = 2, ...props }) => (
   </BaseSvg>
 );
 
-// ==========================================
-// 6. SPECIAL SVGS & PATTERNS
-// ==========================================
-
 export const SavingsWavePattern = ({ className = "w-full h-2 fill-[#1d4ed8]" }) => (
   <svg
     viewBox="0 0 400 10"
@@ -408,12 +381,7 @@ export const SavingsWavePattern = ({ className = "w-full h-2 fill-[#1d4ed8]" }) 
   </svg>
 );
 
-// ==========================================
-// 7. REGISTRY & MAP FOR DYNAMIC LOOKUPS
-// ==========================================
-
 export const ICONS = {
-  // Navigation
   chevronDown: ChevronDownIcon,
   chevronUp: ChevronUpIcon,
   chevronLeft: ChevronLeftIcon,
@@ -421,7 +389,6 @@ export const ICONS = {
   arrowLeft: ArrowLeftIcon,
   arrowRight: ArrowRightIcon,
 
-  // Actions
   plus: PlusIcon,
   minus: MinusIcon,
   close: CloseIcon,
@@ -437,7 +404,6 @@ export const ICONS = {
   share: ShareIcon,
   spinner: SpinnerIcon,
 
-  // Food & Restaurant
   shoppingBag: ShoppingBagIcon,
   shoppingBasket: ShoppingBasketIcon,
   store: StoreIcon,
@@ -449,7 +415,6 @@ export const ICONS = {
   vegBadge: VegBadgeIcon,
   nonVegBadge: NonVegBadgeIcon,
 
-  // Delivery & Location
   mapPin: MapPinIcon,
   navigation: NavigationIcon,
   crosshair: CrosshairIcon,
@@ -457,7 +422,6 @@ export const ICONS = {
   clock: ClockIcon,
   calendar: CalendarIcon,
 
-  // Account & Extras
   wallet: WalletIcon,
   receipt: ReceiptIcon,
   user: UserIcon,
@@ -468,10 +432,6 @@ export const ICONS = {
   savingsWave: SavingsWavePattern,
 };
 
-/**
- * Dynamic Icon Component:
- * Usage: <SvgIcon name="plus" size={24} color="#ff4d2d" />
- */
 export const SvgIcon = ({ name, ...props }) => {
   const IconComponent = ICONS[name];
   if (!IconComponent) return null;

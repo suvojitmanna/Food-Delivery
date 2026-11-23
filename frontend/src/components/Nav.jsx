@@ -415,14 +415,30 @@ const Nav = () => {
                         navigate(`/menu/${shop._id}`);
                       }}
                       className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-orange-50 dark:hover:bg-zinc-800/70 text-left transition cursor-pointer">
-                      <img
-                        src={shop.image}
-                        alt={shop.name}
-                        className="w-12 h-12 rounded-xl object-cover" />
+                      <div className="relative w-12 h-12 shrink-0">
+                        <img
+                          src={shop.image}
+                          alt={shop.name}
+                          className={`w-12 h-12 rounded-xl object-cover ${shop.isOpen === false ? "grayscale contrast-75 brightness-75" : ""}`}
+                        />
+                        {shop.isOpen === false && (
+                          <span
+                            className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-rose-500 border-2 border-white dark:border-zinc-900"
+                            title="Offline"
+                          />
+                        )}
+                      </div>
                       <div>
-                        <p className="font-semibold text-gray-800 dark:text-zinc-100">
-                          {shop.name}
-                        </p>
+                        <div className="flex items-center gap-2">
+                          <p className="font-semibold text-gray-800 dark:text-zinc-100">
+                            {shop.name}
+                          </p>
+                          {shop.isOpen === false && (
+                            <span className="text-[10px] px-2 py-0.5 rounded-md font-black uppercase tracking-wider bg-rose-100 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400">
+                              Closed
+                            </span>
+                          )}
+                        </div>
                         <p className="text-xs text-gray-400 dark:text-zinc-400">
                           {shop.description}
                         </p>

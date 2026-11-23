@@ -58,13 +58,13 @@ const ownerSlice = createSlice({
     },
 
     updateShopStatus: (state, action) => {
-      const { isOpen, rushMode } = action.payload;
-      if (state.myShopData) {
+      const { shopId, isOpen, rushMode } = action.payload || {};
+      if (state.myShopData && (!shopId || state.myShopData._id?.toString() === shopId?.toString())) {
         if (typeof isOpen === "boolean") state.myShopData.isOpen = isOpen;
         if (typeof rushMode === "boolean") state.myShopData.rushMode = rushMode;
       }
       state.myShops = state.myShops.map((s) =>
-        s._id?.toString() === state.myShopData?._id?.toString()
+        !shopId || s._id?.toString() === shopId?.toString()
           ? {
               ...s,
               ...(typeof isOpen === "boolean" ? { isOpen } : {}),
