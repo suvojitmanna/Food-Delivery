@@ -301,7 +301,7 @@ const VingoEarnings = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#FAF9F6] dark:bg-[#0c0c0e]">
+      <div className="min-h-screen flex items-center justify-center bg-[#FAF9F6] dark:bg-[black]">
         <div className="flex flex-col items-center gap-3">
           <div className="w-10 h-10 border-4 border-[#E23744] border-t-transparent rounded-full animate-spin"></div>
           <p className="text-xs font-bold text-gray-500 dark:text-zinc-400 uppercase tracking-widest">
@@ -313,7 +313,7 @@ const VingoEarnings = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] dark:bg-[#0c0c0e] text-gray-900 dark:text-zinc-100 transition-colors duration-300 pb-20">
+    <div className="min-h-screen bg-[#FAF9F6] dark:bg-[black] text-gray-900 dark:text-zinc-100 transition-colors duration-300 pb-20">
       <header className="sticky top-0 z-40 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border-b border-gray-200/80 dark:border-zinc-800/80 shadow-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-18 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">

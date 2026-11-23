@@ -406,8 +406,8 @@ const DeliveryAddressPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] dark:bg-[#0c0c0e] pb-28 lg:pb-12 font-sans text-gray-800 dark:text-zinc-100 transition-colors duration-200">
-      <header className="sticky top-0 z-50 bg-white/90 dark:bg-[#0c0c0e]/90 backdrop-blur-md border-b border-gray-100 dark:border-zinc-800 pt-safe shadow-sm dark:shadow-none">
+    <div className="min-h-screen bg-[#FAF9F6] dark:bg-[black] pb-28 lg:pb-12 font-sans text-gray-800 dark:text-zinc-100 transition-colors duration-200">
+      <header className="sticky top-0 z-50 bg-white/90 dark:bg-[black]/90 backdrop-blur-md border-b border-gray-100 dark:border-zinc-800 pt-safe shadow-sm dark:shadow-none">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 sm:py-4 flex items-center justify-between">
           <div className="flex items-center gap-3 sm:gap-4">
             <button

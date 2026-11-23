@@ -20,7 +20,7 @@ const FilterBar = ({
   filteredCount,
 }) => {
   return (
-    <div className="sticky top-15 z-30 bg-[#F8FAFC]/95 dark:bg-[#0c0c0e]/95 backdrop-blur-md py-2 border-y border-slate-200/50 dark:border-zinc-800/50 transition-colors -mt-4 -mb-4">
+    <div className="sticky top-15 z-30 bg-[#F8FAFC]/95 dark:bg-[black]/95 backdrop-blur-md py-2 border-y border-slate-200/50 dark:border-zinc-800/50 transition-colors -mt-4 -mb-4">
       <div className="flex items-center gap-2.5 justify-between">
         <div className="flex items-center gap-2.5 overflow-x-auto scrollbar-none py-1">
           <FilterDropdown

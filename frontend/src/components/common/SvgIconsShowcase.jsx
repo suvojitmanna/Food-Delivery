@@ -168,8 +168,8 @@ export const SvgIconsShowcase = () => {
                     type="button"
                     onClick={() => handleCopy(item.name)}
                     className={`group relative flex flex-col items-center justify-center p-3.5 rounded-2xl border transition-all cursor-pointer text-left ${isCopied
-                        ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800"
-                        : "bg-white dark:bg-zinc-850/60 border-gray-150 dark:border-zinc-800 hover:border-orange-300 dark:hover:border-orange-700 hover:shadow-md hover:-translate-y-0.5"
+                      ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800"
+                      : "bg-white dark:bg-zinc-850/60 border-gray-150 dark:border-zinc-800 hover:border-orange-300 dark:hover:border-orange-700 hover:shadow-md hover:-translate-y-0.5"
                       }`}
                   >
                     <div

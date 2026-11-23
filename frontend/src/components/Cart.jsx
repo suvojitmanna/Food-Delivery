@@ -242,23 +242,27 @@ const Cart = () => {
     return calc;
   }, [shop, targetDeliveryCoords]);
 
+  const isRestaurantOffline = shop?.isOpen === false;
+  const isRushMode = Boolean(shop?.rushMode);
+
   const calculatedDistanceInfo = useMemo(() => {
     if (!enhancedShop) {
       return {
         distance: "0 m",
-        time: "30 mins",
+        time: isRushMode ? "45 mins" : "30 mins",
       };
     }
+    const baseTime = Number(enhancedShop.deliveryTime) || 30;
+    const finalTime = isRushMode ? baseTime + 15 : baseTime;
     return {
       distance: enhancedShop.distance || "0 m",
-      time: enhancedShop.deliveryTime ? `${enhancedShop.deliveryTime} mins` : "30 mins",
+      time: `${finalTime} mins`,
       distanceKm: enhancedShop.distanceKm ?? 0,
     };
-  }, [enhancedShop]);
+  }, [enhancedShop, isRushMode]);
 
   const shopDistance = enhancedShop?.distanceKm ?? null;
   const deliveryAvailable = shopDistance !== null ? shopDistance <= 7 : true;
-  const isRestaurantOffline = shop?.isOpen === false;
   const canCheckout = deliveryAvailable && !(isRestaurantOffline && deliveryMode !== "schedule");
 
   const items = useMemo(() => Object.values(cart?.items || {}), [cart?.items]);
@@ -737,7 +741,7 @@ const Cart = () => {
   );
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#f4f4f5] dark:bg-[#0c0c0e] pb-28 lg:pb-16 font-sans text-gray-800 dark:text-zinc-100 selection:bg-red-100 transition-colors duration-200">
+    <div className="min-h-screen overflow-x-hidden bg-[#f4f4f5] dark:bg-[black] pb-28 lg:pb-16 font-sans text-gray-800 dark:text-zinc-100 selection:bg-red-100 transition-colors duration-200">
       <CartHeader
         shop={shop}
         distanceInfo={calculatedDistanceInfo}
@@ -1321,6 +1325,23 @@ const Cart = () => {
                     <p className="mt-0.5 font-medium text-rose-600 dark:text-rose-400">
                       The restaurant is closed and cannot fulfill instant orders right now.
                       {shop?.scheduleForLater ? " Switch to 'Schedule for Later' to pick an upcoming delivery slot." : ""}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {!isRestaurantOffline && isRushMode && (
+                <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800/60 rounded-2xl p-4 flex items-center gap-3 text-amber-800 dark:text-amber-200 mb-4 shadow-sm">
+                  <span className="text-2xl animate-bounce">⚡</span>
+                  <div className="text-xs">
+                    <p className="font-extrabold text-sm text-amber-900 dark:text-amber-100 flex items-center gap-1.5">
+                      <span>Delivery Partner Busy</span>
+                      <span className="text-[10px] font-black uppercase tracking-wider bg-amber-200/80 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200 px-2 py-0.5 rounded-full">
+                        Rush Mode
+                      </span>
+                    </p>
+                    <p className="mt-0.5 font-medium text-amber-700 dark:text-amber-300">
+                      Delivery partner is busy right now. Your order may be delayed for some time (+15 mins).
                     </p>
                   </div>
                 </div>

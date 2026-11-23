@@ -65,7 +65,7 @@ const Signup = () => {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.5 }}
-      className="min-h-screen w-full flex items-center justify-center p-4 bg-[#FAF9F6] dark:bg-[#0c0c0e] text-gray-800 dark:text-zinc-200 transition-colors duration-200"
+      className="min-h-screen w-full flex items-center justify-center p-4 bg-[#FAF9F6] dark:bg-[black] text-gray-800 dark:text-zinc-200 transition-colors duration-200"
     >
       <motion.div
         initial={{ y: 40, opacity: 0, scale: 0.95 }}

@@ -65,9 +65,16 @@ const TopChainsSection = ({ shops, city, onNavigate }) => {
             <h4 className="font-bold text-sm text-slate-800 dark:text-zinc-100 truncate w-full group-hover:text-[#ff4d2d] transition-colors">
               {shop.name}
             </h4>
-            <p className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mt-1">
-              {shop.deliveryTime || 30} mins
-            </p>
+            {shop.rushMode ? (
+              <p className="text-[11px] font-extrabold text-amber-600 dark:text-amber-400 mt-1 flex items-center justify-center gap-1">
+                <span>⚡</span>
+                <span>{(shop.deliveryTime || 30) + 15} mins • Rush</span>
+              </p>
+            ) : (
+              <p className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mt-1">
+                {shop.deliveryTime || 30} mins
+              </p>
+            )}
           </div>
         ))}
       </div>

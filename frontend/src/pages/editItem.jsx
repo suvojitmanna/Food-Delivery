@@ -92,7 +92,7 @@ const EditItem = () => {
   };
   const isFormValid = name.trim() && price && category && type;
   return (
-    <div className="min-h-screen bg-[#FAF9F6] dark:bg-[#0c0c0e] flex items-center justify-center px-4 py-10 sm:py-16 transition-colors duration-200">
+    <div className="min-h-screen bg-[#FAF9F6] dark:bg-[black] flex items-center justify-center px-4 py-10 sm:py-16 transition-colors duration-200">
       <motion.div
         whileHover={{ x: -3 }}
         whileTap={{ scale: 0.92 }}

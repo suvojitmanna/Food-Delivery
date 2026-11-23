@@ -118,7 +118,7 @@ const AddItem = () => {
   const isFormValid = name.trim() && price && category && type && backendImage;
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] dark:bg-[#0c0c0e] flex items-center justify-center px-4 py-10 sm:py-16 relative overflow-hidden transition-colors duration-200">
+    <div className="min-h-screen bg-[#FAF9F6] dark:bg-[black] flex items-center justify-center px-4 py-10 sm:py-16 relative overflow-hidden transition-colors duration-200">
       <div className="absolute top-0 left-0 w-72 h-72 bg-orange-200/20 dark:bg-orange-950/20 blur-3xl rounded-full" />
       <div className="absolute bottom-0 right-0 w-72 h-72 bg-orange-300/10 dark:bg-orange-900/10 blur-3xl rounded-full" />
 

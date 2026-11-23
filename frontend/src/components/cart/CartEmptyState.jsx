@@ -3,7 +3,7 @@ import { FiShoppingBag } from "react-icons/fi";
 
 const CartEmptyState = ({ onNavigate }) => {
   return (
-    <div className="min-h-screen bg-[#f8f8f8] dark:bg-[#0c0c0e] flex flex-col items-center justify-center p-6 text-center font-sans text-slate-800 dark:text-zinc-100 transition-colors duration-200">
+    <div className="min-h-screen bg-[#f8f8f8] dark:bg-[black] flex flex-col items-center justify-center p-6 text-center font-sans text-slate-800 dark:text-zinc-100 transition-colors duration-200">
       <motion.div
         initial={{ scale: 0.8, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}

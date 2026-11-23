@@ -141,6 +141,13 @@ const App = () => {
           );
         }
       }
+
+      if (typeof rushMode === "boolean" && rushMode) {
+        glassToast(
+          `⚡ Delivery partner busy: Orders near ${name ? `"${name}"` : "restaurant"} may be delayed for some time.`,
+          "info"
+        );
+      }
     };
 
     const handleItemAvailabilityUpdated = (data) => {
@@ -215,7 +222,7 @@ const App = () => {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-[#0c0c0e] transition-colors">
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-[black] transition-colors">
         <div className="flex space-x-2">
           <div className="h-3 w-3 animate-bounce rounded-full bg-[#E23744] [animation-delay:-0.3s]" />
           <div className="h-3 w-3 animate-bounce rounded-full bg-[#E23744]/70 [animation-delay:-0.15s]" />

@@ -12,6 +12,7 @@ const cardVariants = {
 
 const RestaurantCard = ({ shop, isFavorite, onToggleFavorite, onClick }) => {
   const isOffline = shop?.isOpen === false;
+  const isRushMode = shop?.rushMode === true && !isOffline;
 
   return (
     <motion.div
@@ -21,6 +22,8 @@ const RestaurantCard = ({ shop, isFavorite, onToggleFavorite, onClick }) => {
       className={`bg-white dark:bg-zinc-900/90 rounded-[28px] overflow-hidden border ${
         isOffline
           ? "border-rose-200/60 dark:border-rose-950/40 opacity-90"
+          : isRushMode
+          ? "border-amber-300/80 dark:border-amber-800/60 hover:border-amber-400 dark:hover:border-amber-700"
           : "border-slate-200/70 dark:border-zinc-800/80 hover:border-orange-300 dark:hover:border-zinc-700"
       } shadow-[0_4px_20px_rgba(0,0,0,0.04)] hover:shadow-[0_16px_36px_rgba(255,77,45,0.09)] dark:hover:shadow-[0_14px_36px_rgba(0,0,0,0.5)] transition-all duration-300 cursor-pointer p-3 sm:p-3.5 group flex flex-col justify-between`}
     >
@@ -58,26 +61,41 @@ const RestaurantCard = ({ shop, isFavorite, onToggleFavorite, onClick }) => {
             />
           </button>
 
-          {!isOffline && (
+          {!isOffline && !isRushMode && (
             <div className="absolute bottom-2.5 left-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-[10px] font-black px-2.5 py-1 rounded-lg shadow-md uppercase tracking-wider flex items-center gap-1 z-10">
               <FiPercent size={11} />
               <span>50% OFF up to ₹100</span>
             </div>
           )}
 
+          {!isOffline && isRushMode && (
+            <div className="absolute bottom-2.5 left-2.5 bg-gradient-to-r from-amber-600 to-orange-600 text-white text-[10px] font-black px-2.5 py-1 rounded-lg shadow-md uppercase tracking-wider flex items-center gap-1 z-10 animate-pulse">
+              <span>⚡</span>
+              <span>RUSH HOUR</span>
+            </div>
+          )}
+
           <div className="absolute bottom-2.5 right-2.5 bg-black/70 backdrop-blur-md text-white text-[10px] font-bold px-2 py-0.5 rounded-lg shadow-sm flex items-center gap-1 z-10">
-            <FiClock size={10} />
-            <span>{shop.deliveryTime || 30} mins</span>
+            <FiClock size={10} className={isRushMode ? "text-amber-400" : ""} />
+            <span>{isRushMode ? (shop.deliveryTime || 30) + 15 : (shop.deliveryTime || 30)} mins</span>
             <span>•</span>
             <span>{shop.distance || "2.5 km"}</span>
           </div>
 
-          {shop.isVeg && (
-            <div className="absolute top-3 left-3 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md px-2 py-0.5 rounded-full text-[10px] font-black text-emerald-600 flex items-center gap-1 shadow-sm z-10">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
-              <span>PURE VEG</span>
-            </div>
-          )}
+          <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10">
+            {shop.isVeg && (
+              <div className="bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md px-2 py-0.5 rounded-full text-[10px] font-black text-emerald-600 flex items-center gap-1 shadow-sm">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+                <span>PURE VEG</span>
+              </div>
+            )}
+            {isRushMode && (
+              <div className="bg-amber-500 text-white px-2 py-0.5 rounded-full text-[9px] font-extrabold flex items-center gap-1 shadow-sm uppercase tracking-wider">
+                <span>⚡</span>
+                <span>Busy</span>
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="pt-3 pb-1">
@@ -87,6 +105,10 @@ const RestaurantCard = ({ shop, isFavorite, onToggleFavorite, onClick }) => {
               {isOffline ? (
                 <span className="text-[10px] px-1.5 py-0.5 rounded font-extrabold bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 shrink-0">
                   Offline
+                </span>
+              ) : isRushMode ? (
+                <span className="text-[10px] px-1.5 py-0.5 rounded font-extrabold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 shrink-0">
+                  Rush Mode
                 </span>
               ) : (
                 <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" title="Online now" />
@@ -121,6 +143,11 @@ const RestaurantCard = ({ shop, isFavorite, onToggleFavorite, onClick }) => {
           <div className="flex items-center gap-1.5 text-rose-600 dark:text-rose-400 font-bold">
             <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
             <span>Currently Closed / Offline</span>
+          </div>
+        ) : isRushMode ? (
+          <div className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400 font-bold">
+            <span className="text-xs animate-bounce">⚡</span>
+            <span className="truncate max-w-[200px]">Delivery partner busy • Delay expected</span>
           </div>
         ) : (
           <div className="flex items-center gap-1.5 text-slate-600 dark:text-zinc-400 font-medium">

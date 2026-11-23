@@ -323,7 +323,7 @@ const OwnerDashboard = () => {
   const navigate = useNavigate();
 
   return (
-    <div className="w-full min-h-screen bg-[#FAF9F6] dark:bg-[#0c0c0e] flex flex-col items-center antialiased text-gray-800 dark:text-zinc-100 font-sans pb-16 pt-20 sm:pt-24 transition-colors duration-200">
+    <div className="w-full min-h-screen bg-[#FAF9F6] dark:bg-[black] flex flex-col items-center antialiased text-gray-800 dark:text-zinc-100 font-sans pb-16 pt-20 sm:pt-24 transition-colors duration-200">
       <Nav />
 
       <AnimatePresence mode="wait">

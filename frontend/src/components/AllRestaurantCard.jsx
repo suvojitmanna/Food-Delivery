@@ -9,6 +9,7 @@ import {
   FiZap,
   FiAward,
   FiMic,
+  FiX,
   FiArrowLeft,
   FiMapPin,
   FiArrowRight,
@@ -73,6 +74,27 @@ const AllRestaurantCard = () => {
     return calculateShopsDeliveryMetrics(rawShops, userCoordinates);
   }, [rawShops, userCoordinates]);
   const [search, setSearch] = useState("");
+  const [showStickySearch, setShowStickySearch] = useState(false);
+  const lastScrollY = useRef(0);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      const currentScrollY = window.scrollY;
+      if (currentScrollY > 200) {
+        if (currentScrollY > lastScrollY.current + 6) {
+          setShowStickySearch(false);
+        } else if (currentScrollY < lastScrollY.current - 6) {
+          setShowStickySearch(true);
+        }
+      } else {
+        setShowStickySearch(false);
+      }
+      lastScrollY.current = currentScrollY;
+    };
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
   const [activeFilter, setActiveFilter] = useState("All");
   const [isListening, setIsListening] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -199,8 +221,46 @@ const AllRestaurantCard = () => {
   }, [shops, search, activeFilter]);
 
   return (
-    <div className="min-h-screen bg-[#faf9f6] dark:bg-[#0c0c0e] antialiased text-gray-800 dark:text-zinc-200 transition-colors duration-200 pb-20">
+    <div className="min-h-screen bg-[#faf9f6] dark:bg-[black] antialiased text-gray-800 dark:text-zinc-200 transition-colors duration-200 pb-20">
       <Nav />
+      <div
+        className={`fixed top-16 left-0 w-full z-40 px-3.5 sm:px-6 lg:px-8 transition-all duration-300 transform ${
+          showStickySearch
+            ? "translate-y-0 opacity-100 pointer-events-auto"
+            : "-translate-y-24 opacity-0 pointer-events-none"
+        }`}
+      >
+        <div className="max-w-xl mx-auto bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xl rounded-2xl shadow-xl border border-gray-200/80 dark:border-zinc-800 p-2">
+          <div className="relative flex items-center h-11 rounded-xl bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 px-3 focus-within:border-[#E23744]">
+            <FaSearch className="text-zinc-400 text-sm shrink-0" />
+            <input
+              type="text"
+              placeholder="Search restaurants, cuisines or dishes..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full h-full px-2.5 bg-transparent outline-none text-xs sm:text-sm text-zinc-900 dark:text-white placeholder:text-zinc-400 dark:placeholder:text-zinc-500 font-medium"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                className="p-1 rounded-full text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 mr-1 cursor-pointer"
+              >
+                <FiX className="text-sm" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={toggleListening}
+              className={`p-1.5 rounded-lg transition cursor-pointer ${
+                isListening ? "bg-red-100 text-[#E23744]" : "text-zinc-400 hover:text-[#E23744]"
+              }`}
+            >
+              <FiMic className={`text-sm ${isListening ? "animate-pulse" : ""}`} />
+            </button>
+          </div>
+        </div>
+      </div>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 sm:pt-28">
         <div className="relative overflow-hidden rounded-[32px] bg-gradient-to-br from-zinc-950 via-zinc-900 to-black p-8 md:p-14 text-white mb-10 shadow-2xl border border-zinc-800">
         <div className="flex items-center gap-3 sm:gap-4 relative z-20">
@@ -390,14 +450,14 @@ const RestaurantCard = ({
 
   const distanceNumber = parseFloat(shop.distance);
   const isZeroDistance = shop.distance && distanceNumber === 0;
+  const isOffline = shop.isOpen === false;
+  const isRushMode = shop.rushMode === true && !isOffline;
   const prepTime = shop.preparationTime || 15;
-  const baseDeliveryTime = shop.deliveryTime || 30;
+  const baseDeliveryTime = (shop.deliveryTime || 30) + (isRushMode ? 15 : 0);
 
   const displayTime = isZeroDistance
     ? prepTime + baseDeliveryTime
     : baseDeliveryTime;
-
-  const isOffline = shop.isOpen === false;
 
   return (
     <motion.div
@@ -481,6 +541,11 @@ const RestaurantCard = ({
                 Offline
               </span>
             )}
+            {isRushMode && (
+              <span className="text-[10px] px-2 py-0.5 rounded-md bg-amber-500 text-white font-extrabold uppercase shrink-0 animate-pulse">
+                ⚡ Busy
+              </span>
+            )}
           </h2>
         </div>
       </div>
@@ -518,8 +583,13 @@ const RestaurantCard = ({
               </div>
             )}
             <div className="flex items-center gap-1.5 text-zinc-600 dark:text-zinc-300">
-              <MdOutlineDirectionsBike className="text-green-600 dark:text-green-400 text-xs" />
+              <MdOutlineDirectionsBike className={`text-xs ${isRushMode ? "text-amber-500" : "text-green-600 dark:text-green-400"}`} />
               <span className="text-xs font-semibold">{displayTime} mins</span>
+              {isRushMode && (
+                <span className="text-[10px] font-black text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 px-1.5 py-0.5 rounded border border-amber-200 dark:border-amber-800">
+                  ⚡ Rush
+                </span>
+              )}
             </div>
           </div>
 

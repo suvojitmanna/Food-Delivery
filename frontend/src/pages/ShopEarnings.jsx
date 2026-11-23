@@ -205,7 +205,7 @@ const ShopEarnings = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#FAF9F6] dark:bg-[#0c0c0e]">
+      <div className="min-h-screen flex items-center justify-center bg-[#FAF9F6] dark:bg-[black]">
         <div className="flex flex-col items-center gap-3">
           <div className="w-10 h-10 border-4 border-[#ff4d2d] border-t-transparent rounded-full animate-spin"></div>
           <p className="text-xs font-bold text-gray-500 dark:text-zinc-400 uppercase tracking-widest">
@@ -217,7 +217,7 @@ const ShopEarnings = () => {
   }
 
   return (
-    <div className="w-full min-h-screen bg-[#FAF9F6] dark:bg-[#0c0c0e] text-slate-800 dark:text-zinc-100 transition-colors duration-200 font-sans pb-16">
+    <div className="w-full min-h-screen bg-[#FAF9F6] dark:bg-[black] text-slate-800 dark:text-zinc-100 transition-colors duration-200 font-sans pb-16">
       <header className="sticky top-0 z-40 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md border-b border-gray-100 dark:border-zinc-800 px-4 sm:px-8 py-3.5 flex items-center justify-between shadow-sm">
         <div className="flex items-center gap-3">
           <button

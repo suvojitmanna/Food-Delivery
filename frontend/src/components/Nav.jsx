@@ -21,7 +21,36 @@ const Nav = () => {
   const navigate = useNavigate();
   const [showInfo, setShowInfo] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
+  const [showResponsiveSearch, setShowResponsiveSearch] = useState(true);
+  const lastScrollY = useRef(0);
+
   const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    const handleScroll = () => {
+      const isFocused =
+        desktopSearchRef.current === document.activeElement ||
+        mobileSearchRef.current === document.activeElement;
+
+      if (isFocused || Boolean(search.trim())) {
+        setShowResponsiveSearch(true);
+        return;
+      }
+
+      const currentScrollY = window.scrollY;
+      if (currentScrollY <= 30) {
+        setShowResponsiveSearch(true);
+      } else if (currentScrollY > lastScrollY.current + 6) {
+        setShowResponsiveSearch(false);
+      } else if (currentScrollY < lastScrollY.current - 6) {
+        setShowResponsiveSearch(true);
+      }
+      lastScrollY.current = currentScrollY;
+    };
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, [search]);
   const [searchResults, setSearchResults] = useState({
     restaurants: [],
     items: [],
@@ -476,8 +505,14 @@ const Nav = () => {
   );
 
   return (
-    <>
-      <nav className="fixed top-0 left-0 w-full z-50 bg-white/40 dark:bg-zinc-950/80 backdrop-blur-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none transition-colors duration-200">
+    <header
+      className={`fixed top-0 left-0 w-full z-50 transition-all duration-300 transform ${
+        showResponsiveSearch || showSearch
+          ? "translate-y-0 opacity-100 pointer-events-auto"
+          : "-translate-y-full opacity-0 pointer-events-none"
+      }`}
+    >
+      <nav className="w-full bg-white/95 dark:bg-zinc-950/95 backdrop-blur-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none border-b border-gray-100/80 dark:border-zinc-800/80 transition-colors duration-200">
         <div className="max-w-7xl mx-auto px-4 md:px-8 h-15 flex items-center justify-between">
           <div className="flex items-center gap-8">
             <motion.div
@@ -1070,75 +1105,57 @@ const Nav = () => {
         </div>
       </nav>
 
-      <AnimatePresence>
-        {showSearch && userData?.role === "user" && (
-          <motion.div
-            ref={searchPanelRef}
-            initial={{ opacity: 0, y: -30 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -30 }}
-            transition={{ duration: 0.25 }}
-            className="lg:hidden fixed top-20 left-0 w-full z-40 px-4"
-          >
-            <div className="bg-white dark:bg-zinc-900 rounded-3xl shadow-2xl border border-gray-100 dark:border-zinc-800 p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2 border-b border-gray-100 dark:border-zinc-800 pb-2.5">
-                <button
-                  type="button"
-                  onClick={() => navigate("/change-location")}
-                  className="flex items-center gap-2 hover:opacity-80 transition-opacity flex-1 min-w-0 text-left"
-                >
-                  <FaLocationDot className="text-[#ff4d2d] text-sm shrink-0" />
-                  <span className="truncate text-xs font-semibold text-gray-500 dark:text-zinc-300 uppercase tracking-wider">
-                    {locationString}
-                  </span>
-                  <FaChevronDown className="text-gray-400 dark:text-zinc-500 text-[10px] shrink-0" />
-                </button>
-                <button
-                  type="button"
-                  onClick={handleQuickGPSDetect}
-                  disabled={isGpsLoading}
-                  className="px-2.5 py-1.5 rounded-xl bg-orange-50 dark:bg-zinc-800 text-[#ff4d2d] text-xs font-bold flex items-center gap-1.5 hover:bg-orange-100 dark:hover:bg-zinc-700 transition active:scale-95 shrink-0 cursor-pointer"
-                >
-                  <FiCrosshair className={isGpsLoading ? "animate-spin" : ""} />
-                  <span>{isGpsLoading ? "Detecting..." : "GPS"}</span>
-                </button>
-              </div>
+      {userData?.role === "user" && (
+        <div
+          ref={searchPanelRef}
+          className="lg:hidden w-full px-3.5 pt-1 pb-2.5 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-xl border-b border-gray-200/80 dark:border-zinc-800/80 shadow-md"
+        >
+          <div className="relative flex items-center h-11 rounded-xl bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 px-3 focus-within:border-[#ff4d2d] focus-within:bg-white dark:focus-within:bg-zinc-850 transition-all duration-200">
+            <IoIosSearch className="text-gray-400 dark:text-zinc-400 text-xl shrink-0" />
+            <input
+              ref={mobileSearchRef}
+              type="text"
+              value={search}
+              onKeyDown={handleKeyDown}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search food, restaurants, dishes..."
+              className="w-full h-full px-2.5 bg-transparent outline-none text-xs sm:text-sm text-gray-700 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500 font-medium"
+            />
 
-              <div className="relative flex items-center h-12 rounded-2xl bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 px-3 focus-within:border-[#ff4d2d] focus-within:bg-white dark:focus-within:bg-zinc-850 transition-all duration-300">
-                <IoIosSearch className="text-gray-400 dark:text-zinc-400 text-xl shrink-0 ml-1" />
-                <input
-                  ref={mobileSearchRef}
-                  type="text"
-                  value={search}
-                  onKeyDown={handleKeyDown}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search your favourite food..."
-                  className="w-full h-full px-3 bg-transparent outline-none text-sm text-gray-700 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500"
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                className="p-1 rounded-full text-gray-400 hover:text-gray-600 dark:hover:text-zinc-300 mr-1 cursor-pointer"
+              >
+                <FaXmark className="text-xs" />
+              </button>
+            )}
+
+            {hasVoiceSupport && (
+              <button
+                type="button"
+                onClick={toggleListening}
+                aria-label={
+                  isListening ? "Stop listening" : "Start voice search"
+                }
+                className={`p-1.5 rounded-full transition-all duration-300 shrink-0 ${
+                  isListening
+                    ? "bg-[#ff4d2d]/10 text-[#ff4d2d]"
+                    : "text-gray-400 dark:text-zinc-400 hover:text-[#ff4d2d] hover:bg-gray-100 dark:hover:bg-zinc-700"
+                }`}
+              >
+                <FiMic
+                  className={`text-base ${isListening ? "animate-pulse scale-110" : ""}`}
                 />
+              </button>
+            )}
 
-                {hasVoiceSupport && (
-                  <button
-                    onClick={toggleListening}
-                    aria-label={
-                      isListening ? "Stop listening" : "Start voice search"
-                    }
-                    className={`p-1.5 rounded-full transition-all duration-300 shrink-0 ${isListening
-                      ? "bg-[#ff4d2d]/10 text-[#ff4d2d]"
-                      : "text-gray-400 dark:text-zinc-400 hover:text-[#ff4d2d] hover:bg-gray-100 dark:hover:bg-zinc-700"
-                      }`}
-                  >
-                    <FiMic
-                      className={`text-lg ${isListening ? "animate-pulse scale-110" : ""}`}
-                    />
-                  </button>
-                )}
-                {searchResultsDropdown}
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </>
+            {searchResultsDropdown}
+          </div>
+        </div>
+      )}
+    </header>
   );
 };
 

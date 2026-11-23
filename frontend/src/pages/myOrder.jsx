@@ -39,8 +39,8 @@ const MyOrder = () => {
   const ordersCount = Array.isArray(myOrders) ? myOrders.length : 0;
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] dark:bg-[#0c0c0e] text-slate-800 dark:text-zinc-100 transition-colors duration-200 pb-20">
-      <header className="sticky top-0 z-40 bg-white/85 dark:bg-[#0c0c0e]/85 backdrop-blur-xl border-b border-gray-200/60 dark:border-zinc-800">
+    <div className="min-h-screen bg-[#F8F9FA] dark:bg-[black] text-slate-800 dark:text-zinc-100 transition-colors duration-200 pb-20">
+      <header className="sticky top-0 z-40 bg-white/85 dark:bg-[black]/85 backdrop-blur-xl border-b border-gray-200/60 dark:border-zinc-800">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3 sm:gap-4">
             <button

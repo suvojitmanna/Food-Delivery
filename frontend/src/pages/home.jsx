@@ -8,7 +8,7 @@ const Home = () => {
   const { userData } = useSelector((state) => state.user);
 
   return (
-    <div className="w-full min-h-screen flex flex-col items-center bg-[#F8FAFC] dark:bg-[#0c0c0e] text-slate-900 dark:text-zinc-100 transition-colors duration-200">
+    <div className="w-full min-h-screen flex flex-col items-center bg-[#F8FAFC] dark:bg-[black] text-slate-900 dark:text-zinc-100 transition-colors duration-200">
       {userData?.role === "user" && <UserDashboard />}
       {userData?.role === "owner" && <OwnerDashboard />}
       {userData?.role === "deliveryBoy" && <DeliveryBoyDashboard />}
