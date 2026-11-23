@@ -61,6 +61,18 @@ const shopOrderSchema = new mongoose.Schema(
             default: "pending",
         },
         items: [shopOrderItemSchema],
+        prepTimeMinutes: {
+            type: Number,
+            default: 20,
+        },
+        estimatedReadyAt: {
+            type: Date,
+            default: null,
+        },
+        specialInstructions: {
+            type: String,
+            default: "",
+        },
         assignment: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "DeliverAssignment",

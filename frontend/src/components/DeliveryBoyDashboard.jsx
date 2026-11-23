@@ -330,7 +330,7 @@ const DeliveryBoyDashboard = () => {
   };
 
   return (
-    <div className="w-full min-h-screen bg-[#FAF9F6] dark:bg-[#0c0c0e] text-slate-800 dark:text-zinc-100 overflow-y-auto pb-16 font-sans transition-colors duration-200">
+    <div className="w-full min-h-screen bg-[#FAF9F6] dark:bg-[black] text-slate-800 dark:text-zinc-100 overflow-y-auto pb-16 font-sans transition-colors duration-200">
       <Nav />
       <div className="w-full max-w-xl mx-auto pt-24 sm:pt-28 px-4 flex flex-col gap-5">
         {!currentOrder ? (

@@ -5,3 +5,4 @@ export { default as OutletsBar } from "./OutletsBar";
 export { default as RestaurantBanner } from "./RestaurantBanner";
 export { default as MenuCategoryFilter } from "./MenuCategoryFilter";
 export { default as OwnerMenuItemsGrid } from "./OwnerMenuItemsGrid";
+export { default as ZomatoLiveOrdersKDS } from "./ZomatoLiveOrdersKDS";

@@ -232,9 +232,9 @@ const CouponModal = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl max-h-[92vh] bg-white dark:bg-[#151518] rounded-3xl shadow-2xl border border-gray-100 dark:border-zinc-800 flex flex-col overflow-hidden transition-all duration-300"
+        className="w-full max-w-xl max-h-[92vh] bg-white dark:bg-zinc-950 rounded-3xl shadow-2xl border border-gray-100 dark:border-zinc-800 flex flex-col overflow-hidden transition-all duration-300"
       >
-        <div className="p-5 sm:p-6 pb-4 border-b border-gray-100 dark:border-zinc-800/80 flex items-center justify-between bg-gradient-to-r from-red-50/60 via-white to-orange-50/60 dark:from-rose-950/25 dark:via-[#151518] dark:to-orange-950/20">
+        <div className="p-5 sm:p-6 pb-4 border-b border-gray-100 dark:border-zinc-800/80 flex items-center justify-between bg-gradient-to-r from-red-50/60 via-white to-orange-50/60 dark:from-rose-950/25 dark:via-zinc-950 dark:to-orange-950/20">
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-[#E23744] to-[#ff6b6b] text-white flex items-center justify-center shadow-lg shadow-rose-500/20 shrink-0">
               <FiTag size={20} />
@@ -429,8 +429,8 @@ const CouponModal = ({
                       : "border-gray-200/70 dark:border-zinc-800/60 bg-gray-50/60 dark:bg-zinc-900/50 opacity-85"
                   }`}
                 >
-                  <div className="absolute -left-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-white dark:bg-[#151518] border-r border-gray-200 dark:border-zinc-800 pointer-events-none" />
-                  <div className="absolute -right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-white dark:bg-[#151518] border-l border-gray-200 dark:border-zinc-800 pointer-events-none" />
+                  <div className="absolute -left-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-white dark:bg-zinc-950 border-r border-gray-200 dark:border-zinc-800 pointer-events-none" />
+                  <div className="absolute -right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-white dark:bg-zinc-950 border-l border-gray-200 dark:border-zinc-800 pointer-events-none" />
 
                   <div className="p-4 sm:p-5">
                     <div className="flex items-center justify-between gap-3 mb-2.5">

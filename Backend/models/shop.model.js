@@ -80,6 +80,16 @@ const shopSchema = new mongoose.Schema(
             default: true,
         },
 
+        rushMode: {
+            type: Boolean,
+            default: false,
+        },
+
+        prepTimeBuffer: {
+            type: Number,
+            default: 0,
+        },
+
         openTime: {
             type: String,
             default: "09:00",

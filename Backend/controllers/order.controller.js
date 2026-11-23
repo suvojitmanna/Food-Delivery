@@ -183,6 +183,9 @@ export const placeOrder = async (req, res) => {
         if (!shop) {
           throw new Error("Shop not found");
         }
+        if (!isScheduled && shop.isOpen === false) {
+          throw new Error(`"${shop.name}" is currently offline and not accepting orders.`);
+        }
         const items = groupedItems[shopId];
         const subtotal = items.reduce(
           (sum, item) => sum + Number(item.price) * Number(item.quantity),
@@ -1097,6 +1100,10 @@ export const updateOrderStatus = async (req, res) => {
       });
     }
     shopOrder.status = status;
+    if (req.body.prepTimeMinutes) {
+      shopOrder.prepTimeMinutes = Number(req.body.prepTimeMinutes);
+      shopOrder.estimatedReadyAt = new Date(Date.now() + Number(req.body.prepTimeMinutes) * 60 * 1000);
+    }
     if (status === "cancelled") {
       order.orderStatus = "cancelled";
     } else if (status === "out for delivery" || status === "out_for_delivery") {

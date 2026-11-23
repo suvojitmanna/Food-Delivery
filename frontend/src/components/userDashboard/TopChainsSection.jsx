@@ -13,10 +13,11 @@ const TopChainsSection = ({ shops, city, onNavigate }) => {
     }
   };
 
-  if (!shops || shops.length === 0) return null;
+  const onlineShops = (shops || []).filter((shop) => shop.isOpen !== false);
+  if (onlineShops.length === 0) return null;
 
   return (
-    <section className="w-full -mt-2">
+    <section className="w-full -mt-5">
       <div className="flex items-center justify-between mb-4">
         <div>
           <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
@@ -48,7 +49,7 @@ const TopChainsSection = ({ shops, city, onNavigate }) => {
         ref={brandsRef}
         className="flex items-center gap-4 sm:gap-5 overflow-x-auto scrollbar-none scroll-smooth"
       >
-        {shops.slice(0, 8).map((shop) => (
+        {onlineShops.slice(0, 8).map((shop) => (
           <div
             key={shop._id}
             onClick={() => onNavigate(`/menu/${shop._id}`)}
@@ -64,9 +65,16 @@ const TopChainsSection = ({ shops, city, onNavigate }) => {
             <h4 className="font-bold text-sm text-slate-800 dark:text-zinc-100 truncate w-full group-hover:text-[#ff4d2d] transition-colors">
               {shop.name}
             </h4>
-            <p className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mt-1">
-              {shop.deliveryTime || 30} mins
-            </p>
+            {shop.rushMode ? (
+              <p className="text-[11px] font-extrabold text-amber-600 dark:text-amber-400 mt-1 flex items-center justify-center gap-1">
+                <span>⚡</span>
+                <span>{(shop.deliveryTime || 30) + 15} mins • Rush</span>
+              </p>
+            ) : (
+              <p className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mt-1">
+                {shop.deliveryTime || 30} mins
+              </p>
+            )}
           </div>
         ))}
       </div>

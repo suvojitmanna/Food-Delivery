@@ -2,12 +2,14 @@ import { useState } from "react";
 import { FaPlus, FaBowlFood } from "react-icons/fa6";
 import { IoArrowBackOutline } from "react-icons/io5";
 import { MdOutlineImage } from "react-icons/md";
+import { FiSun, FiMoon } from "react-icons/fi";
 import { useSelector, useDispatch } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { serverUrl } from "../config";
 import axios from "axios";
 import { setMyShopData } from "../redux/ownerSlice";
+import { toggleTheme } from "../redux/userSlice";
 
 const CATEGORIES = [
   "Pizza",
@@ -41,6 +43,7 @@ const CATEGORIES = [
 
 const AddItem = () => {
   const { myShopData } = useSelector((state) => state.owner);
+  const { theme } = useSelector((state) => state.user);
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
@@ -115,7 +118,7 @@ const AddItem = () => {
   const isFormValid = name.trim() && price && category && type && backendImage;
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] dark:bg-[#0c0c0e] flex items-center justify-center px-4 py-10 sm:py-16 relative overflow-hidden transition-colors duration-200">
+    <div className="min-h-screen bg-[#FAF9F6] dark:bg-[black] flex items-center justify-center px-4 py-10 sm:py-16 relative overflow-hidden transition-colors duration-200">
       <div className="absolute top-0 left-0 w-72 h-72 bg-orange-200/20 dark:bg-orange-950/20 blur-3xl rounded-full" />
       <div className="absolute bottom-0 right-0 w-72 h-72 bg-orange-300/10 dark:bg-orange-900/10 blur-3xl rounded-full" />
 
@@ -124,12 +127,25 @@ const AddItem = () => {
         whileTap={{ scale: 0.92 }}
         onClick={() => navigate(-1)}
         className="fixed top-4 left-4 sm:top-6 sm:left-6 z-30 cursor-pointer"
+        title="Back"
       >
         <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-white/90 dark:bg-zinc-800/90 backdrop-blur-md shadow-lg border border-orange-100 dark:border-zinc-700 flex items-center justify-center hover:bg-white dark:hover:bg-zinc-800 transition-all">
           <IoArrowBackOutline
             size={22}
             className="sm:w-7 sm:h-7 text-[#ff4d2d] stroke-[2.5]"
           />
+        </div>
+      </motion.div>
+
+      <motion.div
+        whileHover={{ scale: 1.05 }}
+        whileTap={{ scale: 0.95 }}
+        onClick={() => dispatch(toggleTheme())}
+        className="fixed top-4 right-4 sm:top-6 sm:right-6 z-30 cursor-pointer"
+        title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+      >
+        <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-white/90 dark:bg-zinc-800/90 backdrop-blur-md shadow-lg border border-orange-100 dark:border-zinc-700 flex items-center justify-center hover:bg-white dark:hover:bg-zinc-800 transition-all text-gray-700 dark:text-amber-400">
+          {theme === "dark" ? <FiSun size={20} /> : <FiMoon size={20} />}
         </div>
       </motion.div>
 
@@ -203,7 +219,7 @@ const AddItem = () => {
           <form onSubmit={handleSubmit} className="p-8 md:p-10 space-y-6">
 
             <div>
-              <label className="text-sm font-semibold text-gray-700 mb-2 block">
+              <label className="text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-2 block">
                 Dish Name *
               </label>
               <input
@@ -212,13 +228,13 @@ const AddItem = () => {
                 placeholder="e.g., Butter Chicken"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full h-14 px-5 rounded-2xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 outline-none transition-all"
+                className="w-full h-14 px-5 rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500 focus:bg-white dark:focus:bg-zinc-800 focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 dark:focus:ring-orange-950/40 outline-none transition-all"
               />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div>
-                <label className="text-sm font-semibold text-gray-700 mb-2 block">
+                <label className="text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-2 block">
                   Selling Price *
                 </label>
                 <input
@@ -229,14 +245,14 @@ const AddItem = () => {
                   placeholder="0.00"
                   value={price}
                   onChange={(e) => setPrice(e.target.value)}
-                  className="w-full h-14 px-5 rounded-2xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 outline-none transition-all"
+                  className="w-full h-14 px-5 rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500 focus:bg-white dark:focus:bg-zinc-800 focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 dark:focus:ring-orange-950/40 outline-none transition-all"
                 />
               </div>
 
               <div>
-                <label className="text-sm font-semibold text-gray-700 mb-2 block">
+                <label className="text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-2 block">
                   Original Price{" "}
-                  <span className="text-xs font-normal text-gray-400">
+                  <span className="text-xs font-normal text-gray-400 dark:text-zinc-500">
                     (Optional strikeout)
                   </span>
                 </label>
@@ -247,15 +263,15 @@ const AddItem = () => {
                   placeholder="0.00"
                   value={originalPrice}
                   onChange={(e) => setOriginalPrice(e.target.value)}
-                  className="w-full h-14 px-5 rounded-2xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 outline-none transition-all"
+                  className="w-full h-14 px-5 rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500 focus:bg-white dark:focus:bg-zinc-800 focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 dark:focus:ring-orange-950/40 outline-none transition-all"
                 />
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 p-5 bg-gray-50/50 rounded-3xl border border-gray-100">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 p-5 bg-gray-50/50 dark:bg-zinc-800/40 rounded-3xl border border-gray-100 dark:border-zinc-800">
 
               <div>
-                <label className="text-sm font-semibold text-gray-700 mb-2 block">
+                <label className="text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-2 block">
                   GST Percentage (%)
                 </label>
                 <div className="relative">
@@ -267,25 +283,25 @@ const AddItem = () => {
                     placeholder="e.g., 5"
                     value={gst}
                     onChange={(e) => setGst(e.target.value)}
-                    className="w-full h-14 pl-5 pr-10 rounded-2xl border border-gray-200 bg-white focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 outline-none transition-all"
+                    className="w-full h-14 pl-5 pr-10 rounded-2xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500 focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 dark:focus:ring-orange-950/40 outline-none transition-all"
                   />
-                  <span className="absolute right-5 top-1/2 -translate-y-1/2 text-gray-400 font-medium">
+                  <span className="absolute right-5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-zinc-500 font-medium">
                     %
                   </span>
                 </div>
               </div>
 
               <div>
-                <label className="text-sm font-semibold text-gray-700 mb-2 block">
+                <label className="text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-2 block">
                   Extra Charges
                 </label>
                 <button
                   type="button"
                   onClick={() => setHasPackingFee(!hasPackingFee)}
-                  className={`w-full h-14 px-5 rounded-2xl border transition-all flex items-center justify-between group ${
+                  className={`w-full h-14 px-5 rounded-2xl border transition-all flex items-center justify-between group cursor-pointer ${
                     hasPackingFee
-                      ? "bg-orange-50 border-orange-500 text-orange-700 shadow-sm shadow-orange-100"
-                      : "bg-white border-gray-200 text-gray-600 hover:bg-gray-50"
+                      ? "bg-orange-50 dark:bg-orange-950/40 border-orange-500 text-orange-700 dark:text-orange-400 shadow-sm"
+                      : "bg-white dark:bg-zinc-800 border-gray-200 dark:border-zinc-700 text-gray-600 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-700/60"
                   }`}
                 >
                   <span className="font-medium text-sm">
@@ -296,7 +312,7 @@ const AddItem = () => {
                     className={`w-12 h-6 rounded-full p-1 transition-colors duration-300 ease-in-out flex items-center ${
                       hasPackingFee
                         ? "bg-orange-500"
-                        : "bg-gray-200 group-hover:bg-gray-300"
+                        : "bg-gray-200 dark:bg-zinc-700 group-hover:bg-gray-300 dark:group-hover:bg-zinc-600"
                     }`}
                   >
                     <div
@@ -311,31 +327,31 @@ const AddItem = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div>
-                <label className="text-sm font-semibold text-gray-700 mb-2 block">
+                <label className="text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-2 block">
                   Category *
                 </label>
                 <div className="relative">
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="w-full h-14 px-5 rounded-2xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 outline-none transition-all cursor-pointer appearance-none"
+                    className="w-full h-14 px-5 rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 focus:bg-white dark:focus:bg-zinc-800 focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 dark:focus:ring-orange-950/40 outline-none transition-all cursor-pointer appearance-none"
                   >
                     {CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
+                      <option key={cat} value={cat} className="bg-white dark:bg-zinc-900 text-gray-800 dark:text-zinc-100">
                         {cat}
                       </option>
                     ))}
                   </select>
-                  <div className="absolute right-5 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400">
+                  <div className="absolute right-5 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400 dark:text-zinc-500">
                     ▼
                   </div>
                 </div>
               </div>
 
               <div>
-                <label className="text-sm font-semibold text-gray-700 mb-2 block">
+                <label className="text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-2 block">
                   Preparation Time{" "}
-                  <span className="text-xs font-normal text-gray-400">
+                  <span className="text-xs font-normal text-gray-400 dark:text-zinc-500">
                     (Minutes)
                   </span>
                 </label>
@@ -344,13 +360,13 @@ const AddItem = () => {
                   min="1"
                   value={preparationTime}
                   onChange={(e) => setPreparationTime(e.target.value)}
-                  className="w-full h-14 px-5 rounded-2xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 outline-none transition-all"
+                  className="w-full h-14 px-5 rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500 focus:bg-white dark:focus:bg-zinc-800 focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 dark:focus:ring-orange-950/40 outline-none transition-all"
                 />
               </div>
             </div>
 
             <div>
-              <label className="text-sm font-semibold text-gray-700 mb-2 block">
+              <label className="text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-2 block">
                 Food Type
               </label>
               <div className="grid grid-cols-2 gap-4">
@@ -361,8 +377,8 @@ const AddItem = () => {
                     onClick={() => setType(foodType)}
                     className={`h-12 rounded-xl font-medium text-sm transition-all border ${
                       type === foodType
-                        ? "bg-orange-500 text-white border-orange-500 shadow-md shadow-orange-100"
-                        : "bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100 cursor-pointer"
+                        ? "bg-orange-500 text-white border-orange-500 shadow-md shadow-orange-100 dark:shadow-none"
+                        : "bg-gray-50 dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 border-gray-200 dark:border-zinc-700 hover:bg-gray-100 dark:hover:bg-zinc-700/60 cursor-pointer"
                     }`}
                   >
                     {foodType}
@@ -372,10 +388,10 @@ const AddItem = () => {
             </div>
 
             <div>
-              <label className="text-sm font-semibold text-gray-700 mb-2 block">
+              <label className="text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-2 block">
                 Dish Image *
               </label>
-              <label className="border-2 border-dashed border-orange-200 bg-orange-50/60 hover:bg-orange-50 rounded-3xl p-6 flex flex-col items-center justify-center cursor-pointer transition-all overflow-hidden min-h-[160px]">
+              <label className="border-2 border-dashed border-orange-200 dark:border-zinc-700 bg-orange-50/60 dark:bg-zinc-800/40 hover:bg-orange-50 dark:hover:bg-zinc-800/70 rounded-3xl p-6 flex flex-col items-center justify-center cursor-pointer transition-all overflow-hidden min-h-[160px]">
                 {frontendImage ? (
                   <img
                     src={frontendImage}
@@ -384,13 +400,13 @@ const AddItem = () => {
                   />
                 ) : (
                   <>
-                    <div className="w-12 h-12 rounded-full bg-white shadow-sm flex items-center justify-center mb-3">
+                    <div className="w-12 h-12 rounded-full bg-white dark:bg-zinc-700 shadow-sm flex items-center justify-center mb-3">
                       <MdOutlineImage className="text-[#ff4d2d] w-6 h-6" />
                     </div>
-                    <p className="font-semibold text-gray-700 text-sm">
+                    <p className="font-semibold text-gray-700 dark:text-zinc-200 text-sm">
                       Upload high-res menu photo
                     </p>
-                    <p className="text-xs text-gray-500 mt-0.5">
+                    <p className="text-xs text-gray-500 dark:text-zinc-400 mt-0.5">
                       PNG, JPG or WEBP (Required)
                     </p>
                   </>
@@ -405,7 +421,7 @@ const AddItem = () => {
             </div>
 
             <div>
-              <label className="text-sm font-semibold text-gray-700 mb-2 block">
+              <label className="text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-2 block">
                 Description
               </label>
               <textarea
@@ -413,7 +429,7 @@ const AddItem = () => {
                 placeholder="List key ingredients, portions sizes, or heat ratings..."
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                className="w-full px-5 py-4 rounded-2xl border border-gray-200 bg-gray-50 resize-none focus:bg-white focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 outline-none transition-all"
+                className="w-full px-5 py-4 rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500 resize-none focus:bg-white dark:focus:bg-zinc-800 focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 dark:focus:ring-orange-950/40 outline-none transition-all"
               />
             </div>
 
@@ -432,8 +448,8 @@ const AddItem = () => {
               className={`relative overflow-hidden w-full h-14 rounded-2xl text-white font-bold text-lg transition-all flex items-center justify-center gap-3 
                 ${
                   loading || !isFormValid
-                    ? "bg-gray-300 cursor-not-allowed"
-                    : "bg-gradient-to-r from-[#ff4d2d] to-orange-500 shadow-lg shadow-orange-200 hover:shadow-orange-300 cursor-pointer"
+                    ? "bg-gray-300 dark:bg-zinc-800 text-gray-500 dark:text-zinc-500 cursor-not-allowed"
+                    : "bg-gradient-to-r from-[#ff4d2d] to-orange-500 shadow-lg shadow-orange-200 dark:shadow-none hover:shadow-orange-300 cursor-pointer"
                 }`}
             >
 

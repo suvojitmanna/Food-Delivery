@@ -704,7 +704,7 @@ const TrackOrder = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen w-full flex flex-col items-center justify-center bg-[#FAF9F6] dark:bg-[#0c0c0e] text-slate-600 dark:text-zinc-400">
+      <div className="min-h-screen w-full flex flex-col items-center justify-center bg-[#FAF9F6] dark:bg-[black] text-slate-600 dark:text-zinc-400">
         <div className="w-16 h-16 rounded-full border-4 border-orange-500/20 border-t-orange-500 animate-spin mb-4"></div>
         <p className="text-base font-bold tracking-wide">
           Connecting to live order tracking...
@@ -718,7 +718,7 @@ const TrackOrder = () => {
 
   if (!order) {
     return (
-      <div className="min-h-screen w-full flex flex-col items-center justify-center bg-[#FAF9F6] dark:bg-[#0c0c0e] px-4 text-center">
+      <div className="min-h-screen w-full flex flex-col items-center justify-center bg-[#FAF9F6] dark:bg-[black] px-4 text-center">
         <div className="w-16 h-16 rounded-3xl bg-red-500/10 text-red-500 flex items-center justify-center text-2xl mb-4">
           <FiAlertCircle />
         </div>
@@ -739,7 +739,7 @@ const TrackOrder = () => {
   }
 
   return (
-    <div className="min-h-screen w-full bg-[#FAF9F6] dark:bg-[#0c0c0e] font-sans text-slate-800 dark:text-zinc-100 transition-colors duration-200">
+    <div className="min-h-screen w-full bg-[#FAF9F6] dark:bg-[black] font-sans text-slate-800 dark:text-zinc-100 transition-colors duration-200">
       <header className="sticky top-0 z-40 w-full bg-white/80 dark:bg-zinc-900/80 backdrop-blur-xl border-b border-slate-200/80 dark:border-zinc-800/80 shadow-sm transition-colors">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-18 flex items-center justify-between">
           <div className="flex items-center gap-3 sm:gap-4 min-w-0">
@@ -946,6 +946,23 @@ const TrackOrder = () => {
           </div>
 
           <div className="lg:col-span-5 xl:col-span-5 order-2 lg:order-2 space-y-4">
+            {shop?.rushMode && !isDelivered && !isCancelled && (
+              <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800/60 rounded-3xl p-4 flex items-center gap-3 text-amber-800 dark:text-amber-200 shadow-sm">
+                <span className="text-2xl animate-bounce">⚡</span>
+                <div className="text-xs">
+                  <p className="font-extrabold text-sm text-amber-900 dark:text-amber-100 flex items-center gap-1.5">
+                    <span>Delivery Partner Busy</span>
+                    <span className="text-[10px] font-black uppercase tracking-wider bg-amber-200/80 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200 px-2 py-0.5 rounded-full">
+                      Rush Hour
+                    </span>
+                  </p>
+                  <p className="mt-0.5 font-medium text-amber-700 dark:text-amber-300">
+                    Delivery partner is busy right now. Your order may take a little longer than usual to arrive.
+                  </p>
+                </div>
+              </div>
+            )}
+
             <div
               className={`w-full bg-gradient-to-br ${statusMeta.themeColor} rounded-3xl p-5 sm:p-6 text-white shadow-xl relative overflow-hidden`}
             >

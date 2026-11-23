@@ -45,7 +45,7 @@ const OffersPage = () => {
   const campaigns = campaignCards(cityName);
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] dark:bg-[#0c0c0e] text-slate-800 dark:text-zinc-100 font-sans transition-colors duration-200">
+    <div className="min-h-screen bg-[#F8F9FA] dark:bg-[black] text-slate-800 dark:text-zinc-100 font-sans transition-colors duration-200">
       <Nav />
 
       <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
@@ -172,8 +172,8 @@ const OffersPage = () => {
                   key={coupon.id}
                   className="relative rounded-2xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 shadow-sm hover:shadow-md transition-all overflow-hidden p-5 flex flex-col justify-between"
                 >
-                  <div className="absolute -left-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[#F8F9FA] dark:bg-[#0c0c0e] border-r border-gray-200 dark:border-zinc-800 pointer-events-none" />
-                  <div className="absolute -right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[#F8F9FA] dark:bg-[#0c0c0e] border-l border-gray-200 dark:border-zinc-800 pointer-events-none" />
+                  <div className="absolute -left-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[#F8F9FA] dark:bg-[black] border-r border-gray-200 dark:border-zinc-800 pointer-events-none" />
+                  <div className="absolute -right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[#F8F9FA] dark:bg-[black] border-l border-gray-200 dark:border-zinc-800 pointer-events-none" />
 
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-3">

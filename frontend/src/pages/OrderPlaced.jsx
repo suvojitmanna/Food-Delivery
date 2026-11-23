@@ -27,7 +27,7 @@ const OrderPlaced = () => {
   }, [navigate, orderId]);
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] dark:bg-[#0c0c0e] text-slate-800 dark:text-zinc-100 flex flex-col items-center justify-center p-6 font-sans transition-colors duration-200">
+    <div className="min-h-screen bg-[#FAF9F6] dark:bg-[black] text-slate-800 dark:text-zinc-100 flex flex-col items-center justify-center p-6 font-sans transition-colors duration-200">
       <div className="max-w-sm w-full flex flex-col items-center text-center">
         <motion.div
           initial={{ scale: 0 }}

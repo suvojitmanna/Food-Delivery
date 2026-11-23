@@ -2,7 +2,8 @@ import { useState, useEffect } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import { useDispatch, useSelector } from "react-redux";
-import { addMyOrder, updateRealtimeOrderStatus } from "./redux/userSlice";
+import { addMyOrder, updateRealtimeOrderStatus, updateShopInMyCityStatus } from "./redux/userSlice";
+import { updateShopStatus, updateItemAvailability } from "./redux/ownerSlice";
 import { glassToast, playNotificationSound } from "./config";
 
 import Signup from "./pages/signup";
@@ -121,12 +122,53 @@ const App = () => {
       }
     };
 
+    const handleShopStatusUpdated = (data) => {
+      const { shopId, isOpen, rushMode, name } = data || {};
+      dispatch(updateShopInMyCityStatus({ shopId, isOpen, rushMode }));
+      dispatch(updateShopStatus({ shopId, isOpen, rushMode }));
+
+      if (typeof isOpen === "boolean") {
+        if (!isOpen) {
+          playNotificationSound();
+          glassToast(
+            `🔴 ${name ? `"${name}"` : "Restaurant"} is now OFFLINE (Store Closed)`,
+            "error"
+          );
+        } else {
+          glassToast(
+            `🟢 ${name ? `"${name}"` : "Restaurant"} is now ONLINE and accepting orders!`,
+            "success"
+          );
+        }
+      }
+
+      if (typeof rushMode === "boolean" && rushMode) {
+        glassToast(
+          `⚡ Delivery partner busy: Orders near ${name ? `"${name}"` : "restaurant"} may be delayed for some time.`,
+          "info"
+        );
+      }
+    };
+
+    const handleItemAvailabilityUpdated = (data) => {
+      const { itemId, isAvailable, name } = data || {};
+      dispatch(updateItemAvailability({ itemId, isAvailable }));
+      if (typeof isAvailable === "boolean" && !isAvailable) {
+        glassToast(
+          `⚠️ ${name ? `"${name}"` : "A menu item"} just went OUT OF STOCK`,
+          "error"
+        );
+      }
+    };
+
     socket.on("connect", handleConnect);
     socket.on("newOrder", handleNewOrder);
     socket.on("update-status", handleUpdateStatus);
     socket.on("order-cancelled", handleOrderCancelled);
     socket.on("newAssignment", handleNewAssignment);
     socket.on("delivery-otp", handleDeliveryOtp);
+    socket.on("shop-status-updated", handleShopStatusUpdated);
+    socket.on("item-availability-updated", handleItemAvailabilityUpdated);
 
     socket.on("connect_error", (error) => {
       console.error("[Client Socket] Error:", error.message);
@@ -145,6 +187,8 @@ const App = () => {
       socket.off("order-cancelled", handleOrderCancelled);
       socket.off("newAssignment", handleNewAssignment);
       socket.off("delivery-otp", handleDeliveryOtp);
+      socket.off("shop-status-updated", handleShopStatusUpdated);
+      socket.off("item-availability-updated", handleItemAvailabilityUpdated);
       socket.off("connect_error");
     };
   }, [userData?._id, userData?.role, dispatch]);
@@ -178,7 +222,7 @@ const App = () => {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-[#0c0c0e] transition-colors">
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-[black] transition-colors">
         <div className="flex space-x-2">
           <div className="h-3 w-3 animate-bounce rounded-full bg-[#E23744] [animation-delay:-0.3s]" />
           <div className="h-3 w-3 animate-bounce rounded-full bg-[#E23744]/70 [animation-delay:-0.15s]" />

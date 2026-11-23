@@ -384,8 +384,8 @@ const ChangeLocation = () => {
   }, [initialSavedLocation, reverseGeocode]);
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] dark:bg-[#0c0c0e] text-slate-800 dark:text-zinc-100 pb-12 transition-colors duration-200">
-      <header className="sticky top-0 z-[1200] bg-white/90 dark:bg-[#0c0c0e]/90 backdrop-blur-md border-b border-gray-100 dark:border-zinc-800 shadow-sm dark:shadow-none">
+    <div className="min-h-screen bg-[#FAF9F6] dark:bg-[black] text-slate-800 dark:text-zinc-100 pb-12 transition-colors duration-200">
+      <header className="sticky top-0 z-[1200] bg-white/90 dark:bg-[black]/90 backdrop-blur-md border-b border-gray-100 dark:border-zinc-800 shadow-sm dark:shadow-none">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3 sm:gap-4">
             <button

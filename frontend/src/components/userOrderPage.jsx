@@ -52,6 +52,29 @@ const UserOrderPage = ({ orders = [] }) => {
   const [activeTab, setActiveTab] = useState("all");
   const [activeDropdown, setActiveDropdown] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const [showStickySearch, setShowStickySearch] = useState(true);
+  const lastScrollY = useRef(0);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      if (Boolean(searchTerm.trim())) {
+        setShowStickySearch(true);
+        return;
+      }
+      const currentScrollY = window.scrollY;
+      if (currentScrollY <= 30) {
+        setShowStickySearch(true);
+      } else if (currentScrollY > lastScrollY.current + 5) {
+        setShowStickySearch(false);
+      } else if (currentScrollY < lastScrollY.current - 5) {
+        setShowStickySearch(true);
+      }
+      lastScrollY.current = currentScrollY;
+    };
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, [searchTerm]);
   const [isListening, setIsListening] = useState(false);
   const recognitionRef = useRef(null);
   const { myOrders } = useSelector((state) => state.user);
@@ -493,7 +516,9 @@ const UserOrderPage = ({ orders = [] }) => {
 
   return (
     <div className="space-y-6 w-full">
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+      <div className={`sticky top-2 z-20 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xl p-2.5 rounded-2xl border border-gray-200/80 dark:border-zinc-800 shadow-md flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 transition-all duration-300 transform ${
+        showStickySearch ? "translate-y-0 opacity-100 pointer-events-auto" : "-translate-y-24 opacity-0 pointer-events-none"
+      }`}>
         <div className="flex items-center gap-1.5 p-1 bg-gray-100 dark:bg-zinc-900/90 rounded-2xl border border-gray-200/80 dark:border-zinc-800 overflow-x-auto no-scrollbar">
           <button
             onClick={() => setActiveTab("all")}

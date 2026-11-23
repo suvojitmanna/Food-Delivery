@@ -242,22 +242,28 @@ const Cart = () => {
     return calc;
   }, [shop, targetDeliveryCoords]);
 
+  const isRestaurantOffline = shop?.isOpen === false;
+  const isRushMode = Boolean(shop?.rushMode);
+
   const calculatedDistanceInfo = useMemo(() => {
     if (!enhancedShop) {
       return {
         distance: "0 m",
-        time: "30 mins",
+        time: isRushMode ? "45 mins" : "30 mins",
       };
     }
+    const baseTime = Number(enhancedShop.deliveryTime) || 30;
+    const finalTime = isRushMode ? baseTime + 15 : baseTime;
     return {
       distance: enhancedShop.distance || "0 m",
-      time: enhancedShop.deliveryTime ? `${enhancedShop.deliveryTime} mins` : "30 mins",
+      time: `${finalTime} mins`,
       distanceKm: enhancedShop.distanceKm ?? 0,
     };
-  }, [enhancedShop]);
+  }, [enhancedShop, isRushMode]);
 
   const shopDistance = enhancedShop?.distanceKm ?? null;
   const deliveryAvailable = shopDistance !== null ? shopDistance <= 7 : true;
+  const canCheckout = deliveryAvailable && !(isRestaurantOffline && deliveryMode !== "schedule");
 
   const items = useMemo(() => Object.values(cart?.items || {}), [cart?.items]);
 
@@ -380,6 +386,13 @@ const Cart = () => {
 
   const handlePlaceOrder = async (overrideMethod) => {
     try {
+      if (isRestaurantOffline && deliveryMode !== "schedule") {
+        glassToast(
+          `⚠️ ${shop?.name || "Restaurant"} is currently offline and not accepting orders.`,
+          "error"
+        );
+        return;
+      }
       setIsPlacingOrder(true);
       const activePaymentMethod = overrideMethod || paymentMethod;
       if (!selectedAddress) {
@@ -728,7 +741,7 @@ const Cart = () => {
   );
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#f4f4f5] dark:bg-[#0c0c0e] pb-28 lg:pb-16 font-sans text-gray-800 dark:text-zinc-100 selection:bg-red-100 transition-colors duration-200">
+    <div className="min-h-screen overflow-x-hidden bg-[#f4f4f5] dark:bg-[black] pb-28 lg:pb-16 font-sans text-gray-800 dark:text-zinc-100 selection:bg-red-100 transition-colors duration-200">
       <CartHeader
         shop={shop}
         distanceInfo={calculatedDistanceInfo}
@@ -1302,16 +1315,48 @@ const Cart = () => {
                 </div>
               </div>
 
+              {isRestaurantOffline && deliveryMode !== "schedule" && (
+                <div className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 rounded-2xl p-4 flex items-center gap-3 text-rose-700 dark:text-rose-300 mb-4 shadow-sm">
+                  <span className="text-2xl animate-pulse">🔴</span>
+                  <div className="text-xs">
+                    <p className="font-extrabold text-sm text-rose-800 dark:text-rose-200">
+                      {shop?.name || "Restaurant"} is Currently Offline
+                    </p>
+                    <p className="mt-0.5 font-medium text-rose-600 dark:text-rose-400">
+                      The restaurant is closed and cannot fulfill instant orders right now.
+                      {shop?.scheduleForLater ? " Switch to 'Schedule for Later' to pick an upcoming delivery slot." : ""}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {!isRestaurantOffline && isRushMode && (
+                <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800/60 rounded-2xl p-4 flex items-center gap-3 text-amber-800 dark:text-amber-200 mb-4 shadow-sm">
+                  <span className="text-2xl animate-bounce">⚡</span>
+                  <div className="text-xs">
+                    <p className="font-extrabold text-sm text-amber-900 dark:text-amber-100 flex items-center gap-1.5">
+                      <span>Delivery Partner Busy</span>
+                      <span className="text-[10px] font-black uppercase tracking-wider bg-amber-200/80 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200 px-2 py-0.5 rounded-full">
+                        Rush Mode
+                      </span>
+                    </p>
+                    <p className="mt-0.5 font-medium text-amber-700 dark:text-amber-300">
+                      Delivery partner is busy right now. Your order may be delayed for some time (+15 mins).
+                    </p>
+                  </div>
+                </div>
+              )}
+
               <button
                 onClick={handlePlaceOrder}
-                disabled={!deliveryAvailable}
-                className={`w-full rounded-2xl py-4 px-5 font-bold text-base flex items-center justify-between transition-all shadow-md ${deliveryAvailable
+                disabled={!canCheckout}
+                className={`w-full rounded-2xl py-4 px-5 font-bold text-base flex items-center justify-between transition-all shadow-md ${canCheckout
                   ? "bg-green-600 hover:bg-green-700 text-white shadow-green-600/25 active:scale-[0.99] cursor-pointer"
                   : "bg-gray-200 dark:bg-zinc-800 text-gray-400 dark:text-zinc-500 cursor-not-allowed shadow-none"
                   }`}
               >
                 <span>
-                  {deliveryAvailable
+                  {canCheckout
                     ? deliveryMode === "schedule" && selectedSchedule
                       ? !scheduleAvailability.available
                         ? "Slot Expired - Select New Slot"
@@ -1321,9 +1366,11 @@ const Cart = () => {
                       : paymentMethod === "COD"
                         ? "Place Order"
                         : "Pay Online"
-                    : "Not deliverable to address"}
+                    : isRestaurantOffline && deliveryMode !== "schedule"
+                      ? "Restaurant is Offline"
+                      : "Not deliverable to address"}
                 </span>
-                {deliveryAvailable && (
+                {canCheckout && (
                   <div className="flex items-center gap-1.5">
                     <span className="font-extrabold text-lg">
                       ₹{grandTotal.toLocaleString("en-IN")}
@@ -1436,15 +1483,15 @@ const Cart = () => {
 
           <button
             onClick={handlePlaceOrder}
-            disabled={!deliveryAvailable}
-            className={`flex-1 min-w-0 rounded-xl py-3 sm:py-3.5 px-3 sm:px-4 font-bold text-sm sm:text-base flex items-center justify-between transition-transform shadow-lg ${deliveryAvailable
+            disabled={!canCheckout}
+            className={`flex-1 min-w-0 rounded-xl py-3 sm:py-3.5 px-3 sm:px-4 font-bold text-sm sm:text-base flex items-center justify-between transition-transform shadow-lg ${canCheckout
               ? "bg-green-600 hover:bg-green-700 text-white shadow-green-600/20 active:scale-[0.98] cursor-pointer"
               : "bg-gray-300 dark:bg-zinc-800 text-gray-500 dark:text-zinc-500 cursor-not-allowed shadow-none"
               }`}
           >
             <div className="flex flex-col items-start leading-tight min-w-0 pr-1">
               <span className="text-xs sm:text-base truncate">
-                {deliveryAvailable
+                {canCheckout
                   ? deliveryMode === "schedule" && selectedSchedule
                     ? !scheduleAvailability.available
                       ? "Slot Expired - Select New Slot"
@@ -1454,11 +1501,13 @@ const Cart = () => {
                     : paymentMethod === "COD"
                       ? "Place Order"
                       : "Pay Online"
-                  : "Not deliverable"}
+                  : isRestaurantOffline && deliveryMode !== "schedule"
+                    ? "Restaurant is Offline"
+                    : "Not deliverable"}
               </span>
             </div>
 
-            {deliveryAvailable && (
+            {canCheckout && (
               <div className="flex items-center gap-1 shrink-0">
                 <span className="text-xs sm:text-sm font-semibold">
                   ₹{grandTotal.toLocaleString("en-IN")}

@@ -397,7 +397,7 @@ const MultiCart = () => {
 
   if (activeCarts.length === 0) {
     return (
-      <div className="min-h-screen bg-[#f8f8f8] dark:bg-[#0c0c0e] flex flex-col items-center justify-center p-6 text-center font-sans text-slate-800 dark:text-zinc-100 transition-colors duration-200">
+      <div className="min-h-screen bg-[#f8f8f8] dark:bg-[black] flex flex-col items-center justify-center p-6 text-center font-sans text-slate-800 dark:text-zinc-100 transition-colors duration-200">
         <motion.div
           initial={{ scale: 0.8, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
@@ -761,7 +761,7 @@ const MultiCart = () => {
   );
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#f4f4f5] dark:bg-[#0c0c0e] pb-28 lg:pb-16 font-sans text-gray-800 dark:text-zinc-200 selection:bg-red-100 dark:selection:bg-red-950 transition-colors duration-200">
+    <div className="min-h-screen overflow-x-hidden bg-[#f4f4f5] dark:bg-[black] pb-28 lg:pb-16 font-sans text-gray-800 dark:text-zinc-200 selection:bg-red-100 dark:selection:bg-red-950 transition-colors duration-200">
       <header className="sticky top-0 z-50 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md shadow-sm border-b border-gray-100 dark:border-zinc-800 px-3.5 sm:px-6 py-2.5 sm:py-3.5 flex items-center justify-between transition-colors">
         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
           <button

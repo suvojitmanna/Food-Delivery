@@ -62,7 +62,7 @@ const Signin = () => {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.5 }}
-      className="min-h-screen w-full flex items-center justify-center p-4 bg-[#FAF9F6] dark:bg-[#0c0c0e] text-gray-800 dark:text-zinc-200 transition-colors duration-200"
+      className="min-h-screen w-full flex items-center justify-center p-4 bg-[#FAF9F6] dark:bg-[black] text-gray-800 dark:text-zinc-200 transition-colors duration-200"
     >
       <motion.div
         initial={{ y: 40, opacity: 0, scale: 0.95 }}
@@ -214,7 +214,7 @@ const Signin = () => {
             whileHover={{ scale: 1.01 }}
             whileTap={{ scale: 0.98 }}
             type="button"
-            className="w-full mt-3 flex items-center justify-center gap-2 border border-gray-200 dark:border-zinc-700 rounded-xl px-4 py-2.5 transition-colors duration-200 cursor-pointer bg-white dark:bg-zinc-800 text-gray-700 dark:text-zinc-200 hover:bg-gray-50 dark:hover:bg-zinc-750 font-medium text-sm shadow-sm"
+            className="w-full mt-3 flex items-center justify-center gap-2 border border-gray-200 dark:border-zinc-700/80 rounded-xl px-4 py-2.5 transition-colors duration-200 cursor-pointer bg-white dark:bg-zinc-800/90 text-gray-700 dark:text-zinc-200 hover:bg-gray-50 dark:hover:bg-zinc-700/80 hover:border-gray-300 dark:hover:border-zinc-600 font-medium text-sm shadow-sm"
             onClick={handleGoogleLogin}
           >
             <FcGoogle size={20} />

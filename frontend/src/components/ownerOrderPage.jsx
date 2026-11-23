@@ -396,7 +396,7 @@ const OwnerOrderPage = ({ orders = [] }) => {
     }
   }, [safeOrders]);
   return (
-    <div className="w-full max-w-5xl mx-auto min-h-screen bg-[#f8fafc] dark:bg-[#0c0c0e] text-slate-800 dark:text-zinc-100 p-4 md:p-8 space-y-6 sm:space-y-8 font-sans transition-colors duration-200">
+    <div className="w-full max-w-5xl mx-auto min-h-screen bg-[#f8fafc] dark:bg-[black] text-slate-800 dark:text-zinc-100 p-4 md:p-8 space-y-6 sm:space-y-8 font-sans transition-colors duration-200">
 
       <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-6">
         <div>

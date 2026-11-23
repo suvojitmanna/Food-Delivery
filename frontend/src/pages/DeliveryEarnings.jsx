@@ -182,7 +182,7 @@ const DeliveryEarnings = () => {
   const targetProgress = Math.min(100, Math.round((todayDeliveriesCount / nextTarget) * 100));
 
   return (
-    <div className="w-full min-h-screen bg-[#FAF9F6] dark:bg-[#0c0c0e] text-slate-800 dark:text-zinc-100 transition-colors duration-200 pb-20 font-sans">
+    <div className="w-full min-h-screen bg-[#FAF9F6] dark:bg-[black] text-slate-800 dark:text-zinc-100 transition-colors duration-200 pb-20 font-sans">
       <Nav />
 
       <main className="w-full max-w-5xl mx-auto px-4 sm:px-6 pt-24 sm:pt-28">

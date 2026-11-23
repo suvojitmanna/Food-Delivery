@@ -3,16 +3,16 @@ import { useNavigate } from "react-router-dom";
 import UserOrderPage from "../components/userOrderPage";
 import OwnerOrderPage from "../components/ownerOrderPage";
 import { IoIosArrowRoundBack } from "react-icons/io";
-import { FiRefreshCw, FiShoppingBag } from "react-icons/fi";
+import { FiRefreshCw, FiShoppingBag, FiSun, FiMoon } from "react-icons/fi";
 import { useDispatch, useSelector } from "react-redux";
 import axios from "axios";
 import { glassToast, serverUrl } from "../config";
-import { setMyOrders } from "../redux/userSlice";
+import { setMyOrders, toggleTheme } from "../redux/userSlice";
 
 const MyOrder = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
-  const { userData, myOrders, shopInMyCity } = useSelector(
+  const { userData, myOrders, shopInMyCity, theme } = useSelector(
     (state) => state.user,
   );
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -39,8 +39,8 @@ const MyOrder = () => {
   const ordersCount = Array.isArray(myOrders) ? myOrders.length : 0;
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] dark:bg-[#0c0c0e] text-slate-800 dark:text-zinc-100 transition-colors duration-200 pb-20">
-      <header className="sticky top-0 z-40 bg-white/85 dark:bg-[#0c0c0e]/85 backdrop-blur-xl border-b border-gray-200/60 dark:border-zinc-800">
+    <div className="min-h-screen bg-[#F8F9FA] dark:bg-[black] text-slate-800 dark:text-zinc-100 transition-colors duration-200 pb-20">
+      <header className="sticky top-0 z-40 bg-white/85 dark:bg-[black]/85 backdrop-blur-xl border-b border-gray-200/60 dark:border-zinc-800">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3 sm:gap-4">
             <button
@@ -62,20 +62,35 @@ const MyOrder = () => {
             </div>
           </div>
 
-          <button
-            onClick={handleRefresh}
-            disabled={isRefreshing}
-            className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gray-100 dark:bg-zinc-800/90 hover:bg-gray-200 dark:hover:bg-zinc-700 text-xs sm:text-sm font-bold text-gray-700 dark:text-zinc-200 transition active:scale-95 disabled:opacity-50 cursor-pointer border border-transparent dark:border-zinc-700/60"
-            title="Refresh orders"
-          >
-            <FiRefreshCw
-              size={14}
-              className={isRefreshing ? "animate-spin text-[#ff4d2d]" : "text-gray-500 dark:text-zinc-400"}
-            />
-            <span className="hidden sm:inline font-semibold">
-              {isRefreshing ? "Refreshing..." : "Refresh"}
-            </span>
-          </button>
+          <div className="flex items-center gap-2.5">
+            <button
+              onClick={() => dispatch(toggleTheme())}
+              aria-label="Toggle dark mode"
+              title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+              className="w-10 h-10 rounded-full flex items-center justify-center bg-gray-100 dark:bg-zinc-800/90 hover:bg-gray-200 dark:hover:bg-zinc-700 text-gray-700 dark:text-amber-400 border border-transparent dark:border-zinc-700/60 transition active:scale-95 cursor-pointer"
+            >
+              {theme === "dark" ? (
+                <FiSun size={18} className="text-amber-400" />
+              ) : (
+                <FiMoon size={18} className="text-zinc-700" />
+              )}
+            </button>
+
+            <button
+              onClick={handleRefresh}
+              disabled={isRefreshing}
+              className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gray-100 dark:bg-zinc-800/90 hover:bg-gray-200 dark:hover:bg-zinc-700 text-xs sm:text-sm font-bold text-gray-700 dark:text-zinc-200 transition active:scale-95 disabled:opacity-50 cursor-pointer border border-transparent dark:border-zinc-700/60"
+              title="Refresh orders"
+            >
+              <FiRefreshCw
+                size={14}
+                className={isRefreshing ? "animate-spin text-[#ff4d2d]" : "text-gray-500 dark:text-zinc-400"}
+              />
+              <span className="hidden sm:inline font-semibold">
+                {isRefreshing ? "Refreshing..." : "Refresh"}
+              </span>
+            </button>
+          </div>
         </div>
       </header>
 

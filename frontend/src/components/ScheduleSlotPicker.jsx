@@ -89,9 +89,9 @@ const ScheduleSlotPicker = ({
           exit={{ y: "100%", opacity: 0 }}
           transition={{ type: "spring", damping: 26, stiffness: 220 }}
           onClick={(e) => e.stopPropagation()}
-          className="relative w-full max-w-lg bg-white dark:bg-[#151518] rounded-t-[32px] sm:rounded-3xl border border-gray-200/80 dark:border-zinc-800 shadow-2xl max-h-[92vh] sm:max-h-[90vh] flex flex-col overflow-hidden z-10"
+          className="relative w-full max-w-lg bg-white dark:bg-black rounded-t-[32px] sm:rounded-3xl border border-gray-200/80 dark:border-zinc-800 shadow-2xl max-h-[92vh] sm:max-h-[90vh] flex flex-col overflow-hidden z-10"
         >
-          <div className="px-4 sm:px-6 pt-4 sm:pt-5 pb-3 sm:pb-4 border-b border-gray-100 dark:border-zinc-800/80 bg-white/50 dark:bg-[#151518]/50">
+          <div className="px-4 sm:px-6 pt-4 sm:pt-5 pb-3 sm:pb-4 border-b border-gray-100 dark:border-zinc-800/80 bg-white/50 dark:bg-black/50">
             <div className="w-12 h-1.5 bg-gray-300 dark:bg-zinc-700/80 rounded-full mx-auto mb-3 sm:hidden" />
             <div className="flex items-start justify-between gap-3 sm:gap-4">
               <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">

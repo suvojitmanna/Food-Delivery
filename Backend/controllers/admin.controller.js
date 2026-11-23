@@ -140,6 +140,15 @@ export const updateShopStatus = async (req, res) => {
 
     await shop.save();
 
+    const io = req.app.get("io");
+    if (io) {
+      io.emit("shop-status-updated", {
+        shopId: shop._id.toString(),
+        isOpen: shop.isOpen,
+        name: shop.name,
+      });
+    }
+
     return res.status(200).json({
       success: true,
       message: "Shop updated successfully",

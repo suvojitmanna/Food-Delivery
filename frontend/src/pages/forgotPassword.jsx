@@ -124,7 +124,7 @@ const ForgotPassword = () => {
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      className="flex w-full items-center justify-center min-h-screen p-4 bg-[#FAF9F6] dark:bg-[#0c0c0e] text-gray-800 dark:text-zinc-200 transition-colors duration-200"
+      className="flex w-full items-center justify-center min-h-screen p-4 bg-[#FAF9F6] dark:bg-[black] text-gray-800 dark:text-zinc-200 transition-colors duration-200"
     >
       <motion.div
         initial={{ y: 30, scale: 0.95 }}

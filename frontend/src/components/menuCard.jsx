@@ -13,10 +13,13 @@ import {
   FiChevronDown,
   FiNavigation,
   FiCheckCircle,
+  FiSun,
+  FiMoon,
 } from "react-icons/fi";
 import { useNavigate, useParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { addToCart, removeFromCart, setShopSchedule, clearShopSchedule } from "../redux/cartSlice";
+import { toggleTheme } from "../redux/userSlice";
 import { calculateShopsDeliveryMetrics } from "../utils/location";
 import {
   parseTimeToMinutes,
@@ -26,9 +29,11 @@ import {
   isScheduleSlotAvailable,
 } from "../utils/scheduleHelper";
 import ScheduleSlotPicker from "./ScheduleSlotPicker";
+import { glassToast } from "../config";
 
 const MenuCard = () => {
   const { id, shopId } = useParams();
+  const { theme } = useSelector((state) => state.user);
   const modalRef = useRef();
   const searchInputRef = useRef();
   const [expandedItem, setExpandedItem] = useState(null);
@@ -39,6 +44,29 @@ const MenuCard = () => {
   const [nonVegOnly, setNonVegOnly] = useState(false);
   const [activeCategory, setActiveCategory] = useState("All");
   const [searchQuery, setSearchQuery] = useState("");
+  const [showStickySearch, setShowStickySearch] = useState(true);
+  const lastScrollY = useRef(0);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      if (Boolean(searchQuery.trim())) {
+        setShowStickySearch(true);
+        return;
+      }
+      const currentScrollY = window.scrollY;
+      if (currentScrollY <= 30) {
+        setShowStickySearch(true);
+      } else if (currentScrollY > lastScrollY.current + 6) {
+        setShowStickySearch(false);
+      } else if (currentScrollY < lastScrollY.current - 6) {
+        setShowStickySearch(true);
+      }
+      lastScrollY.current = currentScrollY;
+    };
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, [searchQuery]);
   const [showSchedule, setShowSchedule] = useState(false);
   const [showDeliveryPicker, setShowDeliveryPicker] = useState(false);
   const [showFullPickerModal, setShowFullPickerModal] = useState(false);
@@ -274,12 +302,18 @@ const MenuCard = () => {
 
   const displayItems = useMemo(() => {
     return rawFilteredItems?.filter((item) => {
+      if (
+        searchQuery.trim() &&
+        !item.name?.toLowerCase().includes(searchQuery.toLowerCase().trim())
+      ) {
+        return false;
+      }
       if (vegOnly && item.type?.toLowerCase() !== "veg") return false;
       if (nonVegOnly && item.type?.toLowerCase() === "veg") return false;
       if (activeCategory !== "All" && item.category !== activeCategory) return false;
       return true;
     });
-  }, [rawFilteredItems, vegOnly, nonVegOnly, activeCategory]);
+  }, [rawFilteredItems, searchQuery, vegOnly, nonVegOnly, activeCategory]);
 
   const searchResults = useMemo(() => {
     if (!searchQuery.trim()) return rawFilteredItems || [];
@@ -312,7 +346,16 @@ const MenuCard = () => {
     return () => document.removeEventListener("mousedown", handleOutsideClick);
   }, [selectedItem]);
 
-  const handleAdd = (item) => dispatch(addToCart({ item, shop: shop || item.shop }));
+  const handleAdd = (item) => {
+    if (shop?.isOpen === false && !shop?.scheduleForLater) {
+      glassToast(
+        `⚠️ ${shop?.name || "This restaurant"} is currently closed / offline and not accepting orders`,
+        "error"
+      );
+      return;
+    }
+    dispatch(addToCart({ item, shop: shop || item.shop }));
+  };
   const handleVegToggle = () => {
     setVegOnly(!vegOnly);
     if (!vegOnly) setNonVegOnly(false);
@@ -323,44 +366,164 @@ const MenuCard = () => {
     if (!nonVegOnly) setVegOnly(false);
   };
 
+  const handleShare = async () => {
+    const shareData = {
+      title: shop?.name || "Restaurant Menu",
+      text: `Order delicious food from ${shop?.name || "this restaurant"} on Food Delivery!`,
+      url: window.location.href,
+    };
+    if (navigator.share) {
+      try {
+        await navigator.share(shareData);
+      } catch (err) {
+        if (err.name !== "AbortError") {
+          await navigator.clipboard?.writeText(window.location.href);
+          glassToast("Link copied to clipboard!", "success");
+        }
+      }
+    } else {
+      await navigator.clipboard?.writeText(window.location.href);
+      glassToast("Link copied to clipboard!", "success");
+    }
+  };
+
   if (loading) {
     return (
-      <div className="min-h-screen bg-white dark:bg-[#0c0c0e] pb-20 p-4">
+      <div className="min-h-screen bg-white dark:bg-black pb-20 p-4">
         <div className="animate-pulse space-y-4">
           <div className="w-10 h-10 bg-gray-200 dark:bg-zinc-800 rounded-full"></div>
           <div className="w-3/4 h-8 bg-gray-200 dark:bg-zinc-800 rounded-lg"></div>
-          <div className="w-full h-40 bg-gray-100 dark:bg-zinc-850 rounded-lg"></div>
+          <div className="w-full h-40 bg-gray-100 dark:bg-zinc-900 rounded-lg"></div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#FAF9F6] dark:bg-[#0c0c0e] text-slate-800 dark:text-zinc-100 pb-32 font-sans relative transition-colors duration-200">
-      <div className="sticky top-0 bg-[#FAF9F6]/95 dark:bg-[#0c0c0e]/95 backdrop-blur-md z-30 border-b border-gray-100 dark:border-zinc-800">
-        <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
+    <div className="min-h-screen bg-[#FAF9F6] dark:bg-black text-slate-800 dark:text-zinc-100 pb-32 font-sans relative transition-colors duration-200">
+      <header
+        className={`fixed top-0 left-0 w-full z-40 bg-[#FAF9F6]/95 dark:bg-black/95 backdrop-blur-xl border-b border-gray-200/80 dark:border-zinc-800 shadow-sm transition-all duration-300 transform ${
+          showStickySearch
+            ? "translate-y-0 opacity-100 pointer-events-auto"
+            : "-translate-y-full opacity-0 pointer-events-none"
+        }`}
+      >
+        <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-3 sm:gap-4">
           <button
             onClick={() => navigate(-1)}
             className="w-10 h-10 bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 rounded-full flex items-center justify-center text-gray-700 dark:text-zinc-200 transition-colors shrink-0 cursor-pointer"
           >
             <FiArrowLeft className="text-xl" />
           </button>
-          <div
-            className="flex-1 relative group cursor-text max-w-xl mx-auto"
-            onClick={() => setIsSearchActive(true)}
-          >
-            <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-zinc-500" />
-            <div className="w-full bg-gray-100 dark:bg-zinc-800/80 text-gray-500 dark:text-zinc-400 text-sm font-medium rounded-xl py-2.5 pl-10 pr-4 outline-none">
-              Search for dishes...
+          <div className="flex-1 relative max-w-xl mx-auto">
+            <div className="relative flex items-center h-11 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 px-3.5 focus-within:border-[#ff4d2d] transition-all shadow-xs">
+              <FiSearch className="text-gray-400 dark:text-zinc-500 text-base shrink-0" />
+              <input
+                type="text"
+                placeholder="Search dishes in menu..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full h-full px-2.5 bg-transparent outline-none text-xs sm:text-sm text-gray-800 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500 font-medium"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  className="p-1 rounded-full text-gray-400 hover:text-gray-600 dark:hover:text-zinc-300 mr-1 cursor-pointer"
+                >
+                  <FiX className="text-sm" />
+                </button>
+              )}
             </div>
           </div>
-          <button className="w-10 h-10 bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 rounded-full flex items-center justify-center text-gray-700 dark:text-zinc-200 transition-colors shrink-0">
-            <FiShare2 className="text-lg" />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => dispatch(toggleTheme())}
+              aria-label="Toggle theme"
+              title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+              className="w-10 h-10 bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 rounded-full flex items-center justify-center text-gray-700 dark:text-zinc-200 transition-colors cursor-pointer"
+            >
+              {theme === "dark" ? (
+                <FiSun className="text-lg text-amber-400" />
+              ) : (
+                <FiMoon className="text-lg text-slate-700" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={handleShare}
+              aria-label="Share restaurant"
+              title="Share"
+              className="w-10 h-10 bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 rounded-full flex items-center justify-center text-gray-700 dark:text-zinc-200 transition-colors shrink-0 cursor-pointer"
+            >
+              <FiShare2 className="text-lg" />
+            </button>
+          </div>
         </div>
-      </div>
+      </header>
 
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-3 sm:pt-6">
+      <div className="pt-20 max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+
+        {shop?.isOpen === false && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mb-5 bg-gradient-to-r from-rose-600 via-red-600 to-rose-700 text-white rounded-2xl p-4 sm:p-5 shadow-lg shadow-rose-600/25 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border border-rose-400/40"
+          >
+            <div className="flex items-center gap-3.5">
+              <span className="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center text-2xl shrink-0 animate-pulse">
+                🔴
+              </span>
+              <div>
+                <h4 className="font-black text-sm sm:text-base tracking-tight flex items-center gap-2">
+                  <span>Restaurant is Currently Offline & Closed</span>
+                  <span className="text-[10px] uppercase font-black px-2 py-0.5 rounded-full bg-white/20">
+                    Live Status
+                  </span>
+                </h4>
+                <p className="text-xs text-rose-100 font-medium mt-0.5 leading-relaxed">
+                  {shop?.name || "This restaurant"} has gone offline and is not accepting instant delivery orders right now.
+                  {shop?.scheduleForLater
+                    ? " You can still choose a delivery slot and schedule your order for later!"
+                    : " Please check back later when the kitchen goes online."}
+                </p>
+              </div>
+            </div>
+            <span className="px-3.5 py-1.5 rounded-xl bg-white text-rose-600 font-black text-xs uppercase tracking-wider shrink-0 shadow-md">
+              Store Paused
+            </span>
+          </motion.div>
+        )}
+
+        {shop?.isOpen !== false && shop?.rushMode === true && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mb-5 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white rounded-2xl p-4 sm:p-5 shadow-lg shadow-amber-500/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border border-amber-300/40 sm:-mt-6"
+          >
+            <div className="flex items-center gap-3.5">
+              <span className="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center text-2xl shrink-0 animate-bounce">
+                ⚡
+              </span>
+              <div>
+                <h4 className="font-black text-sm sm:text-base tracking-tight flex items-center gap-2">
+                  <span>Delivery Partner Busy • Order Delay Expected</span>
+                  <span className="text-[10px] uppercase font-black px-2 py-0.5 rounded-full bg-white/25 tracking-wider">
+                    Rush Hour
+                  </span>
+                </h4>
+                <p className="text-xs text-amber-50 font-medium mt-0.5 leading-relaxed">
+                  Delivery partners are currently busy in this area due to high demand. Your order may be delayed for some time (+15 to 20 mins). We appreciate your patience!
+                </p>
+              </div>
+            </div>
+            <span className="px-3.5 py-1.5 rounded-xl bg-white text-amber-700 font-black text-xs uppercase tracking-wider shrink-0 shadow-md flex items-center gap-1.5">
+              <span>High Demand</span>
+            </span>
+          </motion.div>
+        )}
+        
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-start">
           <div className="lg:col-span-5 xl:col-span-4 lg:sticky lg:top-10 space-y-4">
             <div
@@ -694,7 +857,7 @@ const MenuCard = () => {
           </div>
 
           <div className="lg:col-span-7 xl:col-span-8 space-y-4">
-            <div className="sticky top-[65px] bg-[#FAF9F6]/95 dark:bg-[#0c0c0e]/95 backdrop-blur-md z-20 flex gap-3 overflow-x-auto scrollbar-none -mx-3 px-3 sm:mx-0 sm:px-0 mask-gradient">
+            <div className="sticky top-[65px] bg-[#FAF9F6]/95 dark:bg-black/95 backdrop-blur-md z-20 flex gap-3 overflow-x-auto scrollbar-none -mx-3 px-3 sm:mx-0 sm:px-0 mask-gradient">
               <button
                 onClick={handleVegToggle}
                 className={`border rounded-xl px-3 py-2 flex items-center gap-2 shrink-0 transition-colors ${vegOnly ? "bg-green-50 dark:bg-green-950/40 border-green-500" : "bg-white dark:bg-zinc-900 border-gray-200 dark:border-zinc-800"}`}
@@ -850,6 +1013,31 @@ const MenuCard = () => {
                   </motion.div>
                 ))}
               </AnimatePresence>
+
+              {displayItems?.length === 0 && (
+                <div className="py-12 text-center bg-white dark:bg-zinc-900 rounded-3xl border border-dashed border-gray-200 dark:border-zinc-800 p-6 mt-4">
+                  <FiSearch className="mx-auto text-3xl text-gray-300 dark:text-zinc-600 mb-2" />
+                  <p className="font-bold text-gray-800 dark:text-zinc-200 text-sm">
+                    No dishes found {searchQuery ? `matching "${searchQuery}"` : "in this category"}
+                  </p>
+                  <p className="text-xs text-gray-400 dark:text-zinc-500 mt-1">
+                    Try searching for another dish or clear filters
+                  </p>
+                  {(searchQuery || activeCategory !== "All" || vegOnly || nonVegOnly) && (
+                    <button
+                      onClick={() => {
+                        setSearchQuery("");
+                        setActiveCategory("All");
+                        setVegOnly(false);
+                        setNonVegOnly(false);
+                      }}
+                      className="mt-3 px-4 py-2 bg-orange-50 dark:bg-orange-950/40 text-[#ff4d2d] rounded-xl text-xs font-bold hover:bg-orange-100 transition cursor-pointer"
+                    >
+                      Clear Search &amp; Filters
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -897,7 +1085,7 @@ const MenuCard = () => {
                 searchResults.map((item) => (
                   <div
                     key={item._id}
-                    className="flex items-center justify-between gap-4 sm:px-12 lg:px-50 py-6 border-b border-gray-100 dark:border-zinc-850 bg-white dark:bg-zinc-950">
+                    className="flex items-center justify-between gap-4 sm:px-12 lg:px-50 py-6 border-b border-gray-100 dark:border-zinc-800 bg-white dark:bg-zinc-950">
                     <div className="flex-1 pr-2">
                       {item.type?.toLowerCase() && (
                         <div className="mb-2">
