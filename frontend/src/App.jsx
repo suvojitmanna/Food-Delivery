@@ -86,10 +86,20 @@ const App = () => {
     };
 
     const handleNewOrder = (data) => {
-      if (userData?.role === "owner") {
-        playNotificationSound();
+      if (data) {
         dispatch(addMyOrder(data));
+        playNotificationSound();
         glassToast(`🔔 New Order received! Total: ₹${data.totalAmount || ""}`, "success");
+      }
+    };
+
+    const handleOrderPaymentUpdated = (data) => {
+      if (data) {
+        dispatch(addMyOrder(data));
+        if (userData?.role === "owner") {
+          playNotificationSound();
+          glassToast(`🔔 Payment confirmed for Order #${(data._id || data.orderId)?.slice(-6) || ""}`, "success");
+        }
       }
     };
 
@@ -98,14 +108,21 @@ const App = () => {
       if (userData?.role === "user") {
         glassToast(`Order Status Updated: ${data.status}`, "success");
       } else if (userData?.role === "owner") {
-        glassToast(`Order #${data.orderId?.slice(-6) || ""} status: ${data.status}`, "success");
+        glassToast(`Order #${(data.orderId || data._id)?.slice(-6) || ""} status: ${data.status}`, "success");
       }
     };
 
     const handleOrderCancelled = (data) => {
-      dispatch(updateRealtimeOrderStatus({ orderId: data.orderId, shopId: data.shopId, status: "cancelled" }));
+      dispatch(
+        updateRealtimeOrderStatus({
+          orderId: data.orderId || data._id,
+          shopId: data.shopId,
+          status: "cancelled",
+          order: data.order,
+        })
+      );
       playNotificationSound();
-      glassToast(`⚠️ Order #${data.orderId?.slice(-6) || ""} has been cancelled`, "error");
+      glassToast(`⚠️ Order #${(data.orderId || data._id)?.slice(-6) || ""} has been cancelled!`, "error");
     };
 
     const handleNewAssignment = () => {
@@ -163,6 +180,7 @@ const App = () => {
 
     socket.on("connect", handleConnect);
     socket.on("newOrder", handleNewOrder);
+    socket.on("orderPaymentUpdated", handleOrderPaymentUpdated);
     socket.on("update-status", handleUpdateStatus);
     socket.on("order-cancelled", handleOrderCancelled);
     socket.on("newAssignment", handleNewAssignment);
@@ -183,6 +201,7 @@ const App = () => {
     return () => {
       socket.off("connect", handleConnect);
       socket.off("newOrder", handleNewOrder);
+      socket.off("orderPaymentUpdated", handleOrderPaymentUpdated);
       socket.off("update-status", handleUpdateStatus);
       socket.off("order-cancelled", handleOrderCancelled);
       socket.off("newAssignment", handleNewAssignment);

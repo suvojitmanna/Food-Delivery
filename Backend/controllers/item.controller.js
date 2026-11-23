@@ -26,9 +26,19 @@ export const addItem = async (req, res) => {
       });
     }
 
-    const shop = await Shop.findOne({
-      owner: req.userId,
-    });
+    const targetShopId = req.body.shop || req.body.shopId;
+    let shop = null;
+    if (targetShopId) {
+      shop = await Shop.findOne({
+        _id: targetShopId,
+        owner: req.userId,
+      });
+    }
+    if (!shop) {
+      shop = await Shop.findOne({
+        owner: req.userId,
+      });
+    }
     if (!shop) {
       return res.status(404).json({
         success: false,
@@ -111,15 +121,10 @@ export const editItem = async (req, res) => {
       });
     }
     const shop = await Shop.findOne({
+      _id: item.shop,
       owner: req.userId,
     });
     if (!shop) {
-      return res.status(404).json({
-        success: false,
-        message: "Shop not found",
-      });
-    }
-    if (item.shop.toString() !== shop._id.toString()) {
       return res.status(403).json({
         success: false,
         message: "You are not authorized to edit this item",
@@ -197,12 +202,13 @@ export const deleteItem = async (req, res) => {
       });
     }
     const shop = await Shop.findOne({
+      _id: item.shop,
       owner: req.userId,
     });
     if (!shop) {
       return res.status(404).json({
         success: false,
-        message: "Shop not found",
+        message: "Shop not found or unauthorized",
       });
     }
     shop.items = shop.items.filter((i) => i.toString() !== item._id.toString());

@@ -305,11 +305,16 @@ export const placeOrder = async (req, res) => {
             shopOrders: [shopOrder],
           };
 
+          const shopIdStr = (shopOrder.shop?._id || shopOrder.shop)?.toString();
           if (ownerSocketId) {
             io.to(ownerSocketId).emit("newOrder", orderPayload);
           }
           if (ownerId) {
             io.to(ownerId).emit("newOrder", orderPayload);
+            io.to(`user_${ownerId}`).emit("newOrder", orderPayload);
+          }
+          if (shopIdStr) {
+            io.to(`shop_${shopIdStr}`).emit("newOrder", orderPayload);
           }
         });
       }
@@ -506,7 +511,8 @@ export const verifyRazorpayPayment = async (req, res) => {
     const populatedOrder = await Order.findById(order._id)
       .populate("deliveryAddress")
       .populate("shopOrders.shop")
-      .populate("shopOrders.owner");
+      .populate("shopOrders.owner")
+      .populate("user", "fullName email mobile profilePic");
 
     const io = req.app.get("io");
     if (io) {
@@ -549,18 +555,28 @@ export const verifyRazorpayPayment = async (req, res) => {
         };
 
         if (wasPaymentPending) {
+          const shopIdStr = (shopOrder.shop?._id || shopOrder.shop)?.toString();
           if (ownerSocketId) {
             io.to(ownerSocketId).emit("newOrder", orderPayload);
           }
           if (ownerId) {
             io.to(ownerId).emit("newOrder", orderPayload);
+            io.to(`user_${ownerId}`).emit("newOrder", orderPayload);
+          }
+          if (shopIdStr) {
+            io.to(`shop_${shopIdStr}`).emit("newOrder", orderPayload);
           }
         } else {
+          const shopIdStr = (shopOrder.shop?._id || shopOrder.shop)?.toString();
           if (ownerSocketId) {
             io.to(ownerSocketId).emit("orderPaymentUpdated", orderPayload);
           }
           if (ownerId) {
             io.to(ownerId).emit("orderPaymentUpdated", orderPayload);
+            io.to(`user_${ownerId}`).emit("orderPaymentUpdated", orderPayload);
+          }
+          if (shopIdStr) {
+            io.to(`shop_${shopIdStr}`).emit("orderPaymentUpdated", orderPayload);
           }
         }
       });
@@ -728,19 +744,22 @@ export const cancelOrder = async (req, res) => {
         populatedOrder.shopOrders.forEach((shopOrder) => {
           const ownerSocketId = shopOrder.owner?.socketId;
           const ownerId = (shopOrder.owner?._id || shopOrder.owner)?.toString();
+          const shopIdStr = (shopOrder.shop?._id || shopOrder.shop)?.toString();
+          const cancelPayload = {
+            orderId: populatedOrder._id.toString(),
+            shopId: shopIdStr,
+            status: "cancelled",
+            order: populatedOrder,
+          };
           if (ownerSocketId) {
-            io.to(ownerSocketId).emit("order-cancelled", {
-              orderId: populatedOrder._id.toString(),
-              shopId: shopOrder.shop?._id?.toString(),
-              status: "cancelled",
-            });
+            io.to(ownerSocketId).emit("order-cancelled", cancelPayload);
           }
           if (ownerId) {
-            io.to(ownerId).emit("order-cancelled", {
-              orderId: populatedOrder._id.toString(),
-              shopId: shopOrder.shop?._id?.toString(),
-              status: "cancelled",
-            });
+            io.to(ownerId).emit("order-cancelled", cancelPayload);
+            io.to(`user_${ownerId}`).emit("order-cancelled", cancelPayload);
+          }
+          if (shopIdStr) {
+            io.to(`shop_${shopIdStr}`).emit("order-cancelled", cancelPayload);
           }
         });
       }
@@ -825,14 +844,29 @@ export const cancelOrder = async (req, res) => {
           .populate("shopOrders.owner", "fullName socketId")
           .populate("user", "fullName email mobile profilePic");
         if (io) {
+          io.to(`order_${order._id}`).emit("order-cancelled", {
+            orderId: order._id.toString(),
+            status: "cancelled",
+          });
           populatedOrder.shopOrders.forEach((shopOrder) => {
             const ownerSocketId = shopOrder.owner?.socketId;
+            const ownerId = (shopOrder.owner?._id || shopOrder.owner)?.toString();
+            const shopIdStr = (shopOrder.shop?._id || shopOrder.shop)?.toString();
+            const cancelPayload = {
+              orderId: populatedOrder._id.toString(),
+              shopId: shopIdStr,
+              status: "cancelled",
+              order: populatedOrder,
+            };
             if (ownerSocketId) {
-              io.to(ownerSocketId).emit("order-cancelled", {
-                orderId: populatedOrder._id.toString(),
-                shopId: shopOrder.shop?._id?.toString(),
-                status: "cancelled",
-              });
+              io.to(ownerSocketId).emit("order-cancelled", cancelPayload);
+            }
+            if (ownerId) {
+              io.to(ownerId).emit("order-cancelled", cancelPayload);
+              io.to(`user_${ownerId}`).emit("order-cancelled", cancelPayload);
+            }
+            if (shopIdStr) {
+              io.to(`shop_${shopIdStr}`).emit("order-cancelled", cancelPayload);
             }
           });
         }
@@ -919,19 +953,22 @@ export const cancelOrder = async (req, res) => {
         populatedOrder.shopOrders.forEach((shopOrder) => {
           const ownerSocketId = shopOrder.owner?.socketId;
           const ownerId = (shopOrder.owner?._id || shopOrder.owner)?.toString();
+          const shopIdStr = (shopOrder.shop?._id || shopOrder.shop)?.toString();
+          const cancelPayload = {
+            orderId: populatedOrder._id.toString(),
+            shopId: shopIdStr,
+            status: "cancelled",
+            order: populatedOrder,
+          };
           if (ownerSocketId) {
-            io.to(ownerSocketId).emit("order-cancelled", {
-              orderId: populatedOrder._id.toString(),
-              shopId: shopOrder.shop?._id?.toString(),
-              status: "cancelled",
-            });
+            io.to(ownerSocketId).emit("order-cancelled", cancelPayload);
           }
           if (ownerId) {
-            io.to(ownerId).emit("order-cancelled", {
-              orderId: populatedOrder._id.toString(),
-              shopId: shopOrder.shop?._id?.toString(),
-              status: "cancelled",
-            });
+            io.to(ownerId).emit("order-cancelled", cancelPayload);
+            io.to(`user_${ownerId}`).emit("order-cancelled", cancelPayload);
+          }
+          if (shopIdStr) {
+            io.to(`shop_${shopIdStr}`).emit("order-cancelled", cancelPayload);
           }
         });
       }
@@ -1316,8 +1353,31 @@ export const updateOrderStatus = async (req, res) => {
         io.to(`order_${populatedOrder._id}`).emit("update-status", statusPayload);
 
         const ownerSocketId = so.owner?.socketId;
+        const ownerId = (so.owner?._id || so.owner)?.toString();
+        const shopIdStr = (so.shop?._id || so.shop)?.toString();
         if (ownerSocketId) {
           io.to(ownerSocketId).emit("update-status", statusPayload);
+        }
+        if (ownerId) {
+          io.to(ownerId).emit("update-status", statusPayload);
+          io.to(`user_${ownerId}`).emit("update-status", statusPayload);
+        }
+        if (shopIdStr) {
+          io.to(`shop_${shopIdStr}`).emit("update-status", statusPayload);
+        }
+        if (so.status === "cancelled") {
+          const cancelPayload = {
+            orderId: populatedOrder._id.toString(),
+            shopId: shopIdStr,
+            status: "cancelled",
+            order: populatedOrder,
+          };
+          if (ownerSocketId) io.to(ownerSocketId).emit("order-cancelled", cancelPayload);
+          if (ownerId) {
+            io.to(ownerId).emit("order-cancelled", cancelPayload);
+            io.to(`user_${ownerId}`).emit("order-cancelled", cancelPayload);
+          }
+          if (shopIdStr) io.to(`shop_${shopIdStr}`).emit("order-cancelled", cancelPayload);
         }
       });
     }

@@ -14,9 +14,10 @@ import {
   MenuCategoryFilter,
   OwnerMenuItemsGrid,
   ZomatoLiveOrdersKDS,
+  AllOutletsMenuOverview,
 } from "./ownerDashboard/index.js";
 import { FiAlertCircle, FiShoppingBag, FiLayers, FiBarChart2, FiDollarSign } from "react-icons/fi";
-import { MdSoupKitchen } from "react-icons/md";
+import { MdSoupKitchen, MdStorefront } from "react-icons/md";
 import { playNotificationSound } from "../config";
 
 const containerVariants = {
@@ -44,9 +45,17 @@ const Dashboard = ({ shopData, onNavigate }) => {
   const [hubTab, setHubTab] = useState("orders");
 
   const [activeTab, setActiveTab] = useState("All");
+  const [availabilityFilter, setAvailabilityFilter] = useState("all");
   const [sortBy, setSortBy] = useState("newest");
   const [isAscending, setIsAscending] = useState(false);
   const [showCouponModal, setShowCouponModal] = useState(false);
+
+  const availabilityCounts = useMemo(() => {
+    const items = shopData.items || [];
+    const available = items.filter((i) => i.isAvailable !== false).length;
+    const unavailable = items.filter((i) => i.isAvailable === false).length;
+    return { total: items.length, available, unavailable };
+  }, [shopData.items]);
 
   const pendingIncomingCount = useMemo(() => {
     if (!Array.isArray(myOrders) || !shopData?._id) return 0;
@@ -92,6 +101,12 @@ const Dashboard = ({ shopData, onNavigate }) => {
       );
     }
 
+    if (availabilityFilter === "available") {
+      items = items.filter((item) => item.isAvailable !== false);
+    } else if (availabilityFilter === "unavailable") {
+      items = items.filter((item) => item.isAvailable === false);
+    }
+
     return items.sort((a, b) => {
       let comparison;
       switch (sortBy) {
@@ -117,7 +132,7 @@ const Dashboard = ({ shopData, onNavigate }) => {
       }
       return comparison;
     });
-  }, [shopData.items, activeTab, sortBy, isAscending]);
+  }, [shopData.items, activeTab, availabilityFilter, sortBy, isAscending]);
 
   const stats = [
     {
@@ -215,6 +230,18 @@ const Dashboard = ({ shopData, onNavigate }) => {
           </button>
 
           <button
+            onClick={() => setHubTab("outlets")}
+            className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
+              hubTab === "outlets"
+                ? "bg-[#ff4d2d] text-white shadow-md shadow-orange-500/25"
+                : "text-gray-600 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800"
+            }`}
+          >
+            <MdStorefront size={16} />
+            <span>All Outlets & Menus ({myShops?.length || 1})</span>
+          </button>
+
+          <button
             onClick={() => setHubTab("menu")}
             className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
               hubTab === "menu"
@@ -260,6 +287,23 @@ const Dashboard = ({ shopData, onNavigate }) => {
         </motion.div>
       )}
 
+      {hubTab === "outlets" && (
+        <motion.div
+          key="outlets"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -10 }}
+          transition={{ duration: 0.2 }}
+        >
+          <AllOutletsMenuOverview
+            myShops={myShops}
+            activeShopId={shopData?._id}
+            onSwitchShop={(id) => dispatch(switchActiveShop(id))}
+            onNavigate={onNavigate}
+          />
+        </motion.div>
+      )}
+
       {hubTab === "menu" && (
         <motion.div
           key="menu"
@@ -270,6 +314,56 @@ const Dashboard = ({ shopData, onNavigate }) => {
           className="flex flex-col gap-6"
         >
           <RestaurantBanner shopData={shopData} onNavigate={onNavigate} />
+
+          {/* Quick Availability Filter Strip */}
+          <div className="bg-white dark:bg-zinc-900 rounded-2xl p-4 border border-gray-200/80 dark:border-zinc-800 shadow-xs flex flex-wrap items-center justify-between gap-3 -mt-2">
+            <div>
+              <p className="text-[10px] tracking-wider text-orange-600 dark:text-orange-400 font-bold uppercase">
+                Dish Availability Control
+              </p>
+              <h3 className="text-base font-extrabold text-gray-900 dark:text-white mt-0.5">
+                {shopData.name} ({shopData.city || "Current Outlet"})
+              </h3>
+            </div>
+
+            <div className="flex items-center gap-1.5 bg-gray-50 dark:bg-zinc-800/80 p-1.5 rounded-xl border border-gray-200/60 dark:border-zinc-700">
+              <button
+                type="button"
+                onClick={() => setAvailabilityFilter("all")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                  availabilityFilter === "all"
+                    ? "bg-[#ff4d2d] text-white shadow-xs"
+                    : "text-gray-600 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white"
+                }`}
+              >
+                All Dishes ({availabilityCounts.total})
+              </button>
+              <button
+                type="button"
+                onClick={() => setAvailabilityFilter("available")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                  availabilityFilter === "available"
+                    ? "bg-emerald-600 text-white shadow-xs"
+                    : "text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-zinc-700"
+                }`}
+              >
+                <span>🟢 In Stock</span>
+                <span>({availabilityCounts.available})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setAvailabilityFilter("unavailable")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                  availabilityFilter === "unavailable"
+                    ? "bg-rose-600 text-white shadow-xs"
+                    : "text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-zinc-700"
+                }`}
+              >
+                <span>🔴 Sold Out (86'd)</span>
+                <span>({availabilityCounts.unavailable})</span>
+              </button>
+            </div>
+          </div>
 
           <div className="pb-16">
             <MenuCategoryFilter

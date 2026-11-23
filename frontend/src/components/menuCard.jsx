@@ -125,6 +125,18 @@ const MenuCard = () => {
   const { itemsInMyCity, shopInMyCity, loading, userData } = useSelector((state) => state.user);
   const shop = shopInMyCity?.find((item) => item._id === (id || shopId));
 
+  const siblingOutlets = useMemo(() => {
+    if (!shop || !Array.isArray(shopInMyCity)) return [];
+    const currentName = shop.name?.toLowerCase().trim();
+    const currentOwner = (shop.owner?._id || shop.owner)?.toString();
+    return shopInMyCity.filter((s) => {
+      if (s._id === shop._id) return false;
+      const sameOwner = currentOwner && (s.owner?._id || s.owner)?.toString() === currentOwner;
+      const sameName = s.name?.toLowerCase().trim() === currentName;
+      return sameOwner || sameName;
+    });
+  }, [shop, shopInMyCity]);
+
   useEffect(() => {
     const targetShopId = shop?._id || id || shopId;
     if (!targetShopId) return;
@@ -500,7 +512,7 @@ const MenuCard = () => {
           <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="mb-5 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white rounded-2xl p-4 sm:p-5 shadow-lg shadow-amber-500/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border border-amber-300/40 sm:-mt-6"
+            className="mb-5 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white rounded-2xl p-4 sm:p-5 shadow-lg shadow-amber-500/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border border-amber-300/40"
           >
             <div className="flex items-center gap-3.5">
               <span className="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center text-2xl shrink-0 animate-bounce">
@@ -564,6 +576,30 @@ const MenuCard = () => {
                       <span>Get Directions</span>
                     </a>
                   </div>
+
+                  {siblingOutlets.length > 0 && (
+                    <div className="mt-2.5 pt-2 border-t border-gray-100 dark:border-zinc-800 flex items-center gap-1.5 flex-wrap">
+                      <span className="text-[11px] font-bold text-gray-500 dark:text-zinc-400">
+                        Other Branches:
+                      </span>
+                      {siblingOutlets.map((outlet) => (
+                        <button
+                          key={outlet._id}
+                          type="button"
+                          onClick={() => navigate(`/menu/${outlet._id}`)}
+                          className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-orange-50 hover:bg-[#ff4d2d] hover:text-white dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 transition-colors flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <FiMapPin className="text-[10px] text-[#ff4d2d]" />
+                          <span>{outlet.city || outlet.name}</span>
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              outlet.isOpen !== false ? "bg-emerald-500" : "bg-rose-500"
+                            }`}
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex flex-col items-center bg-[#24963F] text-white rounded-xl shadow-xs overflow-hidden shrink-0">

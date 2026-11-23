@@ -1,4 +1,5 @@
 import User from "./models/user.model.js";
+import Shop from "./models/shop.model.js";
 import DeliverAssignment from "./models/deliveryAssignment.model.js";
 
 export const socketHandler = (io) => {
@@ -8,6 +9,7 @@ export const socketHandler = (io) => {
         if (!userId) return;
 
         socket.join(userId.toString());
+        socket.join(`user_${userId.toString()}`);
 
         const user = await User.findByIdAndUpdate(
           userId,
@@ -19,6 +21,13 @@ export const socketHandler = (io) => {
         );
 
         if (!user) return;
+
+        if (user.role === "owner") {
+          const ownerShops = await Shop.find({ owner: user._id }).select("_id");
+          ownerShops.forEach((s) => {
+            socket.join(`shop_${s._id.toString()}`);
+          });
+        }
 
         socket.emit("identity-confirmed", { userId, socketId: socket.id, role: user.role });
       } catch (error) {

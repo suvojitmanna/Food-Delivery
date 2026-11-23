@@ -16,18 +16,38 @@ import {
   FiVolume2,
   FiCheck,
   FiX,
+  FiXCircle,
 } from "react-icons/fi";
 import { MdOutlineTimer, MdSoupKitchen } from "react-icons/md";
 import { serverUrl, glassToast, playNotificationSound } from "../../config";
-import { updateRealtimeOrderStatus } from "../../redux/userSlice";
+import { updateRealtimeOrderStatus, setMyOrders } from "../../redux/userSlice";
 
 const ZomatoLiveOrdersKDS = ({ shopData, onNavigate }) => {
   const dispatch = useDispatch();
   const { myOrders, userData } = useSelector((state) => state.user);
   const [activeKdsTab, setActiveKdsTab] = useState("incoming");
   const [updatingOrderId, setUpdatingOrderId] = useState(null);
+  const [refreshing, setRefreshing] = useState(false);
   const [kotOrder, setKotOrder] = useState(null);
   const [customPrepMinutes, setCustomPrepMinutes] = useState(20);
+
+  const handleManualRefresh = async () => {
+    try {
+      setRefreshing(true);
+      const res = await axios.get(`${serverUrl}/api/order/my-orders`, {
+        withCredentials: true,
+      });
+      if (res.data) {
+        dispatch(setMyOrders(res.data));
+        glassToast("Live orders refreshed", "success");
+      }
+    } catch (error) {
+      console.error("Refresh orders failed:", error);
+      glassToast("Failed to refresh orders", "error");
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const shopOrdersList = useMemo(() => {
     if (!Array.isArray(myOrders)) return [];
@@ -81,7 +101,10 @@ const ZomatoLiveOrdersKDS = ({ shopData, onNavigate }) => {
       o.status === "out_for_delivery"
   );
   const completedOrders = shopOrdersList.filter(
-    (o) => o.status === "delivered" || o.status === "cancelled"
+    (o) => o.status === "delivered"
+  );
+  const cancelledOrders = shopOrdersList.filter(
+    (o) => o.status === "cancelled"
   );
 
   const displayedOrders = useMemo(() => {
@@ -94,10 +117,20 @@ const ZomatoLiveOrdersKDS = ({ shopData, onNavigate }) => {
         return readyOrders;
       case "completed":
         return completedOrders;
+      case "cancelled":
+        return cancelledOrders;
       default:
         return shopOrdersList;
     }
-  }, [activeKdsTab, incomingOrders, preparingOrders, readyOrders, completedOrders, shopOrdersList]);
+  }, [
+    activeKdsTab,
+    incomingOrders,
+    preparingOrders,
+    readyOrders,
+    completedOrders,
+    cancelledOrders,
+    shopOrdersList,
+  ]);
 
   const handleUpdateStatus = async (orderId, shopId, newStatus, prepTime = null) => {
     try {
@@ -213,26 +246,61 @@ const ZomatoLiveOrdersKDS = ({ shopData, onNavigate }) => {
             onClick={() => setActiveKdsTab("completed")}
             className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
               activeKdsTab === "completed"
-                ? "bg-gray-800 text-white dark:bg-zinc-700 shadow-sm"
+                ? "bg-emerald-700 text-white shadow-sm"
                 : "text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800"
             }`}
           >
             <FiCheckCircle size={15} />
-            <span>History</span>
+            <span>Delivered ({completedOrders.length})</span>
+          </button>
+
+          <button
+            onClick={() => setActiveKdsTab("cancelled")}
+            className={`relative flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+              activeKdsTab === "cancelled"
+                ? "bg-rose-600 text-white shadow-md shadow-rose-600/25"
+                : "text-gray-500 dark:text-zinc-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-zinc-800"
+            }`}
+          >
+            <FiXCircle size={15} />
+            <span>Cancelled</span>
+            {cancelledOrders.length > 0 && (
+              <span
+                className={`ml-1 px-2 py-0.5 rounded-full text-[11px] font-black ${
+                  activeKdsTab === "cancelled"
+                    ? "bg-white text-rose-600"
+                    : "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300"
+                }`}
+              >
+                {cancelledOrders.length}
+              </span>
+            )}
           </button>
         </div>
 
-        <button
-          onClick={() => {
-            playNotificationSound();
-            glassToast("🔔 Kitchen Chime Test OK", "success");
-          }}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-gray-600 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-800 border border-gray-200 dark:border-zinc-700 cursor-pointer transition"
-          title="Test kitchen incoming order chime"
-        >
-          <FiVolume2 size={13} className="text-[#ff4d2d]" />
-          <span>Test Alert</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            disabled={refreshing}
+            onClick={handleManualRefresh}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-gray-600 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-800 border border-gray-200 dark:border-zinc-700 cursor-pointer transition disabled:opacity-50"
+            title="Sync live orders with server"
+          >
+            <FiRefreshCw size={13} className={`text-[#ff4d2d] ${refreshing ? "animate-spin" : ""}`} />
+            <span>Refresh</span>
+          </button>
+
+          <button
+            onClick={() => {
+              playNotificationSound();
+              glassToast("🔔 Kitchen Chime Test OK", "success");
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-gray-600 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-800 border border-gray-200 dark:border-zinc-700 cursor-pointer transition"
+            title="Test kitchen incoming order chime"
+          >
+            <FiVolume2 size={13} className="text-[#ff4d2d]" />
+            <span>Test Alert</span>
+          </button>
+        </div>
       </div>
 
       {displayedOrders.length === 0 ? (
@@ -247,11 +315,15 @@ const ZomatoLiveOrdersKDS = ({ shopData, onNavigate }) => {
               ? "Kitchen is clear — No dishes currently cooking"
               : activeKdsTab === "ready"
               ? "No orders waiting for pickup"
-              : "No completed orders yet"}
+              : activeKdsTab === "cancelled"
+              ? "No Cancelled Orders"
+              : "No delivered orders yet"}
           </h3>
           <p className="text-xs sm:text-sm text-gray-500 dark:text-zinc-400 max-w-sm mt-1">
             {activeKdsTab === "incoming"
               ? "New customer orders will chime instantly and appear here."
+              : activeKdsTab === "cancelled"
+              ? "Any orders cancelled by customer or kitchen will show here with voided receipt."
               : "All customer items have been dispatched to delivery riders."}
           </p>
         </div>
@@ -269,6 +341,7 @@ const ZomatoLiveOrdersKDS = ({ shopData, onNavigate }) => {
               order.status === "ready" ||
               order.status === "picked" ||
               order.status === "out for delivery";
+            const isCancelled = order.status === "cancelled";
 
             return (
               <motion.div
@@ -278,7 +351,9 @@ const ZomatoLiveOrdersKDS = ({ shopData, onNavigate }) => {
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.95 }}
                 className={`bg-white dark:bg-zinc-900 rounded-3xl p-5 sm:p-6 border ${
-                  isIncoming
+                  isCancelled
+                    ? "border-rose-300 dark:border-rose-900/60 bg-rose-50/10 dark:bg-rose-950/10 shadow-sm"
+                    : isIncoming
                     ? "border-rose-400 dark:border-rose-600/80 shadow-lg shadow-rose-500/10 ring-2 ring-rose-500/20"
                     : "border-gray-200/80 dark:border-zinc-800 shadow-sm"
                 } flex flex-col justify-between transition-all`}
@@ -290,6 +365,11 @@ const ZomatoLiveOrdersKDS = ({ shopData, onNavigate }) => {
                       <span className="font-mono text-sm sm:text-base font-black text-gray-900 dark:text-white">
                         #{order.orderId.slice(-6).toUpperCase()}
                       </span>
+                      {isCancelled && (
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-rose-600 text-white">
+                          🚫 CANCELLED
+                        </span>
+                      )}
                       {isIncoming && (
                         <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-rose-500 text-white animate-pulse">
                           ACTION REQUIRED
@@ -348,6 +428,13 @@ const ZomatoLiveOrdersKDS = ({ shopData, onNavigate }) => {
                     </div>
                   )}
 
+                  {isCancelled && (
+                    <div className="mb-3 px-3.5 py-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/50 flex items-center gap-2 text-xs text-rose-700 dark:text-rose-300 font-bold">
+                      <FiXCircle size={16} className="text-rose-600 shrink-0" />
+                      <span>Order cancelled. Do not prepare items. Payment voided or refunded.</span>
+                    </div>
+                  )}
+
                   <div className="bg-gray-50 dark:bg-zinc-950/60 rounded-2xl p-3.5 flex flex-col gap-2 border border-gray-100 dark:border-zinc-800/60 my-2">
                     {order.items.map((item, idx) => (
                       <div
@@ -395,7 +482,17 @@ const ZomatoLiveOrdersKDS = ({ shopData, onNavigate }) => {
                 </div>
 
                 <div className="mt-4 pt-4 border-t border-gray-100 dark:border-zinc-800">
-                  {isIncoming ? (
+                  {isCancelled ? (
+                    <div className="flex items-center justify-between text-xs text-rose-600 dark:text-rose-400 font-bold bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2.5 rounded-xl border border-rose-200 dark:border-rose-900/40">
+                      <div className="flex items-center gap-1.5">
+                        <FiXCircle size={15} />
+                        <span>ORDER CANCELLED</span>
+                      </div>
+                      <span className="text-[11px] text-gray-500 dark:text-zinc-400 font-normal">
+                        Customer / Kitchen Cancelled
+                      </span>
+                    </div>
+                  ) : isIncoming ? (
                     <div className="flex flex-col gap-2.5">
                       <p className="text-[11px] font-bold text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
                         Select Kitchen Prep Time to Accept:

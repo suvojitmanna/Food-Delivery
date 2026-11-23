@@ -52,29 +52,6 @@ const UserOrderPage = ({ orders = [] }) => {
   const [activeTab, setActiveTab] = useState("all");
   const [activeDropdown, setActiveDropdown] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
-  const [showStickySearch, setShowStickySearch] = useState(true);
-  const lastScrollY = useRef(0);
-
-  useEffect(() => {
-    const handleScroll = () => {
-      if (Boolean(searchTerm.trim())) {
-        setShowStickySearch(true);
-        return;
-      }
-      const currentScrollY = window.scrollY;
-      if (currentScrollY <= 30) {
-        setShowStickySearch(true);
-      } else if (currentScrollY > lastScrollY.current + 5) {
-        setShowStickySearch(false);
-      } else if (currentScrollY < lastScrollY.current - 5) {
-        setShowStickySearch(true);
-      }
-      lastScrollY.current = currentScrollY;
-    };
-
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, [searchTerm]);
   const [isListening, setIsListening] = useState(false);
   const recognitionRef = useRef(null);
   const { myOrders } = useSelector((state) => state.user);
@@ -515,39 +492,101 @@ const UserOrderPage = ({ orders = [] }) => {
   }
 
   return (
-    <div className="space-y-6 w-full">
-      <div className={`sticky top-2 z-20 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xl p-2.5 rounded-2xl border border-gray-200/80 dark:border-zinc-800 shadow-md flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 transition-all duration-300 transform ${
-        showStickySearch ? "translate-y-0 opacity-100 pointer-events-auto" : "-translate-y-24 opacity-0 pointer-events-none"
-      }`}>
-        <div className="flex items-center gap-1.5 p-1 bg-gray-100 dark:bg-zinc-900/90 rounded-2xl border border-gray-200/80 dark:border-zinc-800 overflow-x-auto no-scrollbar">
+    <div className="w-full">
+      {/* Top Search & Filter Bar: Search first, then filter pills */}
+      <div className="mb-6 space-y-3.5">
+        {/* 1. TOP: Full-Width Search Input */}
+        <div className="relative w-full">
+          <div className="relative flex items-center">
+            <FiSearch
+              className="absolute left-4 text-gray-400 dark:text-zinc-500"
+              size={18}
+            />
+            <input
+              type="text"
+              placeholder="Search by dishes, restaurant name, or order ID..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full bg-white dark:bg-zinc-900 border border-gray-200/90 dark:border-zinc-800 pl-11 pr-24 py-3 sm:py-3.5 rounded-2xl text-xs sm:text-sm font-medium text-gray-900 dark:text-zinc-100 placeholder-gray-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-[#ff4d2d]/30 focus:border-[#ff4d2d] transition shadow-xs"
+            />
+            <div className="absolute right-3 flex items-center gap-1.5">
+              {searchTerm && (
+                <button
+                  onClick={() => setSearchTerm("")}
+                  className="p-1.5 text-gray-400 hover:text-gray-700 dark:hover:text-zinc-200 rounded-xl hover:bg-gray-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+                  title="Clear search"
+                >
+                  <FiX size={16} />
+                </button>
+              )}
+              <div className="w-px h-5 bg-gray-200 dark:bg-zinc-700 mx-0.5"></div>
+              <button
+                onClick={toggleListening}
+                className={`p-2 rounded-xl transition cursor-pointer ${
+                  isListening
+                    ? "text-[#ff4d2d] bg-orange-50 dark:bg-orange-500/10 ring-1 ring-[#ff4d2d]/40"
+                    : "text-gray-400 hover:text-gray-700 dark:hover:text-zinc-200 hover:bg-gray-100 dark:hover:bg-zinc-800"
+                }`}
+                title="Voice search"
+              >
+                <FiMic
+                  size={16}
+                  className={isListening ? "animate-pulse scale-110 text-[#ff4d2d]" : ""}
+                />
+              </button>
+            </div>
+          </div>
+
+          {isListening && (
+            <div className="mt-2 flex items-center gap-2 text-xs font-bold text-[#ff4d2d] animate-pulse px-2">
+              <span className="w-2 h-2 rounded-full bg-[#ff4d2d]"></span>
+              <span>Listening... Speak food dish or restaurant name</span>
+            </div>
+          )}
+        </div>
+
+        {/* 2. FILTER TABS: All, Active, Delivered, Cancelled */}
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
           <button
             onClick={() => setActiveTab("all")}
-            className={`px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+            className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-2 ${
               activeTab === "all"
-                ? "bg-white dark:bg-zinc-800 text-gray-900 dark:text-white shadow-sm border border-gray-200/60 dark:border-zinc-700"
-                : "text-gray-600 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white"
+                ? "bg-[#ff4d2d] text-white shadow-md shadow-orange-500/20"
+                : "bg-white dark:bg-zinc-900 text-gray-600 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800 border border-gray-200/80 dark:border-zinc-800"
             }`}
           >
             <span>All</span>
-            <span className="text-[11px] px-1.5 py-0.2 rounded-md bg-gray-100 dark:bg-zinc-700 text-gray-800 dark:text-zinc-200 font-bold">
+            <span
+              className={`text-[11px] px-2 py-0.5 rounded-full font-black ${
+                activeTab === "all"
+                  ? "bg-white/20 text-white"
+                  : "bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300"
+              }`}
+            >
               {counts.all}
             </span>
           </button>
 
           <button
             onClick={() => setActiveTab("active")}
-            className={`px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+            className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-2 ${
               activeTab === "active"
-                ? "bg-white dark:bg-zinc-800 text-gray-900 dark:text-white shadow-sm border border-gray-200/60 dark:border-zinc-700"
-                : "text-gray-600 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white"
+                ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/20"
+                : "bg-white dark:bg-zinc-900 text-gray-600 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800 border border-gray-200/80 dark:border-zinc-800"
             }`}
           >
             {counts.active > 0 && (
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
             )}
             <span>Active</span>
             {counts.active > 0 && (
-              <span className="text-[11px] px-1.5 py-0.2 rounded-md bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 font-bold">
+              <span
+                className={`text-[11px] px-2 py-0.5 rounded-full font-black ${
+                  activeTab === "active"
+                    ? "bg-white/20 text-white"
+                    : "bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400"
+                }`}
+              >
                 {counts.active}
               </span>
             )}
@@ -555,73 +594,68 @@ const UserOrderPage = ({ orders = [] }) => {
 
           <button
             onClick={() => setActiveTab("delivered")}
-            className={`px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+            className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-2 ${
               activeTab === "delivered"
-                ? "bg-white dark:bg-zinc-800 text-gray-900 dark:text-white shadow-sm border border-gray-200/60 dark:border-zinc-700"
-                : "text-gray-600 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white"
+                ? "bg-gray-900 dark:bg-white text-white dark:text-gray-900 shadow-md"
+                : "bg-white dark:bg-zinc-900 text-gray-600 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800 border border-gray-200/80 dark:border-zinc-800"
             }`}
           >
             <span>Delivered</span>
-            <span className="text-[11px] px-1.5 py-0.2 rounded-md bg-gray-100 dark:bg-zinc-700 text-gray-800 dark:text-zinc-200 font-bold">
+            <span
+              className={`text-[11px] px-2 py-0.5 rounded-full font-black ${
+                activeTab === "delivered"
+                  ? "bg-white/20 dark:bg-gray-900/20 text-white dark:text-gray-900"
+                  : "bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300"
+              }`}
+            >
               {counts.delivered}
             </span>
           </button>
 
           <button
             onClick={() => setActiveTab("cancelled")}
-            className={`px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+            className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-2 ${
               activeTab === "cancelled"
-                ? "bg-white dark:bg-zinc-800 text-gray-900 dark:text-white shadow-sm border border-gray-200/60 dark:border-zinc-700"
-                : "text-gray-600 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white"
+                ? "bg-rose-600 text-white shadow-md shadow-rose-600/20"
+                : "bg-white dark:bg-zinc-900 text-gray-600 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800 border border-gray-200/80 dark:border-zinc-800"
             }`}
           >
             <span>Cancelled</span>
-            <span className="text-[11px] px-1.5 py-0.2 rounded-md bg-gray-100 dark:bg-zinc-700 text-gray-800 dark:text-zinc-200 font-bold">
+            <span
+              className={`text-[11px] px-2 py-0.5 rounded-full font-black ${
+                activeTab === "cancelled"
+                  ? "bg-white/20 text-white"
+                  : "bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300"
+              }`}
+            >
               {counts.cancelled}
             </span>
           </button>
         </div>
 
-        <div className="relative flex-1 sm:max-w-xs">
-          <div className="relative flex items-center">
-            <FiSearch
-              className="absolute left-3.5 text-gray-400 dark:text-zinc-500"
-              size={16}
-            />
-            <input
-              type="text"
-              placeholder="Search dishes or shops..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 pl-10 pr-20 py-2.5 rounded-2xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#ff4d2d]/30 focus:border-[#ff4d2d] font-medium text-gray-800 dark:text-zinc-100 placeholder-gray-400 dark:placeholder-zinc-500 transition shadow-xs"
-            />
-            <div className="absolute right-2 flex items-center gap-1">
-              {searchTerm && (
-                <button
-                  onClick={() => setSearchTerm("")}
-                  className="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200 rounded-lg hover:bg-gray-100 dark:hover:bg-zinc-800 transition cursor-pointer"
-                >
-                  <FiX size={15} />
-                </button>
-              )}
-              <div className="w-px h-4 bg-gray-200 dark:bg-zinc-700"></div>
-              <button
-                onClick={toggleListening}
-                className={`p-1.5 rounded-lg transition cursor-pointer ${
-                  isListening
-                    ? "text-[#ff4d2d] bg-orange-50 dark:bg-orange-500/10"
-                    : "text-gray-400 hover:text-gray-700 dark:hover:text-zinc-200"
-                }`}
-                title="Voice search"
-              >
-                <FiMic
-                  size={15}
-                  className={isListening ? "animate-pulse scale-110" : ""}
-                />
-              </button>
-            </div>
+        {/* Search / Filter result status badge if searching */}
+        {(searchTerm || activeTab !== "all") && (
+          <div className="flex items-center justify-between text-xs text-gray-500 dark:text-zinc-400 px-1 pt-1">
+            <span>
+              Showing{" "}
+              <strong className="text-gray-900 dark:text-white">
+                {filteredOrders.length}
+              </strong>{" "}
+              {activeTab !== "all" ? `${activeTab} ` : ""}
+              {filteredOrders.length === 1 ? "order" : "orders"}
+              {searchTerm ? ` matching "${searchTerm}"` : ""}
+            </span>
+            <button
+              onClick={() => {
+                setSearchTerm("");
+                setActiveTab("all");
+              }}
+              className="text-[#ff4d2d] font-bold hover:underline cursor-pointer"
+            >
+              Reset
+            </button>
           </div>
-        </div>
+        )}
       </div>
 
       {filteredOrders.length === 0 && (
