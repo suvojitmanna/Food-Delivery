@@ -172,9 +172,9 @@ const Signin = () => {
         initial={{ y: 30, opacity: 0, scale: 0.96 }}
         animate={{ y: 0, opacity: 1, scale: 1 }}
         transition={{ duration: 0.45 }}
-        className="bg-white dark:bg-zinc-900 rounded-3xl shadow-2xl w-full max-w-lg p-6 sm:p-8 border border-gray-100 dark:border-zinc-800 transition-colors"
+        className="bg-white dark:bg-zinc-900 rounded-3xl shadow-2xl w-full max-w-lg p-6 sm:px-6 sm:py-4 border border-gray-100 dark:border-zinc-800 transition-colors"
       >
-        <div className="flex items-start justify-between gap-3 mb-4">
+        <div className="flex items-start justify-center gap-3 mb-4">
           <div>
             <motion.h1
               initial={{ x: -20, opacity: 0 }}
@@ -183,25 +183,7 @@ const Signin = () => {
               className="text-3xl font-black tracking-tight text-[#F97316] flex items-center gap-2"
             >
               Vingo
-              <span className="text-xs px-2.5 py-0.5 rounded-full font-bold uppercase tracking-wider bg-orange-50 dark:bg-orange-950/40 text-[#F97316] border border-orange-200/60 dark:border-orange-900/40">
-                {step === "otp" ? "Verify OTP" : "Owner Portal"}
-              </span>
             </motion.h1>
-            <p className="text-xs text-gray-500 dark:text-zinc-400 mt-0.5">
-              Restaurant Partner Portal • Port 5174
-            </p>
-          </div>
-
-          <div
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border shadow-xs"
-            style={{
-              backgroundColor: `${currentRole.color}15`,
-              borderColor: `${currentRole.color}40`,
-              color: currentRole.color,
-            }}
-          >
-            <span>{currentRole.icon}</span>
-            <span>Restaurant Partner</span>
           </div>
         </div>
 
@@ -221,9 +203,6 @@ const Signin = () => {
                   <h2 className="text-base font-black text-gray-900 dark:text-white tracking-tight">
                     Welcome back, Restaurant Partner & Owner!
                   </h2>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#F97316] text-white font-extrabold uppercase tracking-wider">
-                    Partner
-                  </span>
                 </div>
                 <p className="text-xs text-gray-600 dark:text-zinc-400 mt-0.5 leading-snug">
                   Sign in to manage your kitchen orders, update your menu items, and track your daily restaurant revenue.
@@ -302,9 +281,9 @@ const Signin = () => {
                 style={
                   isFormValid && !isLoading
                     ? {
-                        backgroundColor: "#F97316",
-                        boxShadow: `0 10px 25px -5px #F9731640`,
-                      }
+                      backgroundColor: "#F97316",
+                      boxShadow: `0 10px 25px -5px #F9731640`,
+                    }
                     : {}
                 }
               >
@@ -414,9 +393,9 @@ const Signin = () => {
                 style={
                   isOtpValid && !isLoading
                     ? {
-                        backgroundColor: "#F97316",
-                        boxShadow: `0 10px 25px -5px #F9731640`,
-                      }
+                      backgroundColor: "#F97316",
+                      boxShadow: `0 10px 25px -5px #F9731640`,
+                    }
                     : {}
                 }
               >
@@ -449,10 +428,9 @@ const Signin = () => {
                   onClick={handleResendOtp}
                   className={`
                     flex items-center gap-1 font-bold transition-colors cursor-pointer
-                    ${
-                      canResend
-                        ? "text-[#F97316] hover:underline"
-                        : "text-gray-400 dark:text-zinc-600 cursor-not-allowed"
+                    ${canResend
+                      ? "text-[#F97316] hover:underline"
+                      : "text-gray-400 dark:text-zinc-600 cursor-not-allowed"
                     }
                   `}
                 >

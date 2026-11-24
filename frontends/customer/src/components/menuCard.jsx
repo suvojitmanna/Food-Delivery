@@ -441,7 +441,7 @@ const MenuCard = () => {
           <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="mb-5 bg-gradient-to-r from-rose-600 via-red-600 to-rose-700 text-white rounded-2xl p-4 sm:p-5 shadow-lg shadow-rose-600/25 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border border-rose-400/40"
+            className="mb-5 bg-gradient-to-r from-rose-400 via-red-400 to-rose-500 text-white rounded-2xl p-4 sm:p-5 shadow-lg shadow-rose-600/25 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border border-rose-400/40"
           >
             <div className="flex items-center gap-3.5">
               <span className="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center text-2xl shrink-0 animate-pulse">
@@ -968,18 +968,16 @@ const MenuCard = () => {
                               <div className="flex items-center gap-1.5 mb-0.5">
                                 {item.type && (
                                   <div
-                                    className={`w-3 h-3 rounded-xs border flex items-center justify-center shrink-0 ${
-                                      item.type.toLowerCase() === "veg"
-                                        ? "border-[#1D8F24]"
-                                        : "border-[#E23744]"
-                                    }`}
+                                    className={`w-3 h-3 rounded-xs border flex items-center justify-center shrink-0 ${item.type.toLowerCase() === "veg"
+                                      ? "border-[#1D8F24]"
+                                      : "border-[#E23744]"
+                                      }`}
                                   >
                                     <div
-                                      className={`w-1.5 h-1.5 rounded-full ${
-                                        item.type.toLowerCase() === "veg"
-                                          ? "bg-[#1D8F24]"
-                                          : "bg-[#E23744]"
-                                      }`}
+                                      className={`w-1.5 h-1.5 rounded-full ${item.type.toLowerCase() === "veg"
+                                        ? "bg-[#1D8F24]"
+                                        : "bg-[#E23744]"
+                                        }`}
                                     />
                                   </div>
                                 )}
@@ -1150,219 +1148,219 @@ const MenuCard = () => {
                     </div>
                   </div>
                 )}
-            <div
-              className={`sticky ${showStickySearch ? "top-[64px]" : "top-0"
-                } transition-[top] duration-200 bg-[#FAF9F6]/95 dark:bg-black/95 backdrop-blur-md z-20 py-2.5 sm:py-3 border-b border-gray-200/70 dark:border-zinc-800/80 -mx-3 px-3 sm:mx-0 sm:px-0 flex items-center gap-2 sm:gap-2.5 overflow-x-auto no-scrollbar`}
-            >
-              <button
-                type="button"
-                onClick={handleVegToggle}
-                className={`border rounded-xl px-3.5 py-2 flex items-center gap-2 shrink-0 transition-all cursor-pointer ${vegOnly
-                  ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500 text-emerald-700 dark:text-emerald-400 shadow-xs ring-1 ring-emerald-500/20"
-                  : "bg-white dark:bg-zinc-900 border-gray-200/90 dark:border-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-800"
-                  }`}
-              >
                 <div
-                  className={`w-4 h-4 rounded-sm border flex items-center justify-center ${vegOnly ? "border-emerald-600" : "border-gray-400 dark:border-zinc-600"
-                    }`}
+                  className={`sticky ${showStickySearch ? "top-[64px]" : "top-0"
+                    } transition-[top] duration-200 bg-[#FAF9F6]/95 dark:bg-black/95 backdrop-blur-md z-20 py-2.5 sm:py-3 border-b border-gray-200/70 dark:border-zinc-800/80 -mx-3 px-3 sm:mx-0 sm:px-0 flex items-center gap-2 sm:gap-2.5 overflow-x-auto no-scrollbar`}
                 >
-                  <div
-                    className={`w-2 h-2 rounded-full ${vegOnly ? "bg-emerald-600" : "bg-gray-400 dark:bg-zinc-600"
+                  <button
+                    type="button"
+                    onClick={handleVegToggle}
+                    className={`border rounded-xl px-3.5 py-2 flex items-center gap-2 shrink-0 transition-all cursor-pointer ${vegOnly
+                      ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500 text-emerald-700 dark:text-emerald-400 shadow-xs ring-1 ring-emerald-500/20"
+                      : "bg-white dark:bg-zinc-900 border-gray-200/90 dark:border-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-800"
                       }`}
-                  ></div>
-                </div>
-                <span className="text-xs sm:text-[13px] font-bold tracking-wide">
-                  Veg
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleNonVegToggle}
-                className={`border rounded-xl px-3.5 py-2 flex items-center gap-2 shrink-0 transition-all cursor-pointer ${nonVegOnly
-                  ? "bg-rose-50 dark:bg-rose-950/40 border-rose-500 text-rose-700 dark:text-rose-400 shadow-xs ring-1 ring-rose-500/20"
-                  : "bg-white dark:bg-zinc-900 border-gray-200/90 dark:border-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-800"
-                  }`}
-              >
-                <div
-                  className={`w-4 h-4 rounded-sm border flex items-center justify-center ${nonVegOnly ? "border-[#E23744]" : "border-gray-400 dark:border-zinc-600"
-                    }`}
-                >
-                  <div
-                    className={`w-2 h-2 rounded-full ${nonVegOnly ? "bg-[#E23744]" : "bg-gray-400 dark:bg-zinc-600"
-                      }`}
-                  ></div>
-                </div>
-                <span className="text-xs sm:text-[13px] font-bold tracking-wide">
-                  Non-Veg
-                </span>
-              </button>
-
-              <div className="w-px h-6 bg-gray-200 dark:bg-zinc-800 shrink-0 self-center mx-1"></div>
-
-              {categories.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => setActiveCategory(c)}
-                  className={`whitespace-nowrap px-4 sm:px-5 py-2 rounded-xl text-xs sm:text-[13px] font-bold tracking-wide transition-all shrink-0 cursor-pointer border ${activeCategory === c
-                    ? "bg-gray-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border-gray-900 dark:border-zinc-100 shadow-sm"
-                    : "bg-white dark:bg-zinc-900 text-gray-600 dark:text-zinc-400 border-gray-200/90 dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800 hover:text-gray-900 dark:hover:text-white"
-                    }`}
-                >
-                  {c}
-                </button>
-              ))}
-            </div>
-
-            <div className="">
-              <h2 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white pb-2.5 flex items-center justify-between border-b border-gray-100 dark:border-zinc-800">
-                <span>{activeCategory === "All" ? "Recommended" : activeCategory}</span>
-                <span className="text-xs sm:text-sm font-medium text-gray-400 dark:text-zinc-500">
-                  {displayItems?.length || 0} items
-                </span>
-              </h2>
-
-              <AnimatePresence mode="popLayout">
-                {displayItems?.map((item, index) => (
-                  <motion.div
-                    key={item._id || index}
-                    layout
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.95 }}
-                    className="border-b border-gray-200/70 dark:border-zinc-800 py-5 sm:py-6 last:border-0 group"
                   >
-                    <div className="flex items-start justify-between gap-4 sm:gap-8">
-                      <div className="flex-1 pr-2 sm:pr-4">
-                        {item.type?.toLowerCase() && (
-                          <div className="mb-2">
-                            <div className={`w-4 h-4 rounded-sm border flex items-center justify-center ${item.type?.toLowerCase() === "veg" ? "border-[#1D8F24]" : "border-[#E23744]"}`}>
-                              <div className={`w-2 h-2 rounded-full ${item.type?.toLowerCase() === "veg" ? "bg-[#1D8F24]" : "bg-[#E23744]"}`} />
-                            </div>
-                          </div>
-                        )}
-                        <h3 className="text-[17px] sm:text-[19px] font-bold text-gray-800 dark:text-zinc-100 leading-snug">
-                          {item.name}
-                        </h3>
-                        <p className="text-[15px] sm:text-[16px] font-bold text-gray-900 dark:text-white mt-1.5">
-                          ₹{item.price}
-                        </p>
-                        <div className="flex items-center gap-2 mt-2.5">
-                          <div className="flex items-center gap-1 px-1.5 py-0.5 rounded text-white text-[11px] font-bold bg-[#24963F]">
-                            <span>{item.rating || "4.0"}</span>
-                            <FaStar className="text-[9px]" />
-                          </div>
-                          <span className="text-gray-500 dark:text-zinc-400 text-xs font-semibold">
-                            ({item.totalReviews || 3} votes)
-                          </span>
-                        </div>
-                        <div className="mt-3.5">
-                          <p className={`text-gray-500 dark:text-zinc-400 text-[13px] sm:text-[14px] leading-relaxed font-medium ${expandedItem === item._id ? "" : "line-clamp-2"}`}>
-                            {item.description}
-                          </p>
-                          {item.description?.length > 100 && (
-                            <button
-                              onClick={() =>
-                                setExpandedItem(
-                                  expandedItem === item._id ? null : item._id,
-                                )
-                              }
-                              className="text-gray-800 dark:text-zinc-300 text-[13px] font-bold mt-1.5 hover:text-gray-600 dark:hover:text-zinc-100 transition-all cursor-pointer">
-                              {expandedItem === item._id
-                                ? "Read less"
-                                : "Read more"}
-                            </button>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="relative min-w-[130px] sm:min-w-[156px] flex-shrink-0 mt-2">
-                        <div className="relative rounded-2xl overflow-hidden bg-gray-50 dark:bg-zinc-800 shadow-sm border border-gray-100 dark:border-zinc-800">
-                          <img
-                            src={item.image}
-                            alt={item.name}
-                            onClick={() => setSelectedItem(item)}
-                            className="w-[130px] h-[130px] sm:w-[156px] sm:h-[156px] object-cover cursor-pointer hover:scale-105 transition-transform duration-500" />
-                        </div>
-                        <div className="absolute -bottom-4 left-1/2 -translate-x-1/2 w-[110px] sm:w-[120px] h-10 shadow-lg rounded-xl">
-                          {cartCount[item._id] ? (
-                            <div
-                              className={`flex items-center justify-between w-full h-full bg-white dark:bg-zinc-900 border ${item.type?.toLowerCase() === "veg" ? "border-[#1D8F24]" : "border-[#E23744]"
-                                } rounded-xl overflow-hidden`}
-                            >
-                              <button
-                                onClick={() =>
-                                  dispatch(
-                                    removeFromCart({
-                                      shopId: shop?._id,
-                                      itemId: item._id,
-                                    }),
-                                  )
-                                }
-                                className="w-1/3 h-full flex items-center justify-center text-xl font-bold text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800 cursor-pointer"
-                              >
-                                −
-                              </button>
-                              <span
-                                className={`w-1/3 h-full flex items-center justify-center text-[15px] font-black ${item.type?.toLowerCase() === "veg" ? "text-[#1D8F24]" : "text-[#E23744]"
-                                  }`}
-                              >
-                                {cartCount[item._id].quantity}
-                              </span>
-                              <button
-                                onClick={() => handleAdd(item)}
-                                className={`w-1/3 h-full flex items-center justify-center text-xl font-bold ${item.type?.toLowerCase() === "veg"
-                                  ? "text-[#1D8F24] hover:bg-green-50 dark:hover:bg-green-950/30"
-                                  : "text-[#E23744] hover:bg-red-50 dark:hover:bg-rose-950/30"
-                                  } cursor-pointer`}
-                              >
-                                +
-                              </button>
-                            </div>
-                          ) : (
-                            <button
-                              onClick={() => handleAdd(item)}
-                              className={`w-full h-full bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 ${item.type?.toLowerCase() === "veg"
-                                ? "hover:border-[#1D8F24] dark:hover:border-[#1D8F24] text-[#1D8F24]"
-                                : "hover:border-[#E23744] dark:hover:border-[#E23744] text-[#E23744]"
-                                } rounded-xl font-black text-[15px] uppercase tracking-wider shadow-sm transition-colors cursor-pointer`}
-                            >
-                              Add
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </motion.div>
-                ))}
-              </AnimatePresence>
-
-              {displayItems?.length === 0 && (
-                <div className="py-12 text-center bg-white dark:bg-zinc-900 rounded-3xl border border-dashed border-gray-200 dark:border-zinc-800 p-6 mt-4">
-                  <FiSearch className="mx-auto text-3xl text-gray-300 dark:text-zinc-600 mb-2" />
-                  <p className="font-bold text-gray-800 dark:text-zinc-200 text-sm">
-                    No dishes found {searchQuery ? `matching "${searchQuery}"` : "in this category"}
-                  </p>
-                  <p className="text-xs text-gray-400 dark:text-zinc-500 mt-1">
-                    Try searching for another dish or clear filters
-                  </p>
-                  {(searchQuery || activeCategory !== "All" || vegOnly || nonVegOnly) && (
-                    <button
-                      onClick={() => {
-                        setSearchQuery("");
-                        setActiveCategory("All");
-                        setVegOnly(false);
-                        setNonVegOnly(false);
-                      }}
-                      className="mt-3 px-4 py-2 bg-orange-50 dark:bg-orange-950/40 text-[#ff4d2d] rounded-xl text-xs font-bold hover:bg-orange-100 transition cursor-pointer"
+                    <div
+                      className={`w-4 h-4 rounded-sm border flex items-center justify-center ${vegOnly ? "border-emerald-600" : "border-gray-400 dark:border-zinc-600"
+                        }`}
                     >
-                      Clear Search &amp; Filters
+                      <div
+                        className={`w-2 h-2 rounded-full ${vegOnly ? "bg-emerald-600" : "bg-gray-400 dark:bg-zinc-600"
+                          }`}
+                      ></div>
+                    </div>
+                    <span className="text-xs sm:text-[13px] font-bold tracking-wide">
+                      Veg
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleNonVegToggle}
+                    className={`border rounded-xl px-3.5 py-2 flex items-center gap-2 shrink-0 transition-all cursor-pointer ${nonVegOnly
+                      ? "bg-rose-50 dark:bg-rose-950/40 border-rose-500 text-rose-700 dark:text-rose-400 shadow-xs ring-1 ring-rose-500/20"
+                      : "bg-white dark:bg-zinc-900 border-gray-200/90 dark:border-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-800"
+                      }`}
+                  >
+                    <div
+                      className={`w-4 h-4 rounded-sm border flex items-center justify-center ${nonVegOnly ? "border-[#E23744]" : "border-gray-400 dark:border-zinc-600"
+                        }`}
+                    >
+                      <div
+                        className={`w-2 h-2 rounded-full ${nonVegOnly ? "bg-[#E23744]" : "bg-gray-400 dark:bg-zinc-600"
+                          }`}
+                      ></div>
+                    </div>
+                    <span className="text-xs sm:text-[13px] font-bold tracking-wide">
+                      Non-Veg
+                    </span>
+                  </button>
+
+                  <div className="w-px h-6 bg-gray-200 dark:bg-zinc-800 shrink-0 self-center mx-1"></div>
+
+                  {categories.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setActiveCategory(c)}
+                      className={`whitespace-nowrap px-4 sm:px-5 py-2 rounded-xl text-xs sm:text-[13px] font-bold tracking-wide transition-all shrink-0 cursor-pointer border ${activeCategory === c
+                        ? "bg-gray-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border-gray-900 dark:border-zinc-100 shadow-sm"
+                        : "bg-white dark:bg-zinc-900 text-gray-600 dark:text-zinc-400 border-gray-200/90 dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800 hover:text-gray-900 dark:hover:text-white"
+                        }`}
+                    >
+                      {c}
                     </button>
+                  ))}
+                </div>
+
+                <div className="">
+                  <h2 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white pb-2.5 flex items-center justify-between border-b border-gray-100 dark:border-zinc-800">
+                    <span>{activeCategory === "All" ? "Recommended" : activeCategory}</span>
+                    <span className="text-xs sm:text-sm font-medium text-gray-400 dark:text-zinc-500">
+                      {displayItems?.length || 0} items
+                    </span>
+                  </h2>
+
+                  <AnimatePresence mode="popLayout">
+                    {displayItems?.map((item, index) => (
+                      <motion.div
+                        key={item._id || index}
+                        layout
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, scale: 0.95 }}
+                        className="border-b border-gray-200/70 dark:border-zinc-800 py-5 sm:py-6 last:border-0 group"
+                      >
+                        <div className="flex items-start justify-between gap-4 sm:gap-8">
+                          <div className="flex-1 pr-2 sm:pr-4">
+                            {item.type?.toLowerCase() && (
+                              <div className="mb-2">
+                                <div className={`w-4 h-4 rounded-sm border flex items-center justify-center ${item.type?.toLowerCase() === "veg" ? "border-[#1D8F24]" : "border-[#E23744]"}`}>
+                                  <div className={`w-2 h-2 rounded-full ${item.type?.toLowerCase() === "veg" ? "bg-[#1D8F24]" : "bg-[#E23744]"}`} />
+                                </div>
+                              </div>
+                            )}
+                            <h3 className="text-[17px] sm:text-[19px] font-bold text-gray-800 dark:text-zinc-100 leading-snug">
+                              {item.name}
+                            </h3>
+                            <p className="text-[15px] sm:text-[16px] font-bold text-gray-900 dark:text-white mt-1.5">
+                              ₹{item.price}
+                            </p>
+                            <div className="flex items-center gap-2 mt-2.5">
+                              <div className={`flex items-center gap-1 px-1.5 py-0.5 rounded text-white text-[11px] font-bold ${item.type?.toLowerCase() === "veg" ? "bg-[#24963F]" : "bg-[#E23744]"}`}>
+                                <span>{item.rating || "4.0"}</span>
+                                <FaStar className="text-[9px]" />
+                              </div>
+                              <span className="text-gray-500 dark:text-zinc-400 text-xs font-semibold">
+                                ({item.totalReviews || 3} votes)
+                              </span>
+                            </div>
+                            <div className="mt-3.5">
+                              <p className={`text-gray-500 dark:text-zinc-400 text-[13px] sm:text-[14px] leading-relaxed font-medium ${expandedItem === item._id ? "" : "line-clamp-2"}`}>
+                                {item.description}
+                              </p>
+                              {item.description?.length > 100 && (
+                                <button
+                                  onClick={() =>
+                                    setExpandedItem(
+                                      expandedItem === item._id ? null : item._id,
+                                    )
+                                  }
+                                  className="text-gray-800 dark:text-zinc-300 text-[13px] font-bold mt-1.5 hover:text-gray-600 dark:hover:text-zinc-100 transition-all cursor-pointer">
+                                  {expandedItem === item._id
+                                    ? "Read less"
+                                    : "Read more"}
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="relative min-w-[130px] sm:min-w-[156px] flex-shrink-0 mt-2">
+                            <div className="relative rounded-2xl overflow-hidden bg-gray-50 dark:bg-zinc-800 shadow-sm border border-gray-100 dark:border-zinc-800">
+                              <img
+                                src={item.image}
+                                alt={item.name}
+                                onClick={() => setSelectedItem(item)}
+                                className="w-[130px] h-[130px] sm:w-[156px] sm:h-[156px] object-cover cursor-pointer hover:scale-105 transition-transform duration-500" />
+                            </div>
+                            <div className="absolute -bottom-4 left-1/2 -translate-x-1/2 w-[110px] sm:w-[120px] h-10 shadow-lg rounded-xl">
+                              {cartCount[item._id] ? (
+                                <div
+                                  className={`flex items-center justify-between w-full h-full bg-white dark:bg-zinc-900 border ${item.type?.toLowerCase() === "veg" ? "border-[#1D8F24]" : "border-[#E23744]"
+                                    } rounded-xl overflow-hidden`}
+                                >
+                                  <button
+                                    onClick={() =>
+                                      dispatch(
+                                        removeFromCart({
+                                          shopId: shop?._id,
+                                          itemId: item._id,
+                                        }),
+                                      )
+                                    }
+                                    className="w-1/3 h-full flex items-center justify-center text-xl font-bold text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800 cursor-pointer"
+                                  >
+                                    −
+                                  </button>
+                                  <span
+                                    className={`w-1/3 h-full flex items-center justify-center text-[15px] font-black ${item.type?.toLowerCase() === "veg" ? "text-[#1D8F24]" : "text-[#E23744]"
+                                      }`}
+                                  >
+                                    {cartCount[item._id].quantity}
+                                  </span>
+                                  <button
+                                    onClick={() => handleAdd(item)}
+                                    className={`w-1/3 h-full flex items-center justify-center text-xl font-bold ${item.type?.toLowerCase() === "veg"
+                                      ? "text-[#1D8F24] hover:bg-green-50 dark:hover:bg-green-950/30"
+                                      : "text-[#E23744] hover:bg-red-50 dark:hover:bg-rose-950/30"
+                                      } cursor-pointer`}
+                                  >
+                                    +
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  onClick={() => handleAdd(item)}
+                                  className={`w-full h-full bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 ${item.type?.toLowerCase() === "veg"
+                                    ? "hover:border-[#1D8F24] dark:hover:border-[#1D8F24] text-[#1D8F24]"
+                                    : "hover:border-[#E23744] dark:hover:border-[#E23744] text-[#E23744]"
+                                    } rounded-xl font-black text-[15px] uppercase tracking-wider shadow-sm transition-colors cursor-pointer`}
+                                >
+                                  Add
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </motion.div>
+                    ))}
+                  </AnimatePresence>
+
+                  {displayItems?.length === 0 && (
+                    <div className="py-12 text-center bg-white dark:bg-zinc-900 rounded-3xl border border-dashed border-gray-200 dark:border-zinc-800 p-6 mt-4">
+                      <FiSearch className="mx-auto text-3xl text-gray-300 dark:text-zinc-600 mb-2" />
+                      <p className="font-bold text-gray-800 dark:text-zinc-200 text-sm">
+                        No dishes found {searchQuery ? `matching "${searchQuery}"` : "in this category"}
+                      </p>
+                      <p className="text-xs text-gray-400 dark:text-zinc-500 mt-1">
+                        Try searching for another dish or clear filters
+                      </p>
+                      {(searchQuery || activeCategory !== "All" || vegOnly || nonVegOnly) && (
+                        <button
+                          onClick={() => {
+                            setSearchQuery("");
+                            setActiveCategory("All");
+                            setVegOnly(false);
+                            setNonVegOnly(false);
+                          }}
+                          className="mt-3 px-4 py-2 bg-orange-50 dark:bg-orange-950/40 text-[#ff4d2d] rounded-xl text-xs font-bold hover:bg-orange-100 transition cursor-pointer"
+                        >
+                          Clear Search &amp; Filters
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
-              )}
-            </div>
               </>
             )}
           </div>
@@ -1763,11 +1761,10 @@ const MenuCard = () => {
                         navigate(`/cart/${targetShopId}`);
                       }
                     }}
-                    className={`flex items-center gap-1 sm:gap-1.5 text-xs sm:text-sm font-black uppercase tracking-wider px-3.5 sm:px-4.5 py-2 sm:py-2.5 rounded-xl shadow-md transition-all cursor-pointer whitespace-nowrap active:scale-95 ${
-                      !openInfo.isOpen && !isScheduledForLater
-                        ? "bg-amber-400 text-amber-950 hover:bg-amber-300"
-                        : "bg-emerald-500/15 backdrop-blur-xl border border-emerald-100/30 hover:bg-emerald-100/10 text-white"
-                    }`}
+                    className={`flex items-center gap-1 sm:gap-1.5 text-xs sm:text-sm font-black uppercase tracking-wider px-3.5 sm:px-4.5 py-2 sm:py-2.5 rounded-xl shadow-md transition-all cursor-pointer whitespace-nowrap active:scale-95 ${!openInfo.isOpen && !isScheduledForLater
+                      ? "bg-amber-400 text-amber-950 hover:bg-amber-300"
+                      : "bg-emerald-500/15 backdrop-blur-xl border border-emerald-100/30 hover:bg-emerald-100/10 text-white"
+                      }`}
                   >
                     <span>
                       {!openInfo.isOpen && !isScheduledForLater
