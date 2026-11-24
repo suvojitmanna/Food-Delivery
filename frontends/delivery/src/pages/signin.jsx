@@ -29,6 +29,15 @@ const Signin = () => {
   const isOtpValid = otp.trim().length === 6;
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const authError = params.get("error");
+    if (authError) {
+      toast.error(authError);
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  }, []);
+
+  useEffect(() => {
     let interval;
     if (step === "otp" && resendTimer > 0) {
       interval = setInterval(() => {
@@ -70,12 +79,14 @@ const Signin = () => {
         completeUserLogin(result.data.user || result.data);
       }
     } catch (error) {
-      if (error.response?.status === 400) {
+      if (error.response?.data?.message) {
+        toast.error(error.response.data.message);
+      } else if (error.response?.status === 400) {
         toast.error("No account found with this email 🚫");
       } else if (error.response?.status === 401 || error.response?.status === 404) {
         toast.error("Incorrect Password 🚫");
       } else {
-        toast.error(error.response?.data?.message || "Something went wrong during sign in");
+        toast.error("Something went wrong during sign in");
       }
     } finally {
       setIsLoading(false);

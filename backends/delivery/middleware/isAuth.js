@@ -7,7 +7,7 @@ export const isAuth = async (req, res, next) => {
     const bearerToken = authHeader?.startsWith("Bearer ")
       ? authHeader.split(" ")[1]
       : null;
-    const token = req.cookies?.token || bearerToken;
+    const token = req.cookies?.delivery_token || bearerToken;
 
     if (!token) {
       return res.status(401).json({
@@ -23,6 +23,13 @@ export const isAuth = async (req, res, next) => {
       return res.status(404).json({
         success: false,
         message: "User not found",
+      });
+    }
+
+    if (user.role && user.role !== "deliveryBoy") {
+      return res.status(403).json({
+        success: false,
+        message: "Access forbidden: Delivery Partner account required.",
       });
     }
     req.user = user;

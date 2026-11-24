@@ -45,6 +45,8 @@ const App = () => {
     }
   }, [theme]);
 
+  const dispatch = useDispatch();
+
   useEffect(() => {
     if (typeof window === "undefined" || !window.matchMedia) return;
     const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
@@ -64,8 +66,6 @@ const App = () => {
       return () => mediaQuery.removeListener(handleSystemThemeChange);
     }
   }, [dispatch]);
-
-  const dispatch = useDispatch();
 
   useEffect(() => {
     if (!userData?._id) return;

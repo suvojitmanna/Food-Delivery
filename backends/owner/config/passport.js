@@ -44,6 +44,8 @@ if (googleClientId && googleClientSecret) {
             googleId: profile.id,
             profilePic: profile.photos[0].value,
             authType: "google",
+            role: "owner",
+            isEmailVerified: true,
             isProfileComplete: false,
           });
 

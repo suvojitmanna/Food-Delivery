@@ -60,6 +60,7 @@ export const signup = async (req, res) => {
       await user.save();
 
       const token = await genToken(user._id);
+      res.cookie("delivery_token", token, getCookieOptions());
       res.cookie("token", token, getCookieOptions());
       sendCongratulationsEmail({
         email: user.email,
@@ -95,11 +96,29 @@ export const signup = async (req, res) => {
     const cleanMobile = mobile.trim();
 
     let existingUser = await User.findOne({ email: cleanEmail });
-    if (existingUser && existingUser.isEmailVerified && existingUser.password) {
-      return res.status(400).json({
-        success: false,
-        message: "User already exists with this email.",
-      });
+    if (existingUser) {
+      if (existingUser.authType === "google" || existingUser.googleId) {
+        return res.status(400).json({
+          success: false,
+          message: "This email is registered with Google. You cannot sign up with email OTP. Please sign in with Google.",
+        });
+      }
+
+      if (existingUser.role && existingUser.role !== "deliveryBoy") {
+        const roleNames = { user: "Customer", owner: "Restaurant Owner", deliveryBoy: "Delivery Partner", admin: "Platform Admin" };
+        const roleLabel = roleNames[existingUser.role] || existingUser.role;
+        return res.status(400).json({
+          success: false,
+          message: `This email is already registered as a ${roleLabel}. An email cannot be used across different roles.`,
+        });
+      }
+
+      if (existingUser.isEmailVerified && existingUser.password) {
+        return res.status(400).json({
+          success: false,
+          message: "User already exists with this email. Please sign in instead.",
+        });
+      }
     }
 
     const mobileExists = await User.findOne({
@@ -184,6 +203,22 @@ export const verifySignupOtp = async (req, res) => {
         .json({ success: false, message: "Account not found." });
     }
 
+    if (user.authType === "google" || user.googleId) {
+      return res.status(400).json({
+        success: false,
+        message: "This email is registered with Google. Please sign in with Google.",
+      });
+    }
+
+    if (user.role && user.role !== "deliveryBoy") {
+      const roleNames = { user: "Customer", owner: "Restaurant Owner", deliveryBoy: "Delivery Partner", admin: "Platform Admin" };
+      const roleLabel = roleNames[user.role] || user.role;
+      return res.status(403).json({
+        success: false,
+        message: `Access denied: This email is registered as a ${roleLabel}.`,
+      });
+    }
+
     if (!user.signupOtp || user.signupOtp !== otp.toString().trim()) {
       return res.status(400).json({
         success: false,
@@ -208,6 +243,7 @@ export const verifySignupOtp = async (req, res) => {
     await user.save();
 
     const token = await genToken(user._id);
+    res.cookie("delivery_token", token, getCookieOptions());
     res.cookie("token", token, getCookieOptions());
 
     sendCongratulationsEmail({
@@ -249,6 +285,22 @@ export const signin = async (req, res) => {
         .json({ success: false, message: "No account found with this email." });
     }
 
+    if (user.authType === "google" || (!user.password && user.googleId)) {
+      return res.status(400).json({
+        success: false,
+        message: "This account was registered with Google. Please use Google Sign-In.",
+      });
+    }
+
+    if (user.role && user.role !== "deliveryBoy") {
+      const roleNames = { user: "Customer", owner: "Restaurant Owner", deliveryBoy: "Delivery Partner", admin: "Platform Admin" };
+      const roleLabel = roleNames[user.role] || user.role;
+      return res.status(403).json({
+        success: false,
+        message: `Access denied: This account is registered as a ${roleLabel}, not Delivery Partner.`,
+      });
+    }
+
     if (otp) {
       if (!user.loginOtp || user.loginOtp !== otp.toString().trim()) {
         return res.status(400).json({
@@ -272,6 +324,7 @@ export const signin = async (req, res) => {
       await user.save();
 
       const token = await genToken(user._id);
+      res.cookie("delivery_token", token, getCookieOptions());
       res.cookie("token", token, getCookieOptions());
 
       sendCongratulationsEmail({
@@ -349,6 +402,22 @@ export const verifySigninOtp = async (req, res) => {
         .json({ success: false, message: "User not found." });
     }
 
+    if (user.authType === "google" || (!user.password && user.googleId)) {
+      return res.status(400).json({
+        success: false,
+        message: "This account was registered with Google. Please use Google Sign-In.",
+      });
+    }
+
+    if (user.role && user.role !== "deliveryBoy") {
+      const roleNames = { user: "Customer", owner: "Restaurant Owner", deliveryBoy: "Delivery Partner", admin: "Platform Admin" };
+      const roleLabel = roleNames[user.role] || user.role;
+      return res.status(403).json({
+        success: false,
+        message: `Access denied: This account is registered as a ${roleLabel}, not Delivery Partner.`,
+      });
+    }
+
     if (!user.loginOtp || user.loginOtp !== otp.toString().trim()) {
       return res
         .status(400)
@@ -370,6 +439,7 @@ export const verifySigninOtp = async (req, res) => {
     await user.save();
 
     const token = await genToken(user._id);
+    res.cookie("delivery_token", token, getCookieOptions());
     res.cookie("token", token, getCookieOptions());
 
     sendCongratulationsEmail({
@@ -410,6 +480,22 @@ export const resendAuthOtp = async (req, res) => {
         .json({ success: false, message: "User not found." });
     }
 
+    if (user.authType === "google" || (!user.password && user.googleId)) {
+      return res.status(400).json({
+        success: false,
+        message: "This account was registered with Google. Please use Google Sign-In.",
+      });
+    }
+
+    if (user.role && user.role !== "deliveryBoy") {
+      const roleNames = { user: "Customer", owner: "Restaurant Owner", deliveryBoy: "Delivery Partner", admin: "Platform Admin" };
+      const roleLabel = roleNames[user.role] || user.role;
+      return res.status(403).json({
+        success: false,
+        message: `Access denied: This account is registered as a ${roleLabel}, not Delivery Partner.`,
+      });
+    }
+
     const generatedOtp = crypto.randomInt(100000, 999999).toString();
     const expiry = new Date(
       Date.now() + (type === "signup" ? 10 : 5) * 60 * 1000,
@@ -448,6 +534,11 @@ export const resendAuthOtp = async (req, res) => {
 
 export const signOut = async (req, res) => {
   try {
+    res.clearCookie("delivery_token", {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+    });
     res.clearCookie("token", {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
@@ -627,16 +718,35 @@ export const googleAuthSuccess = async (req, res) => {
       });
     }
 
-    const token = jwt.sign({ id: req.user._id }, process.env.JWT_SECRET_KEY, {
-      expiresIn: "7d",
-    });
-
-    res.cookie("token", token, getCookieOptions());
-
     const clientUrl =
       process.env.VITE_CLIENT_URL ||
       process.env.CLIENT_URL ||
       "http://localhost:5175";
+
+    if (req.user.role && req.user.role !== "deliveryBoy") {
+      const roleNames = { user: "Customer", owner: "Restaurant Owner", deliveryBoy: "Delivery Partner", admin: "Platform Admin" };
+      const userRoleLabel = roleNames[req.user.role] || req.user.role;
+      return res.redirect(
+        `${clientUrl}/signin?error=${encodeURIComponent(
+          `Access denied: This email is registered as a ${userRoleLabel}. You cannot use it on the Delivery Partner portal.`
+        )}`
+      );
+    }
+
+    if (req.user.authType === "local" && req.user.password) {
+      return res.redirect(
+        `${clientUrl}/signin?error=${encodeURIComponent(
+          "This email was registered using Email & Password OTP. Please sign in with your password instead of Google."
+        )}`
+      );
+    }
+
+    const token = jwt.sign({ id: req.user._id }, process.env.JWT_SECRET_KEY, {
+      expiresIn: "7d",
+    });
+
+    res.cookie("delivery_token", token, getCookieOptions());
+    res.cookie("token", token, getCookieOptions());
 
     sendCongratulationsEmail({
       email: req.user.email,
