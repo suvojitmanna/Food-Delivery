@@ -14,9 +14,12 @@ import CreateEditShop from "./pages/createEditShop";
 import AddItem from "./pages/addItem";
 import EditItem from "./pages/editItem";
 import ShopEarnings from "./pages/ShopEarnings";
+import MyOrdersPage from "./pages/myOrders";
+import OrderDetails from "./components/OrderDetails";
 
 import useGetCurrentUser from "./hooks/useGetCurrentUser";
 import useGetMyShop from "./hooks/useGetMyShop";
+import useGetMyOrders from "./hooks/useGetMyOrders";
 import socket from "./socket";
 
 const App = () => {
@@ -111,7 +114,7 @@ const App = () => {
     };
 
     const handleShopStatusUpdated = (data) => {
-      const { shopId, isOpen, rushMode, name } = data || {};
+      const { shopId, isOpen, rushMode } = data || {};
       dispatch(updateShopStatus({ shopId, isOpen, rushMode }));
       if (typeof isOpen === "boolean") {
         glassToast(`Restaurant is now ${isOpen ? "ONLINE" : "OFFLINE"}`, isOpen ? "success" : "error");
@@ -151,16 +154,22 @@ const App = () => {
 
   useGetCurrentUser();
   useGetMyShop();
+  useGetMyOrders();
 
   const loading = userLoading || shopLoading;
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-[black] transition-colors">
-        <div className="flex space-x-2">
-          <div className="h-3 w-3 animate-bounce rounded-full bg-[#E23744] [animation-delay:-0.3s]" />
-          <div className="h-3 w-3 animate-bounce rounded-full bg-[#E23744]/70 [animation-delay:-0.15s]" />
-          <div className="h-3 w-3 animate-bounce rounded-full bg-[#E23744]/40" />
+      <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] dark:bg-zinc-950 transition-colors">
+        <div className="flex flex-col items-center gap-4">
+          <div className="flex space-x-2">
+            <div className="h-3 w-3 animate-bounce rounded-full bg-[#ff4d2d] [animation-delay:-0.3s]" />
+            <div className="h-3 w-3 animate-bounce rounded-full bg-[#ff4d2d]/70 [animation-delay:-0.15s]" />
+            <div className="h-3 w-3 animate-bounce rounded-full bg-[#ff4d2d]/40" />
+          </div>
+          <p className="text-xs font-bold uppercase tracking-widest text-slate-400 dark:text-zinc-500">
+            Loading Partner Studio...
+          </p>
         </div>
       </div>
     );
@@ -200,6 +209,18 @@ const App = () => {
         <Route
           path="/shop-earnings"
           element={userData ? <ShopEarnings /> : <Navigate to="/signin" />}
+        />
+        <Route
+          path="/my-order"
+          element={userData ? <MyOrdersPage /> : <Navigate to="/signin" />}
+        />
+        <Route
+          path="/my-orders"
+          element={userData ? <MyOrdersPage /> : <Navigate to="/signin" />}
+        />
+        <Route
+          path="/track-order/:orderId"
+          element={userData ? <OrderDetails /> : <Navigate to="/signin" />}
         />
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>

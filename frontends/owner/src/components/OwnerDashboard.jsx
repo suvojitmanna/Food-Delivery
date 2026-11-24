@@ -8,8 +8,6 @@ import { switchActiveShop } from "../redux/ownerSlice";
 import {
   StatCard,
   EmptyState,
-  OwnerHeader,
-  OutletsBar,
   AllShopsSection,
   RestaurantBanner,
   MenuCategoryFilter,
@@ -17,7 +15,18 @@ import {
   ZomatoLiveOrdersKDS,
   AllOutletsMenuOverview,
 } from "./ownerDashboard/index.js";
-import { FiAlertCircle, FiShoppingBag, FiLayers, FiBarChart2, FiDollarSign, FiZap } from "react-icons/fi";
+import {
+  FiLayers,
+  FiBarChart2,
+  FiDollarSign,
+  FiZap,
+  FiSearch,
+  FiX,
+  FiStar,
+  FiShoppingBag,
+  FiPlus,
+  FiTag,
+} from "react-icons/fi";
 import { MdSoupKitchen, MdStorefront } from "react-icons/md";
 import { playNotificationSound } from "../config";
 
@@ -25,17 +34,24 @@ const containerVariants = {
   hidden: { opacity: 0 },
   show: {
     opacity: 1,
-    transition: { staggerChildren: 0.08, delayChildren: 0.02 },
+    transition: { staggerChildren: 0.06, delayChildren: 0.02 },
   },
 };
 
 const itemVariants = {
-  hidden: { opacity: 0, y: 16 },
+  hidden: { opacity: 0, y: 14 },
   show: {
     opacity: 1,
     y: 0,
     transition: { type: "spring", stiffness: 260, damping: 26 },
   },
+};
+
+const normalizeCategory = (cat = "") => {
+  const lower = cat.trim().toLowerCase();
+  if (lower === "burgers") return "burger";
+  if (lower === "sandwiches") return "sandwich";
+  return lower;
 };
 
 const Dashboard = ({ shopData, onNavigate }) => {
@@ -47,6 +63,7 @@ const Dashboard = ({ shopData, onNavigate }) => {
 
   const [activeTab, setActiveTab] = useState("All");
   const [availabilityFilter, setAvailabilityFilter] = useState("all");
+  const [menuSearch, setMenuSearch] = useState("");
   const [sortBy, setSortBy] = useState("newest");
   const [isAscending, setIsAscending] = useState(false);
   const [showCouponModal, setShowCouponModal] = useState(false);
@@ -59,15 +76,17 @@ const Dashboard = ({ shopData, onNavigate }) => {
     return { total: items.length, available, unavailable };
   }, [shopData.items]);
 
+  const shopId = shopData?._id;
+
   const pendingIncomingCount = useMemo(() => {
-    if (!Array.isArray(myOrders) || !shopData?._id) return 0;
+    if (!Array.isArray(myOrders) || !shopId) return 0;
     let count = 0;
     myOrders.forEach((order) => {
       if (!order.shopOrders) return;
       order.shopOrders.forEach((so) => {
         const soShopId = (so.shop?._id || so.shop)?.toString();
         if (
-          soShopId === shopData._id.toString() &&
+          soShopId === shopId.toString() &&
           (so.status === "pending" || so.status === "placed")
         ) {
           count++;
@@ -75,7 +94,26 @@ const Dashboard = ({ shopData, onNavigate }) => {
       });
     });
     return count;
-  }, [myOrders, shopData?._id]);
+  }, [myOrders, shopId]);
+
+  const liveTodayOrdersCount = useMemo(() => {
+    if (!Array.isArray(myOrders) || !shopId) return shopData.ordersToday ?? 0;
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    let count = 0;
+    myOrders.forEach((order) => {
+      const created = new Date(order.createdAt || order.date || 0);
+      if (created >= todayStart && Array.isArray(order.shopOrders)) {
+        order.shopOrders.forEach((so) => {
+          const soShopId = (so.shop?._id || so.shop)?.toString();
+          if (soShopId === shopId.toString()) {
+            count++;
+          }
+        });
+      }
+    });
+    return count || shopData.ordersToday || "Live";
+  }, [myOrders, shopId, shopData.ordersToday]);
 
   useEffect(() => {
     if (pendingIncomingCount > 0 && hubTab !== "orders") {
@@ -98,8 +136,9 @@ const Dashboard = ({ shopData, onNavigate }) => {
 
     let items = [...shopData.items];
     if (activeTab !== "All") {
+      const targetCat = normalizeCategory(activeTab);
       items = items.filter(
-        (item) => item.category?.toLowerCase() === activeTab.toLowerCase(),
+        (item) => normalizeCategory(item.category) === targetCat
       );
     }
 
@@ -107,6 +146,16 @@ const Dashboard = ({ shopData, onNavigate }) => {
       items = items.filter((item) => item.isAvailable !== false);
     } else if (availabilityFilter === "unavailable") {
       items = items.filter((item) => item.isAvailable === false);
+    }
+
+    const q = menuSearch.trim().toLowerCase();
+    if (q) {
+      items = items.filter(
+        (item) =>
+          item.name?.toLowerCase().includes(q) ||
+          item.category?.toLowerCase().includes(q) ||
+          item.description?.toLowerCase().includes(q)
+      );
     }
 
     return items.sort((a, b) => {
@@ -134,30 +183,34 @@ const Dashboard = ({ shopData, onNavigate }) => {
       }
       return comparison;
     });
-  }, [shopData.items, activeTab, availabilityFilter, sortBy, isAscending]);
+  }, [shopData.items, activeTab, availabilityFilter, menuSearch, sortBy, isAscending]);
 
   const stats = [
     {
       label: "NET EARNINGS",
       value: "Payouts",
       sub: "Financial Hub & Settlements →",
-      onClick: () => onNavigate("/shop-earnings"),
+      onClick: () => onNavigate(`/shop-earnings?shopId=${shopData._id}`),
       isSpecial: true,
+      icon: FiDollarSign,
     },
     {
       label: "MENU ITEMS",
       value: shopData.items?.length ?? 0,
-      sub: "Active dishes listed",
+      sub: `${availabilityCounts.available} in stock · ${availabilityCounts.unavailable} sold out`,
+      icon: FiLayers,
     },
     {
       label: "AVG RATING",
       value: shopData.rating ? `${shopData.rating} ★` : "4.8 ★",
       sub: "Customer satisfaction",
+      icon: FiStar,
     },
     {
       label: "ORDERS TODAY",
-      value: shopData.ordersToday ?? "Live",
+      value: liveTodayOrdersCount,
       sub: "Real-time kitchen orders",
+      icon: FiShoppingBag,
     },
   ];
 
@@ -166,9 +219,8 @@ const Dashboard = ({ shopData, onNavigate }) => {
       initial="hidden"
       animate="show"
       variants={containerVariants}
-      className="w-full max-w-5xl mx-auto flex flex-col gap-6 px-4 sm:px-6 py-6 sm:py-0"
+      className="w-full max-w-7xl mx-auto flex flex-col gap-5 px-4 sm:px-6 lg:px-8 py-4"
     >
-
       <AllShopsSection
         myShops={myShops}
         activeShop={shopData}
@@ -182,7 +234,7 @@ const Dashboard = ({ shopData, onNavigate }) => {
 
       <motion.div
         variants={itemVariants}
-        className="bg-gradient-to-r from-orange-50/70 via-white to-amber-50/30 dark:from-zinc-900/90 dark:via-zinc-900/70 dark:to-zinc-900/90 rounded-2xl p-3 sm:p-4 border border-orange-200/70 dark:border-zinc-800 flex items-center justify-between gap-3 flex-wrap shadow-xs"
+        className="bg-gradient-to-r from-orange-50/80 via-white to-amber-50/40 dark:from-zinc-900 dark:via-zinc-900/90 dark:to-zinc-900 rounded-2xl p-4 border border-orange-200/70 dark:border-zinc-800 flex items-center justify-between gap-3 flex-wrap shadow-xs"
       >
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-10 h-10 rounded-xl bg-[#ff4d2d]/10 text-[#ff4d2d] flex items-center justify-center text-lg font-bold shrink-0">
@@ -190,29 +242,49 @@ const Dashboard = ({ shopData, onNavigate }) => {
           </div>
           <div className="min-w-0">
             <span className="text-[10px] font-extrabold uppercase tracking-wider text-orange-600 dark:text-orange-400 block">
-              Active Kitchen Workspace:
+              Active Kitchen Workspace
             </span>
-            <h3 className="font-extrabold text-sm sm:text-base text-gray-900 dark:text-white truncate">
-              {shopData.name} ({shopData.city || "Branch"})
+            <h3 className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white truncate">
+              {shopData.name} ({shopData.outletName || shopData.city || "Branch"})
             </h3>
           </div>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap text-xs font-bold">
           <span
-            className={`px-2.5 py-1 rounded-xl border ${shopData.isOpen !== false
+            className={`px-3 py-1 rounded-xl border ${
+              shopData.isOpen !== false
                 ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200/60 dark:border-emerald-800/40"
                 : "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-rose-200/60 dark:border-rose-800/40"
-              }`}
+            }`}
           >
             {shopData.isOpen !== false ? "🟢 Live & Taking Orders" : "🔴 Temporarily Paused"}
           </span>
           {shopData.rushMode && (
-            <span className="px-2.5 py-1 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200/60 dark:border-amber-800/40 flex items-center gap-1">
+            <span className="px-3 py-1 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200/60 dark:border-amber-800/40 flex items-center gap-1">
               <FiZap size={12} className="text-amber-500 animate-bounce" />
               <span>Rush Mode (+15m)</span>
             </span>
           )}
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedCouponShop(shopData);
+              setShowCouponModal(true);
+            }}
+            className="px-3 py-1 rounded-xl bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-200 hover:border-[#ff4d2d] hover:text-[#ff4d2d] transition flex items-center gap-1 cursor-pointer"
+          >
+            <FiTag size={12} />
+            <span>Coupons</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate("/add-item")}
+            className="px-3 py-1 rounded-xl bg-[#ff4d2d] text-white hover:bg-[#e53e1f] transition flex items-center gap-1 cursor-pointer"
+          >
+            <FiPlus size={12} />
+            <span>Add Dish</span>
+          </button>
         </div>
       </motion.div>
 
@@ -220,7 +292,7 @@ const Dashboard = ({ shopData, onNavigate }) => {
         <motion.div
           initial={{ y: -10, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          className="bg-gradient-to-r from-rose-600 to-red-600 text-white rounded-2xl p-4 shadow-lg shadow-rose-600/30 flex items-center justify-between gap-4 cursor-pointer"
+          className="bg-gradient-to-r from-rose-600 to-red-600 text-white rounded-2xl p-4 shadow-lg shadow-rose-600/25 flex items-center justify-between gap-4 cursor-pointer"
           onClick={() => setHubTab("orders")}
         >
           <div className="flex items-center gap-3">
@@ -236,7 +308,10 @@ const Dashboard = ({ shopData, onNavigate }) => {
               </p>
             </div>
           </div>
-          <button className="px-4 py-2 rounded-xl bg-white text-rose-600 font-black text-xs shadow-md shrink-0 cursor-pointer">
+          <button
+            type="button"
+            className="px-4 py-2 rounded-xl bg-white text-rose-600 font-black text-xs shadow-md shrink-0 cursor-pointer"
+          >
             Open KDS →
           </button>
         </motion.div>
@@ -244,16 +319,17 @@ const Dashboard = ({ shopData, onNavigate }) => {
 
       <motion.div
         variants={itemVariants}
-        className="bg-white dark:bg-zinc-900 rounded-2xl p-1.5 sm:p-2 border border-gray-200/80 dark:border-zinc-800 shadow-sm flex flex-wrap items-center justify-between gap-2"
+        className="bg-white dark:bg-zinc-900 rounded-2xl p-2 border border-slate-200/80 dark:border-zinc-800 shadow-xs flex flex-wrap items-center justify-between gap-2"
       >
-        <div className="flex flex-wrap items-center gap-1 sm:gap-2 w-full sm:w-auto">
-
+        <div className="flex flex-wrap items-center gap-1.5 w-full">
           <button
+            type="button"
             onClick={() => setHubTab("orders")}
-            className={`relative flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${hubTab === "orders"
-                ? "bg-[#ff4d2d] text-white shadow-md shadow-orange-500/25"
-                : "text-gray-600 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800"
-              }`}
+            className={`relative flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
+              hubTab === "orders"
+                ? "bg-[#ff4d2d] text-white shadow-sm shadow-orange-500/25"
+                : "text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800"
+            }`}
           >
             <MdSoupKitchen size={16} />
             <span>Live Orders (KDS)</span>
@@ -265,41 +341,59 @@ const Dashboard = ({ shopData, onNavigate }) => {
           </button>
 
           <button
+            type="button"
             onClick={() => setHubTab("outlets")}
-            className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${hubTab === "outlets"
-                ? "bg-[#ff4d2d] text-white shadow-md shadow-orange-500/25"
-                : "text-gray-600 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800"
-              }`}
+            className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
+              hubTab === "outlets"
+                ? "bg-[#ff4d2d] text-white shadow-sm shadow-orange-500/25"
+                : "text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800"
+            }`}
           >
             <MdStorefront size={16} />
             <span>All Outlets & Menus ({myShops?.length || 1})</span>
           </button>
 
           <button
+            type="button"
             onClick={() => setHubTab("menu")}
-            className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${hubTab === "menu"
-                ? "bg-[#ff4d2d] text-white shadow-md shadow-orange-500/25"
-                : "text-gray-600 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800"
-              }`}
+            className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
+              hubTab === "menu"
+                ? "bg-[#ff4d2d] text-white shadow-sm shadow-orange-500/25"
+                : "text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800"
+            }`}
           >
             <FiLayers size={15} />
             <span>Menu & Stock (86'd)</span>
+            {availabilityCounts.unavailable > 0 && (
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
+                  hubTab === "menu"
+                    ? "bg-white text-[#ff4d2d]"
+                    : "bg-rose-100 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400"
+                }`}
+              >
+                {availabilityCounts.unavailable} off
+              </span>
+            )}
           </button>
 
           <button
+            type="button"
             onClick={() => setHubTab("analytics")}
-            className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${hubTab === "analytics"
-                ? "bg-[#ff4d2d] text-white shadow-md shadow-orange-500/25"
-                : "text-gray-600 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800"
-              }`}
+            className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
+              hubTab === "analytics"
+                ? "bg-[#ff4d2d] text-white shadow-sm shadow-orange-500/25"
+                : "text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800"
+            }`}
           >
             <FiBarChart2 size={15} />
             <span>Operations & KPIs</span>
           </button>
 
           <button
-            onClick={() => onNavigate("/shop-earnings")}
-            className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-all cursor-pointer"
+            type="button"
+            onClick={() => onNavigate(`/shop-earnings?shopId=${shopData._id}`)}
+            className="flex-1 sm:flex-none sm:ml-auto flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold text-emerald-600 dark:text-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-950/50 border border-emerald-200/70 dark:border-emerald-900/40 transition-all cursor-pointer"
           >
             <FiDollarSign size={15} />
             <span>Financials Hub →</span>
@@ -307,133 +401,160 @@ const Dashboard = ({ shopData, onNavigate }) => {
         </div>
       </motion.div>
 
-      {hubTab === "orders" && (
-        <motion.div
-          key="kds"
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -10 }}
-          transition={{ duration: 0.2 }}
-        >
-          <ZomatoLiveOrdersKDS shopData={shopData} onNavigate={onNavigate} />
-        </motion.div>
-      )}
+      <AnimatePresence mode="wait">
+        {hubTab === "orders" && (
+          <motion.div
+            key="kds"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.18 }}
+          >
+            <ZomatoLiveOrdersKDS shopData={shopData} onNavigate={onNavigate} />
+          </motion.div>
+        )}
 
-      {hubTab === "outlets" && (
-        <motion.div
-          key="outlets"
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -10 }}
-          transition={{ duration: 0.2 }}
-        >
-          <AllOutletsMenuOverview
-            myShops={myShops}
-            activeShopId={shopData?._id}
-            onSwitchShop={(id) => dispatch(switchActiveShop(id))}
-            onNavigate={onNavigate}
-            onOpenCouponModal={(shop) => {
-              setSelectedCouponShop(shop);
-              setShowCouponModal(true);
-            }}
-          />
-        </motion.div>
-      )}
-
-      {hubTab === "menu" && (
-        <motion.div
-          key="menu"
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -10 }}
-          transition={{ duration: 0.2 }}
-          className="flex flex-col gap-6"
-        >
-          <RestaurantBanner shopData={shopData} onNavigate={onNavigate} />
-
-          <div className="bg-white dark:bg-zinc-900 rounded-2xl p-4 border border-gray-200/80 dark:border-zinc-800 shadow-xs flex flex-wrap items-center justify-between gap-3 -mt-2">
-            <div>
-              <p className="text-[10px] tracking-wider text-orange-600 dark:text-orange-400 font-bold uppercase">
-                Dish Availability Control
-              </p>
-              <h3 className="text-base font-extrabold text-gray-900 dark:text-white mt-0.5">
-                {shopData.name} ({shopData.city || "Current Outlet"})
-              </h3>
-            </div>
-
-            <div className="flex items-center gap-1.5 bg-gray-50 dark:bg-zinc-800/80 p-1.5 rounded-xl border border-gray-200/60 dark:border-zinc-700">
-              <button
-                type="button"
-                onClick={() => setAvailabilityFilter("all")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${availabilityFilter === "all"
-                    ? "bg-[#ff4d2d] text-white shadow-xs"
-                    : "text-gray-600 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white"
-                  }`}
-              >
-                All Dishes ({availabilityCounts.total})
-              </button>
-              <button
-                type="button"
-                onClick={() => setAvailabilityFilter("available")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${availabilityFilter === "available"
-                    ? "bg-emerald-600 text-white shadow-xs"
-                    : "text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-zinc-700"
-                  }`}
-              >
-                <span>🟢 In Stock</span>
-                <span>({availabilityCounts.available})</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setAvailabilityFilter("unavailable")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${availabilityFilter === "unavailable"
-                    ? "bg-rose-600 text-white shadow-xs"
-                    : "text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-zinc-700"
-                  }`}
-              >
-                <span>🔴 Sold Out (86'd)</span>
-                <span>({availabilityCounts.unavailable})</span>
-              </button>
-            </div>
-          </div>
-
-          <div className="pb-16">
-            <MenuCategoryFilter
-              activeTab={activeTab}
-              setActiveTab={setActiveTab}
-              sortBy={sortBy}
-              setSortBy={setSortBy}
-              isAscending={isAscending}
-              toggleSortDirection={toggleSortDirection}
-            />
-
-            <OwnerMenuItemsGrid
-              processedItems={processedItems}
-              activeTab={activeTab}
+        {hubTab === "outlets" && (
+          <motion.div
+            key="outlets"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.18 }}
+          >
+            <AllOutletsMenuOverview
+              myShops={myShops}
+              activeShopId={shopData?._id}
+              onSwitchShop={(id) => dispatch(switchActiveShop(id))}
               onNavigate={onNavigate}
+              onOpenCouponModal={(shop) => {
+                setSelectedCouponShop(shop);
+                setShowCouponModal(true);
+              }}
             />
-          </div>
-        </motion.div>
-      )}
+          </motion.div>
+        )}
 
-      {hubTab === "analytics" && (
-        <motion.div
-          key="analytics"
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -10 }}
-          transition={{ duration: 0.2 }}
-          className="flex flex-col gap-6"
-        >
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {stats.map((s) => (
-              <StatCard key={s.label} {...s} />
-            ))}
-          </div>
+        {hubTab === "menu" && (
+          <motion.div
+            key="menu"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.18 }}
+            className="flex flex-col gap-5"
+          >
+            <RestaurantBanner shopData={shopData} onNavigate={onNavigate} />
 
-          <RestaurantBanner shopData={shopData} onNavigate={onNavigate} />
-        </motion.div>
-      )}
+            <div className="bg-white dark:bg-zinc-900 rounded-2xl p-4 border border-slate-200/80 dark:border-zinc-800 shadow-xs flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+              <div>
+                <p className="text-[10px] tracking-wider text-orange-600 dark:text-orange-400 font-extrabold uppercase">
+                  Dish Availability Control
+                </p>
+                <h3 className="text-base font-extrabold text-slate-900 dark:text-white mt-0.5">
+                  {shopData.name} ({shopData.outletName || shopData.city || "Current Outlet"})
+                </h3>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="relative flex-1 sm:w-56">
+                  <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
+                  <input
+                    type="text"
+                    value={menuSearch}
+                    onChange={(e) => setMenuSearch(e.target.value)}
+                    placeholder="Search dishes..."
+                    className="w-full h-9 pl-8 pr-7 rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200/80 dark:border-zinc-700 text-xs font-medium text-slate-800 dark:text-zinc-100 placeholder:text-slate-400 focus:outline-none focus:border-[#ff4d2d]"
+                  />
+                  {menuSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setMenuSearch("")}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    >
+                      <FiX size={12} />
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-1 bg-slate-100/80 dark:bg-zinc-800/80 p-1 rounded-xl border border-slate-200/70 dark:border-zinc-700">
+                  <button
+                    type="button"
+                    onClick={() => setAvailabilityFilter("all")}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                      availabilityFilter === "all"
+                        ? "bg-[#ff4d2d] text-white shadow-xs"
+                        : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white"
+                    }`}
+                  >
+                    All ({availabilityCounts.total})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAvailabilityFilter("available")}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
+                      availabilityFilter === "available"
+                        ? "bg-emerald-600 text-white shadow-xs"
+                        : "text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-zinc-700"
+                    }`}
+                  >
+                    <span>🟢 In Stock</span>
+                    <span>({availabilityCounts.available})</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAvailabilityFilter("unavailable")}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
+                      availabilityFilter === "unavailable"
+                        ? "bg-rose-600 text-white shadow-xs"
+                        : "text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-zinc-700"
+                    }`}
+                  >
+                    <span>🔴 Sold Out</span>
+                    <span>({availabilityCounts.unavailable})</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="pb-10">
+              <MenuCategoryFilter
+                activeTab={activeTab}
+                setActiveTab={setActiveTab}
+                sortBy={sortBy}
+                setSortBy={setSortBy}
+                isAscending={isAscending}
+                toggleSortDirection={toggleSortDirection}
+              />
+
+              <OwnerMenuItemsGrid
+                processedItems={processedItems}
+                activeTab={activeTab}
+                onNavigate={onNavigate}
+              />
+            </div>
+          </motion.div>
+        )}
+
+        {hubTab === "analytics" && (
+          <motion.div
+            key="analytics"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.18 }}
+            className="flex flex-col gap-6"
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {stats.map((s) => (
+                <StatCard key={s.label} {...s} />
+              ))}
+            </div>
+
+            <RestaurantBanner shopData={shopData} onNavigate={onNavigate} />
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <OwnerCouponModal
         isOpen={showCouponModal}
@@ -452,7 +573,7 @@ const OwnerDashboard = () => {
   const navigate = useNavigate();
 
   return (
-    <div className="w-full min-h-screen bg-[#FAF9F6] dark:bg-[black] flex flex-col items-center antialiased text-gray-800 dark:text-zinc-100 font-sans pb-16 pt-20 sm:pt-24 transition-colors duration-200">
+    <div className="w-full min-h-screen bg-[#F8FAFC] dark:bg-zinc-950 flex flex-col items-center antialiased text-slate-800 dark:text-zinc-100 font-sans pb-16 pt-20 sm:pt-22 transition-colors duration-200">
       <Nav />
 
       <AnimatePresence mode="wait">

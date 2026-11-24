@@ -1,8 +1,8 @@
 import { motion } from "framer-motion";
-import { FiClock } from "react-icons/fi";
+import { FiClock, FiEdit2, FiMapPin } from "react-icons/fi";
 
 const itemVariants = {
-  hidden: { opacity: 0, y: 16 },
+  hidden: { opacity: 0, y: 12 },
   show: {
     opacity: 1,
     y: 0,
@@ -14,72 +14,87 @@ const RestaurantBanner = ({ shopData, onNavigate }) => {
   return (
     <motion.div
       variants={itemVariants}
-      className="bg-white dark:bg-zinc-900 rounded-3xl border border-orange-100/60 dark:border-zinc-800 overflow-hidden shadow-[0_20px_50px_-20px_rgba(0,0,0,0.05)] dark:shadow-none group -mt-3 transition-colors duration-200"
+      className="bg-white dark:bg-zinc-900 rounded-3xl border border-slate-200/80 dark:border-zinc-800 overflow-hidden shadow-xs group transition-colors duration-200"
     >
-      <div className="relative h-56 sm:h-80 overflow-hidden">
-        <motion.img
-          src={shopData.image}
-          alt={shopData.name}
-          className="w-full h-full object-cover brightness-[0.7] block"
-          whileHover={{ scale: 1.02 }}
-          transition={{ duration: 0.6, ease: "easeOut" }}
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent" />
+      <div className="relative h-52 sm:h-72 overflow-hidden bg-zinc-900">
+        {shopData.image && (
+          <motion.img
+            src={shopData.image}
+            alt={shopData.name}
+            className="w-full h-full object-cover brightness-[0.75] block"
+            whileHover={{ scale: 1.02 }}
+            transition={{ duration: 0.6, ease: "easeOut" }}
+          />
+        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
 
-        <div className="absolute bottom-0 left-0 right-0 p-6 sm:p-8 flex items-end justify-between gap-4">
+        <div className="absolute bottom-0 left-0 right-0 p-5 sm:p-7 flex items-end justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-[10px] tracking-[0.15em] font-bold text-orange-300 mb-1.5 uppercase truncate">
-              {shopData.city ? shopData.city.toUpperCase() : "ACTIVE"} ·
-              PREMIUM PARTNER
-            </p>
-            <h2 className="font-serif text-2xl sm:text-4xl font-black tracking-tight text-white m-0 truncate">
+            <div className="flex items-center gap-2 mb-1.5 flex-wrap">
+              <span className="px-2.5 py-0.5 rounded-full bg-[#ff4d2d]/90 text-white text-[10px] tracking-wider font-extrabold uppercase">
+                {shopData.city ? shopData.city.toUpperCase() : "ACTIVE"} · PARTNER
+              </span>
+              {shopData.fssaiNumber && (
+                <span className="px-2.5 py-0.5 rounded-full bg-white/15 backdrop-blur-md text-zinc-100 text-[10px] font-bold">
+                  FSSAI: {shopData.fssaiNumber}
+                </span>
+              )}
+            </div>
+            <h2 className="text-2xl sm:text-4xl font-black tracking-tight text-white m-0 truncate">
               {shopData.name}
             </h2>
           </div>
           <motion.button
-            whileHover={{
-              backgroundColor: "#ff4d2d",
-              borderColor: "#ff4d2d",
-              color: "#ffffff",
-              scale: 1.05,
-            }}
+            type="button"
+            whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
-            onClick={() => onNavigate("/create-edit-shop")}
+            onClick={() => onNavigate(`/create-edit-shop?mode=edit&shopId=${shopData._id}`)}
             aria-label="Edit restaurant"
-            className="w-11 h-11 rounded-2xl bg-white/95 dark:bg-zinc-800/90 backdrop-blur-md border border-gray-200/60 dark:border-zinc-700 flex items-center justify-center cursor-pointer text-gray-800 dark:text-zinc-200 flex-shrink-0 text-sm shadow-md transition-all duration-300"
+            title="Edit restaurant details"
+            className="w-11 h-11 rounded-2xl bg-white/95 dark:bg-zinc-800/95 backdrop-blur-md border border-white/20 flex items-center justify-center cursor-pointer text-slate-800 dark:text-zinc-200 hover:bg-[#ff4d2d] hover:text-white shrink-0 shadow-lg transition-all duration-200"
           >
-            ✏
+            <FiEdit2 size={17} />
           </motion.button>
         </div>
       </div>
 
-      <div className="px-6 py-5 sm:px-8 flex items-center justify-between border-t border-gray-50 dark:border-zinc-800/80 bg-white dark:bg-zinc-900 transition-colors duration-200">
-        <div className="min-w-0">
-          <p className="text-[9px] tracking-widest text-gray-400 dark:text-zinc-500 font-bold m-0 uppercase">
-            RESTAURANT ADDRESS
-          </p>
-          <p className="text-xs sm:text-sm text-gray-600 dark:text-zinc-300 font-normal mt-1 m-0 break-words">
-            {shopData.address}
-          </p>
+      <div className="px-5 py-4 sm:px-7 flex items-start justify-between gap-4 border-t border-slate-100 dark:border-zinc-800/80 bg-white dark:bg-zinc-900">
+        <div className="min-w-0 flex items-start gap-2.5">
+          <FiMapPin className="text-[#ff4d2d] mt-1 shrink-0" size={15} />
+          <div className="min-w-0">
+            <p className="text-[10px] tracking-widest text-slate-400 dark:text-zinc-500 font-extrabold m-0 uppercase">
+              Restaurant Address
+            </p>
+            <p className="text-xs sm:text-sm text-slate-700 dark:text-zinc-300 font-medium mt-0.5 m-0 break-words">
+              {shopData.address}
+            </p>
+          </div>
         </div>
       </div>
 
-      <div className="px-6 py-4 sm:px-8 border-t border-gray-100 dark:border-zinc-800 bg-orange-50/40 dark:bg-zinc-950/60 flex flex-wrap items-center justify-between gap-4 transition-colors duration-200">
-        <div className="flex flex-wrap items-center gap-4 text-xs">
-          <span className="flex items-center gap-1.5 font-bold text-gray-700 dark:text-zinc-300">
+      <div className="px-5 py-3.5 sm:px-7 border-t border-slate-100 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3 text-xs">
+          <span className="flex items-center gap-1.5 font-bold text-slate-700 dark:text-zinc-300">
             <FiClock className="text-[#ff4d2d]" />
             <span>Operating Hours:</span>
-            <span className="text-gray-900 dark:text-white font-extrabold">{shopData.openTime || "09:00"} - {shopData.closeTime || "22:00"}</span>
-          </span>
-          <span className="flex items-center gap-1.5 font-bold">
-            <span className={`px-2.5 py-0.5 rounded-full text-[11px] ${shopData.scheduleForLater ? "bg-green-100 text-green-700 border border-green-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800/40" : "bg-gray-100 text-gray-600 dark:bg-zinc-800 dark:text-zinc-400 dark:border dark:border-zinc-700"}`}>
-              {shopData.scheduleForLater ? "📅 Schedule For Later Orders Enabled" : "⚡ Direct Orders Only"}
+            <span className="text-slate-900 dark:text-white font-extrabold tabular-nums">
+              {shopData.openTime || "09:00"} – {shopData.closeTime || "22:00"}
             </span>
+          </span>
+          <span
+            className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+              shopData.scheduleForLater
+                ? "bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800/40"
+                : "bg-slate-200/70 text-slate-600 dark:bg-zinc-800 dark:text-zinc-400 dark:border dark:border-zinc-700"
+            }`}
+          >
+            {shopData.scheduleForLater ? "📅 Schedule For Later Enabled" : "⚡ Direct Orders Only"}
           </span>
         </div>
         <button
+          type="button"
           onClick={() => onNavigate(`/create-edit-shop?mode=edit&shopId=${shopData._id}`)}
-          className="text-xs font-bold text-[#ff4d2d] dark:text-[#ff6b4a] hover:underline cursor-pointer flex items-center gap-1"
+          className="text-xs font-extrabold text-[#ff4d2d] hover:underline cursor-pointer flex items-center gap-1"
         >
           Edit Outlet & Timings →
         </button>

@@ -5,9 +5,12 @@ import { motion } from "framer-motion";
 import { MdOutlineEmail, MdVerifiedUser } from "react-icons/md";
 import { IoEyeOutline, IoEyeOffOutline } from "react-icons/io5";
 import { RiLockPasswordLine } from "react-icons/ri";
+import { FiSun, FiMoon } from "react-icons/fi";
 import toast from "react-hot-toast";
 import { serverUrl } from "../config";
 import axios from "axios";
+import { useDispatch, useSelector } from "react-redux";
+import { toggleTheme } from "../redux/userSlice";
 
 const ForgotPassword = () => {
   const [email, setEmail] = useState("");
@@ -19,15 +22,19 @@ const ForgotPassword = () => {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const navigate = useNavigate();
+  const dispatch = useDispatch();
+  const { theme } = useSelector((state) => state.user);
+
   const handleSendOtp = async () => {
     try {
       if (!email) {
         return toast.error("Email is required");
       }
 
-      const { data } = await axios.post(`${serverUrl}/api/auth/send-otp`, { email }, {
-        withCredentials: true,
-      },
+      const { data } = await axios.post(
+        `${serverUrl}/api/auth/send-otp`,
+        { email },
+        { withCredentials: true }
       );
 
       if (data.success) {
@@ -46,12 +53,10 @@ const ForgotPassword = () => {
       if (!otp) {
         return toast.error("OTP is required");
       }
-      const { data } = await axios.post(`${serverUrl}/api/auth/verify-otp`, {
-        email,
-        otp,
-      }, {
-        withCredentials: true,
-      },
+      const { data } = await axios.post(
+        `${serverUrl}/api/auth/verify-otp`,
+        { email, otp },
+        { withCredentials: true }
       );
 
       if (data.success) {
@@ -66,21 +71,20 @@ const ForgotPassword = () => {
 
   useEffect(() => {
     let interval;
-
     if (step === 2 && timer > 0) {
       interval = setInterval(() => {
         setTimer((prev) => prev - 1);
       }, 1000);
     }
-
     return () => clearInterval(interval);
   }, [timer, step]);
 
   const handleResendOtp = async () => {
     try {
-      const { data } = await axios.post(`${serverUrl}/api/auth/send-otp`, { email }, {
-        withCredentials: true,
-      },
+      const { data } = await axios.post(
+        `${serverUrl}/api/auth/send-otp`,
+        { email },
+        { withCredentials: true }
       );
 
       if (data.success) {
@@ -101,13 +105,10 @@ const ForgotPassword = () => {
       if (newPassword !== confirmPassword) {
         return toast.error("Passwords do not match");
       }
-      const { data } = await axios.post(`${serverUrl}/api/auth/reset-password`, {
-        email,
-        newPassword,
-        confirmPassword,
-      }, {
-        withCredentials: true,
-      },
+      const { data } = await axios.post(
+        `${serverUrl}/api/auth/reset-password`,
+        { email, newPassword, confirmPassword },
+        { withCredentials: true }
       );
 
       if (data.success) {
@@ -124,219 +125,189 @@ const ForgotPassword = () => {
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      className="flex w-full items-center justify-center min-h-screen p-4 bg-[#FAF9F6] dark:bg-[black] text-gray-800 dark:text-zinc-200 transition-colors duration-200"
+      className="flex w-full items-center justify-center min-h-screen p-4 bg-[#F8FAFC] dark:bg-zinc-950 text-slate-800 dark:text-zinc-200 transition-colors duration-200 relative overflow-hidden"
     >
-      <motion.div
-        initial={{ y: 30, scale: 0.95 }}
-        animate={{ y: 0, scale: 1 }}
-        transition={{ duration: 0.4 }}
-        className="bg-white dark:bg-zinc-900 rounded-3xl shadow-2xl w-full max-w-md p-6 sm:p-8 border border-gray-100 dark:border-zinc-800 transition-colors"
+      <button
+        type="button"
+        onClick={() => dispatch(toggleTheme())}
+        className="fixed top-4 right-4 sm:top-6 sm:right-6 z-30 w-10 h-10 rounded-xl bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md shadow-sm border border-slate-200/80 dark:border-zinc-800 flex items-center justify-center text-slate-700 dark:text-amber-400 cursor-pointer"
+        title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
       >
-        <div className="flex items-center gap-4 mb-6">
-          <motion.div whileHover={{ x: -4 }} whileTap={{ scale: 0.9 }}>
-            <IoIosArrowRoundBack
-              size={32}
-              className="text-[#E23744] cursor-pointer"
-              onClick={() => navigate("/signin")}
-            />
-          </motion.div>
+        {theme === "dark" ? <FiSun size={18} /> : <FiMoon size={18} />}
+      </button>
 
-          <h1 className="text-2xl font-black tracking-tight text-gray-900 dark:text-white">
-            Forgot Password
-          </h1>
+      <motion.div
+        initial={{ y: 24, scale: 0.96 }}
+        animate={{ y: 0, scale: 1 }}
+        transition={{ duration: 0.35 }}
+        className="bg-white dark:bg-zinc-900 rounded-3xl shadow-2xl w-full max-w-md p-6 sm:p-8 border border-slate-200/80 dark:border-zinc-800 transition-colors"
+      >
+        <div className="flex items-center gap-3 mb-6">
+          <motion.button
+            type="button"
+            whileHover={{ x: -3 }}
+            whileTap={{ scale: 0.92 }}
+            onClick={() => navigate("/signin")}
+            className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-zinc-800 flex items-center justify-center text-[#ff4d2d] cursor-pointer"
+          >
+            <IoIosArrowRoundBack size={26} />
+          </motion.button>
+
+          <div>
+            <h1 className="text-xl font-black tracking-tight text-slate-900 dark:text-white">
+              Forgot Password
+            </h1>
+            <p className="text-[11px] text-slate-400 font-semibold">
+              Step {step} of 3
+            </p>
+          </div>
+        </div>
+
+        <div className="flex gap-1.5 mb-6">
+          {[1, 2, 3].map((s) => (
+            <div
+              key={s}
+              className={`h-1.5 flex-1 rounded-full transition-colors ${
+                step >= s ? "bg-[#ff4d2d]" : "bg-slate-200 dark:bg-zinc-800"
+              }`}
+            />
+          ))}
         </div>
 
         {step === 1 && (
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4 }}
-            className="mb-4"
+            className="space-y-4"
           >
-            <label
-              htmlFor="email"
-              className="block text-gray-700 dark:text-zinc-300 font-bold text-xs uppercase tracking-wider mb-1.5"
-            >
-              Email
-            </label>
-
-            <input
-              id="email"
-              type="email"
-              placeholder="Enter your registered email"
-              className="w-full rounded-xl px-3.5 py-2.5 outline-none border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-zinc-500 focus:ring-2 focus:ring-[#E23744]/20 focus:border-[#E23744] transition-all duration-200 text-sm"
-              onChange={(e) => setEmail(e.target.value)}
-              value={email}
-            />
+            <div>
+              <label
+                htmlFor="email"
+                className="block text-slate-600 dark:text-zinc-400 font-bold text-xs uppercase tracking-wider mb-1.5"
+              >
+                Registered Email
+              </label>
+              <input
+                id="email"
+                type="email"
+                placeholder="Enter your registered email"
+                className="w-full h-11 rounded-xl px-3.5 outline-none border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-slate-900 dark:text-white focus:bg-white dark:focus:bg-zinc-800 focus:border-[#ff4d2d] transition-all text-sm"
+                onChange={(e) => setEmail(e.target.value)}
+                value={email}
+              />
+            </div>
 
             <motion.button
               whileHover={{ scale: 1.01 }}
               whileTap={{ scale: 0.98 }}
               type="button"
               onClick={handleSendOtp}
-              className="w-full mt-5 text-white font-bold py-3 rounded-xl shadow-md transition-all bg-[#E23744] hover:bg-[#d02835] shadow-[#E23744]/25 cursor-pointer flex items-center justify-center gap-2 text-sm"
+              className="w-full h-12 text-white font-extrabold rounded-xl shadow-md transition-all bg-gradient-to-r from-[#ff4d2d] to-orange-500 shadow-orange-500/20 cursor-pointer flex items-center justify-center gap-2 text-sm"
             >
-              <motion.span
-                animate={{ x: [0, 4, 0] }}
-                transition={{
-                  duration: 1,
-                  repeat: Infinity,
-                  ease: "easeInOut",
-                }}
-              >
-                <MdOutlineEmail size={20} />
-              </motion.span>
-
-              <motion.span
-                animate={{ opacity: [1, 0.8, 1] }}
-                transition={{
-                  duration: 1,
-                  repeat: Infinity,
-                }}
-              >
-                Send OTP
-              </motion.span>
+              <MdOutlineEmail size={18} />
+              <span>Send OTP</span>
             </motion.button>
           </motion.div>
         )}
 
         {step === 2 && (
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4 }}
-            className="mb-4"
+            className="space-y-4"
           >
-            <label
-              htmlFor="otp"
-              className="block text-gray-700 dark:text-zinc-300 font-bold text-xs uppercase tracking-wider mb-1.5"
-            >
-              Enter OTP
-            </label>
-
-            <input
-              id="otp"
-              type="text"
-              placeholder="Enter 6 digit OTP"
-              maxLength={6}
-              className="w-full rounded-xl px-3.5 py-2.5 outline-none border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-zinc-500 focus:ring-2 focus:ring-[#E23744]/20 focus:border-[#E23744] transition-all duration-200 tracking-widest text-sm text-center font-bold"
-              onChange={(e) => setOtp(e.target.value)}
-              value={otp}
-            />
+            <div>
+              <label
+                htmlFor="otp"
+                className="block text-slate-600 dark:text-zinc-400 font-bold text-xs uppercase tracking-wider mb-1.5"
+              >
+                Enter 6-Digit OTP
+              </label>
+              <input
+                id="otp"
+                type="text"
+                placeholder="••••••"
+                maxLength={6}
+                className="w-full h-12 rounded-xl px-3.5 outline-none border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-slate-900 dark:text-white focus:border-[#ff4d2d] transition-all tracking-[0.4em] text-lg text-center font-mono font-bold"
+                onChange={(e) => setOtp(e.target.value)}
+                value={otp}
+              />
+            </div>
 
             <motion.button
               whileHover={{ scale: 1.01 }}
               whileTap={{ scale: 0.98 }}
               type="button"
-              className="w-full mt-5 text-white font-bold py-3 rounded-xl shadow-md transition-all bg-[#E23744] hover:bg-[#d02835] shadow-[#E23744]/25 cursor-pointer flex items-center justify-center gap-2 text-sm"
+              className="w-full h-12 text-white font-extrabold rounded-xl shadow-md transition-all bg-gradient-to-r from-[#ff4d2d] to-orange-500 shadow-orange-500/20 cursor-pointer flex items-center justify-center gap-2 text-sm"
               onClick={handleVerifyOtp}
             >
-              <motion.span
-                animate={{ rotate: [0, 10, -10, 0] }}
-                transition={{
-                  duration: 1,
-                  repeat: Infinity,
-                  ease: "easeInOut",
-                }}
-              >
-                <MdVerifiedUser size={20} />
-              </motion.span>
-
-              <motion.span
-                animate={{ opacity: [1, 0.8, 1] }}
-                transition={{
-                  duration: 1,
-                  repeat: Infinity,
-                }}
-              >
-                Verify OTP
-              </motion.span>
+              <MdVerifiedUser size={18} />
+              <span>Verify OTP</span>
             </motion.button>
 
-            <motion.p
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.3 }}
-              className="text-xs text-gray-500 dark:text-zinc-400 mt-4 text-center"
-            >
+            <p className="text-xs text-slate-500 dark:text-zinc-400 text-center pt-1">
               {canResend ? (
-                <motion.span
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
+                <span
                   onClick={handleResendOtp}
-                  className="text-[#E23744] cursor-pointer hover:underline font-bold"
+                  className="text-[#ff4d2d] cursor-pointer hover:underline font-bold"
                 >
                   Resend OTP
-                </motion.span>
+                </span>
               ) : (
                 <span>
-                  Resend OTP in{" "}
-                  <span className="text-[#E23744] font-bold">{timer}s</span>
+                  Resend OTP in <span className="text-[#ff4d2d] font-bold">{timer}s</span>
                 </span>
               )}
-            </motion.p>
+            </p>
           </motion.div>
         )}
 
         {step === 3 && (
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4 }}
             className="space-y-4"
           >
             <div>
-              <label className="block text-gray-700 dark:text-zinc-300 font-bold text-xs uppercase tracking-wider mb-1.5">
+              <label className="block text-slate-600 dark:text-zinc-400 font-bold text-xs uppercase tracking-wider mb-1.5">
                 New Password
               </label>
-
               <div className="relative">
                 <input
                   type={showPassword ? "text" : "password"}
                   placeholder="Enter new password"
-                  className="w-full rounded-xl px-3.5 py-2.5 pr-10 outline-none border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-zinc-500 focus:ring-2 focus:ring-[#E23744]/20 focus:border-[#E23744] transition-all duration-200 text-sm"
+                  className="w-full h-11 rounded-xl px-3.5 pr-10 outline-none border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-slate-900 dark:text-white focus:border-[#ff4d2d] transition-all text-sm"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                 />
-
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 dark:text-zinc-500 cursor-pointer"
+                  className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 cursor-pointer"
                 >
-                  {showPassword ? (
-                    <IoEyeOutline size={20} />
-                  ) : (
-                    <IoEyeOffOutline size={20} />
-                  )}
+                  {showPassword ? <IoEyeOutline size={18} /> : <IoEyeOffOutline size={18} />}
                 </button>
               </div>
             </div>
 
             <div>
-              <label className="block text-gray-700 dark:text-zinc-300 font-bold text-xs uppercase tracking-wider mb-1.5">
+              <label className="block text-slate-600 dark:text-zinc-400 font-bold text-xs uppercase tracking-wider mb-1.5">
                 Confirm Password
               </label>
-
               <div className="relative">
                 <input
                   type={showPassword ? "text" : "password"}
                   placeholder="Confirm new password"
-                  className="w-full rounded-xl px-3.5 py-2.5 pr-10 outline-none border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-zinc-500 focus:ring-2 focus:ring-[#E23744]/20 focus:border-[#E23744] transition-all duration-200 text-sm"
+                  className="w-full h-11 rounded-xl px-3.5 pr-10 outline-none border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-slate-900 dark:text-white focus:border-[#ff4d2d] transition-all text-sm"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                 />
-
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 dark:text-zinc-500 cursor-pointer"
+                  className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 cursor-pointer"
                 >
-                  {showPassword ? (
-                    <IoEyeOutline size={20} />
-                  ) : (
-                    <IoEyeOffOutline size={20} />
-                  )}
+                  {showPassword ? <IoEyeOutline size={18} /> : <IoEyeOffOutline size={18} />}
                 </button>
               </div>
             </div>
@@ -345,29 +316,11 @@ const ForgotPassword = () => {
               whileHover={{ scale: 1.01 }}
               whileTap={{ scale: 0.98 }}
               type="button"
-              className="w-full mt-4 text-white font-bold py-3 rounded-xl shadow-md transition-all bg-[#E23744] hover:bg-[#d02835] shadow-[#E23744]/25 cursor-pointer flex items-center justify-center gap-2 text-sm"
+              className="w-full h-12 mt-2 text-white font-extrabold rounded-xl shadow-md transition-all bg-gradient-to-r from-[#ff4d2d] to-orange-500 shadow-orange-500/20 cursor-pointer flex items-center justify-center gap-2 text-sm"
               onClick={handleResetPassword}
             >
-              <motion.span
-                animate={{ rotate: [0, 10, -10, 0] }}
-                transition={{
-                  duration: 1,
-                  repeat: Infinity,
-                  ease: "easeInOut",
-                }}
-              >
-                <RiLockPasswordLine size={20} />
-              </motion.span>
-
-              <motion.span
-                animate={{ opacity: [1, 0.8, 1] }}
-                transition={{
-                  duration: 1,
-                  repeat: Infinity,
-                }}
-              >
-                Reset Password
-              </motion.span>
+              <RiLockPasswordLine size={18} />
+              <span>Reset Password</span>
             </motion.button>
           </motion.div>
         )}
