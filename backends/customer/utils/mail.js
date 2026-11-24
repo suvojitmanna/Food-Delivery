@@ -131,13 +131,33 @@ export const sendAuthOtpEmail = async ({ email, otp, fullName = "User", type = "
     }
 };
 
-export const sendCongratulationsEmail = async ({ email, fullName = "User", role = "user", type = "signup" }) => {
+export const sendCongratulationsEmail = async ({ email, fullName = "User", role = "user", type = "signup", method = "otp" }) => {
     try {
         const isSignup = type === "signup";
+        const isGoogle = method === "google";
         const roleInfo = getRoleDisplay(role);
-        const subject = isSignup
-            ? "🎉 Welcome to Vingo! Congratulations on joining us"
-            : "🎉 Congratulations! Successful login to your Vingo account";
+
+        let greetingTitle = "";
+        if (role === "owner") {
+            greetingTitle = "Welcome back, Vingo Restaurant Owner!";
+        } else if (role === "deliveryBoy") {
+            greetingTitle = "Welcome back, Vingo Delivery Partner!";
+        } else if (role === "admin") {
+            greetingTitle = "Welcome back, Vingo Platform Admin!";
+        } else {
+            greetingTitle = "Welcome back, Vingo Expensive Customer!";
+        }
+
+        let subject = "";
+        if (isGoogle) {
+            subject = isSignup
+                ? "🎉 Welcome to Vingo! Successful Google Registration"
+                : `🎉 ${greetingTitle} — Google Login Successful`;
+        } else {
+            subject = isSignup
+                ? "🎉 Welcome to Vingo! Congratulations on joining us"
+                : `🎉 ${greetingTitle} — Login Successful`;
+        }
 
         const nowFormatted = new Date().toLocaleString("en-IN", {
             timeZone: "Asia/Kolkata",
@@ -155,6 +175,18 @@ export const sendCongratulationsEmail = async ({ email, fullName = "User", role 
         } else {
             roleMessage = "Your Customer account is active! You can now explore top-rated restaurants, track deliveries live, and enjoy delicious meals delivered fast.";
         }
+
+        const methodBadge = isGoogle
+            ? '<span style="color: #4285F4; font-weight: 700;">🌐 Google OAuth 2.0</span>'
+            : '<span style="color: #10B981; font-weight: 700;">✅ OTP Verified</span>';
+
+        const loginDescription = isGoogle
+            ? (isSignup
+                ? `Welcome to Vingo! You have successfully registered using your Google account (${email}).`
+                : `Welcome back! You have successfully signed in using your Google account (${email}).`)
+            : (isSignup
+                ? "Welcome to the Vingo platform! We are thrilled to have you with us."
+                : "You have successfully signed in to your Vingo account.");
 
         const info = await transporter.sendMail({
             from: `"Vingo Team" <${process.env.SMTP_USER}>`,
@@ -174,13 +206,16 @@ export const sendCongratulationsEmail = async ({ email, fullName = "User", role 
                             <td align="center">
                                 <table width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 500px; background-color: #18181b; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 20px; padding: 36px 28px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);">
                                     
-                                    <!-- Congratulations Badge & Header -->
+                                    <!-- Greeting Header -->
                                     <tr>
                                         <td align="center" style="padding-bottom: 20px;">
-                                            <div style="font-size: 40px; margin-bottom: 8px;">🎉</div>
-                                            <h1 style="margin: 0; font-size: 30px; font-weight: 900; color: #ffffff; letter-spacing: -0.5px;">
-                                                Congratulations, <span style="color: #ff4d2d;">${fullName}</span>!
+                                            <div style="font-size: 40px; margin-bottom: 8px;">${isGoogle ? "✨" : "🎉"}</div>
+                                            <h1 style="margin: 0; font-size: 26px; font-weight: 900; color: #ffffff; letter-spacing: -0.5px;">
+                                                ${greetingTitle}
                                             </h1>
+                                            <p style="margin: 8px 0 0 0; font-size: 16px; color: #ff4d2d; font-weight: 700;">
+                                                Hello, ${fullName}!
+                                            </p>
                                             <div style="margin-top: 10px;">
                                                 <span style="display: inline-block; padding: 5px 14px; border-radius: 999px; background-color: ${roleInfo.color}15; border: 1px solid ${roleInfo.color}40; color: ${roleInfo.color}; font-size: 13px; font-weight: 700;">
                                                     ${roleInfo.icon} ${roleInfo.label} Account Active
@@ -193,7 +228,7 @@ export const sendCongratulationsEmail = async ({ email, fullName = "User", role 
                                     <tr>
                                         <td style="padding-bottom: 24px; text-align: center;">
                                             <p style="margin: 0; font-size: 15px; color: #e4e4e7; line-height: 1.6;">
-                                                ${isSignup ? "Welcome to the Vingo platform! We are thrilled to have you with us." : "You have successfully signed in to your Vingo account."}
+                                                ${loginDescription}
                                             </p>
                                             <p style="margin: 12px 0 0 0; font-size: 13px; color: #a1a1aa; line-height: 1.6;">
                                                 ${roleMessage}
@@ -204,7 +239,7 @@ export const sendCongratulationsEmail = async ({ email, fullName = "User", role 
                                     <!-- Account Details Card -->
                                     <tr>
                                         <td style="padding: 18px 20px; background-color: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 14px; margin-bottom: 24px;">
-                                            <table width="100%" border="0" cellspacing="0" cellpadding="4">
+                                            <table width="100%" border="0" cellspacing="0" cellpadding="6">
                                                 <tr>
                                                     <td style="font-size: 12px; color: #71717a; font-weight: 600;">Account Email:</td>
                                                     <td align="right" style="font-size: 12px; color: #ffffff; font-weight: 700;">${email}</td>
@@ -214,8 +249,8 @@ export const sendCongratulationsEmail = async ({ email, fullName = "User", role 
                                                     <td align="right" style="font-size: 12px; color: ${roleInfo.color}; font-weight: 700;">${roleInfo.icon} ${roleInfo.label}</td>
                                                 </tr>
                                                 <tr>
-                                                    <td style="font-size: 12px; color: #71717a; font-weight: 600;">Verification:</td>
-                                                    <td align="right" style="font-size: 12px; color: #10B981; font-weight: 700;">✅ OTP Verified</td>
+                                                    <td style="font-size: 12px; color: #71717a; font-weight: 600;">Authentication:</td>
+                                                    <td align="right" style="font-size: 12px;">${methodBadge}</td>
                                                 </tr>
                                                 <tr>
                                                     <td style="font-size: 12px; color: #71717a; font-weight: 600;">Timestamp:</td>
@@ -229,7 +264,7 @@ export const sendCongratulationsEmail = async ({ email, fullName = "User", role 
                                     <tr>
                                         <td style="padding-top: 24px; border-top: 1px solid rgba(255, 255, 255, 0.08); text-align: center;">
                                             <p style="margin: 0; font-size: 12px; color: #71717a; line-height: 1.6;">
-                                                If you did not initiate this activity, please contact support or reset your password immediately.
+                                                If you did not initiate this activity, please contact support or secure your account immediately.
                                             </p>
                                         </td>
                                     </tr>

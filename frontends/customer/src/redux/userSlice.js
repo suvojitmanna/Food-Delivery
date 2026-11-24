@@ -1,5 +1,19 @@
 import { createSlice } from "@reduxjs/toolkit";
 
+const getInitialTheme = () => {
+    if (typeof window === "undefined") return "light";
+    try {
+        const savedTheme = localStorage.getItem("theme");
+        if (savedTheme === "dark" || savedTheme === "light") {
+            return savedTheme;
+        }
+        if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+            return "dark";
+        }
+    } catch (e) {}
+    return "light";
+};
+
 const userSlice = createSlice({
     name: "user",
 
@@ -16,7 +30,7 @@ const userSlice = createSlice({
         itemsInMyCity: null,
         myOrders: [],
         socket: null,
-        theme: typeof window !== "undefined" ? localStorage.getItem("theme") || "light" : "light"
+        theme: getInitialTheme()
     },
 
     reducers: {
@@ -35,7 +49,6 @@ const userSlice = createSlice({
         setTheme: (state, action) => {
             state.theme = action.payload;
             if (typeof window !== "undefined") {
-                localStorage.setItem("theme", state.theme);
                 if (state.theme === "dark") {
                     document.documentElement.classList.add("dark");
                 } else {

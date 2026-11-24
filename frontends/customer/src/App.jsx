@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import { useDispatch, useSelector } from "react-redux";
-import { addMyOrder, updateRealtimeOrderStatus, updateShopInMyCityStatus } from "./redux/userSlice";
+import { addMyOrder, setTheme, updateRealtimeOrderStatus, updateShopInMyCityStatus } from "./redux/userSlice";
 import { updateShopStatus, updateItemAvailability } from "./redux/ownerSlice";
 import { glassToast, playNotificationSound } from "./config";
 
@@ -47,13 +47,42 @@ const App = () => {
   }, [location.pathname, location.search]);
 
   useEffect(() => {
-    const activeTheme = theme || localStorage.getItem("theme") || "light";
+    const getSystemTheme = () => {
+      if (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+        return "dark";
+      }
+      return "light";
+    };
+
+    const activeTheme = theme || localStorage.getItem("theme") || getSystemTheme();
     if (activeTheme === "dark") {
       document.documentElement.classList.add("dark");
     } else {
       document.documentElement.classList.remove("dark");
     }
   }, [theme]);
+  
+  const dispatch = useDispatch();
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    const handleSystemThemeChange = (e) => {
+      const savedTheme = localStorage.getItem("theme");
+      if (!savedTheme) {
+        const newTheme = e.matches ? "dark" : "light";
+        dispatch(setTheme(newTheme));
+      }
+    };
+
+    if (mediaQuery.addEventListener) {
+      mediaQuery.addEventListener("change", handleSystemThemeChange);
+      return () => mediaQuery.removeEventListener("change", handleSystemThemeChange);
+    } else if (mediaQuery.addListener) {
+      mediaQuery.addListener(handleSystemThemeChange);
+      return () => mediaQuery.removeListener(handleSystemThemeChange);
+    }
+  }, [dispatch]);
 
   const [showCartSheet, setShowCartSheet] = useState(false);
 
@@ -64,8 +93,6 @@ const App = () => {
       window.removeEventListener("open-cart-sheet", handleOpen);
     };
   }, []);
-
-  const dispatch = useDispatch();
 
   useEffect(() => {
     if (!userData?._id) return;
@@ -212,18 +239,9 @@ const App = () => {
   return (
     <>
       <Routes>
-        <Route
-          path="/signup"
-          element={!userData ? <Signup /> : <Navigate to="/" />}
-        />
-        <Route
-          path="/signin"
-          element={!userData ? <Signin /> : <Navigate to="/" />}
-        />
-        <Route
-          path="/forgot-password"
-          element={!userData ? <ForgotPassword /> : <Navigate to="/" />}
-        />
+        <Route path="/signup" element={!userData ? <Signup /> : <Navigate to="/" />} />
+        <Route path="/signin" element={!userData ? <Signin /> : <Navigate to="/" />} />
+        <Route path="/forgot-password" element={!userData ? <ForgotPassword /> : <Navigate to="/" />} />
         <Route path="/change-location" element={<ChangeLocation />} />
         <Route
           path="/"
@@ -253,22 +271,13 @@ const App = () => {
             )
           }
         />
-        <Route
-          path="/all-restaurants"
-          element={userData ? <AllRestaurantCard /> : <Navigate to="/signin" />}
-        />
-        <Route
-          path="/menu/:id"
-          element={userData ? <MenuCard /> : <Navigate to="/signin" />}
-        />
+        <Route path="/all-restaurants" element={userData ? <AllRestaurantCard /> : <Navigate to="/signin" />} />
+        <Route path="/menu/:id" element={userData ? <MenuCard /> : <Navigate to="/signin" />} />
         <Route path="/cart/:shopId" element={<Cart />} />
         <Route path="/multi-cart" element={<MultiCart />} />
         <Route path="/offers" element={<OffersPage />} />
         <Route path="/DeliveryAddressPage" element={<DeliveryAddressPage />} />
-        <Route
-          path="/DeliveryAddressPage/:id"
-          element={<DeliveryAddressPage />}
-        />
+        <Route path="/DeliveryAddressPage/:id" element={<DeliveryAddressPage />} />
         <Route path="/order-placed" element={<OrderPlaced />} />
         <Route path="/my-order" element={<MyOrder />} />
         <Route path="/my-orders" element={<MyOrder />} />

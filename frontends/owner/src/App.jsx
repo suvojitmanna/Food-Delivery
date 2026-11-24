@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import { useDispatch, useSelector } from "react-redux";
-import { addMyOrder, updateRealtimeOrderStatus } from "./redux/userSlice";
+import { addMyOrder, setTheme, updateRealtimeOrderStatus } from "./redux/userSlice";
 import { updateShopStatus, updateItemAvailability } from "./redux/ownerSlice";
 import { glassToast, playNotificationSound } from "./config";
 
@@ -30,13 +30,40 @@ const App = () => {
   }, [location.pathname, location.search]);
 
   useEffect(() => {
-    const activeTheme = theme || localStorage.getItem("theme") || "light";
+    const getSystemTheme = () => {
+      if (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+        return "dark";
+      }
+      return "light";
+    };
+
+    const activeTheme = theme || localStorage.getItem("theme") || getSystemTheme();
     if (activeTheme === "dark") {
       document.documentElement.classList.add("dark");
     } else {
       document.documentElement.classList.remove("dark");
     }
   }, [theme]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    const handleSystemThemeChange = (e) => {
+      const savedTheme = localStorage.getItem("theme");
+      if (!savedTheme) {
+        const newTheme = e.matches ? "dark" : "light";
+        dispatch(setTheme(newTheme));
+      }
+    };
+
+    if (mediaQuery.addEventListener) {
+      mediaQuery.addEventListener("change", handleSystemThemeChange);
+      return () => mediaQuery.removeEventListener("change", handleSystemThemeChange);
+    } else if (mediaQuery.addListener) {
+      mediaQuery.addListener(handleSystemThemeChange);
+      return () => mediaQuery.removeListener(handleSystemThemeChange);
+    }
+  }, [dispatch]);
 
   const dispatch = useDispatch();
 

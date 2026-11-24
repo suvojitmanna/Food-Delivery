@@ -639,6 +639,14 @@ export const googleAuthSuccess = async (req, res) => {
       process.env.CLIENT_URL ||
       "http://localhost:5173";
 
+    sendCongratulationsEmail({
+      email: req.user.email,
+      fullName: req.user.fullName || "User",
+      role: req.user.role || "user",
+      type: req.user.isProfileComplete ? "signin" : "signup",
+      method: "google",
+    }).catch((err) => console.error("Google login email error:", err.message));
+
     if (!req.user.mobile) {
       return res.redirect(`${clientUrl}/select-role`);
     }
