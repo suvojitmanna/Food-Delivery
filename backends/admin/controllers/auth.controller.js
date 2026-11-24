@@ -61,7 +61,6 @@ export const signup = async (req, res) => {
 
       const token = await genToken(user._id);
       res.cookie("admin_token", token, getCookieOptions());
-      res.cookie("token", token, getCookieOptions());
 
       sendCongratulationsEmail({
         email: user.email,
@@ -245,7 +244,6 @@ export const verifySignupOtp = async (req, res) => {
 
     const token = await genToken(user._id);
     res.cookie("admin_token", token, getCookieOptions());
-    res.cookie("token", token, getCookieOptions());
 
     sendCongratulationsEmail({
       email: user.email,
@@ -326,7 +324,6 @@ export const signin = async (req, res) => {
 
       const token = await genToken(user._id);
       res.cookie("admin_token", token, getCookieOptions());
-      res.cookie("token", token, getCookieOptions());
 
       sendCongratulationsEmail({
         email: user.email,
@@ -441,7 +438,6 @@ export const verifySigninOtp = async (req, res) => {
 
     const token = await genToken(user._id);
     res.cookie("admin_token", token, getCookieOptions());
-    res.cookie("token", token, getCookieOptions());
 
     sendCongratulationsEmail({
       email: user.email,
@@ -747,7 +743,6 @@ export const googleAuthSuccess = async (req, res) => {
     });
 
     res.cookie("admin_token", token, getCookieOptions());
-    res.cookie("token", token, getCookieOptions());
 
     sendCongratulationsEmail({
       email: req.user.email,

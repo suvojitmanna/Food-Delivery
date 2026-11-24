@@ -61,7 +61,7 @@ const App = () => {
       document.documentElement.classList.remove("dark");
     }
   }, [theme]);
-  
+
   const dispatch = useDispatch();
 
   useEffect(() => {

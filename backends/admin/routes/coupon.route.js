@@ -16,7 +16,7 @@ const couponRouter = express.Router();
 
 const optionalAuth = async (req, res, next) => {
   try {
-    const token = req.cookies?.token;
+    const token = req.cookies?.admin_token || (req.headers?.authorization?.startsWith("Bearer ") ? req.headers.authorization.split(" ")[1] : null);
     if (token) {
       const decoded = jwt.verify(token, process.env.JWT_SECRET_KEY);
       const user = await User.findById(decoded.id).select("-password");

@@ -7,7 +7,7 @@ export const isAuth = async (req, res, next) => {
     const bearerToken = authHeader?.startsWith("Bearer ")
       ? authHeader.split(" ")[1]
       : null;
-    const token = req.cookies?.customer_token || req.cookies?.token || bearerToken;
+    const token = req.cookies?.customer_token || bearerToken;
 
     if (!token) {
       return res.status(401).json({
