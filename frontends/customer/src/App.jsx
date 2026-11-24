@@ -121,23 +121,14 @@ const App = () => {
 
       if (typeof isOpen === "boolean") {
         if (!isOpen) {
-          glassToast(
-            `🔴 ${name ? `"${name}"` : "Restaurant"} is now OFFLINE (Store Closed)`,
-            "error"
-          );
+          glassToast(`🔴 ${name ? `"${name}"` : "Restaurant"} is now OFFLINE (Store Closed)`, "error");
         } else {
-          glassToast(
-            `🟢 ${name ? `"${name}"` : "Restaurant"} is now ONLINE and accepting orders!`,
-            "success"
-          );
+          glassToast(`🟢 ${name ? `"${name}"` : "Restaurant"} is now ONLINE and accepting orders!`, "success");
         }
       }
 
       if (typeof rushMode === "boolean" && rushMode) {
-        glassToast(
-          `⚡ Delivery partner busy: Orders near ${name ? `"${name}"` : "restaurant"} may be delayed for some time.`,
-          "info"
-        );
+        glassToast(`⚡ Delivery partner busy: Orders near ${name ? `"${name}"` : "restaurant"} may be delayed for some time.`, "info");
       }
     };
 
@@ -145,10 +136,7 @@ const App = () => {
       const { itemId, isAvailable, name } = data || {};
       dispatch(updateItemAvailability({ itemId, isAvailable }));
       if (typeof isAvailable === "boolean" && !isAvailable) {
-        glassToast(
-          `⚠️ ${name ? `"${name}"` : "A menu item"} just went OUT OF STOCK`,
-          "error"
-        );
+        glassToast(`⚠️ ${name ? `"${name}"` : "A menu item"} just went OUT OF STOCK`, "error");
       }
     };
 
@@ -193,6 +181,10 @@ const App = () => {
 
   const loading = userLoading || cityLoading || shopLoading || itemLoading;
   const hideFloatingCart =
+    location.pathname.startsWith("/signin") ||
+    location.pathname.startsWith("/signup") ||
+    location.pathname.startsWith("/forgot-password") ||
+    location.pathname.startsWith("/selectedRole") ||
     location.pathname.startsWith("/cart") ||
     location.pathname.startsWith("/multi-cart") ||
     location.pathname.startsWith("/menu") ||
@@ -287,12 +279,14 @@ const App = () => {
       </Routes>
 
       {!hideFloatingCart && (
-        <FloatingCartBar onOpen={() => setShowCartSheet(true)} />
+        <>
+          <FloatingCartBar onOpen={() => setShowCartSheet(true)} />
+          <CartBottomSheet
+            open={showCartSheet}
+            onClose={() => setShowCartSheet(false)}
+          />
+        </>
       )}
-      <CartBottomSheet
-        open={showCartSheet}
-        onClose={() => setShowCartSheet(false)}
-      />
       <Toaster />
     </>
   );

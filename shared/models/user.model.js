@@ -38,6 +38,22 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    isEmailVerified: {
+      type: Boolean,
+      default: false,
+    },
+    loginOtp: {
+      type: String,
+    },
+    loginOtpExpires: {
+      type: Date,
+    },
+    signupOtp: {
+      type: String,
+    },
+    signupOtpExpires: {
+      type: Date,
+    },
     resetOtp: {
       type: String,
     },

@@ -912,52 +912,6 @@ const Nav = () => {
                       <motion.button
                         whileHover="hover"
                         style={{ backgroundColor: "transparent" }}
-                        className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-bold text-[#ff4d2d] dark:text-rose-400 cursor-pointer hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                        onClick={() => {
-                          setShowInfo(false);
-                          navigate("/vingo-owner");
-                        }}
-                      >
-                        <motion.div
-                          variants={{ hover: { scale: 1.15 } }}
-                          transition={{
-                            type: "spring",
-                            stiffness: 300,
-                            damping: 15,
-                          }}
-                          className="flex items-center justify-center text-lg text-amber-500"
-                        >
-                          <FaCrown />
-                        </motion.div>
-                        <span>Vingo Platform Owner</span>
-                      </motion.button>
-
-                      <motion.button
-                        whileHover="hover"
-                        style={{ backgroundColor: "transparent" }}
-                        className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-bold text-emerald-600 dark:text-emerald-400 cursor-pointer hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
-                        onClick={() => {
-                          setShowInfo(false);
-                          navigate("/vingo-earnings");
-                        }}
-                      >
-                        <motion.div
-                          variants={{ hover: { scale: 1.15 } }}
-                          transition={{
-                            type: "spring",
-                            stiffness: 300,
-                            damping: 15,
-                          }}
-                          className="flex items-center justify-center text-lg text-emerald-500"
-                        >
-                          <MdOutlineAccountBalanceWallet />
-                        </motion.div>
-                        <span>Vingo Platform Treasury</span>
-                      </motion.button>
-
-                      <motion.button
-                        whileHover="hover"
-                        style={{ backgroundColor: "transparent" }}
                         className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-medium text-gray-700 dark:text-zinc-200 cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800"
                       >
                         <motion.div

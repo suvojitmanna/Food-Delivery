@@ -49,7 +49,13 @@ export default function RoleSelection() {
       );
 
       dispatch(setUserData(data.user));
-      navigate("/");
+      const targetRoleConfig = roles.find((r) => r.key === selectedRole);
+      const currentPort = window.location.port;
+      if (targetRoleConfig?.port && currentPort && currentPort !== targetRoleConfig.port) {
+        window.location.href = `http://${window.location.hostname}:${targetRoleConfig.port}/`;
+      } else {
+        navigate("/");
+      }
     } catch (error) {
       console.error("Update role error:", error.response?.data || error.message);
     } finally {

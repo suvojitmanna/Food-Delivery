@@ -2,7 +2,11 @@ import User from "../models/user.model.js";
 import bcrypt from "bcryptjs";
 import genToken from "../utils/token.js";
 import crypto from "crypto";
-import { sendOtpEmail } from "../utils/mail.js";
+import {
+  sendOtpEmail,
+  sendAuthOtpEmail,
+  sendCongratulationsEmail,
+} from "../utils/mail.js";
 import jwt from "jsonwebtoken";
 
 const getCookieOptions = () => ({
@@ -14,58 +18,430 @@ const getCookieOptions = () => ({
 
 export const signup = async (req, res) => {
   try {
-    const { fullName, email, password, mobile, role } = req.body;
-    let user = await User.findOne({ email });
-    if (user) {
-      return res.status(400).json({ success: false, message: "User already exists." });
+    const { fullName, email, password, mobile, role, otp } = req.body;
+
+    if (!email) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Email is required." });
+    }
+    const cleanEmail = email.trim().toLowerCase();
+
+    if (otp) {
+      const user = await User.findOne({ email: cleanEmail });
+      if (!user) {
+        return res.status(404).json({
+          success: false,
+          message: "Registration session not found. Please sign up again.",
+        });
+      }
+
+      if (!user.signupOtp || user.signupOtp !== otp.toString().trim()) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid verification code. Please check your email.",
+        });
+      }
+
+      if (
+        user.signupOtpExpires &&
+        new Date(user.signupOtpExpires).getTime() < Date.now()
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Verification code has expired. Please request a new one.",
+        });
+      }
+
+      user.isEmailVerified = true;
+      user.isProfileComplete = true;
+      user.signupOtp = undefined;
+      user.signupOtpExpires = undefined;
+      await user.save();
+
+      const token = await genToken(user._id);
+      res.cookie("token", token, getCookieOptions());
+      sendCongratulationsEmail({
+        email: user.email,
+        fullName: user.fullName,
+        role: user.role,
+        type: "signup",
+      }).catch((err) => console.error("Welcome email error:", err.message));
+
+      return res.status(201).json({
+        success: true,
+        user,
+        message: "Account verified and registered successfully!",
+      });
+    }
+
+    if (!fullName || !fullName.trim()) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Full name is required." });
     }
     if (!password || password.length < 6) {
-      return res
-        .status(400)
-        .json({ success: false, message: "Password must be at least 6 characters." });
+      return res.status(400).json({
+        success: false,
+        message: "Password must be at least 6 characters.",
+      });
     }
-    if (!mobile || mobile.length < 10) {
-      return res
-        .status(400)
-        .json({ success: false, message: "Please enter a valid 10-digit mobile number." });
+    if (!mobile || mobile.trim().length !== 10) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter a valid 10-digit mobile number.",
+      });
     }
-    const hashedPassword = await bcrypt.hash(password, 10);
-    user = await User.create({
-      fullName,
-      email,
-      role: role || "user",
-      mobile,
-      password: hashedPassword,
+
+    const cleanMobile = mobile.trim();
+
+    let existingUser = await User.findOne({ email: cleanEmail });
+    if (existingUser && existingUser.isEmailVerified && existingUser.password) {
+      return res.status(400).json({
+        success: false,
+        message: "User already exists with this email.",
+      });
+    }
+    const mobileExists = await User.findOne({
+      mobile: cleanMobile,
+      email: { $ne: cleanEmail },
+      isEmailVerified: true,
     });
+    if (mobileExists) {
+      return res.status(400).json({
+        success: false,
+        message: "Mobile number is already registered by another account.",
+      });
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const generatedOtp = crypto.randomInt(100000, 999999).toString();
+    const otpExpiry = new Date(Date.now() + 10 * 60 * 1000);
+
+    let user;
+    if (existingUser) {
+      existingUser.fullName = fullName.trim();
+      existingUser.password = hashedPassword;
+      existingUser.mobile = cleanMobile;
+      existingUser.role = role || "user";
+      existingUser.signupOtp = generatedOtp;
+      existingUser.signupOtpExpires = otpExpiry;
+      existingUser.isProfileComplete = true;
+      user = await existingUser.save();
+    } else {
+      user = await User.create({
+        fullName: fullName.trim(),
+        email: cleanEmail,
+        role: role || "user",
+        mobile: cleanMobile,
+        password: hashedPassword,
+        signupOtp: generatedOtp,
+        signupOtpExpires: otpExpiry,
+        isEmailVerified: false,
+        isProfileComplete: true,
+      });
+    }
+
+    const emailSent = await sendAuthOtpEmail({
+      email: cleanEmail,
+      otp: generatedOtp,
+      fullName: fullName.trim(),
+      type: "signup",
+      role: role || "user",
+    });
+
+    return res.status(200).json({
+      success: true,
+      requiresOtp: true,
+      email: cleanEmail,
+      message: emailSent
+        ? "Verification code sent to your email! Please verify to complete registration."
+        : "Verification code generated. Please check your email.",
+    });
+  } catch (error) {
+    console.error("Signup Error:", error);
+    return res
+      .status(500)
+      .json({ success: false, message: error.message || "Signup failed" });
+  }
+};
+
+export const verifySignupOtp = async (req, res) => {
+  try {
+    const { email, otp } = req.body;
+    if (!email || !otp) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Email and OTP are required." });
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+    const user = await User.findOne({ email: cleanEmail });
+
+    if (!user) {
+      return res
+        .status(404)
+        .json({ success: false, message: "Account not found." });
+    }
+
+    if (!user.signupOtp || user.signupOtp !== otp.toString().trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid verification code. Please check your email.",
+      });
+    }
+
+    if (
+      user.signupOtpExpires &&
+      new Date(user.signupOtpExpires).getTime() < Date.now()
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Verification code has expired. Please request a new one.",
+      });
+    }
+
+    user.isEmailVerified = true;
+    user.isProfileComplete = true;
+    user.signupOtp = undefined;
+    user.signupOtpExpires = undefined;
+    await user.save();
 
     const token = await genToken(user._id);
     res.cookie("token", token, getCookieOptions());
-    return res.status(201).json(user);
+
+    sendCongratulationsEmail({
+      email: user.email,
+      fullName: user.fullName,
+      role: user.role,
+      type: "signup",
+    }).catch((err) => console.error("Welcome email error:", err.message));
+
+    return res.status(200).json({
+      success: true,
+      user,
+      message: "Account verified and registered successfully!",
+    });
   } catch (error) {
-    console.error("Signup Error:", error);
-    return res.status(500).json({ success: false, message: error.message || "Signup failed" });
+    console.error("Verify Signup OTP Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: error.message || "Verification failed",
+    });
   }
 };
 
 export const signin = async (req, res) => {
   try {
-    const { email, password } = req.body;
-    let user = await User.findOne({ email });
+    const { email, password, otp } = req.body;
+
+    if (!email) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Email is required." });
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+    const user = await User.findOne({ email: cleanEmail });
     if (!user) {
-      return res.status(400).json({ success: false, message: "User does not exist." });
+      return res
+        .status(400)
+        .json({ success: false, message: "No account found with this email." });
+    }
+
+    if (otp) {
+      if (!user.loginOtp || user.loginOtp !== otp.toString().trim()) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid verification code. Please check your email.",
+        });
+      }
+
+      if (
+        user.loginOtpExpires &&
+        new Date(user.loginOtpExpires).getTime() < Date.now()
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Verification code has expired. Please request a new code.",
+        });
+      }
+
+      user.loginOtp = undefined;
+      user.loginOtpExpires = undefined;
+      await user.save();
+      const token = await genToken(user._id);
+      res.cookie("token", token, getCookieOptions());
+
+      sendCongratulationsEmail({
+        email: user.email,
+        fullName: user.fullName,
+        role: user.role,
+        type: "signin",
+      }).catch((err) => console.error("Login alert email error:", err.message));
+
+      return res.status(200).json({
+        success: true,
+        user,
+        message: "Sign in successful!",
+      });
+    }
+
+    if (!password) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Password is required." });
     }
 
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
-      return res.status(401).json({ success: false, message: "Incorrect Password." });
+      return res
+        .status(401)
+        .json({ success: false, message: "Incorrect Password." });
     }
+
+    const generatedOtp = crypto.randomInt(100000, 999999).toString();
+    user.loginOtp = generatedOtp;
+    user.loginOtpExpires = new Date(Date.now() + 5 * 60 * 1000);
+    await user.save();
+
+    const emailSent = await sendAuthOtpEmail({
+      email: cleanEmail,
+      otp: generatedOtp,
+      fullName: user.fullName,
+      type: "signin",
+      role: user.role,
+    });
+
+    return res.status(200).json({
+      success: true,
+      requiresOtp: true,
+      email: cleanEmail,
+      fullName: user.fullName,
+      role: user.role,
+      message: emailSent
+        ? "Security code sent to your email! Please enter it to sign in."
+        : "Security code generated. Please check your email.",
+    });
+  } catch (error) {
+    console.error("Signin Error:", error);
+    return res
+      .status(500)
+      .json({ success: false, message: error.message || "Signin failed" });
+  }
+};
+
+export const verifySigninOtp = async (req, res) => {
+  try {
+    const { email, otp } = req.body;
+    if (!email || !otp) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Email and OTP are required." });
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+    const user = await User.findOne({ email: cleanEmail });
+    if (!user) {
+      return res
+        .status(404)
+        .json({ success: false, message: "User not found." });
+    }
+
+    if (!user.loginOtp || user.loginOtp !== otp.toString().trim()) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Invalid verification code." });
+    }
+
+    if (
+      user.loginOtpExpires &&
+      new Date(user.loginOtpExpires).getTime() < Date.now()
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Verification code has expired. Please request a new code.",
+      });
+    }
+
+    user.loginOtp = undefined;
+    user.loginOtpExpires = undefined;
+    await user.save();
 
     const token = await genToken(user._id);
     res.cookie("token", token, getCookieOptions());
-    return res.status(200).json(user);
+
+    sendCongratulationsEmail({
+      email: user.email,
+      fullName: user.fullName,
+      role: user.role,
+      type: "signin",
+    }).catch((err) => console.error("Login email error:", err.message));
+
+    return res.status(200).json({
+      success: true,
+      user,
+      message: "Sign in successful!",
+    });
   } catch (error) {
-    console.error("Signin Error:", error);
-    return res.status(500).json({ success: false, message: error.message || "Signin failed" });
+    console.error("Verify Signin OTP Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: error.message || "Verification failed",
+    });
+  }
+};
+
+export const resendAuthOtp = async (req, res) => {
+  try {
+    const { email, type = "signin" } = req.body;
+    if (!email) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Email is required." });
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+    const user = await User.findOne({ email: cleanEmail });
+    if (!user) {
+      return res
+        .status(404)
+        .json({ success: false, message: "User not found." });
+    }
+
+    const generatedOtp = crypto.randomInt(100000, 999999).toString();
+    const expiry = new Date(
+      Date.now() + (type === "signup" ? 10 : 5) * 60 * 1000,
+    );
+
+    if (type === "signup") {
+      user.signupOtp = generatedOtp;
+      user.signupOtpExpires = expiry;
+    } else {
+      user.loginOtp = generatedOtp;
+      user.loginOtpExpires = expiry;
+    }
+
+    await user.save();
+
+    await sendAuthOtpEmail({
+      email: cleanEmail,
+      otp: generatedOtp,
+      fullName: user.fullName,
+      type,
+      role: user.role,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "New verification code has been sent to your email.",
+    });
+  } catch (error) {
+    console.error("Resend Auth OTP Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: error.message || "Failed to resend code",
+    });
   }
 };
 
@@ -83,7 +459,9 @@ export const signOut = async (req, res) => {
     });
   } catch (error) {
     console.error("Signout Error:", error);
-    return res.status(500).json({ success: false, message: error.message || "Signout failed" });
+    return res
+      .status(500)
+      .json({ success: false, message: error.message || "Signout failed" });
   }
 };
 
@@ -251,7 +629,6 @@ export const googleAuthSuccess = async (req, res) => {
     const token = jwt.sign({ id: req.user._id }, process.env.JWT_SECRET_KEY, {
       expiresIn: "7d",
     });
-
     res.cookie("token", token, getCookieOptions());
 
     const clientUrl =
