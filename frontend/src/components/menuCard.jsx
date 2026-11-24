@@ -508,10 +508,21 @@ const MenuCard = () => {
                     <h1 className="text-xl sm:text-2xl font-extrabold text-gray-900 dark:text-white tracking-tight leading-tight">
                       {shop?.name || "Restaurant Name"}
                     </h1>
-                    <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-bold text-[#24963F] bg-green-50 dark:bg-green-950/40 px-2 sm:px-2.5 py-0.5 rounded-full border border-green-200 dark:border-green-800/60 shrink-0">
-                      <FiCheckCircle className="text-xs" />
-                      <span>Verified Outlet</span>
-                    </span>
+                    {shop?.outletName && (
+                      <span className="inline-flex items-center text-xs font-bold text-[#ff4d2d] bg-orange-50 dark:bg-orange-950/40 px-2.5 py-0.5 rounded-full border border-orange-200 dark:border-orange-900/60 shrink-0">
+                        📍 {shop.outletName}
+                      </span>
+                    )}
+                    {shop?.isFranchise ? (
+                      <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-bold text-amber-700 bg-amber-50 dark:bg-amber-950/40 px-2 sm:px-2.5 py-0.5 rounded-full border border-amber-300 dark:border-amber-800/60 shrink-0">
+                        ⭐ Official Franchise Partner
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-bold text-[#24963F] bg-green-50 dark:bg-green-950/40 px-2 sm:px-2.5 py-0.5 rounded-full border border-green-200 dark:border-green-800/60 shrink-0">
+                        <FiCheckCircle className="text-xs" />
+                        <span>Verified Outlet</span>
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-1 mt-1.5 text-gray-500 dark:text-zinc-400 text-xs sm:text-sm font-medium">
@@ -550,7 +561,11 @@ const MenuCard = () => {
                           className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-orange-50 hover:bg-[#ff4d2d] hover:text-white dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 transition-colors flex items-center gap-1.5 cursor-pointer"
                         >
                           <FiMapPin className="text-[10px] text-[#ff4d2d]" />
-                          <span>{outlet.city || outlet.name}</span>
+                          <span>
+                            {outlet.outletName
+                              ? `${outlet.city} - ${outlet.outletName}`
+                              : outlet.city || outlet.name}
+                          </span>
                           <span
                             className={`w-1.5 h-1.5 rounded-full ${outlet.isOpen !== false ? "bg-emerald-500" : "bg-rose-500"
                               }`}

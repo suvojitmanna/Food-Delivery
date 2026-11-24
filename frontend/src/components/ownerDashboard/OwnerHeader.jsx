@@ -124,7 +124,9 @@ const OwnerHeader = ({ shopData, onNavigate, onOpenCouponModal }) => {
           <div className="flex items-center gap-2 mb-1">
             <span className="text-[10px] tracking-[0.18em] text-[#ff4d2d] font-black uppercase flex items-center gap-1.5">
               <FaCrown className="text-amber-500" />
-              ZOMATO RESTAURANT PARTNER
+              {shopData?.isFranchise
+                ? `OFFICIAL ${shopData.name?.toUpperCase()} FRANCHISE PARTNER`
+                : "ZOMATO RESTAURANT PARTNER"}
             </span>
             <span className="w-1 h-1 rounded-full bg-gray-300 dark:bg-zinc-700" />
             <span className="text-[10px] font-bold text-gray-500 dark:text-zinc-400">
@@ -132,8 +134,13 @@ const OwnerHeader = ({ shopData, onNavigate, onOpenCouponModal }) => {
             </span>
           </div>
 
-          <h1 className="font-serif text-2xl sm:text-3xl md:text-4xl font-black tracking-tight text-gray-900 dark:text-white m-0 flex items-center gap-2">
+          <h1 className="font-serif text-2xl sm:text-3xl md:text-4xl font-black tracking-tight text-gray-900 dark:text-white m-0 flex flex-wrap items-center gap-2">
             <span>{shopData?.name}</span>
+            {shopData?.outletName && (
+              <span className="text-xs sm:text-sm font-sans font-extrabold px-2.5 py-0.5 rounded-full bg-orange-100 dark:bg-orange-950/60 text-[#ff4d2d] dark:text-orange-400 border border-orange-200 dark:border-zinc-700">
+                {shopData.outletName}
+              </span>
+            )}
             <span
               className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-emerald-500 text-white text-[10px] font-black"
               title="Verified Merchant Partner"

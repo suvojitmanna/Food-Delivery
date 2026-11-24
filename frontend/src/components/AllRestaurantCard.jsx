@@ -536,11 +536,31 @@ const RestaurantCard = ({
         </div>
 
         <div className="absolute bottom-4 left-4 right-4 text-white z-10">
-          <span className="text-[9px] uppercase tracking-wider text-[#FF5A60] font-bold">
-            {shop.city || municipality}
-          </span>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-[9px] uppercase tracking-wider text-[#FF5A60] font-bold">
+              {shop.city || municipality}
+            </span>
+            {shop.outletName && (
+              <>
+                <span className="text-[9px] text-white/50">•</span>
+                <span className="text-[9px] font-bold text-orange-200 uppercase tracking-wider">
+                  {shop.outletName}
+                </span>
+              </>
+            )}
+            {shop.isFranchise && (
+              <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wider text-amber-300 bg-black/50 backdrop-blur-xs px-2 py-0.5 rounded-full border border-amber-400/40 shadow-xs">
+                ⭐ Official Franchise
+              </span>
+            )}
+          </div>
           <h2 className="text-xl font-bold tracking-tight mt-0.5 line-clamp-1 flex items-center gap-2">
             <span>{shop.name}</span>
+            {shop.outletName && (
+              <span className="text-xs font-medium text-zinc-300 font-sans truncate">
+                ({shop.outletName})
+              </span>
+            )}
             {isOffline && (
               <span className="text-[10px] px-2 py-0.5 rounded-md bg-rose-600 text-white font-extrabold uppercase shrink-0">
                 Offline

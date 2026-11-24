@@ -294,9 +294,15 @@ const AllShopsSection = ({
                         >
                           ✓
                         </span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-orange-100 dark:bg-orange-950/60 text-[#ff4d2d] shrink-0">
-                          {shop.city || "Branch"}
-                        </span>
+                        {shop.outletName ? (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-orange-100 dark:bg-orange-950/60 text-[#ff4d2d] shrink-0 border border-orange-200 dark:border-zinc-700">
+                            {shop.outletName}
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-orange-100 dark:bg-orange-950/60 text-[#ff4d2d] shrink-0">
+                            {shop.city || "Branch"}
+                          </span>
+                        )}
                       </div>
 
                       <div className="flex items-center gap-1 text-xs text-gray-500 dark:text-zinc-400 mt-0.5 truncate font-medium">

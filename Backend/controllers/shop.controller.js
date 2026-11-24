@@ -1,6 +1,151 @@
 import Shop from "../models/shop.model.js";
 import Order from "../models/order.model.js";
+import Item from "../models/item.model.js";
+import Brand from "../models/brand.model.js";
 import uploadOnCloudinary from "../utils/cloudinary.js";
+
+export const getBrands = async (req, res) => {
+  try {
+    let brands = await Brand.find({ verified: true }).sort({ name: 1 });
+    if (!brands || brands.length === 0) {
+      const seedBrands = [
+        {
+          name: "KFC",
+          logo: "https://images.unsplash.com/photo-1513639776629-7b61b0ac49cb?w=500&auto=format&fit=crop&q=60",
+          description: "Kentucky Fried Chicken - Finger Lickin' Good",
+          category: "Fast Food",
+          franchiseKey: "KFC-FRANCHISE-2026",
+          verified: true,
+          defaultItems: [
+            {
+              name: "Hot & Crispy Chicken (4 Pcs)",
+              price: 399,
+              category: "Fast Food",
+              type: "Non-Veg",
+              description: "Signature crispy bone-in fried chicken with secret 11 herbs & spices",
+              image: "https://images.unsplash.com/photo-1626082927389-6cd097cdc6ec?w=500&auto=format&fit=crop&q=60",
+            },
+            {
+              name: "Zinger Burger",
+              price: 189,
+              category: "Burger",
+              type: "Non-Veg",
+              description: "Crispy chicken fillet with creamy mayonnaise and fresh lettuce",
+              image: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=500&auto=format&fit=crop&q=60",
+            },
+            {
+              name: "Popcorn Chicken (Large)",
+              price: 229,
+              category: "Fast Food",
+              type: "Non-Veg",
+              description: "Bite-sized pieces of real, tender chicken, breaded and fried to perfection",
+              image: "https://images.unsplash.com/photo-1562967914-608f82629710?w=500&auto=format&fit=crop&q=60",
+            },
+            {
+              name: "Veg Zinger Burger",
+              price: 169,
+              category: "Burger",
+              type: "Veg",
+              description: "Crunchy veg patty with fresh lettuce and special dressing",
+              image: "https://images.unsplash.com/photo-1586190848861-99aa4a171e90?w=500&auto=format&fit=crop&q=60",
+            },
+          ],
+        },
+        {
+          name: "Domino's Pizza",
+          logo: "https://images.unsplash.com/photo-1590947132387-155cc02f3212?w=500&auto=format&fit=crop&q=60",
+          description: "World famous hot & fresh pizza delivered in 30 minutes",
+          category: "Pizza",
+          franchiseKey: "DOMINOS-2026",
+          verified: true,
+          defaultItems: [
+            {
+              name: "Farmhouse Pizza",
+              price: 399,
+              category: "Pizza",
+              type: "Veg",
+              description: "Delightful combination of onion, capsicum, tomato & grilled mushroom",
+              image: "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=500&auto=format&fit=crop&q=60",
+            },
+            {
+              name: "Pepper Barbecue Chicken Pizza",
+              price: 449,
+              category: "Pizza",
+              type: "Non-Veg",
+              description: "Pepper barbecue chicken for that smoky, spicy kick",
+              image: "https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=500&auto=format&fit=crop&q=60",
+            },
+            {
+              name: "Garlic Breadsticks",
+              price: 129,
+              category: "Fast Food",
+              type: "Veg",
+              description: "Baked to perfection with garlic butter and herbs",
+              image: "https://images.unsplash.com/photo-1619535860434-ba1d8fa12536?w=500&auto=format&fit=crop&q=60",
+            },
+          ],
+        },
+        {
+          name: "Burger King",
+          logo: "https://images.unsplash.com/photo-1571091718767-18b5b1457add?w=500&auto=format&fit=crop&q=60",
+          description: "Home of the flame-grilled Whopper",
+          category: "Burger",
+          franchiseKey: "BURGERKING-2026",
+          verified: true,
+          defaultItems: [
+            {
+              name: "Whopper",
+              price: 219,
+              category: "Burger",
+              type: "Non-Veg",
+              description: "Flame-grilled patty with fresh juicy tomatoes, lettuce and pickles",
+              image: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=500&auto=format&fit=crop&q=60",
+            },
+            {
+              name: "Crispy Veg Burger",
+              price: 99,
+              category: "Burger",
+              type: "Veg",
+              description: "Crispy vegetable patty with creamy mayo in a toasted sesame bun",
+              image: "https://images.unsplash.com/photo-1550547660-d9450f859349?w=500&auto=format&fit=crop&q=60",
+            },
+          ],
+        },
+        {
+          name: "Subway",
+          logo: "https://images.unsplash.com/photo-1509722747041-616f39b57569?w=500&auto=format&fit=crop&q=60",
+          description: "Eat Fresh - Custom made sub sandwiches and salads",
+          category: "Fast Food",
+          franchiseKey: "SUBWAY-2026",
+          verified: true,
+          defaultItems: [
+            {
+              name: "Chicken Teriyaki Sub",
+              price: 269,
+              category: "Fast Food",
+              type: "Non-Veg",
+              description: "Teriyaki glazed tender chicken strips with choice of crisp veggies",
+              image: "https://images.unsplash.com/photo-1509722747041-616f39b57569?w=500&auto=format&fit=crop&q=60",
+            },
+            {
+              name: "Paneer Tikka Sub",
+              price: 239,
+              category: "Fast Food",
+              type: "Veg",
+              description: "Marinated tandoori paneer slices with mint mayo and crunchy veggies",
+              image: "https://images.unsplash.com/photo-1554998171-89445e31c52b?w=500&auto=format&fit=crop&q=60",
+            },
+          ],
+        },
+      ];
+      brands = await Brand.insertMany(seedBrands);
+    }
+    return res.status(200).json({ success: true, brands });
+  } catch (error) {
+    console.error("Get brands error:", error);
+    return res.status(500).json({ success: false, message: "Failed to fetch brands" });
+  }
+};
 
 export const createOrEditShop = async (req, res) => {
   try {
@@ -8,6 +153,13 @@ export const createOrEditShop = async (req, res) => {
       shopId,
       isNewShop,
       name,
+      outletName,
+      brandId,
+      isFranchise,
+      franchiseKey,
+      fssaiNumber,
+      gstNumber,
+      copyMenuFromShopId,
       city,
       state,
       address,
@@ -26,8 +178,41 @@ export const createOrEditShop = async (req, res) => {
       items,
     } = req.body;
 
+    const franchiseRequested = isFranchise === true || isFranchise === "true";
+    let masterBrand = null;
+
+    if (franchiseRequested) {
+      if (!brandId) {
+        return res.status(400).json({
+          success: false,
+          message: "Please select a Brand to register as a franchise outlet",
+        });
+      }
+
+      masterBrand = await Brand.findById(brandId);
+      if (!masterBrand) {
+        return res.status(404).json({
+          success: false,
+          message: "Selected Master Brand not found",
+        });
+      }
+
+      if (
+        !franchiseKey ||
+        masterBrand.franchiseKey.toUpperCase().trim() !==
+          franchiseKey.toUpperCase().trim()
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: `Invalid Franchise Authorization Key! You must provide the official NOC/Franchise key for ${masterBrand.name} (e.g. ${masterBrand.franchiseKey})`,
+        });
+      }
+    }
+
+    const shopFinalName = masterBrand ? masterBrand.name : name;
+
     if (
-      !name ||
+      !shopFinalName ||
       !city ||
       !state ||
       !address ||
@@ -66,6 +251,8 @@ export const createOrEditShop = async (req, res) => {
       }
 
       imageUrl = uploadedImage;
+    } else if (!imageUrl && masterBrand) {
+      imageUrl = masterBrand.logo;
     }
 
     const parsedScheduleForLater =
@@ -74,6 +261,17 @@ export const createOrEditShop = async (req, res) => {
         : scheduleForLater === "true";
 
     if (!shop) {
+      let sourceShop = null;
+      if (copyMenuFromShopId) {
+        sourceShop = await Shop.findOne({
+          _id: copyMenuFromShopId,
+          owner: req.user._id,
+        });
+        if (sourceShop && !imageUrl) {
+          imageUrl = sourceShop.image;
+        }
+      }
+
       if (!imageUrl) {
         return res.status(400).json({
           success: false,
@@ -82,7 +280,12 @@ export const createOrEditShop = async (req, res) => {
       }
 
       shop = await Shop.create({
-        name,
+        name: shopFinalName,
+        outletName: outletName || "",
+        brand: masterBrand ? masterBrand._id : null,
+        isFranchise: Boolean(masterBrand),
+        fssaiNumber: fssaiNumber || "",
+        gstNumber: gstNumber || "",
         image: imageUrl,
         owner: req.user._id,
         city,
@@ -92,36 +295,85 @@ export const createOrEditShop = async (req, res) => {
           latitude: Number(latitude),
           longitude: Number(longitude),
         },
-        description: description || "",
-        rating: Number(rating) || 0,
-        totalReviews: Number(totalReviews) || 0,
-        deliveryTime: Number(deliveryTime) || 30,
-        deliveryFee: Number(deliveryFee) || 0,
+        description:
+          description || masterBrand?.description || sourceShop?.description || "",
+        rating: Number(rating) || 4.8,
+        totalReviews: Number(totalReviews) || (masterBrand ? 250 : 0),
+        deliveryTime: Number(deliveryTime) || sourceShop?.deliveryTime || 30,
+        deliveryFee: Number(deliveryFee) || sourceShop?.deliveryFee || 0,
         isOpen: typeof isOpen === "boolean" ? isOpen : isOpen !== "false",
-        openTime: openTime || "09:00",
-        closeTime: closeTime || "22:00",
+        openTime: openTime || sourceShop?.openTime || "09:00",
+        closeTime: closeTime || sourceShop?.closeTime || "22:00",
         scheduleForLater: parsedScheduleForLater,
         items: items || [],
         categories:
-          typeof categories === "string"
+          masterBrand?.defaultItems?.length
+            ? [
+                ...new Set(
+                  masterBrand.defaultItems
+                    .map((it) => it.category)
+                    .filter(Boolean)
+                ),
+              ]
+            : sourceShop?.categories?.length && (!categories || categories.length === 0)
+            ? sourceShop.categories
+            : typeof categories === "string"
             ? categories.split(",").map((cat) => cat.trim())
             : categories || [],
       });
 
-      await shop.populate("owner");
+      if (masterBrand && masterBrand.defaultItems?.length > 0) {
+        const itemDocs = masterBrand.defaultItems.map((item) => ({
+          name: item.name,
+          price: item.price,
+          category: item.category || "Fast Food",
+          type: item.type || "Non-Veg",
+          description: item.description || "",
+          image: item.image || masterBrand.logo,
+          shop: shop._id,
+          isAvailable: true,
+          rating: 4.8,
+          totalReviews: 120,
+        }));
+        const createdBrandItems = await Item.insertMany(itemDocs);
+        shop.items = createdBrandItems.map((it) => it._id);
+        await shop.save();
+      } else if (sourceShop) {
+        const sourceItems = await Item.find({ shop: sourceShop._id });
+        if (sourceItems && sourceItems.length > 0) {
+          const clonedDocs = sourceItems.map((item) => {
+            const itObj = item.toObject();
+            delete itObj._id;
+            delete itObj.createdAt;
+            delete itObj.updatedAt;
+            itObj.shop = shop._id;
+            return itObj;
+          });
+          const insertedItems = await Item.insertMany(clonedDocs);
+          shop.items = insertedItems.map((it) => it._id);
+          await shop.save();
+        }
+      }
+
+      await shop.populate("owner brand items");
       const allShops = await Shop.find({ owner: req.user._id })
-        .populate("owner items")
+        .populate("owner items brand")
         .sort({ createdAt: -1 });
 
       return res.status(201).json({
         success: true,
-        message: "Shop created successfully",
+        message: masterBrand
+          ? `Authorized Franchise Outlet for "${masterBrand.name}" registered successfully!`
+          : "Shop created successfully",
         shop,
         shops: allShops,
       });
     }
 
-    shop.name = name || shop.name;
+    shop.name = shopFinalName || shop.name;
+    if (outletName !== undefined) shop.outletName = outletName;
+    if (fssaiNumber !== undefined) shop.fssaiNumber = fssaiNumber;
+    if (gstNumber !== undefined) shop.gstNumber = gstNumber;
     shop.image = imageUrl || shop.image;
     shop.city = city || shop.city;
     shop.state = state || shop.state;
@@ -146,7 +398,7 @@ export const createOrEditShop = async (req, res) => {
         : categories || shop.categories;
 
     await shop.save();
-    await shop.populate("owner items");
+    await shop.populate("owner items brand");
 
     const io = req.app.get("io");
     if (io) {
@@ -159,7 +411,7 @@ export const createOrEditShop = async (req, res) => {
     }
 
     const allShops = await Shop.find({ owner: req.user._id })
-      .populate("owner items")
+      .populate("owner items brand")
       .sort({ createdAt: -1 });
 
     return res.status(200).json({
@@ -173,7 +425,7 @@ export const createOrEditShop = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: "Server Error",
+      message: error.message || "Server Error",
     });
   }
 };
@@ -187,6 +439,7 @@ export const getMyShop = async (req, res) => {
       owner: userId,
     })
       .populate("owner")
+      .populate("brand")
       .populate("items")
       .sort({ createdAt: -1 });
 
@@ -256,6 +509,7 @@ export const getShopByCity = async (req, res) => {
       city: { $regex: new RegExp(`^${city}$`, "i") },
     })
       .populate("owner")
+      .populate("brand")
       .populate("items");
 
     return res.status(200).json({
