@@ -100,7 +100,7 @@ const couponSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-  }
+  },
 );
 
 couponSchema.index({ scope: 1, shop: 1 });

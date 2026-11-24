@@ -28,7 +28,6 @@ import { createSocketEmitter } from "../../shared/utils/socketEmitter.js";
 const app = express();
 const port = process.env.PORT || 8002;
 
-// Realtime socket emitter connecting to Gateway (port 8000)
 const io = createSocketEmitter(process.env.GATEWAY_URL || "http://localhost:8000");
 app.set("io", io);
 
@@ -58,7 +57,6 @@ app.use(
 app.use(passport.initialize());
 app.use(passport.session());
 
-// Restaurant Owner API Routes
 app.use("/api/auth", authRouter);
 app.use("/api/user", userRouter);
 app.use("/api/shop", shopRouter);

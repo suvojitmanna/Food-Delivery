@@ -41,7 +41,7 @@ const brandSchema = new mongoose.Schema(
       },
     ],
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 const Brand = mongoose.model("Brand", brandSchema);

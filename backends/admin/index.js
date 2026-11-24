@@ -26,15 +26,16 @@ import { createSocketEmitter } from "../../shared/utils/socketEmitter.js";
 const app = express();
 const port = process.env.PORT || 8004;
 
-// Realtime socket emitter connecting to Gateway (port 8000)
-const io = createSocketEmitter(process.env.GATEWAY_URL || "http://localhost:8000");
+const io = createSocketEmitter(
+  process.env.GATEWAY_URL || "http://localhost:8000",
+);
 app.set("io", io);
 
 app.use(
   cors({
     origin: (origin, callback) => callback(null, true),
     credentials: true,
-  })
+  }),
 );
 
 app.use(express.json({ limit: "50mb" }));
@@ -50,13 +51,11 @@ app.use(
       secure: process.env.NODE_ENV === "production",
       sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
     },
-  })
+  }),
 );
 
 app.use(passport.initialize());
 app.use(passport.session());
-
-// Vingo Main Owner / Admin API Routes
 app.use("/api/auth", authRouter);
 app.use("/api/user", userRouter);
 app.use("/api/admin", adminRouter);
@@ -74,6 +73,8 @@ app.get("/health", (req, res) => {
 
 connectDb().then(() => {
   app.listen(port, () => {
-    console.log(`👑 [Vingo Main Owner / Admin Service] Running on http://localhost:${port}`);
+    console.log(
+      `👑 [Vingo Main Owner / Admin Service] Running on http://localhost:${port}`,
+    );
   });
 });

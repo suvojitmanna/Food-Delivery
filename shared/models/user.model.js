@@ -52,11 +52,11 @@ const userSchema = new mongoose.Schema(
       type: Date,
     },
     socketId: {
-      type: String
+      type: String,
     },
     isOnline: {
       type: Boolean,
-      default: false
+      default: false,
     },
     googleId: {
       type: String,
@@ -90,7 +90,7 @@ const userSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-  }
+  },
 );
 
 userSchema.index({ location: "2dsphere" });

@@ -29,7 +29,6 @@ import { createSocketEmitter } from "../../shared/utils/socketEmitter.js";
 const app = express();
 const port = process.env.PORT || 8001;
 
-// Setup Socket Emitter to broadcast to Central Gateway (port 8000)
 const io = createSocketEmitter(process.env.GATEWAY_URL || "http://localhost:8000");
 app.set("io", io);
 
@@ -59,7 +58,6 @@ app.use(
 app.use(passport.initialize());
 app.use(passport.session());
 
-// Customer API Routes
 app.use("/api/auth", authRouter);
 app.use("/api/user", userRouter);
 app.use("/api/shop", shopRouter);

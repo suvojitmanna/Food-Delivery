@@ -147,15 +147,15 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
   const [address, setAdress] = useState(
     isNewMode
       ? [
-          city?.address_line1,
-          city?.street || city?.road,
-          city?.suburb,
-          city?.city,
-          city?.state,
-          city?.country,
-        ]
-          .filter(Boolean)
-          .join(", ")
+        city?.address_line1,
+        city?.street || city?.road,
+        city?.suburb,
+        city?.city,
+        city?.state,
+        city?.country,
+      ]
+        .filter(Boolean)
+        .join(", ")
       : currentEditShop?.address || ""
   );
   const [citys, setCitys] = useState(
@@ -238,17 +238,40 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
   const fetchAddressFromCoords = useCallback(async (latitude, longitude) => {
     setAddressLoading(true);
     try {
-      const response = await fetch(
-        `https://api.geoapify.com/v1/geocode/reverse?lat=${latitude}&lon=${longitude}&apiKey=${GEOAPIFY_API_KEY}`,
+      if (GEOAPIFY_API_KEY) {
+        try {
+          const response = await fetch(
+            `https://api.geoapify.com/v1/geocode/reverse?lat=${latitude}&lon=${longitude}&apiKey=${GEOAPIFY_API_KEY}`,
+          );
+          if (response.ok) {
+            const data = await response.json();
+            if (data.features?.length > 0) {
+              const place = data.features[0].properties || {};
+              setAdress(place.formatted || "");
+              setCitys(place.city || place.suburb || "");
+              setState(place.state || "");
+              setBuildingName(place.name || "");
+              setAreaName(place.suburb || place.city || place.state || "");
+              return;
+            }
+          }
+        } catch (geoErr) {
+          console.debug("Geoapify reverse lookup error, trying OSM fallback:", geoErr);
+        }
+      }
+
+      const osmRes = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&addressdetails=1`,
       );
-      const data = await response.json();
-      if (data.features.length > 0) {
-        const place = data.features[0].properties;
-        setAdress(place.formatted || "");
-        setCitys(place.city || place.suburb || "");
-        setState(place.state || "");
-        setBuildingName(place.name || "");
-        setAreaName(place.suburb || place.city || place.state || "");
+      if (osmRes.ok) {
+        const osmData = await osmRes.json();
+        const addr = osmData.address || {};
+        const area = addr.suburb || addr.city || addr.town || addr.village || addr.county || addr.state || "";
+        setAdress(osmData.display_name || addr.road || "");
+        setCitys(addr.city || addr.town || addr.village || addr.suburb || "");
+        setState(addr.state || "");
+        setBuildingName(addr.building || addr.amenity || addr.road || "");
+        setAreaName(area);
       }
     } catch (error) {
       console.error("Geocoding reverse lookup error:", error);
@@ -296,8 +319,8 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
 
   const eventHandlers = useMemo(
     () => ({
-      dragend() {
-        const marker = markerRef.current;
+      dragend(e) {
+        const marker = e?.target || markerRef.current;
         if (!marker) return;
         const latlng = marker.getLatLng();
         setPosition([latlng.lat, latlng.lng]);
@@ -309,7 +332,8 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
 
   const fetchSuggestions = (query) => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    if (!query.trim()) {
+    const trimmed = (query || "").trim();
+    if (trimmed.length < 3) {
       setSuggestions([]);
       return;
     }
@@ -317,15 +341,39 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
     debounceRef.current = setTimeout(async () => {
       setSearchLoading(true);
       try {
-        const response = await fetch(
-          `https://api.geoapify.com/v1/geocode/autocomplete?text=${encodeURIComponent(
-            query,
-          )}&limit=6&apiKey=${GEOAPIFY_API_KEY}`,
+        if (GEOAPIFY_API_KEY) {
+          try {
+            const response = await fetch(
+              `https://api.geoapify.com/v1/geocode/autocomplete?text=${encodeURIComponent(
+                trimmed,
+              )}&limit=6&apiKey=${GEOAPIFY_API_KEY}`,
+            );
+            if (response.ok) {
+              const data = await response.json();
+              if (data.features?.length) {
+                setSuggestions(data.features);
+                return;
+              }
+            }
+          } catch (geoErr) {
+            console.debug("Geoapify autocomplete error, trying OSM fallback:", geoErr);
+          }
+        }
+
+        const osmRes = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=geojson&q=${encodeURIComponent(
+            trimmed,
+          )}&limit=6&addressdetails=1`,
         );
-        const data = await response.json();
-        setSuggestions(data.features || []);
+        if (osmRes.ok) {
+          const osmData = await osmRes.json();
+          setSuggestions(osmData.features || []);
+        } else {
+          setSuggestions([]);
+        }
       } catch (err) {
         console.error(err);
+        setSuggestions([]);
       } finally {
         setSearchLoading(false);
       }
@@ -346,18 +394,23 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
   };
 
   const applyPlace = (place) => {
-    const props = place.properties;
-    const newLat = props.lat;
-    const newLon = props.lon;
+    const props = place.properties || {};
+    const coords = place.geometry?.coordinates;
+    const newLat = Number(props.lat ?? (coords ? coords[1] : null));
+    const newLon = Number(props.lon ?? (coords ? coords[0] : null));
 
-    setPosition([newLat, newLon]);
-    setAdress(props.formatted || "");
-    setCitys(props.city || props.suburb || "");
+    if (Number.isFinite(newLat) && Number.isFinite(newLon)) {
+      setPosition([newLat, newLon]);
+    }
+
+    const formatted = props.formatted || props.display_name || "";
+    setAdress(formatted);
+    setCitys(props.city || props.town || props.village || props.suburb || "");
     setState(props.state || "");
-    setBuildingName(props.name || "");
-    setAreaName(props.suburb || props.city || props.state || "");
+    setBuildingName(props.name || props.address_line1 || "");
+    setAreaName(props.suburb || props.city || props.county || props.state || "");
 
-    setSearchQuery(props.formatted);
+    setSearchQuery(formatted);
     setSuggestions([]);
     setShowSuggestions(false);
   };
@@ -391,8 +444,8 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
           ? registrationType === "franchise"
             ? selectedMasterBrand?.name || name
             : registrationType === "existing-brand" && selectedBrand?.name
-            ? selectedBrand.name
-            : name
+              ? selectedBrand.name
+              : name
           : name;
 
       formData.append("name", finalName);
@@ -403,9 +456,9 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
       formData.append(
         "description",
         description ||
-          (registrationType === "franchise"
-            ? selectedMasterBrand?.description || ""
-            : selectedBrand?.description || "")
+        (registrationType === "franchise"
+          ? selectedMasterBrand?.description || ""
+          : selectedBrand?.description || "")
       );
       formData.append("latitude", lat);
       formData.append("longitude", lon);
@@ -495,22 +548,20 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
                     shopId: currentEditShop?._id || myShops[0]._id,
                   })
                 }
-                className={`px-4 py-1.5 rounded-full text-xs font-bold transition cursor-pointer ${
-                  !isNewMode
-                    ? "bg-white text-[#ff4d2d] shadow-md"
-                    : "bg-white/20 text-white hover:bg-white/30"
-                }`}
+                className={`px-4 py-1.5 rounded-full text-xs font-bold transition cursor-pointer ${!isNewMode
+                  ? "bg-white text-[#ff4d2d] shadow-md"
+                  : "bg-white/20 text-white hover:bg-white/30"
+                  }`}
               >
                 ✏️ Edit Current Outlet
               </button>
               <button
                 type="button"
                 onClick={() => setSearchParams({ mode: "new" })}
-                className={`px-4 py-1.5 rounded-full text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                  isNewMode
-                    ? "bg-white text-[#ff4d2d] shadow-md"
-                    : "bg-white/20 text-white hover:bg-white/30"
-                }`}
+                className={`px-4 py-1.5 rounded-full text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${isNewMode
+                  ? "bg-white text-[#ff4d2d] shadow-md"
+                  : "bg-white/20 text-white hover:bg-white/30"
+                  }`}
               >
                 <FiPlus size={14} /> Add New Outlet in Another Location
               </button>
@@ -530,11 +581,10 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
                 onClick={() =>
                   setSearchParams({ mode: "edit", shopId: shopItem._id })
                 }
-                className={`px-3 py-1 rounded-xl font-bold transition cursor-pointer flex items-center gap-1.5 ${
-                  currentEditShop?._id === shopItem._id
-                    ? "bg-[#ff4d2d] text-white shadow-xs"
-                    : "bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-gray-600 dark:text-zinc-300 hover:border-orange-300 dark:hover:border-zinc-600"
-                }`}
+                className={`px-3 py-1 rounded-xl font-bold transition cursor-pointer flex items-center gap-1.5 ${currentEditShop?._id === shopItem._id
+                  ? "bg-[#ff4d2d] text-white shadow-xs"
+                  : "bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-gray-600 dark:text-zinc-300 hover:border-orange-300 dark:hover:border-zinc-600"
+                  }`}
               >
                 <span>{shopItem.name}</span>
                 <span className="text-[10px] opacity-80">({shopItem.city})</span>
@@ -573,11 +623,10 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
                     setFranchiseKey(selectedMasterBrand.franchiseKey || "");
                   }
                 }}
-                className={`p-4 rounded-2xl border text-left transition-all cursor-pointer relative ${
-                  registrationType === "franchise"
-                    ? "border-[#ff4d2d] bg-white dark:bg-zinc-900 ring-2 ring-orange-200 dark:ring-orange-950/60 shadow-md"
-                    : "border-gray-200 dark:border-zinc-700 bg-white/60 dark:bg-zinc-800/60 hover:border-orange-200"
-                }`}
+                className={`p-4 rounded-2xl border text-left transition-all cursor-pointer relative ${registrationType === "franchise"
+                  ? "border-[#ff4d2d] bg-white dark:bg-zinc-900 ring-2 ring-orange-200 dark:ring-orange-950/60 shadow-md"
+                  : "border-gray-200 dark:border-zinc-700 bg-white/60 dark:bg-zinc-800/60 hover:border-orange-200"
+                  }`}
               >
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-[10px] font-black uppercase tracking-wider text-[#ff4d2d] bg-orange-100 dark:bg-orange-950/60 px-2 py-0.5 rounded-full flex items-center gap-1">
@@ -604,11 +653,10 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
                   setName("");
                   setFrontendImage(null);
                 }}
-                className={`p-4 rounded-2xl border text-left transition-all cursor-pointer relative ${
-                  registrationType === "independent"
-                    ? "border-[#ff4d2d] bg-white dark:bg-zinc-900 ring-2 ring-orange-200 dark:ring-orange-950/60 shadow-md"
-                    : "border-gray-200 dark:border-zinc-700 bg-white/60 dark:bg-zinc-800/60 hover:border-orange-200"
-                }`}
+                className={`p-4 rounded-2xl border text-left transition-all cursor-pointer relative ${registrationType === "independent"
+                  ? "border-[#ff4d2d] bg-white dark:bg-zinc-900 ring-2 ring-orange-200 dark:ring-orange-950/60 shadow-md"
+                  : "border-gray-200 dark:border-zinc-700 bg-white/60 dark:bg-zinc-800/60 hover:border-orange-200"
+                  }`}
               >
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-[10px] font-black uppercase tracking-wider text-gray-600 dark:text-zinc-400 bg-gray-100 dark:bg-zinc-700 px-2 py-0.5 rounded-full">
@@ -638,11 +686,10 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
                       if (!backendImage) setFrontendImage(selectedBrand.image || null);
                     }
                   }}
-                  className={`p-4 rounded-2xl border text-left transition-all cursor-pointer relative ${
-                    registrationType === "existing-brand"
-                      ? "border-[#ff4d2d] bg-white dark:bg-zinc-900 ring-2 ring-orange-200 dark:ring-orange-950/60 shadow-md"
-                      : "border-gray-200 dark:border-zinc-700 bg-white/60 dark:bg-zinc-800/60 hover:border-orange-200"
-                  }`}
+                  className={`p-4 rounded-2xl border text-left transition-all cursor-pointer relative ${registrationType === "existing-brand"
+                    ? "border-[#ff4d2d] bg-white dark:bg-zinc-900 ring-2 ring-orange-200 dark:ring-orange-950/60 shadow-md"
+                    : "border-gray-200 dark:border-zinc-700 bg-white/60 dark:bg-zinc-800/60 hover:border-orange-200"
+                    }`}
                 >
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-100 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full">
@@ -687,11 +734,10 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
                           setDescription(b.description);
                           setFranchiseKey(b.franchiseKey || "");
                         }}
-                        className={`p-3.5 rounded-2xl border flex flex-col items-center text-center gap-2 cursor-pointer transition ${
-                          selectedMasterBrandId === b._id
-                            ? "border-[#ff4d2d] bg-white dark:bg-zinc-900 shadow-md ring-2 ring-orange-200 dark:ring-orange-950/60"
-                            : "border-gray-200 dark:border-zinc-700 bg-white/70 dark:bg-zinc-900/60 hover:border-orange-200"
-                        }`}
+                        className={`p-3.5 rounded-2xl border flex flex-col items-center text-center gap-2 cursor-pointer transition ${selectedMasterBrandId === b._id
+                          ? "border-[#ff4d2d] bg-white dark:bg-zinc-900 shadow-md ring-2 ring-orange-200 dark:ring-orange-950/60"
+                          : "border-gray-200 dark:border-zinc-700 bg-white/70 dark:bg-zinc-900/60 hover:border-orange-200"
+                          }`}
                       >
                         <img
                           src={b.logo}
@@ -892,7 +938,7 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
                             "Location"}
                         </p>
                         <p className="text-[11px] text-gray-500 dark:text-zinc-400 line-clamp-1">
-                          {item.properties?.formatted}
+                          {item.properties?.formatted || item.properties?.display_name}
                         </p>
                       </div>
                     </div>
@@ -972,13 +1018,12 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
                 (registrationType === "existing-brand" ||
                   registrationType === "franchise")
               }
-              className={`w-full h-14 px-5 rounded-2xl border border-gray-200 dark:border-zinc-700 ${
-                isNewMode &&
+              className={`w-full h-14 px-5 rounded-2xl border border-gray-200 dark:border-zinc-700 ${isNewMode &&
                 (registrationType === "existing-brand" ||
                   registrationType === "franchise")
-                  ? "bg-gray-100 dark:bg-zinc-800/60 text-gray-600 dark:text-zinc-300 font-bold cursor-not-allowed"
-                  : "bg-gray-50 dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 focus:bg-white dark:focus:bg-zinc-800 focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 dark:focus:ring-orange-950/40"
-              } outline-none transition-all font-medium placeholder:text-gray-400 dark:placeholder:text-zinc-500`}
+                ? "bg-gray-100 dark:bg-zinc-800/60 text-gray-600 dark:text-zinc-300 font-bold cursor-not-allowed"
+                : "bg-gray-50 dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 focus:bg-white dark:focus:bg-zinc-800 focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 dark:focus:ring-orange-950/40"
+                } outline-none transition-all font-medium placeholder:text-gray-400 dark:placeholder:text-zinc-500`}
             />
           </div>
 
@@ -1145,11 +1190,10 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
                   Schedule For Later Orders
                 </span>
                 <span
-                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                    scheduleForLater
-                      ? "bg-green-100 text-green-700 border border-green-300 dark:bg-emerald-950/50 dark:text-emerald-400 dark:border-emerald-800"
-                      : "bg-gray-200 dark:bg-zinc-700 text-gray-600 dark:text-zinc-300"
-                  }`}
+                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${scheduleForLater
+                    ? "bg-green-100 text-green-700 border border-green-300 dark:bg-emerald-950/50 dark:text-emerald-400 dark:border-emerald-800"
+                    : "bg-gray-200 dark:bg-zinc-700 text-gray-600 dark:text-zinc-300"
+                    }`}
                 >
                   {scheduleForLater ? "Enabled" : "Disabled"}
                 </span>
@@ -1162,19 +1206,17 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
             <button
               type="button"
               onClick={() => setScheduleForLater(!scheduleForLater)}
-              className={`w-14 h-8 flex items-center rounded-full p-1 transition-colors duration-300 cursor-pointer shrink-0 ${
-                scheduleForLater
-                  ? "bg-gradient-to-r from-emerald-500 to-green-600"
-                  : "bg-gray-300 dark:bg-zinc-700"
-              }`}
+              className={`w-14 h-8 flex items-center rounded-full p-1 transition-colors duration-300 cursor-pointer shrink-0 ${scheduleForLater
+                ? "bg-gradient-to-r from-emerald-500 to-green-600"
+                : "bg-gray-300 dark:bg-zinc-700"
+                }`}
               aria-label="Toggle schedule for later"
             >
               <div
-                className={`bg-white dark:bg-zinc-200 w-6 h-6 rounded-full shadow-md transform transition-transform duration-300 flex items-center justify-center text-[10px] font-bold ${
-                  scheduleForLater
-                    ? "translate-x-6 text-green-600"
-                    : "translate-x-0 text-gray-400 dark:text-zinc-600"
-                }`}
+                className={`bg-white dark:bg-zinc-200 w-6 h-6 rounded-full shadow-md transform transition-transform duration-300 flex items-center justify-center text-[10px] font-bold ${scheduleForLater
+                  ? "translate-x-6 text-green-600"
+                  : "translate-x-0 text-gray-400 dark:text-zinc-600"
+                  }`}
               >
                 {scheduleForLater ? "✓" : "✕"}
               </div>
@@ -1199,10 +1241,10 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
           whileHover={
             !isLoading
               ? {
-                  scale: 1.01,
-                  boxShadow: "0px 20px 40px rgba(255, 77, 45, 0.25)",
-                  filter: "brightness(1.04)",
-                }
+                scale: 1.01,
+                boxShadow: "0px 20px 40px rgba(255, 77, 45, 0.25)",
+                filter: "brightness(1.04)",
+              }
               : {}
           }
           whileTap={!isLoading ? { scale: 0.98 } : {}}

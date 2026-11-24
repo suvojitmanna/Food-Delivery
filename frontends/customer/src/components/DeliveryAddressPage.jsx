@@ -104,18 +104,42 @@ const DeliveryAddressPage = () => {
   const fetchAddressFromCoords = useCallback(async (latitude, longitude) => {
     setAddressLoading(true);
     try {
-      const response = await fetch(
-        `https://api.geoapify.com/v1/geocode/reverse?lat=${latitude}&lon=${longitude}&apiKey=${GEOAPIFY_API_KEY}`,
+      if (GEOAPIFY_API_KEY) {
+        try {
+          const response = await fetch(
+            `https://api.geoapify.com/v1/geocode/reverse?lat=${latitude}&lon=${longitude}&apiKey=${GEOAPIFY_API_KEY}`,
+          );
+          if (response.ok) {
+            const data = await response.json();
+            if (data?.features?.length > 0) {
+              const place = data.features[0].properties || {};
+              setFormData((prev) => ({
+                ...prev,
+                streetArea: place.formatted || place.address_line2 || prev.streetArea,
+                buildingName: place.name || prev.buildingName,
+                areaName:
+                  place.county || place.suburb || place.city || place.state || prev.areaName,
+              }));
+              return;
+            }
+          }
+        } catch (geoErr) {
+          console.debug("Geoapify reverse error, trying OSM fallback:", geoErr);
+        }
+      }
+      const osmRes = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&addressdetails=1`,
       );
-      const data = await response.json();
-      if (data.features.length > 0) {
-        const place = data.features[0].properties;
+      if (osmRes.ok) {
+        const osmData = await osmRes.json();
+        const addr = osmData.address || {};
+        const area =
+          addr.suburb || addr.city || addr.town || addr.village || addr.county || addr.state || "";
         setFormData((prev) => ({
           ...prev,
-          streetArea: place.formatted || place.address_line2,
-          buildingName: place.name || "",
-          areaName:
-            place.county || place.suburb || place.city || place.state || "",
+          streetArea: osmData.display_name || addr.road || prev.streetArea,
+          buildingName: addr.building || addr.amenity || addr.road || prev.buildingName,
+          areaName: area || prev.areaName,
         }));
       }
     } catch (error) {
@@ -196,8 +220,8 @@ const DeliveryAddressPage = () => {
 
   const eventHandlers = useMemo(
     () => ({
-      dragend() {
-        const marker = markerRef.current;
+      dragend(e) {
+        const marker = e?.target || markerRef.current;
         if (!marker) return;
         const latlng = marker.getLatLng();
         setPosition([latlng.lat, latlng.lng]);
@@ -219,24 +243,34 @@ const DeliveryAddressPage = () => {
     setShowSuggestions(false);
   };
   const applyPlace = (place) => {
-    const props = place.properties;
-    const newLat = props.lat;
-    const newLon = props.lon;
-    setPosition([newLat, newLon]);
+    const props = place.properties || {};
+    const coords = place.geometry?.coordinates;
+    const newLat = Number(props.lat ?? (coords ? coords[1] : null));
+    const newLon = Number(props.lon ?? (coords ? coords[0] : null));
+
+    if (Number.isFinite(newLat) && Number.isFinite(newLon)) {
+      setPosition([newLat, newLon]);
+    }
+
+    const formattedAddress = props.formatted || props.display_name || "";
+    const placeName = props.name || props.address_line1 || "";
+    const area = props.suburb || props.city || props.county || props.state || "";
+
     setFormData((prev) => ({
       ...prev,
-      streetArea: props.formatted,
-      buildingName: props.name || "",
-      areaName: props.suburb || props.city || props.state || "",
+      streetArea: formattedAddress || prev.streetArea,
+      buildingName: placeName || prev.buildingName,
+      areaName: area || prev.areaName,
     }));
-    setSearchQuery(props.formatted);
+    setSearchQuery(formattedAddress || placeName);
     setSuggestions([]);
     setShowSuggestions(false);
   };
 
   const fetchSuggestions = (query) => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    if (!query.trim()) {
+    const trimmed = (query || "").trim();
+    if (trimmed.length < 3) {
       setSuggestions([]);
       return;
     }
@@ -244,13 +278,36 @@ const DeliveryAddressPage = () => {
     debounceRef.current = setTimeout(async () => {
       setSearchLoading(true);
       try {
-        const response = await fetch(
-          `https://api.geoapify.com/v1/geocode/autocomplete?text=${encodeURIComponent(
-            query,
-          )}&limit=6&apiKey=${GEOAPIFY_API_KEY}`,
+        if (GEOAPIFY_API_KEY) {
+          try {
+            const response = await fetch(
+              `https://api.geoapify.com/v1/geocode/autocomplete?text=${encodeURIComponent(
+                trimmed,
+              )}&limit=6&apiKey=${GEOAPIFY_API_KEY}`,
+            );
+            if (response.ok) {
+              const result = await response.json();
+              if (result.features?.length) {
+                setSuggestions(result.features);
+                return;
+              }
+            }
+          } catch (geoErr) {
+            console.debug("Geoapify autocomplete error, trying OSM fallback:", geoErr);
+          }
+        }
+
+        const osmRes = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=geojson&q=${encodeURIComponent(
+            trimmed,
+          )}&limit=6&addressdetails=1`,
         );
-        const result = await response.json();
-        setSuggestions(result.features || []);
+        if (osmRes.ok) {
+          const osmData = await osmRes.json();
+          setSuggestions(osmData.features || []);
+        } else {
+          setSuggestions([]);
+        }
       } catch (err) {
         console.error("Geocoding search error:", err);
         setSuggestions([]);
@@ -271,21 +328,43 @@ const DeliveryAddressPage = () => {
   }, []);
   const handleSearchSubmit = async (e) => {
     e.preventDefault();
-    if (!searchQuery.trim()) return;
+    const trimmed = searchQuery.trim();
+    if (!trimmed) return;
 
     try {
-      const response = await fetch(
-        `https://api.geoapify.com/v1/geocode/search?text=${encodeURIComponent(
-          searchQuery,
-        )}&apiKey=${GEOAPIFY_API_KEY}`,
-      );
-      const result = await response.json();
-
-      if (!result.features?.length) {
-        glassToast("Location not found", "error");
-        return;
+      if (GEOAPIFY_API_KEY) {
+        try {
+          const response = await fetch(
+            `https://api.geoapify.com/v1/geocode/search?text=${encodeURIComponent(
+              trimmed,
+            )}&apiKey=${GEOAPIFY_API_KEY}`,
+          );
+          if (response.ok) {
+            const result = await response.json();
+            if (result.features?.length) {
+              applyPlace(result.features[0]);
+              return;
+            }
+          }
+        } catch (geoErr) {
+          console.debug("Geoapify search submit error:", geoErr);
+        }
       }
-      applyPlace(result.features[0]);
+
+      const osmRes = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=geojson&q=${encodeURIComponent(
+          trimmed,
+        )}&limit=1`,
+      );
+      if (osmRes.ok) {
+        const osmData = await osmRes.json();
+        if (osmData.features?.length) {
+          applyPlace(osmData.features[0]);
+          return;
+        }
+      }
+
+      glassToast("Location not found", "error");
     } catch (err) {
       console.error("Geocoding submit error:", err);
     }
@@ -485,33 +564,45 @@ const DeliveryAddressPage = () => {
                       </div>
                     )}
 
-                    {!searchLoading && searchQuery && suggestions.length === 0 && (
+                    {searchQuery.trim().length > 0 && searchQuery.trim().length < 3 && (
+                      <div className="px-4 py-3 text-xs text-gray-400 dark:text-zinc-500">
+                        Type at least 3 characters to search...
+                      </div>
+                    )}
+
+                    {!searchLoading && searchQuery.trim().length >= 3 && suggestions.length === 0 && (
                       <div className="px-4 py-3.5 text-sm text-gray-400 dark:text-zinc-500">
                         No matches found
                       </div>
                     )}
 
                     {!searchLoading &&
-                      suggestions.map((place) => (
-                        <button
-                          type="button"
-                          key={place.properties.place_id}
-                          onClick={() => applyPlace(place)}
-                          className="w-full flex items-start gap-3 px-4 py-3.5 text-left hover:bg-gray-50 dark:hover:bg-zinc-800 transition border-b border-gray-100 dark:border-zinc-800 last:border-b-0 cursor-pointer"
-                        >
-                          <div className="w-8 h-8 rounded-xl bg-gray-100 dark:bg-zinc-800 flex items-center justify-center shrink-0 mt-0.5">
-                            <FiMapPin className="text-gray-500 dark:text-zinc-400" size={14} />
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-sm font-bold text-gray-800 dark:text-zinc-100 truncate">
-                              {place.properties.name || place.properties.formatted}
-                            </p>
-                            <p className="text-xs text-gray-400 dark:text-zinc-500 line-clamp-1">
-                              {place.properties.formatted}
-                            </p>
-                          </div>
-                        </button>
-                      ))}
+                      suggestions.map((place) => {
+                        const props = place.properties || {};
+                        const title = props.name || props.formatted || props.display_name || "Location";
+                        const subtitle = props.formatted || props.display_name || "";
+                        const placeKey = props.place_id || `${place.geometry?.coordinates?.[0]}-${place.geometry?.coordinates?.[1]}`;
+                        return (
+                          <button
+                            type="button"
+                            key={placeKey}
+                            onClick={() => applyPlace(place)}
+                            className="w-full flex items-start gap-3 px-4 py-3.5 text-left hover:bg-gray-50 dark:hover:bg-zinc-800 transition border-b border-gray-100 dark:border-zinc-800 last:border-b-0 cursor-pointer"
+                          >
+                            <div className="w-8 h-8 rounded-xl bg-gray-100 dark:bg-zinc-800 flex items-center justify-center shrink-0 mt-0.5">
+                              <FiMapPin className="text-gray-500 dark:text-zinc-400" size={14} />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-sm font-bold text-gray-800 dark:text-zinc-100 truncate">
+                                {title}
+                              </p>
+                              <p className="text-xs text-gray-400 dark:text-zinc-500 line-clamp-1">
+                                {subtitle}
+                              </p>
+                            </div>
+                          </button>
+                        );
+                      })}
                   </motion.div>
                 )}
               </AnimatePresence>
