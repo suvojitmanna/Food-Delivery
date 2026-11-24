@@ -1,0 +1,545 @@
+import { useState, useEffect, useCallback } from "react";
+import axios from "axios";
+import {
+  FiTag,
+  FiPlus,
+  FiTrash2,
+  FiX,
+  FiRefreshCw,
+} from "react-icons/fi";
+import { serverUrl, glassToast } from "../config";
+
+const OwnerCouponModal = ({ isOpen, onClose, shopData }) => {
+  const [coupons, setCoupons] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  const [formData, setFormData] = useState({
+    code: "",
+    title: "",
+    description: "",
+    discountType: "percentage",
+    discountValue: "",
+    maxDiscount: "",
+    minOrderValue: "",
+    expiryDate: "",
+    usageLimit: "",
+    perUserLimit: 1,
+  });
+
+  const fetchCoupons = useCallback(async () => {
+    if (!shopData?._id) return;
+    try {
+      setLoading(true);
+      const { data } = await axios.get(`${serverUrl}/api/coupon/owner/my-coupons`, {
+        withCredentials: true,
+      });
+      if (data.success) {
+        const shopCoupons = (data.coupons || []).filter(
+          (c) => c.shop?._id === shopData._id || c.shop === shopData._id
+        );
+        setCoupons(shopCoupons);
+      }
+    } catch (error) {
+      glassToast(error.response?.data?.message || "Failed to load offers", "error");
+    } finally {
+      setLoading(false);
+    }
+  }, [shopData]);
+
+  useEffect(() => {
+    if (!isOpen || !shopData?._id) return;
+    let ignore = false;
+    const init = async () => {
+      try {
+        setLoading(true);
+        const { data } = await axios.get(`${serverUrl}/api/coupon/owner/my-coupons`, {
+          withCredentials: true,
+        });
+        if (!ignore && data.success) {
+          const shopCoupons = (data.coupons || []).filter(
+            (c) => c.shop?._id === shopData._id || c.shop === shopData._id
+          );
+          setCoupons(shopCoupons);
+        }
+      } catch (error) {
+        if (!ignore) {
+          glassToast(error.response?.data?.message || "Failed to load offers", "error");
+        }
+      } finally {
+        if (!ignore) {
+          setLoading(false);
+        }
+      }
+    };
+    init();
+    return () => {
+      ignore = true;
+    };
+  }, [isOpen, shopData?._id]);
+
+  const handleToggleStatus = async (id) => {
+    try {
+      const { data } = await axios.put(
+        `${serverUrl}/api/coupon/toggle/${id}`,
+        {},
+        { withCredentials: true }
+      );
+      if (data.success) {
+        setCoupons((prev) =>
+          prev.map((c) => (c._id === id ? { ...c, isActive: !c.isActive } : c))
+        );
+        glassToast(data.message, "success");
+      }
+    } catch (error) {
+      glassToast(error.response?.data?.message || "Failed to update offer", "error");
+    }
+  };
+
+  const handleDelete = async (id) => {
+    if (!window.confirm("Are you sure you want to permanently delete this coupon?")) return;
+    try {
+      const { data } = await axios.delete(`${serverUrl}/api/coupon/${id}`, {
+        withCredentials: true,
+      });
+      if (data.success) {
+        setCoupons((prev) => prev.filter((c) => c._id !== id));
+        glassToast(data.message, "success");
+      }
+    } catch (error) {
+      glassToast(error.response?.data?.message || "Failed to delete coupon", "error");
+    }
+  };
+
+  const handleCreateCoupon = async (e) => {
+    e.preventDefault();
+    if (!formData.code.trim()) {
+      glassToast("Please enter a valid promo code", "error");
+      return;
+    }
+    if (!formData.title.trim()) {
+      glassToast("Please enter an offer title", "error");
+      return;
+    }
+    if (!formData.discountValue || Number(formData.discountValue) <= 0) {
+      glassToast("Please enter a valid discount value", "error");
+      return;
+    }
+
+    try {
+      setSubmitting(true);
+      const payload = {
+        code: formData.code.trim().toUpperCase(),
+        title: formData.title.trim(),
+        description: formData.description.trim(),
+        discountType: formData.discountType,
+        discountValue: Number(formData.discountValue),
+        maxDiscount: formData.maxDiscount ? Number(formData.maxDiscount) : 0,
+        minOrderValue: formData.minOrderValue ? Number(formData.minOrderValue) : 0,
+        scope: "shop",
+        shopId: shopData._id,
+        expiryDate: formData.expiryDate,
+        usageLimit: formData.usageLimit ? Number(formData.usageLimit) : 0,
+        perUserLimit: formData.perUserLimit ? Number(formData.perUserLimit) : 1,
+      };
+
+      const { data } = await axios.post(`${serverUrl}/api/coupon/create`, payload, {
+        withCredentials: true,
+      });
+
+      if (data.success) {
+        setCoupons((prev) => [data.coupon, ...prev]);
+        setShowCreateForm(false);
+        setFormData({
+          code: "",
+          title: "",
+          description: "",
+          discountType: "percentage",
+          discountValue: "",
+          maxDiscount: "",
+          minOrderValue: "",
+          expiryDate: "",
+          usageLimit: "",
+          perUserLimit: 1,
+        });
+        glassToast(data.message, "success");
+      }
+    } catch (error) {
+      glassToast(error.response?.data?.message || "Failed to create promo code", "error");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-fadeIn"
+      onClick={onClose}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-2xl max-h-[90vh] bg-white dark:bg-zinc-900 rounded-3xl shadow-2xl border border-gray-100 dark:border-zinc-800 flex flex-col overflow-hidden"
+      >
+        <div className="p-5 sm:p-6 pb-4 border-b border-gray-100 dark:border-zinc-800 flex items-center justify-between bg-gradient-to-r from-orange-50/50 via-white to-amber-50/50 dark:from-orange-950/20 dark:via-zinc-900 dark:to-amber-950/20">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-[#ff4d2d] to-amber-500 text-white flex items-center justify-center shadow-lg shadow-orange-500/20">
+              <FiTag size={20} />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-lg sm:text-xl font-black text-gray-900 dark:text-white tracking-tight">
+                  Restaurant Promo Offers
+                </h2>
+                <span className="text-[10px] font-bold uppercase tracking-wider bg-orange-100 dark:bg-orange-950/80 text-[#ff4d2d] dark:text-orange-400 px-2 py-0.5 rounded-full">
+                  {shopData?.name}
+                </span>
+              </div>
+              <p className="text-xs text-gray-500 dark:text-zinc-400 font-medium">
+                Create & control custom discounts for diners ordering from this outlet
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="w-9 h-9 rounded-full bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 text-gray-600 dark:text-zinc-300 flex items-center justify-center transition cursor-pointer"
+          >
+            <FiX size={18} />
+          </button>
+        </div>
+
+        <div className="p-5 sm:p-6 pb-2 flex items-center justify-between border-b border-gray-100 dark:border-zinc-800/80">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-bold text-gray-500 dark:text-zinc-400">
+              Active Offers:{" "}
+              <strong className="text-gray-900 dark:text-white">
+                {coupons.filter((c) => c.isActive).length}
+              </strong>
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={fetchCoupons}
+              className="p-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700 transition cursor-pointer"
+              title="Refresh"
+            >
+              <FiRefreshCw size={14} className={loading ? "animate-spin" : ""} />
+            </button>
+            <button
+              onClick={() => setShowCreateForm(!showCreateForm)}
+              className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+                showCreateForm
+                  ? "bg-gray-200 dark:bg-zinc-700 text-gray-800 dark:text-zinc-100"
+                  : "bg-[#ff4d2d] text-white shadow-md shadow-orange-500/20 hover:bg-[#e03d1f]"
+              }`}
+            >
+              {showCreateForm ? (
+                <>
+                  <FiX size={14} /> Close Form
+                </>
+              ) : (
+                <>
+                  <FiPlus size={14} /> Create New Offer
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+
+        <div className="p-5 sm:p-6 overflow-y-auto space-y-4 flex-1">
+          {showCreateForm && (
+            <div className="p-5 rounded-2xl bg-orange-50/40 dark:bg-zinc-800/60 border border-orange-200 dark:border-zinc-700 space-y-4 animate-fadeIn">
+              <div className="flex items-center justify-between">
+                <h4 className="font-bold text-sm text-gray-900 dark:text-white flex items-center gap-2">
+                  <FiTag className="text-[#ff4d2d]" /> New Outlet Coupon
+                </h4>
+                <span className="text-[11px] font-bold text-orange-600 dark:text-orange-400">
+                  Target: {shopData.name} ({shopData.city})
+                </span>
+              </div>
+
+              <form onSubmit={handleCreateCoupon} className="space-y-3.5 text-xs sm:text-sm">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold text-gray-700 dark:text-zinc-300 mb-1">
+                      Coupon Code *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. TASTY20"
+                      value={formData.code}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          code: e.target.value.toUpperCase().replace(/\s+/g, ""),
+                        })
+                      }
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 font-mono font-bold tracking-wider focus:outline-none focus:border-[#ff4d2d]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-gray-700 dark:text-zinc-300 mb-1">
+                      Offer Title *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. 20% Off Weekend Special"
+                      value={formData.title}
+                      onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 focus:outline-none focus:border-[#ff4d2d]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-gray-700 dark:text-zinc-300 mb-1">
+                    Short Description
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Get 20% off on all pizzas and biryani above ₹249"
+                    value={formData.description}
+                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 focus:outline-none focus:border-[#ff4d2d]"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold text-gray-700 dark:text-zinc-300 mb-1">
+                      Discount Type *
+                    </label>
+                    <select
+                      value={formData.discountType}
+                      onChange={(e) => setFormData({ ...formData, discountType: e.target.value })}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 focus:outline-none focus:border-[#ff4d2d]"
+                    >
+                      <option value="percentage">Percentage (%) Off</option>
+                      <option value="flat">Flat Amount (₹) Off</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-gray-700 dark:text-zinc-300 mb-1">
+                      Discount Value *
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      min="1"
+                      placeholder={formData.discountType === "percentage" ? "20" : "50"}
+                      value={formData.discountValue}
+                      onChange={(e) => setFormData({ ...formData, discountValue: e.target.value })}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 focus:outline-none focus:border-[#ff4d2d]"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold text-gray-700 dark:text-zinc-300 mb-1">
+                      Min Order Value (₹)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      placeholder="199"
+                      value={formData.minOrderValue}
+                      onChange={(e) => setFormData({ ...formData, minOrderValue: e.target.value })}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 focus:outline-none focus:border-[#ff4d2d]"
+                    />
+                  </div>
+
+                  {formData.discountType === "percentage" ? (
+                    <div>
+                      <label className="block font-bold text-gray-700 dark:text-zinc-300 mb-1">
+                        Max Cap (₹)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        placeholder="100 (0 for no limit)"
+                        value={formData.maxDiscount}
+                        onChange={(e) =>
+                          setFormData({ ...formData, maxDiscount: e.target.value })
+                        }
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 focus:outline-none focus:border-[#ff4d2d]"
+                      />
+                    </div>
+                  ) : (
+                    <div>
+                      <label className="block font-bold text-gray-700 dark:text-zinc-300 mb-1">
+                        Per Customer Limit
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        placeholder="1"
+                        value={formData.perUserLimit}
+                        onChange={(e) =>
+                          setFormData({ ...formData, perUserLimit: e.target.value })
+                        }
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 focus:outline-none focus:border-[#ff4d2d]"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold text-gray-700 dark:text-zinc-300 mb-1">
+                      Offer Expiry Date *
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      min={new Date().toISOString().split("T")[0]}
+                      value={formData.expiryDate}
+                      onChange={(e) => setFormData({ ...formData, expiryDate: e.target.value })}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 focus:outline-none focus:border-[#ff4d2d]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-gray-700 dark:text-zinc-300 mb-1">
+                      Total Uses Limit (0 = ∞)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      placeholder="0"
+                      value={formData.usageLimit}
+                      onChange={(e) => setFormData({ ...formData, usageLimit: e.target.value })}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 focus:outline-none focus:border-[#ff4d2d]"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowCreateForm(false)}
+                    className="px-4 py-2 rounded-xl bg-gray-100 dark:bg-zinc-700 text-gray-700 dark:text-zinc-200 font-bold text-xs"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="px-5 py-2 rounded-xl bg-[#ff4d2d] text-white font-bold text-xs shadow hover:bg-[#e03d1f] disabled:opacity-50"
+                  >
+                    {submitting ? "Publishing..." : "Publish Promo Offer"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+
+          {coupons.length === 0 ? (
+            <div className="py-12 text-center text-gray-400">
+              <div className="w-16 h-16 rounded-3xl bg-orange-50 dark:bg-zinc-800 flex items-center justify-center mx-auto mb-3 text-orange-500">
+                <FiTag size={28} />
+              </div>
+              <h3 className="font-bold text-gray-800 dark:text-zinc-200 text-sm">
+                No active promo codes yet
+              </h3>
+              <p className="text-xs text-gray-500 mt-1 max-w-sm mx-auto">
+                Boost your order volume! Click "Create New Offer" to give diners a great discount code for {shopData?.name}.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {coupons.map((coupon) => (
+                <div
+                  key={coupon._id}
+                  className="p-4 rounded-2xl bg-white dark:bg-zinc-800/70 border border-gray-100 dark:border-zinc-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs hover:border-orange-200 dark:hover:border-zinc-700 transition"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="px-3 py-1.5 rounded-xl bg-orange-50 dark:bg-orange-950/40 border border-orange-200 dark:border-orange-900/60 text-[#ff4d2d] font-mono font-black text-xs uppercase tracking-wider shrink-0 mt-0.5">
+                      {coupon.code}
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h4 className="font-bold text-sm text-gray-900 dark:text-white">
+                          {coupon.title}
+                        </h4>
+                        <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                          {coupon.discountType === "percentage"
+                            ? `${coupon.discountValue}% OFF`
+                            : `₹${coupon.discountValue} OFF`}
+                        </span>
+                      </div>
+                      <p className="text-xs text-gray-500 dark:text-zinc-400 mt-0.5">
+                        {coupon.description || `Valid on orders above ₹${coupon.minOrderValue}`}
+                      </p>
+                      <div className="flex items-center gap-3 mt-1.5 text-[11px] text-gray-400">
+                        <span>Min Order: ₹{coupon.minOrderValue}</span>
+                        <span>•</span>
+                        <span>
+                          Used: <strong>{coupon.usedCount || 0}</strong>
+                          {coupon.usageLimit > 0 ? ` / ${coupon.usageLimit}` : ""}
+                        </span>
+                        <span>•</span>
+                        <span>
+                          Expires:{" "}
+                          {new Date(coupon.expiryDate).toLocaleDateString("en-IN", {
+                            day: "numeric",
+                            month: "short",
+                          })}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 self-end sm:self-center">
+                    <button
+                      onClick={() => handleToggleStatus(coupon._id)}
+                      className={`px-3 py-1 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                        coupon.isActive
+                          ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 border border-emerald-200 dark:border-emerald-800"
+                          : "bg-gray-100 dark:bg-zinc-800 text-gray-400 border border-gray-200 dark:border-zinc-700"
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          coupon.isActive ? "bg-emerald-500 animate-pulse" : "bg-gray-400"
+                        }`}
+                      />
+                      <span>{coupon.isActive ? "Active" : "Paused"}</span>
+                    </button>
+
+                    <button
+                      onClick={() => handleDelete(coupon._id)}
+                      className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-[#E23744] hover:bg-rose-100 transition cursor-pointer"
+                      title="Delete Offer"
+                    >
+                      <FiTrash2 size={14} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="p-4 bg-gray-50 dark:bg-zinc-950 border-t border-gray-100 dark:border-zinc-800 flex items-center justify-between text-xs text-gray-500 dark:text-zinc-400">
+          <span>Target Outlet: {shopData?.name}</span>
+          <button
+            onClick={onClose}
+            className="font-bold text-gray-700 dark:text-zinc-200 hover:underline cursor-pointer"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default OwnerCouponModal;
