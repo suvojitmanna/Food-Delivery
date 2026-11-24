@@ -1,5 +1,6 @@
 import { FiStar, FiHeart, FiPercent, FiClock, FiChevronRight } from "react-icons/fi";
 import { motion } from "framer-motion";
+import { getShopTimingInfo } from "../../utils/scheduleHelper";
 
 const cardVariants = {
   hidden: { opacity: 0, y: 16 },
@@ -11,7 +12,8 @@ const cardVariants = {
 };
 
 const RestaurantCard = ({ shop, isFavorite, onToggleFavorite, onClick }) => {
-  const isOffline = shop?.isOpen === false;
+  const timing = getShopTimingInfo(shop);
+  const isOffline = !timing.isCurrentlyOpen;
   const isRushMode = shop?.rushMode === true && !isOffline;
 
   return (
@@ -40,13 +42,16 @@ const RestaurantCard = ({ shop, isFavorite, onToggleFavorite, onClick }) => {
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/10 opacity-60 group-hover:opacity-40 transition-opacity" />
 
           {isOffline && (
-            <div className="absolute inset-0 bg-black/65 backdrop-blur-[2px] flex flex-col items-center justify-center p-3 text-center z-10">
+            <div className="absolute inset-0 bg-black/70 backdrop-blur-[2px] flex flex-col items-center justify-center p-3 text-center z-10">
               <span className="px-3 py-1 rounded-full bg-rose-600 text-white text-xs font-black uppercase tracking-wider shadow-lg flex items-center gap-1.5 animate-pulse">
                 <span className="w-2 h-2 rounded-full bg-white"></span>
-                <span>CLOSED / OFFLINE</span>
+                <span>CLOSED</span>
               </span>
-              <span className="text-[11px] text-zinc-300 mt-1 font-semibold">
-                Not accepting orders right now
+              <span className="text-xs text-rose-200 mt-1.5 font-bold">
+                {timing.nextOpenText || "Opens next day"}
+              </span>
+              <span className="text-[10px] text-zinc-300 mt-0.5 font-medium">
+                Timing: {timing.formattedOpen} – {timing.formattedClose}
               </span>
             </div>
           )}
@@ -140,9 +145,9 @@ const RestaurantCard = ({ shop, isFavorite, onToggleFavorite, onClick }) => {
 
       <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between text-[11px] text-slate-500 dark:text-zinc-400">
         {isOffline ? (
-          <div className="flex items-center gap-1.5 text-rose-600 dark:text-rose-400 font-bold">
+          <div className="flex items-center gap-1.5 text-rose-600 dark:text-rose-400 font-bold truncate max-w-[70%]">
             <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
-            <span>Currently Closed / Offline</span>
+            <span className="truncate">{timing.nextOpenText || "Closed right now"}</span>
           </div>
         ) : isRushMode ? (
           <div className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400 font-bold">
@@ -158,11 +163,11 @@ const RestaurantCard = ({ shop, isFavorite, onToggleFavorite, onClick }) => {
         <span
           className={`font-bold flex items-center gap-1 transition-transform ${
             isOffline
-              ? "text-zinc-400"
+              ? "text-rose-500 dark:text-rose-400"
               : "text-[#ff4d2d] group-hover:translate-x-0.5"
           }`}
         >
-          <span>View Menu</span>
+          <span>{isOffline ? "Closed" : "View Menu"}</span>
           <FiChevronRight size={12} />
         </span>
       </div>

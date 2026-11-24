@@ -17,11 +17,13 @@ import {
   updateOrderStatus,
   verifyDeliveryOtp,
   verifyRazorpayPayment,
+  rateOrder,
 } from "../controllers/order.controller.js";
 
 const orderRouter = express.Router();
 
 orderRouter.post("/place-order", isAuth, placeOrder);
+orderRouter.post("/rate/:orderId", isAuth, rateOrder);
 orderRouter.post(
   "/create-razorpay-order/:orderId",
   isAuth,

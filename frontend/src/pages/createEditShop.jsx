@@ -1,8 +1,8 @@
 import { useEffect, useState, useRef, useCallback, useMemo } from "react";
-import { FaUtensils } from "react-icons/fa6";
+import { FaUtensils, FaCrown } from "react-icons/fa6";
 import { IoArrowBackOutline } from "react-icons/io5";
 import { HiOutlineLocationMarker } from "react-icons/hi";
-import { MdOutlineImage } from "react-icons/md";
+import { MdOutlineImage, MdStorefront } from "react-icons/md";
 import {
   FiSearch,
   FiX,
@@ -14,6 +14,9 @@ import {
   FiCheck,
   FiSun,
   FiMoon,
+  FiLayers,
+  FiKey,
+  FiShield,
 } from "react-icons/fi";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -78,7 +81,69 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
-  const [name, setName] = useState(isNewMode ? "" : currentEditShop?.name || "");
+  const hasExistingShops = Array.isArray(myShops) && myShops.length > 0;
+  const [registrationType, setRegistrationType] = useState(
+    isNewMode ? (hasExistingShops ? "existing-brand" : "franchise") : "independent"
+  );
+  const [selectedBrandId, setSelectedBrandId] = useState(
+    currentEditShop?._id || myShops?.[0]?._id || ""
+  );
+  const selectedBrand = useMemo(() => {
+    return (
+      myShops?.find((s) => s._id?.toString() === selectedBrandId?.toString()) ||
+      myShops?.[0] ||
+      null
+    );
+  }, [myShops, selectedBrandId]);
+
+  const [availableBrands, setAvailableBrands] = useState([]);
+  const [selectedMasterBrandId, setSelectedMasterBrandId] = useState("");
+  const [franchiseKey, setFranchiseKey] = useState("");
+  const [fssaiNumber, setFssaiNumber] = useState(
+    isNewMode ? "" : currentEditShop?.fssaiNumber || ""
+  );
+  const [gstNumber, setGstNumber] = useState(
+    isNewMode ? "" : currentEditShop?.gstNumber || ""
+  );
+
+  useEffect(() => {
+    const fetchBrands = async () => {
+      try {
+        const { data } = await axios.get(`${serverUrl}/api/shop/brands`, {
+          withCredentials: true,
+        });
+        if (data.success && data.brands?.length > 0) {
+          setAvailableBrands(data.brands);
+          setSelectedMasterBrandId(data.brands[0]._id);
+          setFranchiseKey(data.brands[0].franchiseKey || "");
+        }
+      } catch (err) {
+        console.error("Failed to fetch brands:", err);
+      }
+    };
+    fetchBrands();
+  }, []);
+
+  const selectedMasterBrand = useMemo(() => {
+    return (
+      availableBrands.find((b) => b._id === selectedMasterBrandId) ||
+      availableBrands[0] ||
+      null
+    );
+  }, [availableBrands, selectedMasterBrandId]);
+
+  const [name, setName] = useState(
+    isNewMode
+      ? hasExistingShops
+        ? myShops[0]?.name || ""
+        : ""
+      : currentEditShop?.name || ""
+  );
+  const [outletName, setOutletName] = useState(
+    isNewMode ? "" : currentEditShop?.outletName || ""
+  );
+  const [replicateMenu, setReplicateMenu] = useState(true);
+
   const [address, setAdress] = useState(
     isNewMode
       ? [
@@ -116,6 +181,35 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
     isNewMode ? null : currentEditShop?.image || null
   );
   const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    if (isNewMode) {
+      if (registrationType === "franchise" && selectedMasterBrand) {
+        setName(selectedMasterBrand.name);
+        if (!backendImage) {
+          setFrontendImage(selectedMasterBrand.logo || null);
+        }
+        if (!description) {
+          setDescription(selectedMasterBrand.description || "");
+        }
+        setFranchiseKey(selectedMasterBrand.franchiseKey || "");
+      } else if (registrationType === "existing-brand" && selectedBrand) {
+        setName(selectedBrand.name);
+        if (!backendImage) {
+          setFrontendImage(selectedBrand.image || null);
+        }
+        if (!description && selectedBrand.description) {
+          setDescription(selectedBrand.description);
+        }
+      }
+    }
+  }, [
+    isNewMode,
+    registrationType,
+    selectedBrand,
+    selectedMasterBrand,
+    backendImage,
+  ]);
 
   const [position, setPosition] = useState([
     isNewMode
@@ -292,19 +386,48 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
     try {
       const formData = new FormData();
 
-      formData.append("name", name);
+      const finalName =
+        isNewMode
+          ? registrationType === "franchise"
+            ? selectedMasterBrand?.name || name
+            : registrationType === "existing-brand" && selectedBrand?.name
+            ? selectedBrand.name
+            : name
+          : name;
+
+      formData.append("name", finalName);
+      formData.append("outletName", outletName || "");
       formData.append("address", address);
       formData.append("city", citys);
       formData.append("state", state);
-      formData.append("description", description);
+      formData.append(
+        "description",
+        description ||
+          (registrationType === "franchise"
+            ? selectedMasterBrand?.description || ""
+            : selectedBrand?.description || "")
+      );
       formData.append("latitude", lat);
       formData.append("longitude", lon);
       formData.append("openTime", openTime);
       formData.append("closeTime", closeTime);
       formData.append("scheduleForLater", scheduleForLater);
+      formData.append("fssaiNumber", fssaiNumber || "");
+      formData.append("gstNumber", gstNumber || "");
 
       if (isNewMode) {
         formData.append("isNewShop", "true");
+        if (registrationType === "franchise" && selectedMasterBrand?._id) {
+          formData.append("isFranchise", "true");
+          formData.append("brandId", selectedMasterBrand._id);
+          formData.append("franchiseKey", franchiseKey);
+        } else if (
+          registrationType === "existing-brand" &&
+          selectedBrand?._id &&
+          replicateMenu
+        ) {
+          formData.append("copyMenuFromShopId", selectedBrand._id);
+        }
       } else if (currentEditShop?._id) {
         formData.append("shopId", currentEditShop._id);
       }
@@ -328,7 +451,9 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
       setIsLoading(false);
       glassToast(
         isNewMode
-          ? "New outlet registered successfully in " + citys
+          ? registrationType === "franchise"
+            ? `Authorized Franchise "${finalName} (${outletName || citys})" created successfully! 🎉`
+            : `New outlet "${finalName}${outletName ? ` (${outletName})` : ""}" registered in ${citys} 🎉`
           : "Shop details updated successfully!",
         "success"
       );
@@ -421,6 +546,273 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
       )}
 
       <form onSubmit={handleSubmit} className="p-8 md:p-10 space-y-7">
+        {isNewMode && (
+          <div className="bg-orange-50/70 dark:bg-zinc-800/60 rounded-3xl p-6 border border-orange-200/80 dark:border-zinc-700 space-y-5">
+            <div>
+              <span className="text-[10px] font-black tracking-widest text-[#ff4d2d] uppercase">
+                Zomato Outlet Onboarding Model
+              </span>
+              <h3 className="text-base font-extrabold text-gray-900 dark:text-white flex items-center gap-2 mt-0.5">
+                <MdStorefront className="text-[#ff4d2d]" size={20} />
+                Select Restaurant Partnership Type
+              </h3>
+              <p className="text-xs text-gray-500 dark:text-zinc-400">
+                Choose whether you are registering an Authorized Franchise (like KFC where different owners run different outlets), an Independent Restaurant, or expanding your own existing brand.
+              </p>
+            </div>
+
+            <div className={`grid grid-cols-1 ${hasExistingShops ? "sm:grid-cols-3" : "sm:grid-cols-2"} gap-3.5`}>
+              <button
+                type="button"
+                onClick={() => {
+                  setRegistrationType("franchise");
+                  if (selectedMasterBrand) {
+                    setName(selectedMasterBrand.name);
+                    setFrontendImage(selectedMasterBrand.logo);
+                    setDescription(selectedMasterBrand.description);
+                    setFranchiseKey(selectedMasterBrand.franchiseKey || "");
+                  }
+                }}
+                className={`p-4 rounded-2xl border text-left transition-all cursor-pointer relative ${
+                  registrationType === "franchise"
+                    ? "border-[#ff4d2d] bg-white dark:bg-zinc-900 ring-2 ring-orange-200 dark:ring-orange-950/60 shadow-md"
+                    : "border-gray-200 dark:border-zinc-700 bg-white/60 dark:bg-zinc-800/60 hover:border-orange-200"
+                }`}
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-[#ff4d2d] bg-orange-100 dark:bg-orange-950/60 px-2 py-0.5 rounded-full flex items-center gap-1">
+                    <FaCrown size={10} /> Brand Franchise
+                  </span>
+                  {registrationType === "franchise" && (
+                    <span className="w-5 h-5 rounded-full bg-[#ff4d2d] text-white flex items-center justify-center text-xs font-bold">
+                      ✓
+                    </span>
+                  )}
+                </div>
+                <h4 className="font-extrabold text-sm text-gray-900 dark:text-white">
+                  Authorized Franchise (KFC, etc.)
+                </h4>
+                <p className="text-[11px] text-gray-500 dark:text-zinc-400 mt-1 leading-snug">
+                  Register as an authorized franchisee. You receive your own orders & payouts, but operate under the verified brand.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setRegistrationType("independent");
+                  setName("");
+                  setFrontendImage(null);
+                }}
+                className={`p-4 rounded-2xl border text-left transition-all cursor-pointer relative ${
+                  registrationType === "independent"
+                    ? "border-[#ff4d2d] bg-white dark:bg-zinc-900 ring-2 ring-orange-200 dark:ring-orange-950/60 shadow-md"
+                    : "border-gray-200 dark:border-zinc-700 bg-white/60 dark:bg-zinc-800/60 hover:border-orange-200"
+                }`}
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-gray-600 dark:text-zinc-400 bg-gray-100 dark:bg-zinc-700 px-2 py-0.5 rounded-full">
+                    Independent
+                  </span>
+                  {registrationType === "independent" && (
+                    <span className="w-5 h-5 rounded-full bg-[#ff4d2d] text-white flex items-center justify-center text-xs font-bold">
+                      ✓
+                    </span>
+                  )}
+                </div>
+                <h4 className="font-extrabold text-sm text-gray-900 dark:text-white">
+                  Independent Restaurant
+                </h4>
+                <p className="text-[11px] text-gray-500 dark:text-zinc-400 mt-1 leading-snug">
+                  Register your own standalone food business with custom branding and a unique menu.
+                </p>
+              </button>
+
+              {hasExistingShops && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRegistrationType("existing-brand");
+                    if (selectedBrand) {
+                      setName(selectedBrand.name);
+                      if (!backendImage) setFrontendImage(selectedBrand.image || null);
+                    }
+                  }}
+                  className={`p-4 rounded-2xl border text-left transition-all cursor-pointer relative ${
+                    registrationType === "existing-brand"
+                      ? "border-[#ff4d2d] bg-white dark:bg-zinc-900 ring-2 ring-orange-200 dark:ring-orange-950/60 shadow-md"
+                      : "border-gray-200 dark:border-zinc-700 bg-white/60 dark:bg-zinc-800/60 hover:border-orange-200"
+                  }`}
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-100 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full">
+                      My Brand Outlet
+                    </span>
+                    {registrationType === "existing-brand" && (
+                      <span className="w-5 h-5 rounded-full bg-[#ff4d2d] text-white flex items-center justify-center text-xs font-bold">
+                        ✓
+                      </span>
+                    )}
+                  </div>
+                  <h4 className="font-extrabold text-sm text-gray-900 dark:text-white">
+                    Add Branch to My Brand
+                  </h4>
+                  <p className="text-[11px] text-gray-500 dark:text-zinc-400 mt-1 leading-snug">
+                    Open another outlet for <strong>{selectedBrand?.name || "your brand"}</strong>.
+                  </p>
+                </button>
+              )}
+            </div>
+
+            {registrationType === "franchise" && (
+              <div className="space-y-4 pt-2">
+                <div>
+                  <label className="text-xs font-bold text-gray-700 dark:text-zinc-300 mb-2 block flex items-center justify-between">
+                    <span className="flex items-center gap-1.5">
+                      <FaCrown className="text-amber-500" />
+                      Select Master Brand to Franchise:
+                    </span>
+                    <span className="text-[10px] font-bold text-[#ff4d2d]">
+                      Verified Master Brand Registry
+                    </span>
+                  </label>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    {availableBrands.map((b) => (
+                      <div
+                        key={b._id}
+                        onClick={() => {
+                          setSelectedMasterBrandId(b._id);
+                          setName(b.name);
+                          setFrontendImage(b.logo);
+                          setDescription(b.description);
+                          setFranchiseKey(b.franchiseKey || "");
+                        }}
+                        className={`p-3.5 rounded-2xl border flex flex-col items-center text-center gap-2 cursor-pointer transition ${
+                          selectedMasterBrandId === b._id
+                            ? "border-[#ff4d2d] bg-white dark:bg-zinc-900 shadow-md ring-2 ring-orange-200 dark:ring-orange-950/60"
+                            : "border-gray-200 dark:border-zinc-700 bg-white/70 dark:bg-zinc-900/60 hover:border-orange-200"
+                        }`}
+                      >
+                        <img
+                          src={b.logo}
+                          alt={b.name}
+                          className="w-12 h-12 rounded-full object-cover shadow-xs border border-gray-100 dark:border-zinc-700"
+                        />
+                        <span className="text-xs font-black text-gray-800 dark:text-zinc-100">
+                          {b.name}
+                        </span>
+                        <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-orange-100 dark:bg-orange-950/60 text-[#ff4d2d]">
+                          {b.defaultItems?.length || 4} Master Dishes
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="bg-white dark:bg-zinc-900 border border-orange-200 dark:border-zinc-700 rounded-2xl p-4.5 space-y-3 shadow-xs">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <label className="text-xs font-extrabold text-gray-900 dark:text-white flex items-center gap-1.5">
+                      <FiKey className="text-[#ff4d2d]" />
+                      Franchise Authorization Key (NOC / Permission)
+                    </label>
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-orange-50 dark:bg-zinc-800 text-[#ff4d2d] border border-orange-200 dark:border-zinc-700">
+                      NOC Key: <strong>{selectedMasterBrand?.franchiseKey}</strong>
+                    </span>
+                  </div>
+                  <input
+                    type="text"
+                    value={franchiseKey}
+                    onChange={(e) => setFranchiseKey(e.target.value.toUpperCase())}
+                    placeholder={`e.g. ${selectedMasterBrand?.franchiseKey || "KFC-FRANCHISE-2026"}`}
+                    required={registrationType === "franchise"}
+                    className="w-full h-11 px-4 rounded-xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 font-mono font-bold text-xs text-[#ff4d2d] outline-none focus:border-[#ff4d2d]"
+                  />
+                  <p className="text-[11px] text-gray-500 dark:text-zinc-400">
+                    💡 This key authorizes you as an official partner of <strong>{selectedMasterBrand?.name}</strong>. Customer orders and payouts for this outlet go to your bank account, while customers see the official brand!
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {registrationType === "existing-brand" && myShops.length > 1 && (
+              <div className="pt-1">
+                <label className="text-xs font-bold text-gray-700 dark:text-zinc-300 mb-1.5 block">
+                  Select Existing Brand to Expand:
+                </label>
+                <select
+                  value={selectedBrandId}
+                  onChange={(e) => setSelectedBrandId(e.target.value)}
+                  className="w-full h-11 px-4 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-bold text-gray-800 dark:text-zinc-100 outline-none focus:border-[#ff4d2d]"
+                >
+                  {myShops.map((s) => (
+                    <option key={s._id} value={s._id}>
+                      {s.name} ({s.outletName || s.city || "Branch"})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {registrationType === "existing-brand" && selectedBrand && (
+              <div className="bg-white dark:bg-zinc-900 border border-orange-200 dark:border-zinc-700 rounded-2xl p-4 flex items-start justify-between gap-3 shadow-xs">
+                <div className="flex items-start gap-3">
+                  <div className="p-2.5 rounded-xl bg-orange-100 dark:bg-orange-950/60 text-[#ff4d2d] shrink-0 mt-0.5">
+                    <FiLayers size={18} />
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-extrabold text-gray-900 dark:text-white flex items-center gap-1.5 flex-wrap">
+                      <span>Replicate Menu & Categories from "{selectedBrand.name}"</span>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400">
+                        {selectedBrand.items?.length || 0} items
+                      </span>
+                    </h4>
+                    <p className="text-[11px] text-gray-500 dark:text-zinc-400 mt-0.5">
+                      Automatically copies all food items and categories to this new branch so you don't have to re-enter them manually!
+                    </p>
+                  </div>
+                </div>
+                <label className="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
+                  <input
+                    type="checkbox"
+                    checked={replicateMenu}
+                    onChange={(e) => setReplicateMenu(e.target.checked)}
+                    className="sr-only peer"
+                  />
+                  <div className="w-10 h-5 bg-gray-300 peer-focus:outline-none rounded-full peer dark:bg-zinc-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#ff4d2d]"></div>
+                </label>
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="text-xs font-bold text-gray-700 dark:text-zinc-300 mb-1.5 block flex items-center gap-1">
+              <FiShield className="text-emerald-500" />
+              FSSAI Food License Number (Mandatory)
+            </label>
+            <input
+              type="text"
+              placeholder="e.g. 10019011002345 (14 digits)"
+              value={fssaiNumber}
+              onChange={(e) => setFssaiNumber(e.target.value)}
+              className="w-full h-12 px-4 rounded-xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs font-medium text-gray-800 dark:text-zinc-100 outline-none focus:border-[#ff4d2d]"
+            />
+          </div>
+          <div>
+            <label className="text-xs font-bold text-gray-700 dark:text-zinc-300 mb-1.5 block">
+              GST Number (Optional)
+            </label>
+            <input
+              type="text"
+              placeholder="e.g. 19AAAAA0000A1Z5"
+              value={gstNumber}
+              onChange={(e) => setGstNumber(e.target.value)}
+              className="w-full h-12 px-4 rounded-xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-xs font-medium text-gray-800 dark:text-zinc-100 outline-none focus:border-[#ff4d2d]"
+            />
+          </div>
+        </div>
+
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
             <div>
@@ -552,18 +944,61 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
           </div>
         </div>
 
-        <div>
-          <label className="text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-2 block">
-            Restaurant Outlet Name
-          </label>
-          <input
-            type="text"
-            placeholder="e.g. Royal Biryani - Park Street Outlet"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
-            className="w-full h-14 px-5 rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 focus:bg-white dark:focus:bg-zinc-800 focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 dark:focus:ring-orange-950/40 outline-none transition-all font-medium text-gray-800 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500"
-          />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-sm font-semibold text-gray-700 dark:text-zinc-300">
+                Restaurant Brand Name
+              </label>
+              {isNewMode && registrationType === "franchise" && (
+                <span className="text-[10px] font-black uppercase text-amber-700 bg-amber-100 dark:bg-amber-950/60 px-2 py-0.5 rounded-md flex items-center gap-1">
+                  <FaCrown size={10} /> Master Franchise Brand
+                </span>
+              )}
+              {isNewMode && registrationType === "existing-brand" && (
+                <span className="text-[10px] font-black uppercase text-[#ff4d2d] bg-orange-100 dark:bg-orange-950/60 px-2 py-0.5 rounded-md">
+                  Shared Brand
+                </span>
+              )}
+            </div>
+            <input
+              type="text"
+              placeholder="e.g. KFC, Burger King, Royal Biryani"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+              readOnly={
+                isNewMode &&
+                (registrationType === "existing-brand" ||
+                  registrationType === "franchise")
+              }
+              className={`w-full h-14 px-5 rounded-2xl border border-gray-200 dark:border-zinc-700 ${
+                isNewMode &&
+                (registrationType === "existing-brand" ||
+                  registrationType === "franchise")
+                  ? "bg-gray-100 dark:bg-zinc-800/60 text-gray-600 dark:text-zinc-300 font-bold cursor-not-allowed"
+                  : "bg-gray-50 dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 focus:bg-white dark:focus:bg-zinc-800 focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 dark:focus:ring-orange-950/40"
+              } outline-none transition-all font-medium placeholder:text-gray-400 dark:placeholder:text-zinc-500`}
+            />
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-sm font-semibold text-gray-700 dark:text-zinc-300">
+                Branch / Outlet Area Name
+              </label>
+              <span className="text-[10px] font-bold text-gray-400">
+                Area / Landmark
+              </span>
+            </div>
+            <input
+              type="text"
+              placeholder="e.g. Salt Lake Sector 5, Connaught Place, MG Road"
+              value={outletName}
+              onChange={(e) => setOutletName(e.target.value)}
+              className="w-full h-14 px-5 rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 focus:bg-white dark:focus:bg-zinc-800 focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 dark:focus:ring-orange-950/40 outline-none transition-all font-medium text-gray-800 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500"
+            />
+          </div>
         </div>
 
         <div>

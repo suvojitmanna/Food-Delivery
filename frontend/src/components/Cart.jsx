@@ -32,7 +32,7 @@ import {
   getNearUnlockCoupon,
   DUMMY_COUPONS,
 } from "../utils/dummyCoupons";
-import { isScheduleSlotAvailable } from "../utils/scheduleHelper";
+import { isScheduleSlotAvailable, getShopTimingInfo, isShopCurrentlyOpen } from "../utils/scheduleHelper";
 import { calculateShopsDeliveryMetrics } from "../utils/location";
 import { VegIcon, CartEmptyState, CartHeader } from "./cart/index.js";
 
@@ -242,7 +242,8 @@ const Cart = () => {
     return calc;
   }, [shop, targetDeliveryCoords]);
 
-  const isRestaurantOffline = shop?.isOpen === false;
+  const timing = getShopTimingInfo(shop);
+  const isRestaurantOffline = !timing.isCurrentlyOpen;
   const isRushMode = Boolean(shop?.rushMode);
 
   const calculatedDistanceInfo = useMemo(() => {
@@ -563,6 +564,7 @@ const Cart = () => {
               error.response?.data?.message || "Payment verification failed.",
               "error",
             );
+            await handlePaymentFailed();
           }
         },
 
@@ -588,6 +590,9 @@ const Cart = () => {
         error.response?.data?.message || "Failed to place order.",
         "error",
       );
+      if (activePaymentMethod !== "COD") {
+        setShowPaymentFailureModal(true);
+      }
     } finally {
       setIsPlacingOrder(false);
     }
@@ -1320,11 +1325,11 @@ const Cart = () => {
                   <span className="text-2xl animate-pulse">🔴</span>
                   <div className="text-xs">
                     <p className="font-extrabold text-sm text-rose-800 dark:text-rose-200">
-                      {shop?.name || "Restaurant"} is Currently Offline
+                      {shop?.name || "Restaurant"} is Currently Closed
                     </p>
                     <p className="mt-0.5 font-medium text-rose-600 dark:text-rose-400">
-                      The restaurant is closed and cannot fulfill instant orders right now.
-                      {shop?.scheduleForLater ? " Switch to 'Schedule for Later' to pick an upcoming delivery slot." : ""}
+                      Shop closed • {timing.nextOpenText}. (Outlet timings: {timing.formattedOpen} – {timing.formattedClose}).
+                      {shop?.scheduleForLater ? " Switch to 'Schedule for Later' to pick an upcoming delivery slot for tomorrow." : ""}
                     </p>
                   </div>
                 </div>

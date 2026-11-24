@@ -35,7 +35,7 @@ import {
   getNearUnlockCoupon,
   DUMMY_COUPONS,
 } from "../utils/dummyCoupons";
-import { isScheduleSlotAvailable } from "../utils/scheduleHelper";
+import { isScheduleSlotAvailable, getShopTimingInfo, isShopCurrentlyOpen } from "../utils/scheduleHelper";
 
 const VegIcon = () => (
   <div className="w-3.5 h-3.5 border border-[#24963F] flex items-center justify-center rounded-[2px] shrink-0 mt-0.5">
@@ -290,10 +290,14 @@ const MultiCart = () => {
 
   const deliveryStatus = activeCarts.map(([shopId, cart]) => {
     const distance = getShopDistance(cart.shop);
+    const timing = getShopTimingInfo(cart.shop);
+    const isOpen = timing.isCurrentlyOpen;
     return {
       shopId,
       distance,
-      available: distance !== null && distance <= 7,
+      timing,
+      isOpen,
+      available: distance !== null && distance <= 7 && (deliveryMode === "schedule" || isOpen),
     };
   });
 
@@ -583,6 +587,8 @@ const MultiCart = () => {
               error.response?.data?.message || "Payment verification failed.",
               "error",
             );
+            paymentCompleted = false;
+            await markPaymentFailed();
           }
         },
         modal: {
@@ -602,8 +608,10 @@ const MultiCart = () => {
       razorpay.open();
     } catch (error) {
       console.error("Place order error:", error);
-      glassToast(error.response?.data?.message || "Failed to place order.", "error",
-      );
+      glassToast(error.response?.data?.message || "Failed to place order.", "error");
+      if (activePaymentMethod !== "COD") {
+        setShowPaymentFailureModal(true);
+      }
     } finally {
       setIsPlacingOrder(false);
     }
@@ -1381,7 +1389,7 @@ const MultiCart = () => {
                     ? paymentMethod === "COD"
                       ? "Place Multi-Restaurant Order"
                       : "Pay Online"
-                    : "One or more shops not deliverable"}
+                    : "One or more shops closed or not deliverable"}
                 </span>
                 {allShopsDeliverable && (
                   <div className="flex items-center gap-1.5">

@@ -84,10 +84,18 @@ const userSlice = createSlice({
             state.myOrders = action.payload;
         },
         addMyOrder: (state, action) => {
-            const exists = state.myOrders.some(
-                (o) => (o._id?.toString() || o._id) === (action.payload?._id?.toString() || action.payload?._id)
+            if (!action.payload) return;
+            const newId = (action.payload._id?.toString() || action.payload._id);
+            const index = state.myOrders.findIndex(
+                (o) => (o._id?.toString() || o._id) === newId
             );
-            if (!exists && action.payload) {
+            if (index >= 0) {
+                state.myOrders[index] = {
+                    ...state.myOrders[index],
+                    ...action.payload,
+                    shopOrders: action.payload.shopOrders || state.myOrders[index].shopOrders,
+                };
+            } else {
                 state.myOrders = [action.payload, ...state.myOrders];
             }
         },
@@ -108,28 +116,35 @@ const userSlice = createSlice({
             }
         },
         updateRealtimeOrderStatus: (state, action) => {
-            const { orderId, shopId, status, orderStatus, assignDeliveryBoy } = action.payload;
-            const order = state.myOrders.find((o) => o._id?.toString() === orderId?.toString());
-            if (order) {
-                if (orderStatus) {
-                    order.orderStatus = orderStatus;
-                } else if (status === "cancelled") {
-                    order.orderStatus = "cancelled";
-                } else if (status === "delivered") {
-                    order.orderStatus = "delivered";
-                }
+            const { orderId, shopId, status, orderStatus, assignDeliveryBoy, order: fullOrder } = action.payload || {};
+            const targetOrderId = (orderId || fullOrder?._id)?.toString();
+            if (!targetOrderId) return;
 
-                if (order.shopOrders && Array.isArray(order.shopOrders)) {
-                    order.shopOrders.forEach((so) => {
+            const index = state.myOrders.findIndex((o) => (o._id?.toString() || o._id) === targetOrderId);
+            if (index >= 0) {
+                const existing = state.myOrders[index];
+                const updatedShopOrders = Array.isArray(existing.shopOrders)
+                    ? existing.shopOrders.map((so) => {
                         const currentShopId = (so.shop?._id || so.shop)?.toString();
                         if (!shopId || currentShopId === shopId?.toString()) {
-                            so.status = status;
-                            if (assignDeliveryBoy) {
-                                so.assignDeliveryBoy = assignDeliveryBoy;
-                            }
+                            return {
+                                ...so,
+                                status: status || so.status,
+                                ...(assignDeliveryBoy ? { assignDeliveryBoy } : {}),
+                            };
                         }
-                    });
-                }
+                        return so;
+                    })
+                    : existing.shopOrders;
+
+                state.myOrders[index] = {
+                    ...existing,
+                    ...(fullOrder || {}),
+                    orderStatus: orderStatus || (status === "cancelled" ? "cancelled" : status === "delivered" ? "delivered" : existing.orderStatus),
+                    shopOrders: updatedShopOrders,
+                };
+            } else if (fullOrder) {
+                state.myOrders = [fullOrder, ...state.myOrders];
             }
         },
         setSocket: (state, action) => {

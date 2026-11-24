@@ -17,6 +17,7 @@ import {
 import { MdOutlineDirectionsBike } from "react-icons/md";
 import { useNavigate } from "react-router-dom";
 import { calculateShopsDeliveryMetrics } from "../utils/location";
+import { isShopCurrentlyOpen, getShopTimingInfo } from "../utils/scheduleHelper";
 import Nav from "./Nav";
 
 const FILTER_OPTIONS = [
@@ -188,9 +189,9 @@ const AllRestaurantCard = () => {
   const filteredRestaurants = useMemo(() => {
     let data = [...shops];
     const isSearching = Boolean(search.trim());
-
+    
     if (!isSearching) {
-      data = data.filter((shop) => shop.isOpen !== false);
+      data = data.filter((shop) => isShopCurrentlyOpen(shop));
     }
 
     if (isSearching) {
@@ -450,7 +451,8 @@ const RestaurantCard = ({
 
   const distanceNumber = parseFloat(shop.distance);
   const isZeroDistance = shop.distance && distanceNumber === 0;
-  const isOffline = shop.isOpen === false;
+  const timing = getShopTimingInfo(shop);
+  const isOffline = !timing.isCurrentlyOpen;
   const isRushMode = shop.rushMode === true && !isOffline;
   const prepTime = shop.preparationTime || 15;
   const baseDeliveryTime = (shop.deliveryTime || 30) + (isRushMode ? 15 : 0);
@@ -494,13 +496,16 @@ const RestaurantCard = ({
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
 
         {isOffline && (
-          <div className="absolute inset-0 bg-black/65 backdrop-blur-[2px] flex flex-col items-center justify-center p-3 text-center z-10">
+          <div className="absolute inset-0 bg-black/70 backdrop-blur-[2px] flex flex-col items-center justify-center p-3 text-center z-10">
             <span className="px-3 py-1 rounded-full bg-rose-600 text-white text-xs font-black uppercase tracking-wider shadow-lg flex items-center gap-1.5 animate-pulse">
               <span className="w-2 h-2 rounded-full bg-white"></span>
-              <span>CLOSED / OFFLINE</span>
+              <span>CLOSED</span>
             </span>
-            <span className="text-[11px] text-zinc-300 mt-1 font-semibold">
-              Currently not accepting orders
+            <span className="text-xs text-rose-200 mt-1.5 font-bold">
+              {timing.nextOpenText || "Opens next day"}
+            </span>
+            <span className="text-[10px] text-zinc-300 mt-0.5 font-medium">
+              Timing: {timing.formattedOpen} – {timing.formattedClose}
             </span>
           </div>
         )}
@@ -531,11 +536,31 @@ const RestaurantCard = ({
         </div>
 
         <div className="absolute bottom-4 left-4 right-4 text-white z-10">
-          <span className="text-[9px] uppercase tracking-wider text-[#FF5A60] font-bold">
-            {shop.city || municipality}
-          </span>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-[9px] uppercase tracking-wider text-[#FF5A60] font-bold">
+              {shop.city || municipality}
+            </span>
+            {shop.outletName && (
+              <>
+                <span className="text-[9px] text-white/50">•</span>
+                <span className="text-[9px] font-bold text-orange-200 uppercase tracking-wider">
+                  {shop.outletName}
+                </span>
+              </>
+            )}
+            {shop.isFranchise && (
+              <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wider text-amber-300 bg-black/50 backdrop-blur-xs px-2 py-0.5 rounded-full border border-amber-400/40 shadow-xs">
+                ⭐ Official Franchise
+              </span>
+            )}
+          </div>
           <h2 className="text-xl font-bold tracking-tight mt-0.5 line-clamp-1 flex items-center gap-2">
             <span>{shop.name}</span>
+            {shop.outletName && (
+              <span className="text-xs font-medium text-zinc-300 font-sans truncate">
+                ({shop.outletName})
+              </span>
+            )}
             {isOffline && (
               <span className="text-[10px] px-2 py-0.5 rounded-md bg-rose-600 text-white font-extrabold uppercase shrink-0">
                 Offline
@@ -594,10 +619,14 @@ const RestaurantCard = ({
           </div>
 
           <button
-            className="inline-flex items-center gap-1.5 bg-[#E23744] hover:bg-[#d02835] text-white rounded-xl px-4 py-2.5 text-xs font-semibold transition-all duration-300 shadow-md shadow-[#E23744]/20 group/btn cursor-pointer"
+            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold transition-all duration-300 shadow-md group/btn cursor-pointer ${
+              isOffline
+                ? "bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900 shadow-none hover:bg-rose-100"
+                : "bg-[#E23744] hover:bg-[#d02835] text-white shadow-[#E23744]/20"
+            }`}
             onClick={() => navigate(`/menu/${shop._id}`)}
           >
-            View Menu
+            {isOffline ? "Closed • View" : "View Menu"}
             <FiArrowRight className="transition-transform duration-300 group-hover/btn:translate-x-1" />
           </button>
         </div>

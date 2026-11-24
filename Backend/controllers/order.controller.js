@@ -16,6 +16,32 @@ const instance = new Razorpay({
   key_secret: process.env.RAZORPAY_KEY_SECRET,
 });
 
+const parseTimeToMinutes = (timeStr = "09:00") => {
+  if (!timeStr) return 540;
+  const isPM = /pm/i.test(timeStr);
+  const isAM = /am/i.test(timeStr);
+  const clean = timeStr.replace(/(am|pm)/i, "").trim();
+  const parts = clean.split(":").map(Number);
+  let h = parts[0] || 0;
+  const m = parts[1] || 0;
+  if (isPM && h < 12) h += 12;
+  if (isAM && h === 12) h = 0;
+  return h * 60 + m;
+};
+
+const isShopCurrentlyOpen = (shop) => {
+  if (!shop || shop.isOpen === false) return false;
+  const openMins = parseTimeToMinutes(shop.openTime || "09:00");
+  const closeMins = parseTimeToMinutes(shop.closeTime || "22:00");
+  const now = new Date();
+  const currentMins = now.getHours() * 60 + now.getMinutes();
+  if (openMins < closeMins) {
+    return currentMins >= openMins && currentMins < closeMins;
+  } else {
+    return currentMins >= openMins || currentMins < closeMins;
+  }
+};
+
 export const placeOrder = async (req, res) => {
   try {
     const {
@@ -183,8 +209,8 @@ export const placeOrder = async (req, res) => {
         if (!shop) {
           throw new Error("Shop not found");
         }
-        if (!isScheduled && shop.isOpen === false) {
-          throw new Error(`"${shop.name}" is currently offline and not accepting orders.`);
+        if (!isScheduled && !isShopCurrentlyOpen(shop)) {
+          throw new Error(`"${shop.name}" is currently closed and not accepting instant orders. (Operating hours: ${shop.openTime || "09:00"} – ${shop.closeTime || "22:00"}).`);
         }
         const items = groupedItems[shopId];
         const subtotal = items.reduce(
@@ -305,11 +331,16 @@ export const placeOrder = async (req, res) => {
             shopOrders: [shopOrder],
           };
 
+          const shopIdStr = (shopOrder.shop?._id || shopOrder.shop)?.toString();
           if (ownerSocketId) {
             io.to(ownerSocketId).emit("newOrder", orderPayload);
           }
           if (ownerId) {
             io.to(ownerId).emit("newOrder", orderPayload);
+            io.to(`user_${ownerId}`).emit("newOrder", orderPayload);
+          }
+          if (shopIdStr) {
+            io.to(`shop_${shopIdStr}`).emit("newOrder", orderPayload);
           }
         });
       }
@@ -506,7 +537,8 @@ export const verifyRazorpayPayment = async (req, res) => {
     const populatedOrder = await Order.findById(order._id)
       .populate("deliveryAddress")
       .populate("shopOrders.shop")
-      .populate("shopOrders.owner");
+      .populate("shopOrders.owner")
+      .populate("user", "fullName email mobile profilePic");
 
     const io = req.app.get("io");
     if (io) {
@@ -549,18 +581,28 @@ export const verifyRazorpayPayment = async (req, res) => {
         };
 
         if (wasPaymentPending) {
+          const shopIdStr = (shopOrder.shop?._id || shopOrder.shop)?.toString();
           if (ownerSocketId) {
             io.to(ownerSocketId).emit("newOrder", orderPayload);
           }
           if (ownerId) {
             io.to(ownerId).emit("newOrder", orderPayload);
+            io.to(`user_${ownerId}`).emit("newOrder", orderPayload);
+          }
+          if (shopIdStr) {
+            io.to(`shop_${shopIdStr}`).emit("newOrder", orderPayload);
           }
         } else {
+          const shopIdStr = (shopOrder.shop?._id || shopOrder.shop)?.toString();
           if (ownerSocketId) {
             io.to(ownerSocketId).emit("orderPaymentUpdated", orderPayload);
           }
           if (ownerId) {
             io.to(ownerId).emit("orderPaymentUpdated", orderPayload);
+            io.to(`user_${ownerId}`).emit("orderPaymentUpdated", orderPayload);
+          }
+          if (shopIdStr) {
+            io.to(`shop_${shopIdStr}`).emit("orderPaymentUpdated", orderPayload);
           }
         }
       });
@@ -728,19 +770,22 @@ export const cancelOrder = async (req, res) => {
         populatedOrder.shopOrders.forEach((shopOrder) => {
           const ownerSocketId = shopOrder.owner?.socketId;
           const ownerId = (shopOrder.owner?._id || shopOrder.owner)?.toString();
+          const shopIdStr = (shopOrder.shop?._id || shopOrder.shop)?.toString();
+          const cancelPayload = {
+            orderId: populatedOrder._id.toString(),
+            shopId: shopIdStr,
+            status: "cancelled",
+            order: populatedOrder,
+          };
           if (ownerSocketId) {
-            io.to(ownerSocketId).emit("order-cancelled", {
-              orderId: populatedOrder._id.toString(),
-              shopId: shopOrder.shop?._id?.toString(),
-              status: "cancelled",
-            });
+            io.to(ownerSocketId).emit("order-cancelled", cancelPayload);
           }
           if (ownerId) {
-            io.to(ownerId).emit("order-cancelled", {
-              orderId: populatedOrder._id.toString(),
-              shopId: shopOrder.shop?._id?.toString(),
-              status: "cancelled",
-            });
+            io.to(ownerId).emit("order-cancelled", cancelPayload);
+            io.to(`user_${ownerId}`).emit("order-cancelled", cancelPayload);
+          }
+          if (shopIdStr) {
+            io.to(`shop_${shopIdStr}`).emit("order-cancelled", cancelPayload);
           }
         });
       }
@@ -825,14 +870,29 @@ export const cancelOrder = async (req, res) => {
           .populate("shopOrders.owner", "fullName socketId")
           .populate("user", "fullName email mobile profilePic");
         if (io) {
+          io.to(`order_${order._id}`).emit("order-cancelled", {
+            orderId: order._id.toString(),
+            status: "cancelled",
+          });
           populatedOrder.shopOrders.forEach((shopOrder) => {
             const ownerSocketId = shopOrder.owner?.socketId;
+            const ownerId = (shopOrder.owner?._id || shopOrder.owner)?.toString();
+            const shopIdStr = (shopOrder.shop?._id || shopOrder.shop)?.toString();
+            const cancelPayload = {
+              orderId: populatedOrder._id.toString(),
+              shopId: shopIdStr,
+              status: "cancelled",
+              order: populatedOrder,
+            };
             if (ownerSocketId) {
-              io.to(ownerSocketId).emit("order-cancelled", {
-                orderId: populatedOrder._id.toString(),
-                shopId: shopOrder.shop?._id?.toString(),
-                status: "cancelled",
-              });
+              io.to(ownerSocketId).emit("order-cancelled", cancelPayload);
+            }
+            if (ownerId) {
+              io.to(ownerId).emit("order-cancelled", cancelPayload);
+              io.to(`user_${ownerId}`).emit("order-cancelled", cancelPayload);
+            }
+            if (shopIdStr) {
+              io.to(`shop_${shopIdStr}`).emit("order-cancelled", cancelPayload);
             }
           });
         }
@@ -919,19 +979,22 @@ export const cancelOrder = async (req, res) => {
         populatedOrder.shopOrders.forEach((shopOrder) => {
           const ownerSocketId = shopOrder.owner?.socketId;
           const ownerId = (shopOrder.owner?._id || shopOrder.owner)?.toString();
+          const shopIdStr = (shopOrder.shop?._id || shopOrder.shop)?.toString();
+          const cancelPayload = {
+            orderId: populatedOrder._id.toString(),
+            shopId: shopIdStr,
+            status: "cancelled",
+            order: populatedOrder,
+          };
           if (ownerSocketId) {
-            io.to(ownerSocketId).emit("order-cancelled", {
-              orderId: populatedOrder._id.toString(),
-              shopId: shopOrder.shop?._id?.toString(),
-              status: "cancelled",
-            });
+            io.to(ownerSocketId).emit("order-cancelled", cancelPayload);
           }
           if (ownerId) {
-            io.to(ownerId).emit("order-cancelled", {
-              orderId: populatedOrder._id.toString(),
-              shopId: shopOrder.shop?._id?.toString(),
-              status: "cancelled",
-            });
+            io.to(ownerId).emit("order-cancelled", cancelPayload);
+            io.to(`user_${ownerId}`).emit("order-cancelled", cancelPayload);
+          }
+          if (shopIdStr) {
+            io.to(`shop_${shopIdStr}`).emit("order-cancelled", cancelPayload);
           }
         });
       }
@@ -1316,8 +1379,31 @@ export const updateOrderStatus = async (req, res) => {
         io.to(`order_${populatedOrder._id}`).emit("update-status", statusPayload);
 
         const ownerSocketId = so.owner?.socketId;
+        const ownerId = (so.owner?._id || so.owner)?.toString();
+        const shopIdStr = (so.shop?._id || so.shop)?.toString();
         if (ownerSocketId) {
           io.to(ownerSocketId).emit("update-status", statusPayload);
+        }
+        if (ownerId) {
+          io.to(ownerId).emit("update-status", statusPayload);
+          io.to(`user_${ownerId}`).emit("update-status", statusPayload);
+        }
+        if (shopIdStr) {
+          io.to(`shop_${shopIdStr}`).emit("update-status", statusPayload);
+        }
+        if (so.status === "cancelled") {
+          const cancelPayload = {
+            orderId: populatedOrder._id.toString(),
+            shopId: shopIdStr,
+            status: "cancelled",
+            order: populatedOrder,
+          };
+          if (ownerSocketId) io.to(ownerSocketId).emit("order-cancelled", cancelPayload);
+          if (ownerId) {
+            io.to(ownerId).emit("order-cancelled", cancelPayload);
+            io.to(`user_${ownerId}`).emit("order-cancelled", cancelPayload);
+          }
+          if (shopIdStr) io.to(`shop_${shopIdStr}`).emit("order-cancelled", cancelPayload);
         }
       });
     }
@@ -2063,6 +2149,84 @@ export const getDeliveryPartnerEarnings = async (req, res) => {
       success: false,
       message: "Failed to fetch delivery earnings",
       error: error.message,
+    });
+  }
+};
+
+export const rateOrder = async (req, res) => {
+  try {
+    const { orderId } = req.params;
+    const { rating, ratingComment, deliveryRating, deliveryComment } = req.body;
+
+    if (!rating && !deliveryRating) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a rating.",
+      });
+    }
+
+    const order = await Order.findById(orderId);
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        message: "Order not found",
+      });
+    }
+
+    if (order.user.toString() !== req.userId.toString()) {
+      return res.status(403).json({
+        success: false,
+        message: "Unauthorized to rate this order",
+      });
+    }
+
+    if (rating) {
+      order.rating = Math.min(5, Math.max(1, Number(rating)));
+      order.ratingComment = ratingComment || "";
+      
+      if (Array.isArray(order.shopOrders)) {
+        for (const so of order.shopOrders) {
+          const shopId = so.shop?._id || so.shop;
+          if (shopId) {
+            const shop = await Shop.findById(shopId);
+            if (shop) {
+              const currentTotal = shop.totalReviews || 0;
+              const currentRating = shop.rating || 4.2;
+              const newTotal = currentTotal + 1;
+              const newRating = Number(
+                (((currentRating * currentTotal) + order.rating) / newTotal).toFixed(1)
+              );
+              shop.rating = newRating;
+              shop.totalReviews = newTotal;
+              await shop.save();
+            }
+          }
+        }
+      }
+    }
+
+    if (deliveryRating) {
+      order.deliveryRating = Math.min(5, Math.max(1, Number(deliveryRating)));
+      order.deliveryComment = deliveryComment || "";
+    }
+
+    await order.save();
+
+    const populatedOrder = await Order.findById(orderId)
+      .populate("deliveryAddress")
+      .populate("shopOrders.shop")
+      .populate("shopOrders.assignDeliveryBoy", "fullName mobile profilePic");
+
+    return res.status(200).json({
+      success: true,
+      message: "Thank you for rating your order!",
+      order: populatedOrder,
+    });
+  } catch (error) {
+    console.error("Rate order error:", error);
+    return res.status(500).json({
+      success: false,
+      message: error.message,
     });
   }
 };

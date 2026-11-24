@@ -31,7 +31,10 @@ const OutletsBar = ({ myShops, shopData, onSwitchShop, onNavigate }) => {
                   : "bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-orange-50 dark:hover:bg-zinc-700"
                 }`}
             >
-              <span>{s.city || s.name}</span>
+              <span>{s.name}</span>
+              <span className="text-[10px] opacity-80 font-normal">
+                ({s.outletName || s.city})
+              </span>
               {shopData?._id === s._id && <FiCheck size={12} />}
             </button>
           ))}
@@ -41,7 +44,7 @@ const OutletsBar = ({ myShops, shopData, onSwitchShop, onNavigate }) => {
         onClick={() => onNavigate("/create-edit-shop?mode=new")}
         className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-orange-50 dark:bg-zinc-800 border border-orange-200 dark:border-zinc-700 text-[#ff4d2d] hover:bg-[#ff4d2d] hover:text-white text-xs font-bold transition cursor-pointer self-start sm:self-auto shadow-2xs"
       >
-        <FiPlus size={14} /> Add Outlet in Another Location
+        <FiPlus size={14} /> Add New Outlet / Branch
       </button>
     </motion.div>
   );

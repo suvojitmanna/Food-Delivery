@@ -1,8 +1,9 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { FiClock, FiZap, FiCalendar, FiAlertCircle, FiChevronRight } from "react-icons/fi";
 import { MdOutlineDeliveryDining } from "react-icons/md";
 import ScheduleSlotPicker from "./ScheduleSlotPicker";
-import { isScheduleSlotAvailable } from "../utils/scheduleHelper";
+import { isScheduleSlotAvailable, isShopCurrentlyOpen } from "../utils/scheduleHelper";
+import { glassToast } from "../config";
 
 const DeliveryModeCard = ({
   shop,
@@ -12,6 +13,13 @@ const DeliveryModeCard = ({
   setSelectedSchedule,
 }) => {
   const [showPicker, setShowPicker] = useState(false);
+  const isShopOpenNow = isShopCurrentlyOpen(shop);
+
+  useEffect(() => {
+    if (!isShopOpenNow && deliveryMode === "now") {
+      setDeliveryMode("schedule");
+    }
+  }, [isShopOpenNow, deliveryMode, setDeliveryMode]);
 
   const openTime = shop?.openTime || "09:00";
   const closeTime = shop?.closeTime || "22:00";
@@ -47,28 +55,41 @@ const DeliveryModeCard = ({
         <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
-            onClick={() => setDeliveryMode("now")}
-            className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between min-h-[74px] ${deliveryMode === "now"
-              ? "border-[#E23744] bg-rose-50/50 dark:bg-rose-950/30 text-gray-900 dark:text-white shadow-xs"
-              : "border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-800/40 text-gray-600 dark:text-zinc-400 hover:border-gray-300"
-              }`}
+            onClick={() => {
+              if (!isShopOpenNow) {
+                glassToast(
+                  `⚠️ ${shop?.name || "Restaurant"} is currently closed. Please choose Schedule for Later or Next Day Order.`,
+                  "error"
+                );
+                return;
+              }
+              setDeliveryMode("now");
+            }}
+            disabled={!isShopOpenNow}
+            className={`p-3 rounded-2xl border text-left transition-all flex flex-col justify-between min-h-[74px] ${
+              !isShopOpenNow
+                ? "border-gray-200 dark:border-zinc-800 bg-gray-100/60 dark:bg-zinc-800/20 text-gray-400 dark:text-zinc-600 cursor-not-allowed opacity-60"
+                : deliveryMode === "now"
+                ? "border-[#E23744] bg-rose-50/50 dark:bg-rose-950/30 text-gray-900 dark:text-white shadow-xs cursor-pointer"
+                : "border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-800/40 text-gray-600 dark:text-zinc-400 hover:border-gray-300 cursor-pointer"
+            }`}
           >
             <div className="flex items-center justify-between">
               <span className="font-black text-xs sm:text-sm flex items-center gap-1.5 text-gray-900 dark:text-white">
                 <FiZap className="text-amber-500 shrink-0" size={15} />
-                Deliver Now
+                {!isShopOpenNow ? "Closed Now" : "Deliver Now"}
               </span>
               <div
-                className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${deliveryMode === "now"
+                className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${deliveryMode === "now" && isShopOpenNow
                   ? "border-[#E23744] bg-[#E23744]"
                   : "border-gray-300 dark:border-zinc-600"
                   }`}
               >
-                {deliveryMode === "now" && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
+                {deliveryMode === "now" && isShopOpenNow && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
               </div>
             </div>
             <p className="text-[11px] text-gray-500 dark:text-zinc-400 font-medium">
-              Standard • ~{shop?.deliveryTime || "30-40"} mins
+              {!isShopOpenNow ? "Closed for instant delivery" : `Standard • ~${shop?.deliveryTime || "30-40"} mins`}
             </p>
           </button>
 

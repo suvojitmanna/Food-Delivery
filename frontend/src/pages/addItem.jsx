@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { FaPlus, FaBowlFood } from "react-icons/fa6";
 import { IoArrowBackOutline } from "react-icons/io5";
 import { MdOutlineImage } from "react-icons/md";
@@ -42,10 +42,18 @@ const CATEGORIES = [
 ];
 
 const AddItem = () => {
-  const { myShopData } = useSelector((state) => state.owner);
+  const { myShopData, myShops } = useSelector((state) => state.owner);
   const { theme } = useSelector((state) => state.user);
   const navigate = useNavigate();
   const dispatch = useDispatch();
+
+  const [selectedShopId, setSelectedShopId] = useState(myShopData?._id || "");
+
+  useEffect(() => {
+    if (myShopData?._id && !selectedShopId) {
+      setSelectedShopId(myShopData._id);
+    }
+  }, [myShopData?._id, selectedShopId]);
 
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
@@ -70,7 +78,8 @@ const AddItem = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!myShopData?._id) {
+    const activeShopId = selectedShopId || myShopData?._id;
+    if (!activeShopId) {
       alert("Please set up your shop profile first!");
       return;
     }
@@ -82,7 +91,7 @@ const AddItem = () => {
     setLoading(true);
     try {
       const formData = new FormData();
-      formData.append("shop", myShopData._id);
+      formData.append("shop", activeShopId);
       formData.append("name", name);
       formData.append("price", price);
       formData.append("category", category);
@@ -215,6 +224,31 @@ const AddItem = () => {
               </p>
             </div>
           </div>
+
+          {myShops && myShops.length > 1 && (
+            <div className="bg-orange-50/80 dark:bg-zinc-800/80 border-b border-orange-100 dark:border-zinc-800 px-8 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <span className="font-bold text-gray-700 dark:text-zinc-300">
+                Adding dish to Outlet:
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {myShops.map((s) => (
+                  <button
+                    key={s._id}
+                    type="button"
+                    onClick={() => setSelectedShopId(s._id)}
+                    className={`px-3 py-1.5 rounded-xl font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                      (selectedShopId || myShopData?._id) === s._id
+                        ? "bg-[#ff4d2d] text-white shadow-xs"
+                        : "bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-gray-600 dark:text-zinc-300 hover:border-orange-300"
+                    }`}
+                  >
+                    <span>{s.name}</span>
+                    <span className="text-[10px] opacity-80">({s.city})</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           <form onSubmit={handleSubmit} className="p-8 md:p-10 space-y-6">
 

@@ -8,6 +8,35 @@ const shopSchema = new mongoose.Schema(
             trim: true,
         },
 
+        outletName: {
+            type: String,
+            default: "",
+            trim: true,
+        },
+
+        brand: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Brand",
+            default: null,
+        },
+
+        isFranchise: {
+            type: Boolean,
+            default: false,
+        },
+
+        fssaiNumber: {
+            type: String,
+            default: "",
+            trim: true,
+        },
+
+        gstNumber: {
+            type: String,
+            default: "",
+            trim: true,
+        },
+
         image: {
             type: String,
             required: true,
