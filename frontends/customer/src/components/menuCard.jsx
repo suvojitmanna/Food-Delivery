@@ -441,7 +441,7 @@ const MenuCard = () => {
           <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="mb-5 bg-gradient-to-r from-rose-400 via-red-400 to-rose-500 text-white rounded-2xl p-4 sm:p-5 shadow-lg shadow-rose-600/25 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border border-rose-400/40"
+            className="mb-5 bg-gradient-to-r from-rose-600 via-red-500 to-rose-700 text-white rounded-2xl p-4 sm:p-5 shadow-lg shadow-rose-600/25 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border border-rose-400/40"
           >
             <div className="flex items-center gap-3.5">
               <span className="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center text-2xl shrink-0 animate-pulse">
@@ -911,25 +911,6 @@ const MenuCard = () => {
                       <p className="text-xs text-gray-600 dark:text-zinc-400 max-w-xl">
                         This outlet is currently closed (opens next day at {openInfo.formattedOpen}). You can schedule your order now for tomorrow or a later time during operating hours.
                       </p>
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row gap-2.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => setShowFullPickerModal(true)}
-                        className="px-5 py-2.5 bg-[#ff4d2d] hover:bg-[#e04326] text-white font-black rounded-xl text-xs sm:text-sm shadow-md shadow-orange-500/25 transition-all cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap active:scale-95"
-                      >
-                        <FiClock className="text-sm" />
-                        <span>Schedule Next Day Order</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => navigate(`/cart/${targetShopId}`)}
-                        className="px-4 py-2.5 bg-white dark:bg-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-700 text-gray-800 dark:text-zinc-100 font-bold border border-gray-300 dark:border-zinc-700 rounded-xl text-xs sm:text-sm transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-95"
-                      >
-                        <FiShoppingBag className="text-sm text-[#ff4d2d]" />
-                        <span>Go to Cart (₹{totalPrice})</span>
-                      </button>
                     </div>
                   </div>
 

@@ -610,7 +610,7 @@ const Nav = () => {
     >
       <nav className="w-full bg-white/95 dark:bg-zinc-950/95 backdrop-blur-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none border-b border-gray-100/80 dark:border-zinc-800/80 transition-colors duration-200">
         <div className="max-w-7xl mx-auto px-4 md:px-8 h-15 flex items-center justify-between">
-          <div className="flex items-center gap-8">
+          <div className="flex items-center gap-12">
             <motion.div
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
@@ -627,7 +627,7 @@ const Nav = () => {
             {userData?.role === "user" && (
               <div
                 ref={searchPanelRef}
-                className="hidden relative lg:flex items-center w-[450px] h-12 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 px-4 shadow-sm hover:shadow-md transition-all duration-300 focus-within:border-[#ff4d2d] dark:focus-within:border-[#ff4d2d]"
+                className="hidden relative lg:flex items-center w-[750px] h-12 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 px-4 shadow-sm hover:shadow-md transition-all duration-300 focus-within:border-[#ff4d2d] dark:focus-within:border-[#ff4d2d]"
               >
                 <div className="relative border-r border-gray-200 dark:border-zinc-800 pr-2 max-w-[42%]">
                   <button
