@@ -1,0 +1,21 @@
+{
+  "name": "food-delivery-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "backends/*",
+    "frontends/*"
+  ],
+  "scripts": {
+    "start:gateway": "cd backends/gateway && npm run dev",
+    "start:backend:customer": "cd backends/customer && npm run dev",
+    "start:backend:owner": "cd backends/owner && npm run dev",
+    "start:backend:delivery": "cd backends/delivery && npm run dev",
+    "start:backend:admin": "cd backends/admin && npm run dev",
+    "start:frontend:customer": "cd frontends/customer && npm run dev",
+    "start:frontend:owner": "cd frontends/owner && npm run dev",
+    "start:frontend:delivery": "cd frontends/delivery && npm run dev",
+    "start:frontend:admin": "cd frontends/admin && npm run dev"
+  }
+}
