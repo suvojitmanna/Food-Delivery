@@ -2,7 +2,7 @@ import axios from "axios";
 import { useEffect, useRef, useState, useMemo, useCallback } from "react";
 import { FaLocationDot, FaXmark, FaGear, FaChevronDown, FaCrown, FaStore } from "react-icons/fa6";
 import { IoIosSearch } from "react-icons/io";
-import { MdLogout, MdOutlineDeliveryDining, MdOutlineAccountBalanceWallet, MdStorefront } from "react-icons/md";
+import { MdLogout, MdOutlineDeliveryDining, MdOutlineAccountBalanceWallet, MdStorefront, MdSoupKitchen } from "react-icons/md";
 import { motion, AnimatePresence } from "framer-motion";
 import { useDispatch, useSelector } from "react-redux";
 import { serverUrl, glassToast } from "../config";
@@ -24,6 +24,10 @@ import {
   FiX,
   FiExternalLink,
   FiMenu,
+  FiLayers,
+  FiBarChart2,
+  FiSliders,
+  FiPlusCircle,
 } from "react-icons/fi";
 import { useNavigate, useLocation } from "react-router-dom";
 import { RiEBikeLine } from "react-icons/ri";
@@ -653,28 +657,54 @@ const Nav = ({
 
   const shopsList = Array.isArray(myShops) && myShops.length > 0 ? myShops : myShopData ? [myShopData] : [];
 
-  const layoutPageTitle = useMemo(() => {
+  const layoutPageMeta = useMemo(() => {
     const params = new URLSearchParams(location.search);
     const tab = params.get("tab") || "orders";
     const mode = params.get("mode");
     const p = location.pathname;
     if (p === "/") {
-      if (!myShopData) return "Partner Setup";
-      if (tab === "menu") return "Menu & Stock Control";
-      if (tab === "outlets") return "All Outlets & Menus";
-      if (tab === "analytics") return "Operations & KPIs";
-      return "Live Orders (KDS)";
+      if (!myShopData) {
+        return { title: "Partner Setup", subtitle: "Onboard your restaurant", icon: FiPlusCircle };
+      }
+      if (tab === "menu") {
+        return { title: "Menu & Stock Control", subtitle: "Manage dishes & 86'd availability", icon: FiLayers };
+      }
+      if (tab === "outlets") {
+        return { title: "All Outlets & Menus", subtitle: "Multi-branch controls & hours", icon: MdStorefront };
+      }
+      if (tab === "analytics") {
+        return { title: "Operations & KPIs", subtitle: "Store metrics & insights", icon: FiBarChart2 };
+      }
+      return { title: "Live Orders (KDS)", subtitle: "Real-time kitchen dispatch", icon: MdSoupKitchen };
     }
-    if (p === "/my-order" || p === "/my-orders") return "Store Orders";
-    if (p === "/shop-earnings") return "Earnings & Payouts";
-    if (p === "/add-item") return "Add New Dish";
-    if (p.startsWith("/edit-item")) return "Edit Dish";
+    if (p === "/my-order" || p === "/my-orders") {
+      return { title: "Store Orders", subtitle: "Order history & rider tracking", icon: TbReceipt2 };
+    }
+    if (p === "/shop-earnings") {
+      return { title: "Earnings & Payouts", subtitle: "Revenue & settlements ledger", icon: FiDollarSign };
+    }
+    if (p === "/add-item") {
+      return { title: "Add New Dish", subtitle: "Menu catalog studio", icon: FiPlusCircle };
+    }
+    if (p.startsWith("/edit-item")) {
+      return { title: "Edit Dish", subtitle: "Update pricing & recipe notes", icon: FiSliders };
+    }
     if (p === "/create-edit-shop") {
-      return mode === "new" || !myShopData ? "Register Restaurant" : "Outlet Settings";
+      return mode === "new" || !myShopData
+        ? { title: "Register Restaurant", subtitle: "Outlet onboarding wizard", icon: FiPlusCircle }
+        : { title: "Outlet Settings", subtitle: "Profile, hours, KYC & bank", icon: FiSliders };
     }
-    if (p.startsWith("/track-order")) return "Order Details";
-    return "Partner Studio";
+    if (p.startsWith("/track-order")) {
+      return { title: "Order Details", subtitle: "Order breakdown & timeline", icon: TbReceipt2 };
+    }
+    return { title: "Partner Studio", subtitle: "Restaurant workspace", icon: MdStorefront };
   }, [location.pathname, location.search, myShopData]);
+
+  const LayoutPageIcon = layoutPageMeta.icon;
+  const isOwnerShopVerified = !["draft", "under_review", "rejected"].includes(
+    myShopData?.onboardingStatus
+  );
+  const isOwnerShopOpen = isOwnerShopVerified && myShopData?.isOpen !== false;
 
   return (
     <>
@@ -689,18 +719,20 @@ const Nav = ({
               }`
         }
       >
-        <nav className="w-full bg-white/85 dark:bg-zinc-950/85 backdrop-blur-xl border-b border-slate-200/70 dark:border-zinc-800/80 shadow-[0_4px_24px_-8px_rgba(15,23,42,0.06)] dark:shadow-none transition-colors duration-200">
+        <nav className="w-full bg-white/80 dark:bg-zinc-950/80 backdrop-blur-xl border-b border-slate-200/70 dark:border-zinc-800/80 shadow-[0_4px_24px_-8px_rgba(15,23,42,0.06)] dark:shadow-none transition-colors duration-200">
           <div className="max-w-7xl mx-auto px-4 md:px-6 h-16 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 md:gap-5 min-w-0">
+            <div className="flex items-center gap-3 md:gap-4 min-w-0">
               {insideOwnerLayout && onOpenMobileSidebar && (
-                <button
+                <motion.button
                   type="button"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.94 }}
                   onClick={onOpenMobileSidebar}
                   aria-label="Open left navigation menu"
                   className="lg:hidden w-10 h-10 rounded-xl flex items-center justify-center bg-slate-100/80 dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 text-slate-700 dark:text-zinc-200 hover:border-[#ff4d2d]/50 hover:text-[#ff4d2d] transition cursor-pointer shrink-0"
                 >
                   <FiMenu size={19} />
-                </button>
+                </motion.button>
               )}
 
               <motion.div
@@ -727,11 +759,28 @@ const Nav = ({
               </motion.div>
 
               {insideOwnerLayout && (
-                <div className="hidden lg:flex items-center gap-2.5 min-w-0">
-                  <h2 className="text-sm font-black tracking-tight text-slate-900 dark:text-white truncate">
-                    {layoutPageTitle}
-                  </h2>
-                </div>
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={layoutPageMeta.title}
+                    initial={{ opacity: 0, y: -5 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 5 }}
+                    transition={{ duration: 0.16, ease: "easeOut" }}
+                    className="hidden lg:flex items-center gap-2.5 min-w-0"
+                  >
+                    <div className="w-9 h-9 rounded-xl bg-orange-50 dark:bg-orange-950/40 border border-orange-200/70 dark:border-orange-900/40 text-[#ff4d2d] flex items-center justify-center shrink-0">
+                      <LayoutPageIcon size={17} />
+                    </div>
+                    <div className="min-w-0">
+                      <h2 className="text-sm font-black tracking-tight text-slate-900 dark:text-white truncate leading-tight">
+                        {layoutPageMeta.title}
+                      </h2>
+                      <p className="text-[11px] font-medium text-slate-500 dark:text-zinc-400 truncate">
+                        {layoutPageMeta.subtitle}
+                      </p>
+                    </div>
+                  </motion.div>
+                </AnimatePresence>
               )}
 
               {userData?.role === "owner" && shopsList.length > 0 && myShopData && (
@@ -986,39 +1035,106 @@ const Nav = ({
                 </>
               )}
 
+              {insideOwnerLayout && myShopData && (
+                <motion.button
+                  type="button"
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.97 }}
+                  onClick={() => navigate("/?tab=outlets")}
+                  className={`hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[11px] font-extrabold cursor-pointer transition ${
+                    !isOwnerShopVerified
+                      ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200/80 dark:border-amber-900/40"
+                      : isOwnerShopOpen
+                        ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200/80 dark:border-emerald-900/40"
+                        : "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-rose-200/80 dark:border-rose-900/40"
+                  }`}
+                  title="Manage outlet availability"
+                >
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      !isOwnerShopVerified
+                        ? "bg-amber-500"
+                        : isOwnerShopOpen
+                          ? "bg-emerald-500 animate-pulse"
+                          : "bg-rose-500"
+                    }`}
+                  />
+                  <span>
+                    {!isOwnerShopVerified
+                      ? myShopData.onboardingStatus === "rejected"
+                        ? "Rejected"
+                        : "Pending Verify"
+                      : isOwnerShopOpen
+                        ? "Kitchen Live"
+                        : "Kitchen Paused"}
+                  </span>
+                </motion.button>
+              )}
+
               <motion.button
                 whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
+                whileTap={{ scale: 0.94 }}
                 onClick={() => dispatch(toggleTheme())}
                 aria-label="Toggle dark mode"
                 title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
-                className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center bg-slate-100/80 dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 text-slate-700 dark:text-amber-400 hover:bg-orange-50 dark:hover:bg-zinc-800 transition-all cursor-pointer"
+                className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center bg-slate-100/80 dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 text-slate-700 dark:text-amber-400 hover:bg-orange-50 dark:hover:bg-zinc-800 hover:border-orange-200 dark:hover:border-zinc-700 transition-all cursor-pointer overflow-hidden"
               >
-                {theme === "dark" ? (
-                  <FiSun className="text-lg text-amber-400" />
-                ) : (
-                  <FiMoon className="text-lg text-slate-700" />
-                )}
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.span
+                    key={theme === "dark" ? "sun" : "moon"}
+                    initial={{ rotate: -40, scale: 0.65, opacity: 0 }}
+                    animate={{ rotate: 0, scale: 1, opacity: 1 }}
+                    exit={{ rotate: 40, scale: 0.65, opacity: 0 }}
+                    transition={{ duration: 0.16 }}
+                    className="flex items-center justify-center"
+                  >
+                    {theme === "dark" ? (
+                      <FiSun className="text-lg text-amber-400" />
+                    ) : (
+                      <FiMoon className="text-lg text-slate-700" />
+                    )}
+                  </motion.span>
+                </AnimatePresence>
               </motion.button>
 
               <div className="relative" ref={dropdownRef}>
                 <motion.button
-                  whileHover={{ scale: 1.03 }}
+                  whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.97 }}
                   onClick={() => setShowInfo(!showInfo)}
-                  className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-slate-100 to-slate-200 dark:from-zinc-800 dark:to-zinc-700 overflow-hidden border border-slate-200 dark:border-zinc-700 hover:border-[#ff4d2d]/50 transition-all flex items-center justify-center cursor-pointer"
+                  className={`relative h-9 sm:h-10 rounded-xl bg-slate-100/80 dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 hover:border-[#ff4d2d]/50 transition-all flex items-center cursor-pointer ${
+                    insideOwnerLayout ? "gap-2 p-1 sm:pr-2.5" : "w-9 sm:w-10 justify-center overflow-hidden"
+                  }`}
                 >
-                  {!userData?.profilePic ? (
-                    <span className="font-bold text-slate-700 dark:text-zinc-200 text-xs">
-                      {getInitials(userData?.fullName)}
-                    </span>
-                  ) : (
-                    <img
-                      src={userData.profilePic}
-                      alt="profile"
-                      className="w-full h-full object-cover"
-                      referrerPolicy="no-referrer"
-                    />
+                  <div
+                    className={`rounded-lg bg-gradient-to-br from-slate-100 to-slate-200 dark:from-zinc-800 dark:to-zinc-700 overflow-hidden flex items-center justify-center shrink-0 ${
+                      insideOwnerLayout ? "w-7 h-7 sm:w-8 sm:h-8" : "w-full h-full"
+                    }`}
+                  >
+                    {!userData?.profilePic ? (
+                      <span className="font-bold text-slate-700 dark:text-zinc-200 text-xs">
+                        {getInitials(userData?.fullName)}
+                      </span>
+                    ) : (
+                      <img
+                        src={userData.profilePic}
+                        alt="profile"
+                        className="w-full h-full object-cover"
+                        referrerPolicy="no-referrer"
+                      />
+                    )}
+                  </div>
+                  {insideOwnerLayout && (
+                    <>
+                      <span className="hidden sm:block text-xs font-bold text-slate-700 dark:text-zinc-200 max-w-[100px] truncate">
+                        {userData?.fullName?.split(" ")[0] || "Partner"}
+                      </span>
+                      <FaChevronDown
+                        className={`hidden sm:block text-[9px] text-slate-400 transition-transform duration-200 ${
+                          showInfo ? "rotate-180 text-[#ff4d2d]" : ""
+                        }`}
+                      />
+                    </>
                   )}
                 </motion.button>
 

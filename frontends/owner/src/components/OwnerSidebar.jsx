@@ -324,8 +324,10 @@ const SidebarNavBody = ({
           isCompact ? "justify-center px-2" : "justify-between px-4"
         }`}
       >
-        <button
+        <motion.button
           type="button"
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.98 }}
           onClick={() => {
             navigate("/");
             if (isMobile && onCloseMobile) onCloseMobile();
@@ -333,9 +335,13 @@ const SidebarNavBody = ({
           className="flex items-center gap-2.5 cursor-pointer group min-w-0"
           title="Vingo Partner Studio"
         >
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#ff4d2d] to-rose-600 flex items-center justify-center shadow-md shadow-orange-500/20 dark:shadow-none shrink-0 group-hover:scale-105 transition-transform">
+          <motion.div
+            whileHover={{ rotate: -6, scale: 1.06 }}
+            transition={{ type: "spring", stiffness: 360, damping: 20 }}
+            className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#ff4d2d] to-rose-600 flex items-center justify-center shadow-md shadow-orange-500/20 dark:shadow-none shrink-0"
+          >
             <MdOutlineDeliveryDining className="text-white text-xl" />
-          </div>
+          </motion.div>
           {!isCompact && (
             <div className="flex items-baseline gap-1.5 truncate">
               <span className="text-[#E23744] italic font-black text-2xl tracking-tighter">
@@ -346,28 +352,32 @@ const SidebarNavBody = ({
               </span>
             </div>
           )}
-        </button>
+        </motion.button>
 
         {isMobile ? (
-          <button
+          <motion.button
             type="button"
+            whileHover={{ scale: 1.06 }}
+            whileTap={{ scale: 0.94 }}
             onClick={onCloseMobile}
             aria-label="Close navigation menu"
             className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-zinc-900 text-slate-500 dark:text-zinc-400 hover:text-[#ff4d2d] flex items-center justify-center transition cursor-pointer shrink-0"
           >
             <FiX size={17} />
-          </button>
+          </motion.button>
         ) : (
           !isCompact && (
-            <button
+            <motion.button
               type="button"
+              whileHover={{ scale: 1.06 }}
+              whileTap={{ scale: 0.94 }}
               onClick={onToggleCollapse}
               aria-label="Collapse sidebar"
               title="Collapse sidebar"
               className="w-8 h-8 rounded-xl bg-slate-100/80 dark:bg-zinc-900 border border-slate-200/70 dark:border-zinc-800 text-slate-500 dark:text-zinc-400 hover:text-[#ff4d2d] hover:border-[#ff4d2d]/40 flex items-center justify-center transition cursor-pointer shrink-0"
             >
               <FiChevronsLeft size={15} />
-            </button>
+            </motion.button>
           )
         )}
       </div>
@@ -375,15 +385,17 @@ const SidebarNavBody = ({
       {/* Expand button when desktop sidebar is collapsed */}
       {isCompact && (
         <div className="px-3 pt-2.5 flex justify-center">
-          <button
+          <motion.button
             type="button"
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.94 }}
             onClick={onToggleCollapse}
             aria-label="Expand sidebar"
             title="Expand sidebar"
             className="w-10 h-8 rounded-xl bg-slate-100/80 dark:bg-zinc-900 border border-slate-200/70 dark:border-zinc-800 text-slate-500 dark:text-zinc-400 hover:text-[#ff4d2d] hover:border-[#ff4d2d]/40 flex items-center justify-center transition cursor-pointer"
           >
             <FiChevronsRight size={15} />
-          </button>
+          </motion.button>
         </div>
       )}
 
@@ -593,29 +605,55 @@ const SidebarNavBody = ({
               {section.items.map((item) => {
                 const Icon = item.icon;
                 const isEmerald = item.accent === "emerald";
-                const activeClass = isEmerald
-                  ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm shadow-emerald-500/20"
-                  : "bg-gradient-to-r from-[#ff4d2d] to-[#E23744] text-white shadow-sm shadow-orange-500/20";
+                const pillClass = isEmerald
+                  ? "bg-gradient-to-r from-emerald-600 to-teal-600 shadow-md shadow-emerald-500/20"
+                  : "bg-gradient-to-r from-[#ff4d2d] to-[#E23744] shadow-md shadow-orange-500/20";
                 const inactiveClass = isEmerald
                   ? "text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50/80 dark:hover:bg-emerald-950/30"
                   : "text-slate-600 dark:text-zinc-300 hover:bg-slate-100/90 dark:hover:bg-zinc-900 hover:text-slate-900 dark:hover:text-white";
 
                 return (
-                  <button
+                  <motion.button
                     key={item.id}
                     type="button"
+                    whileHover={{ x: isCompact ? 0 : 2 }}
+                    whileTap={{ scale: 0.98 }}
                     onClick={() => handleNavClick(item)}
                     title={isCompact ? item.label : undefined}
-                    className={`relative w-full flex items-center rounded-xl transition-all duration-150 cursor-pointer group ${
+                    aria-current={item.isActive ? "page" : undefined}
+                    className={`relative w-full flex items-center rounded-xl transition-colors duration-150 cursor-pointer group ${
                       isCompact
                         ? "justify-center h-11 px-2"
                         : "justify-between gap-2.5 px-3 py-2.5"
-                    } ${item.isActive ? activeClass : inactiveClass}`}
+                    } ${item.isActive ? "text-white" : inactiveClass}`}
                   >
-                    <div className="flex items-center gap-3 min-w-0">
+                    {item.isActive && (
+                      <motion.span
+                        layoutId={
+                          isMobile
+                            ? "ownerSidebarActivePillMobile"
+                            : "ownerSidebarActivePill"
+                        }
+                        transition={{
+                          type: "spring",
+                          stiffness: 380,
+                          damping: 30,
+                        }}
+                        className={`absolute inset-0 rounded-xl ${pillClass}`}
+                      />
+                    )}
+
+                    <div className="relative z-10 flex items-center gap-3 min-w-0">
+                      {!isCompact && item.isActive && (
+                        <motion.span
+                          initial={{ scaleY: 0.4, opacity: 0 }}
+                          animate={{ scaleY: 1, opacity: 1 }}
+                          className="w-1 h-4 rounded-full bg-white/90 shrink-0 -ml-1"
+                        />
+                      )}
                       <Icon
                         size={18}
-                        className={`shrink-0 transition-transform group-hover:scale-105 ${
+                        className={`shrink-0 transition-transform duration-150 group-hover:scale-110 ${
                           item.isActive
                             ? "text-white"
                             : isEmerald
@@ -630,29 +668,35 @@ const SidebarNavBody = ({
                       )}
                     </div>
 
-                    {!isCompact && item.badge !== null && item.badge !== undefined && (
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-black tabular-nums shrink-0 ${getBadgeClasses(
-                          item.badgeTone,
-                          item.isActive
-                        )}`}
-                      >
-                        {item.badge}
-                      </span>
-                    )}
+                    {!isCompact &&
+                      item.badge !== null &&
+                      item.badge !== undefined && (
+                        <motion.span
+                          initial={{ scale: 0.85, opacity: 0 }}
+                          animate={{ scale: 1, opacity: 1 }}
+                          className={`relative z-10 px-2 py-0.5 rounded-full text-[10px] font-black tabular-nums shrink-0 ${getBadgeClasses(
+                            item.badgeTone,
+                            item.isActive
+                          )}`}
+                        >
+                          {item.badge}
+                        </motion.span>
+                      )}
 
-                    {isCompact && item.badge !== null && item.badge !== undefined && (
-                      <span
-                        className={`absolute top-1.5 right-1.5 w-2 h-2 rounded-full ${
-                          item.badgeTone === "urgent"
-                            ? "bg-[#ff4d2d] animate-ping"
-                            : item.badgeTone === "danger"
-                              ? "bg-rose-500"
-                              : "bg-orange-400"
-                        }`}
-                      />
-                    )}
-                  </button>
+                    {isCompact &&
+                      item.badge !== null &&
+                      item.badge !== undefined && (
+                        <span
+                          className={`absolute z-10 top-1.5 right-1.5 w-2 h-2 rounded-full ring-2 ring-white dark:ring-zinc-950 ${
+                            item.badgeTone === "urgent"
+                              ? "bg-[#ff4d2d] animate-ping"
+                              : item.badgeTone === "danger"
+                                ? "bg-rose-500"
+                                : "bg-orange-400"
+                          }`}
+                        />
+                      )}
+                  </motion.button>
                 );
               })}
             </div>
@@ -662,8 +706,10 @@ const SidebarNavBody = ({
 
       {/* Bottom Utility & Partner Account Footer */}
       <div className="shrink-0 border-t border-slate-200/80 dark:border-zinc-800/80 p-3 space-y-1.5 bg-slate-50/50 dark:bg-zinc-950/60">
-        <button
+        <motion.button
           type="button"
+          whileHover={{ x: isCompact ? 0 : 2 }}
+          whileTap={{ scale: 0.98 }}
           onClick={() => {
             if (onOpenAccountModal) onOpenAccountModal();
             if (isMobile && onCloseMobile) onCloseMobile();
@@ -675,10 +721,12 @@ const SidebarNavBody = ({
         >
           <FaGear size={15} className="text-slate-400 dark:text-zinc-400 shrink-0" />
           {!isCompact && <span>Account Settings</span>}
-        </button>
+        </motion.button>
 
-        <button
+        <motion.button
           type="button"
+          whileHover={{ x: isCompact ? 0 : 2 }}
+          whileTap={{ scale: 0.98 }}
           onClick={() => dispatch(toggleTheme())}
           aria-label="Toggle dark mode"
           title={
@@ -689,11 +737,22 @@ const SidebarNavBody = ({
           }`}
         >
           <span className="flex items-center gap-3">
-            {theme === "dark" ? (
-              <FiSun size={16} className="text-amber-400 shrink-0" />
-            ) : (
-              <FiMoon size={16} className="text-slate-500 shrink-0" />
-            )}
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.span
+                key={theme === "dark" ? "sun" : "moon"}
+                initial={{ rotate: -35, scale: 0.7, opacity: 0 }}
+                animate={{ rotate: 0, scale: 1, opacity: 1 }}
+                exit={{ rotate: 35, scale: 0.7, opacity: 0 }}
+                transition={{ duration: 0.16 }}
+                className="flex items-center justify-center shrink-0"
+              >
+                {theme === "dark" ? (
+                  <FiSun size={16} className="text-amber-400" />
+                ) : (
+                  <FiMoon size={16} className="text-slate-500" />
+                )}
+              </motion.span>
+            </AnimatePresence>
             {!isCompact && (
               <span>{theme === "dark" ? "Light Mode" : "Dark Mode"}</span>
             )}
@@ -703,7 +762,7 @@ const SidebarNavBody = ({
               {theme === "dark" ? "Dark" : "Light"}
             </span>
           )}
-        </button>
+        </motion.button>
 
         <div
           className={`pt-2 mt-1 border-t border-slate-200/70 dark:border-zinc-800/80 flex items-center ${
@@ -744,15 +803,17 @@ const SidebarNavBody = ({
             )}
           </div>
 
-          <button
+          <motion.button
             type="button"
+            whileHover={{ scale: 1.06 }}
+            whileTap={{ scale: 0.94 }}
             onClick={handleLogout}
             title="Logout"
             aria-label="Logout"
             className="w-9 h-9 rounded-xl flex items-center justify-center text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-transparent hover:border-rose-200/70 dark:hover:border-rose-900/50 transition cursor-pointer shrink-0"
           >
             <MdLogout size={17} />
-          </button>
+          </motion.button>
         </div>
       </div>
     </div>
@@ -782,7 +843,7 @@ const OwnerSidebar = ({
     <>
       {/* Desktop Fixed Left Sidebar */}
       <aside
-        className={`hidden lg:flex flex-col fixed top-0 left-0 bottom-0 z-40 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-xl border-r border-slate-200/80 dark:border-zinc-800/80 shadow-[4px_0_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-none transition-all duration-300 select-none ${
+        className={`hidden lg:flex flex-col fixed top-0 left-0 bottom-0 z-40 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-xl border-r border-slate-200/80 dark:border-zinc-800/80 shadow-[4px_0_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-none transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] select-none ${
           collapsed ? "w-[78px]" : "w-[264px]"
         }`}
       >

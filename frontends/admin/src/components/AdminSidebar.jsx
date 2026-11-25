@@ -46,17 +46,23 @@ const SidebarBody = ({
           collapsed ? "justify-center" : "justify-between gap-2"
         }`}
       >
-        <button
+        <motion.button
           type="button"
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.98 }}
           onClick={() => onNavigateItem({ id: "overview" })}
           className={`flex items-center gap-2.5 text-left cursor-pointer min-w-0 ${
             collapsed ? "justify-center" : ""
           }`}
           title="Vingo Admin Command Center"
         >
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#E23744] to-rose-500 flex items-center justify-center text-white shadow-md shadow-rose-500/25 shrink-0">
+          <motion.div
+            whileHover={{ rotate: -6, scale: 1.06 }}
+            transition={{ type: "spring", stiffness: 360, damping: 20 }}
+            className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#E23744] to-rose-500 flex items-center justify-center text-white shadow-md shadow-rose-500/25 shrink-0"
+          >
             <FaCrown size={18} />
-          </div>
+          </motion.div>
           {!collapsed && (
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
@@ -72,28 +78,32 @@ const SidebarBody = ({
               </p>
             </div>
           )}
-        </button>
+        </motion.button>
 
         {isMobile ? (
-          <button
+          <motion.button
             type="button"
+            whileHover={{ scale: 1.06 }}
+            whileTap={{ scale: 0.94 }}
             onClick={onCloseMobile}
             aria-label="Close navigation menu"
             className="p-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700 transition cursor-pointer shrink-0"
           >
             <FiX size={18} />
-          </button>
+          </motion.button>
         ) : (
           !collapsed && (
-            <button
+            <motion.button
               type="button"
+              whileHover={{ scale: 1.06 }}
+              whileTap={{ scale: 0.94 }}
               onClick={onToggleCollapse}
               aria-label="Collapse sidebar"
               title="Collapse sidebar"
               className="p-2 rounded-xl text-gray-400 hover:text-gray-700 dark:hover:text-zinc-200 hover:bg-gray-100 dark:hover:bg-zinc-800/80 transition cursor-pointer shrink-0"
             >
               <FiChevronsLeft size={17} />
-            </button>
+            </motion.button>
           )
         )}
       </div>
@@ -101,15 +111,17 @@ const SidebarBody = ({
       {/* Expand button when desktop sidebar is collapsed */}
       {collapsed && (
         <div className="px-3 pt-3 flex justify-center shrink-0">
-          <button
+          <motion.button
             type="button"
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.94 }}
             onClick={onToggleCollapse}
             aria-label="Expand sidebar"
             title="Expand sidebar"
             className="w-11 h-9 rounded-xl bg-gray-100/80 dark:bg-zinc-900 border border-gray-200/80 dark:border-zinc-800 text-gray-500 dark:text-zinc-400 hover:text-[#E23744] hover:border-rose-200 dark:hover:border-rose-900/50 flex items-center justify-center transition cursor-pointer"
           >
             <FiChevronsRight size={17} />
-          </button>
+          </motion.button>
         </div>
       )}
 
@@ -142,29 +154,54 @@ const SidebarBody = ({
                     : 0;
 
                 return (
-                  <button
+                  <motion.button
                     key={item.id}
                     type="button"
+                    whileHover={{ x: collapsed ? 0 : 2 }}
+                    whileTap={{ scale: 0.98 }}
                     onClick={() => onNavigateItem(item)}
                     title={collapsed ? item.label : undefined}
                     aria-current={isActive ? "page" : undefined}
-                    className={`group relative w-full flex items-center rounded-xl transition-all duration-150 cursor-pointer ${
+                    className={`group relative w-full flex items-center rounded-xl transition-colors duration-150 cursor-pointer ${
                       collapsed
                         ? "justify-center px-2 py-2.5"
                         : "justify-between gap-2.5 px-3 py-2.5"
                     } ${
                       isActive
-                        ? "bg-gradient-to-r from-[#E23744] to-rose-600 text-white shadow-md shadow-rose-500/20"
+                        ? "text-white"
                         : "text-gray-600 dark:text-zinc-300 hover:bg-gray-100/90 dark:hover:bg-zinc-900 hover:text-gray-900 dark:hover:text-white"
                     }`}
                   >
+                    {isActive && (
+                      <motion.span
+                        layoutId={
+                          isMobile
+                            ? "adminSidebarActivePillMobile"
+                            : "adminSidebarActivePill"
+                        }
+                        transition={{
+                          type: "spring",
+                          stiffness: 380,
+                          damping: 30,
+                        }}
+                        className="absolute inset-0 rounded-xl bg-gradient-to-r from-[#E23744] to-rose-600 shadow-md shadow-rose-500/20"
+                      />
+                    )}
+
                     <div
-                      className={`flex items-center min-w-0 ${
+                      className={`relative z-10 flex items-center min-w-0 ${
                         collapsed ? "justify-center" : "gap-3"
                       }`}
                     >
+                      {!collapsed && isActive && (
+                        <motion.span
+                          initial={{ scaleY: 0.4, opacity: 0 }}
+                          animate={{ scaleY: 1, opacity: 1 }}
+                          className="w-1 h-4 rounded-full bg-white/90 shrink-0 -ml-1"
+                        />
+                      )}
                       <span
-                        className={`flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 ${
+                        className={`flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-110 ${
                           isActive
                             ? "text-white"
                             : "text-gray-500 dark:text-zinc-400 group-hover:text-[#E23744] dark:group-hover:text-rose-400"
@@ -182,9 +219,11 @@ const SidebarBody = ({
 
                     {/* Badges (Expanded) */}
                     {!collapsed && (
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="relative z-10 flex items-center gap-1.5 shrink-0">
                         {pendingCount > 0 && (
-                          <span
+                          <motion.span
+                            initial={{ scale: 0.85, opacity: 0 }}
+                            animate={{ scale: 1, opacity: 1 }}
                             className={`px-1.5 py-0.5 rounded-md text-[10px] font-black ${
                               isActive
                                 ? "bg-amber-300 text-amber-950"
@@ -192,7 +231,7 @@ const SidebarBody = ({
                             }`}
                           >
                             {pendingCount}
-                          </span>
+                          </motion.span>
                         )}
                         {count !== undefined && (
                           <span
@@ -224,12 +263,12 @@ const SidebarBody = ({
                     {/* Compact Alert Dot (Collapsed) */}
                     {collapsed && (pendingCount > 0 || (item.countTone === "rose" && count > 0)) && (
                       <span
-                        className={`absolute top-1.5 right-2 w-2 h-2 rounded-full ring-2 ring-white dark:ring-zinc-950 ${
+                        className={`absolute z-10 top-1.5 right-2 w-2 h-2 rounded-full ring-2 ring-white dark:ring-zinc-950 ${
                           pendingCount > 0 ? "bg-amber-400" : "bg-[#E23744]"
                         }`}
                       />
                     )}
-                  </button>
+                  </motion.button>
                 );
               })}
             </div>
@@ -240,8 +279,10 @@ const SidebarBody = ({
       {/* Bottom Utility Dock */}
       <div className="p-3 border-t border-gray-200/80 dark:border-zinc-800/80 space-y-2 shrink-0 bg-gray-50/60 dark:bg-zinc-900/40">
         {/* Theme Switcher */}
-        <button
+        <motion.button
           type="button"
+          whileHover={{ x: collapsed ? 0 : 2 }}
+          whileTap={{ scale: 0.98 }}
           onClick={onToggleTheme}
           title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
           className={`w-full flex items-center rounded-xl text-xs font-bold text-gray-600 dark:text-zinc-300 hover:bg-white dark:hover:bg-zinc-800 border border-transparent hover:border-gray-200/80 dark:hover:border-zinc-700/80 transition cursor-pointer ${
@@ -249,11 +290,22 @@ const SidebarBody = ({
           }`}
         >
           <span className="flex items-center gap-2.5">
-            {theme === "dark" ? (
-              <FiSun size={16} className="text-amber-400 shrink-0" />
-            ) : (
-              <FiMoon size={16} className="text-slate-600 shrink-0" />
-            )}
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.span
+                key={theme === "dark" ? "sun" : "moon"}
+                initial={{ rotate: -35, scale: 0.7, opacity: 0 }}
+                animate={{ rotate: 0, scale: 1, opacity: 1 }}
+                exit={{ rotate: 35, scale: 0.7, opacity: 0 }}
+                transition={{ duration: 0.16 }}
+                className="flex items-center justify-center shrink-0"
+              >
+                {theme === "dark" ? (
+                  <FiSun size={16} className="text-amber-400" />
+                ) : (
+                  <FiMoon size={16} className="text-slate-600" />
+                )}
+              </motion.span>
+            </AnimatePresence>
             {!collapsed && (
               <span>{theme === "dark" ? "Dark Mode" : "Light Mode"}</span>
             )}
@@ -263,7 +315,7 @@ const SidebarBody = ({
               {theme === "dark" ? "On" : "Off"}
             </span>
           )}
-        </button>
+        </motion.button>
 
         {/* Admin User Card */}
         <div
@@ -298,8 +350,10 @@ const SidebarBody = ({
         </div>
 
         {/* Sign Out */}
-        <button
+        <motion.button
           type="button"
+          whileHover={{ x: collapsed ? 0 : 2 }}
+          whileTap={{ scale: 0.98 }}
           onClick={onLogout}
           disabled={loggingOut}
           title={collapsed ? "Sign Out" : undefined}
@@ -309,7 +363,7 @@ const SidebarBody = ({
         >
           <MdLogout size={17} className="shrink-0" />
           {!collapsed && <span>{loggingOut ? "Signing out..." : "Sign Out"}</span>}
-        </button>
+        </motion.button>
       </div>
     </div>
   );
@@ -440,7 +494,7 @@ const AdminSidebar = ({
     <>
       {/* Desktop Sticky Left Side Navbar */}
       <aside
-        className={`hidden lg:flex flex-col sticky top-0 h-screen shrink-0 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-xl border-r border-gray-200/80 dark:border-zinc-800/80 shadow-xs transition-[width] duration-200 z-30 ${
+        className={`hidden lg:flex flex-col sticky top-0 h-screen shrink-0 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-xl border-r border-gray-200/80 dark:border-zinc-800/80 shadow-[4px_0_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-none transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] z-30 ${
           isCollapsed ? "w-[82px]" : "w-[272px]"
         }`}
       >

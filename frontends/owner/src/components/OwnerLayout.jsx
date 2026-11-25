@@ -56,7 +56,7 @@ const OwnerLayout = ({ children }) => {
       />
 
       <div
-        className={`flex-1 min-w-0 flex flex-col min-h-screen transition-all duration-300 ${
+        className={`flex-1 min-w-0 flex flex-col min-h-screen transition-[padding-left] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           collapsed ? "lg:pl-[78px]" : "lg:pl-[264px]"
         }`}
       >
