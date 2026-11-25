@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import axios from "axios";
@@ -6,10 +6,15 @@ import { serverUrl, glassToast } from "../config";
 import { IoArrowBackOutline } from "react-icons/io5";
 import { GrUpdate } from "react-icons/gr";
 import { MdOutlineImage } from "react-icons/md";
-import { FiSun, FiMoon } from "react-icons/fi";
+import { FiRotateCcw } from "react-icons/fi";
 import { useSelector, useDispatch } from "react-redux";
-import { toggleTheme } from "../redux/userSlice";
 import { setMyShopData, setMyShops } from "../redux/ownerSlice";
+import {
+  DRAFT_KEYS,
+  clearDraft,
+  readDraft,
+  writeDraft,
+} from "../utils/draftStorage";
 
 const CATEGORIES = [
   "Pizza",
@@ -46,7 +51,9 @@ const EditItem = () => {
   const dispatch = useDispatch();
   const { itemId } = useParams();
   const { myShopData } = useSelector((state) => state.owner);
-  const { theme } = useSelector((state) => state.user);
+
+  const draftKey = DRAFT_KEYS.editItem(itemId);
+  const isSubmittedRef = useRef(false);
 
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
@@ -61,6 +68,56 @@ const EditItem = () => {
   const [fetching, setFetching] = useState(true);
   const [backendImage, setBackendImage] = useState(null);
   const [frontendImage, setFrontendImage] = useState("");
+  const [serverSnapshotJson, setServerSnapshotJson] = useState("");
+  const [serverItemData, setServerItemData] = useState(null);
+  const [draftRestored, setDraftRestored] = useState(false);
+
+  const currentEditValues = useMemo(
+    () => ({
+      name,
+      price,
+      originalPrice,
+      gst,
+      hasPackingFee,
+      preparationTime,
+      category,
+      type,
+      description,
+    }),
+    [
+      name,
+      price,
+      originalPrice,
+      gst,
+      hasPackingFee,
+      preparationTime,
+      category,
+      type,
+      description,
+    ]
+  );
+
+  const currentEditJson = useMemo(
+    () => JSON.stringify(currentEditValues),
+    [currentEditValues]
+  );
+
+  const hasUnsavedEditDraft =
+    Boolean(serverSnapshotJson) &&
+    (draftRestored || currentEditJson !== serverSnapshotJson);
+
+  useEffect(() => {
+    if (fetching || !serverSnapshotJson || isSubmittedRef.current) return;
+    if (!draftRestored && currentEditJson === serverSnapshotJson) return;
+    writeDraft(draftKey, currentEditValues);
+  }, [
+    fetching,
+    serverSnapshotJson,
+    draftRestored,
+    currentEditJson,
+    currentEditValues,
+    draftKey,
+  ]);
 
   useEffect(() => {
     const fetchItem = async () => {
@@ -71,15 +128,49 @@ const EditItem = () => {
         });
 
         const item = result.data.item;
-        setName(item.name || "");
-        setPrice(item.price || "");
-        setOriginalPrice(item.originalPrice || "");
-        setGst(item.gst ?? "");
-        setHasPackingFee(Boolean(item.hasPackingFee));
-        setPreparationTime(item.preparationTime || 15);
-        setCategory(item.category || "");
-        setType(item.type === "Non Veg" ? "Non-Veg" : item.type || "Veg");
-        setDescription(item.description || "");
+        const baseValues = {
+          name: item.name || "",
+          price: item.price || "",
+          originalPrice: item.originalPrice || "",
+          gst: item.gst ?? "",
+          hasPackingFee: Boolean(item.hasPackingFee),
+          preparationTime: item.preparationTime || 15,
+          category: item.category || "",
+          type: item.type === "Non Veg" ? "Non-Veg" : item.type || "Veg",
+          description: item.description || "",
+        };
+        const savedDraft = readDraft(DRAFT_KEYS.editItem(itemId));
+        setServerItemData({ ...baseValues, image: item.image || "" });
+        setServerSnapshotJson(JSON.stringify(baseValues));
+        if (savedDraft) {
+          setName(savedDraft.name ?? baseValues.name);
+          setPrice(savedDraft.price ?? baseValues.price);
+          setOriginalPrice(savedDraft.originalPrice ?? baseValues.originalPrice);
+          setGst(savedDraft.gst ?? baseValues.gst);
+          setHasPackingFee(
+            typeof savedDraft.hasPackingFee === "boolean"
+              ? savedDraft.hasPackingFee
+              : baseValues.hasPackingFee
+          );
+          setPreparationTime(
+            savedDraft.preparationTime ?? baseValues.preparationTime
+          );
+          setCategory(savedDraft.category ?? baseValues.category);
+          setType(savedDraft.type ?? baseValues.type);
+          setDescription(savedDraft.description ?? baseValues.description);
+          setDraftRestored(true);
+        } else {
+          setName(baseValues.name);
+          setPrice(baseValues.price);
+          setOriginalPrice(baseValues.originalPrice);
+          setGst(baseValues.gst);
+          setHasPackingFee(baseValues.hasPackingFee);
+          setPreparationTime(baseValues.preparationTime);
+          setCategory(baseValues.category);
+          setType(baseValues.type);
+          setDescription(baseValues.description);
+          setDraftRestored(false);
+        }
         setFrontendImage(item.image || "");
       } catch (error) {
         console.error("Fetch item error:", error);
@@ -132,6 +223,8 @@ const EditItem = () => {
         console.log(e);
       }
 
+      isSubmittedRef.current = true;
+      clearDraft(draftKey);
       glassToast(`"${name}" updated successfully!`, "success");
       navigate("/");
     } catch (error) {
@@ -145,34 +238,23 @@ const EditItem = () => {
   const isFormValid = name.trim() && price && category && type;
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] dark:bg-zinc-950 flex items-center justify-center px-4 py-12 sm:py-16 relative overflow-hidden transition-colors duration-200">
-      <motion.button
-        type="button"
-        whileHover={{ x: -2 }}
-        whileTap={{ scale: 0.94 }}
-        onClick={() => navigate(-1)}
-        className="fixed top-4 left-4 sm:top-6 sm:left-6 z-30 w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md shadow-md border border-slate-200/80 dark:border-zinc-800 flex items-center justify-center hover:border-[#ff4d2d] transition cursor-pointer"
-        title="Back"
-      >
-        <IoArrowBackOutline size={20} className="text-[#ff4d2d]" />
-      </motion.button>
-
-      <motion.button
-        type="button"
-        whileHover={{ scale: 1.05 }}
-        whileTap={{ scale: 0.95 }}
-        onClick={() => dispatch(toggleTheme())}
-        className="fixed top-4 right-4 sm:top-6 sm:right-6 z-30 w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md shadow-md border border-slate-200/80 dark:border-zinc-800 flex items-center justify-center text-slate-700 dark:text-amber-400 cursor-pointer"
-        title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
-      >
-        {theme === "dark" ? <FiSun size={18} /> : <FiMoon size={18} />}
-      </motion.button>
-
+    <div className="min-h-full bg-[#F8FAFC] dark:bg-zinc-950 flex flex-col items-center px-4 py-6 sm:py-8 relative overflow-hidden transition-colors duration-200">
       <motion.div
         initial={{ opacity: 0, y: 24 }}
         animate={{ opacity: 1, y: 0 }}
         className="w-full max-w-2xl"
       >
+        <div className="mb-4 flex items-center justify-between">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 text-xs font-bold text-slate-700 dark:text-zinc-200 hover:border-[#ff4d2d] hover:text-[#ff4d2d] shadow-2xs transition cursor-pointer"
+          >
+            <IoArrowBackOutline size={16} className="text-[#ff4d2d]" />
+            <span>Back</span>
+          </button>
+        </div>
+
         <div className="bg-white dark:bg-zinc-900 shadow-2xl rounded-3xl overflow-hidden border border-slate-200/80 dark:border-zinc-800">
           <div className="relative h-48 overflow-hidden bg-zinc-900">
             {myShopData?.image && (
@@ -201,6 +283,37 @@ const EditItem = () => {
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="p-6 sm:p-8 space-y-5">
+              {hasUnsavedEditDraft && serverItemData && (
+                <div className="flex items-center justify-between gap-3 rounded-2xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 px-4 py-2.5 text-xs">
+                  <span className="font-semibold text-amber-800 dark:text-amber-200">
+                    {draftRestored
+                      ? "Saved dish draft restored from this browser"
+                      : "Unsaved dish edits auto-saved"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearDraft(draftKey);
+                      setDraftRestored(false);
+                      setName(serverItemData.name);
+                      setPrice(serverItemData.price);
+                      setOriginalPrice(serverItemData.originalPrice);
+                      setGst(serverItemData.gst);
+                      setHasPackingFee(serverItemData.hasPackingFee);
+                      setPreparationTime(serverItemData.preparationTime);
+                      setCategory(serverItemData.category);
+                      setType(serverItemData.type);
+                      setDescription(serverItemData.description);
+                      setBackendImage(null);
+                      setFrontendImage(serverItemData.image);
+                      glassToast("Unsaved dish edits discarded", "success");
+                    }}
+                    className="inline-flex items-center gap-1.5 font-bold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer shrink-0"
+                  >
+                    <FiRotateCcw size={13} /> Discard Draft
+                  </button>
+                </div>
+              )}
               <div>
                 <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 block mb-1.5">
                   Item Image

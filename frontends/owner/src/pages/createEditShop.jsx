@@ -1,7 +1,7 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useRef, useState, useMemo } from "react";
 import { FaUtensils, FaCrown } from "react-icons/fa6";
 import { IoArrowBackOutline } from "react-icons/io5";
-import { FiCheck, FiSun, FiMoon, FiCheckCircle, FiPlus, FiArrowRight } from "react-icons/fi";
+import { FiCheck, FiSun, FiMoon, FiCheckCircle, FiPlus, FiArrowRight, FiRotateCcw } from "react-icons/fi";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -9,6 +9,13 @@ import axios from "axios";
 import { glassToast, serverUrl } from "../config";
 import { setMyShopData, setMyShops } from "../redux/ownerSlice";
 import { toggleTheme } from "../redux/userSlice";
+import {
+  DRAFT_KEYS,
+  clearDraft,
+  hasDraft,
+  readDraft,
+  writeDraft,
+} from "../utils/draftStorage";
 import VingoOnboardingStepper from "../components/shop/VingoOnboardingStepper";
 import ShopInfoStep from "../components/shop/ShopInfoStep";
 import ShopMenuOpsStep from "../components/shop/ShopMenuOpsStep";
@@ -25,22 +32,147 @@ import {
 } from "../components/shop/vingoOnboardingConstants";
 
 const ShopForm = ({
+  formKey,
   isNewMode,
   currentEditShop,
   city,
   userData,
   myShops,
   setSearchParams,
+  onResetDraft,
 }) => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
   const hasExistingShops = Array.isArray(myShops) && myShops.length > 0;
+  const draftKey = DRAFT_KEYS.shop(userData?._id, formKey);
+  const [initialDraft] = useState(() => readDraft(draftKey));
+  const [hasInitialSubDraft] = useState(() =>
+    hasDraft(DRAFT_KEYS.shopSubInputs(draftKey))
+  );
+  const isSubmittedRef = useRef(false);
+
+  const [defaultValues] = useState(() => ({
+    registrationType: isNewMode
+      ? hasExistingShops
+        ? "existing-brand"
+        : "independent"
+      : "independent",
+    selectedBrandId: currentEditShop?._id || myShops?.[0]?._id || "",
+    currentStep: 1,
+    completedSteps: isNewMode ? [] : [1, 2, 3, 4],
+    selectedFranchiseShopId: "",
+    name: isNewMode
+      ? hasExistingShops
+        ? myShops[0]?.name || ""
+        : ""
+      : currentEditShop?.name || "",
+    outletName: isNewMode ? "" : currentEditShop?.outletName || "",
+    description: isNewMode
+      ? hasExistingShops
+        ? myShops[0]?.description || ""
+        : ""
+      : currentEditShop?.description || "",
+    address: isNewMode
+      ? [
+        city?.address_line1,
+        city?.street || city?.road,
+        city?.suburb,
+        city?.city,
+        city?.state,
+        city?.country,
+      ]
+        .filter(Boolean)
+        .join(", ")
+      : currentEditShop?.address || "",
+    citys: isNewMode ? city?.city || "" : currentEditShop?.city || "",
+    state: isNewMode ? city?.state || "" : currentEditShop?.state || "",
+    pincode: isNewMode ? "" : currentEditShop?.pincode || "",
+    position: [
+      isNewMode
+        ? Number(city?.lat || city?.latitude || 22.5726)
+        : Number(currentEditShop?.location?.latitude) || 22.5726,
+      isNewMode
+        ? Number(city?.lon || city?.longitude || 88.3639)
+        : Number(currentEditShop?.location?.longitude) || 88.3639,
+    ],
+    ownerContact: {
+      name: isNewMode
+        ? userData?.fullName || ""
+        : currentEditShop?.ownerContact?.name || userData?.fullName || "",
+      phone: isNewMode
+        ? userData?.mobile || ""
+        : currentEditShop?.ownerContact?.phone || userData?.mobile || "",
+      email: isNewMode
+        ? userData?.email || ""
+        : currentEditShop?.ownerContact?.email || userData?.email || "",
+      extraEmails: isNewMode
+        ? []
+        : Array.isArray(currentEditShop?.ownerContact?.extraEmails)
+          ? currentEditShop.ownerContact.extraEmails
+          : [],
+    },
+    localVerifiedEmails: [],
+    serviceType: isNewMode ? "both" : currentEditShop?.serviceType || "both",
+    cuisines: isNewMode
+      ? hasExistingShops
+        ? myShops[0]?.cuisines?.length
+          ? myShops[0].cuisines
+          : myShops[0]?.categories || []
+        : []
+      : currentEditShop?.cuisines?.length
+        ? currentEditShop.cuisines
+        : currentEditShop?.categories || [],
+    starterItems: [],
+    openTime: isNewMode ? "09:00" : currentEditShop?.openTime || "09:00",
+    closeTime: isNewMode ? "22:00" : currentEditShop?.closeTime || "22:00",
+    deliveryTime: isNewMode ? 30 : currentEditShop?.deliveryTime || 30,
+    openDays: isNewMode
+      ? [...OPERATING_DAYS]
+      : currentEditShop?.openDays?.length
+        ? currentEditShop.openDays
+        : [...OPERATING_DAYS],
+    scheduleForLater: isNewMode
+      ? false
+      : Boolean(currentEditShop?.scheduleForLater),
+    fssaiNumber: isNewMode ? "" : currentEditShop?.fssaiNumber || "",
+    fssaiExpiry: isNewMode ? "" : currentEditShop?.fssaiExpiry || "",
+    entityType: isNewMode
+      ? "Proprietorship / Individual"
+      : currentEditShop?.entityType || "Proprietorship / Individual",
+    panNumber: isNewMode ? "" : currentEditShop?.panNumber || "",
+    panName: isNewMode
+      ? userData?.fullName || ""
+      : currentEditShop?.panName || userData?.fullName || "",
+    isGstRegistered: isNewMode
+      ? false
+      : Boolean(currentEditShop?.isGstRegistered || currentEditShop?.gstNumber),
+    gstNumber: isNewMode ? "" : currentEditShop?.gstNumber || "",
+    bankDetails: {
+      accountHolderName: isNewMode
+        ? userData?.fullName || ""
+        : currentEditShop?.bankDetails?.accountHolderName ||
+        userData?.fullName ||
+        "",
+      accountNumber: isNewMode
+        ? ""
+        : currentEditShop?.bankDetails?.accountNumber || "",
+      ifscCode: isNewMode ? "" : currentEditShop?.bankDetails?.ifscCode || "",
+      bankName: isNewMode ? "" : currentEditShop?.bankDetails?.bankName || "",
+    },
+    contractAccepted: isNewMode
+      ? false
+      : Boolean(currentEditShop?.contractAccepted),
+    contractSignedBy: isNewMode
+      ? userData?.fullName || ""
+      : currentEditShop?.contractSignedBy || userData?.fullName || "",
+  }));
+
   const [registrationType, setRegistrationType] = useState(
-    isNewMode ? (hasExistingShops ? "existing-brand" : "independent") : "independent"
+    () => initialDraft?.registrationType || defaultValues.registrationType
   );
   const [selectedBrandId, setSelectedBrandId] = useState(
-    currentEditShop?._id || myShops?.[0]?._id || ""
+    () => initialDraft?.selectedBrandId ?? defaultValues.selectedBrandId
   );
   const selectedBrand = useMemo(() => {
     return (
@@ -50,12 +182,26 @@ const ShopForm = ({
     );
   }, [myShops, selectedBrandId]);
 
-  const [currentStep, setCurrentStep] = useState(1);
-  const [completedSteps, setCompletedSteps] = useState(isNewMode ? [] : [1, 2, 3, 4]);
+  const [currentStep, setCurrentStep] = useState(() =>
+    Number.isInteger(initialDraft?.currentStep) &&
+      initialDraft.currentStep >= 1 &&
+      initialDraft.currentStep <= 4
+      ? initialDraft.currentStep
+      : defaultValues.currentStep
+  );
+  const [completedSteps, setCompletedSteps] = useState(() =>
+    Array.isArray(initialDraft?.completedSteps)
+      ? initialDraft.completedSteps
+      : defaultValues.completedSteps
+  );
   const [registeredShop, setRegisteredShop] = useState(null);
 
   const [availableShops, setAvailableShops] = useState([]);
-  const [selectedFranchiseShopId, setSelectedFranchiseShopId] = useState("");
+  const [selectedFranchiseShopId, setSelectedFranchiseShopId] = useState(
+    () =>
+      initialDraft?.selectedFranchiseShopId ??
+      defaultValues.selectedFranchiseShopId
+  );
 
   const myShopIdSet = useMemo(() => {
     return new Set(
@@ -79,67 +225,47 @@ const ShopForm = ({
     );
   }, [franchiseAvailableShops, selectedFranchiseShopId]);
 
-  const [name, setName] = useState(
-    isNewMode
-      ? hasExistingShops
-        ? myShops[0]?.name || ""
-        : ""
-      : currentEditShop?.name || ""
+  const [name, setName] = useState(() => initialDraft?.name ?? defaultValues.name);
+  const [outletName, setOutletName] = useState(
+    () => initialDraft?.outletName ?? defaultValues.outletName
   );
-  const [outletName, setOutletName] = useState(isNewMode ? "" : currentEditShop?.outletName || "");
   const [description, setDescription] = useState(
-    isNewMode
-      ? hasExistingShops
-        ? myShops[0]?.description || ""
-        : ""
-      : currentEditShop?.description || ""
+    () => initialDraft?.description ?? defaultValues.description
   );
 
   const [address, setAdress] = useState(
-    isNewMode
-      ? [
-        city?.address_line1,
-        city?.street || city?.road,
-        city?.suburb,
-        city?.city,
-        city?.state,
-        city?.country,
-      ]
-        .filter(Boolean)
-        .join(", ")
-      : currentEditShop?.address || ""
+    () => initialDraft?.address ?? defaultValues.address
   );
-  const [citys, setCitys] = useState(isNewMode ? city?.city || "" : currentEditShop?.city || "");
-  const [state, setState] = useState(isNewMode ? city?.state || "" : currentEditShop?.state || "");
-  const [pincode, setPincode] = useState(isNewMode ? "" : currentEditShop?.pincode || "");
-  const [position, setPosition] = useState([
-    isNewMode
-      ? Number(city?.lat || city?.latitude || 22.5726)
-      : Number(currentEditShop?.location?.latitude) || 22.5726,
-    isNewMode
-      ? Number(city?.lon || city?.longitude || 88.3639)
-      : Number(currentEditShop?.location?.longitude) || 88.3639,
-  ]);
+  const [citys, setCitys] = useState(
+    () => initialDraft?.citys ?? defaultValues.citys
+  );
+  const [state, setState] = useState(
+    () => initialDraft?.state ?? defaultValues.state
+  );
+  const [pincode, setPincode] = useState(
+    () => initialDraft?.pincode ?? defaultValues.pincode
+  );
+  const [position, setPosition] = useState(() =>
+    Array.isArray(initialDraft?.position) &&
+      initialDraft.position.length === 2 &&
+      Number.isFinite(Number(initialDraft.position[0])) &&
+      Number.isFinite(Number(initialDraft.position[1]))
+      ? [Number(initialDraft.position[0]), Number(initialDraft.position[1])]
+      : defaultValues.position
+  );
   const lat = position[0];
   const lon = position[1];
 
-  const [ownerContact, setOwnerContact] = useState({
-    name: isNewMode
-      ? userData?.fullName || ""
-      : currentEditShop?.ownerContact?.name || userData?.fullName || "",
-    phone: isNewMode
-      ? userData?.mobile || ""
-      : currentEditShop?.ownerContact?.phone || userData?.mobile || "",
-    email: isNewMode
-      ? userData?.email || ""
-      : currentEditShop?.ownerContact?.email || userData?.email || "",
-    extraEmails: isNewMode
-      ? []
-      : Array.isArray(currentEditShop?.ownerContact?.extraEmails)
-        ? currentEditShop.ownerContact.extraEmails
-        : [],
-  });
-  const [localVerifiedEmails, setLocalVerifiedEmails] = useState([]);
+  const [ownerContact, setOwnerContact] = useState(() =>
+    initialDraft?.ownerContact && typeof initialDraft.ownerContact === "object"
+      ? { ...defaultValues.ownerContact, ...initialDraft.ownerContact }
+      : defaultValues.ownerContact
+  );
+  const [localVerifiedEmails, setLocalVerifiedEmails] = useState(() =>
+    Array.isArray(initialDraft?.localVerifiedEmails)
+      ? initialDraft.localVerifiedEmails
+      : defaultValues.localVerifiedEmails
+  );
 
   const isEmailVerifiedForOwner = (emailStr) => {
     const clean = (emailStr || "").trim().toLowerCase();
@@ -218,18 +344,12 @@ const ShopForm = ({
   };
 
   const [serviceType, setServiceType] = useState(
-    isNewMode ? "both" : currentEditShop?.serviceType || "both"
+    () => initialDraft?.serviceType ?? defaultValues.serviceType
   );
-  const [cuisines, setCuisines] = useState(
-    isNewMode
-      ? hasExistingShops
-        ? myShops[0]?.cuisines?.length
-          ? myShops[0].cuisines
-          : myShops[0]?.categories || []
-        : []
-      : currentEditShop?.cuisines?.length
-        ? currentEditShop.cuisines
-        : currentEditShop?.categories || []
+  const [cuisines, setCuisines] = useState(() =>
+    Array.isArray(initialDraft?.cuisines)
+      ? initialDraft.cuisines
+      : defaultValues.cuisines
   );
 
   const [backendImage, setBackendImage] = useState(null);
@@ -244,81 +364,182 @@ const ShopForm = ({
   const [menuImagePreview, setMenuImagePreview] = useState(
     isNewMode ? null : currentEditShop?.documents?.menuImage || null
   );
-  const [starterItems, setStarterItems] = useState([]);
+  const [starterItems, setStarterItems] = useState(() =>
+    Array.isArray(initialDraft?.starterItems)
+      ? initialDraft.starterItems
+      : defaultValues.starterItems
+  );
 
   const [openTime, setOpenTime] = useState(
-    isNewMode ? "09:00" : currentEditShop?.openTime || "09:00"
+    () => initialDraft?.openTime ?? defaultValues.openTime
   );
   const [closeTime, setCloseTime] = useState(
-    isNewMode ? "22:00" : currentEditShop?.closeTime || "22:00"
+    () => initialDraft?.closeTime ?? defaultValues.closeTime
   );
   const [deliveryTime, setDeliveryTime] = useState(
-    isNewMode ? 30 : currentEditShop?.deliveryTime || 30
+    () => initialDraft?.deliveryTime ?? defaultValues.deliveryTime
   );
-  const [openDays, setOpenDays] = useState(
-    isNewMode
-      ? [...OPERATING_DAYS]
-      : currentEditShop?.openDays?.length
-        ? currentEditShop.openDays
-        : [...OPERATING_DAYS]
+  const [openDays, setOpenDays] = useState(() =>
+    Array.isArray(initialDraft?.openDays) && initialDraft.openDays.length > 0
+      ? initialDraft.openDays
+      : defaultValues.openDays
   );
-  const [scheduleForLater, setScheduleForLater] = useState(
-    isNewMode ? false : Boolean(currentEditShop?.scheduleForLater)
+  const [scheduleForLater, setScheduleForLater] = useState(() =>
+    typeof initialDraft?.scheduleForLater === "boolean"
+      ? initialDraft.scheduleForLater
+      : defaultValues.scheduleForLater
   );
 
   const [fssaiNumber, setFssaiNumber] = useState(
-    isNewMode ? "" : currentEditShop?.fssaiNumber || ""
+    () => initialDraft?.fssaiNumber ?? defaultValues.fssaiNumber
   );
   const [fssaiExpiry, setFssaiExpiry] = useState(
-    isNewMode ? "" : currentEditShop?.fssaiExpiry || ""
+    () => initialDraft?.fssaiExpiry ?? defaultValues.fssaiExpiry
   );
   const [fssaiDoc, setFssaiDoc] = useState(null);
 
   const [entityType, setEntityType] = useState(
-    isNewMode
-      ? "Proprietorship / Individual"
-      : currentEditShop?.entityType || "Proprietorship / Individual"
+    () => initialDraft?.entityType ?? defaultValues.entityType
   );
   const [panNumber, setPanNumber] = useState(
-    isNewMode ? "" : currentEditShop?.panNumber || ""
+    () => initialDraft?.panNumber ?? defaultValues.panNumber
   );
   const [panName, setPanName] = useState(
-    isNewMode
-      ? userData?.fullName || ""
-      : currentEditShop?.panName || userData?.fullName || ""
+    () => initialDraft?.panName ?? defaultValues.panName
   );
   const [panDoc, setPanDoc] = useState(null);
 
-  const [isGstRegistered, setIsGstRegistered] = useState(
-    isNewMode
-      ? false
-      : Boolean(currentEditShop?.isGstRegistered || currentEditShop?.gstNumber)
+  const [isGstRegistered, setIsGstRegistered] = useState(() =>
+    typeof initialDraft?.isGstRegistered === "boolean"
+      ? initialDraft.isGstRegistered
+      : defaultValues.isGstRegistered
   );
   const [gstNumber, setGstNumber] = useState(
-    isNewMode ? "" : currentEditShop?.gstNumber || ""
+    () => initialDraft?.gstNumber ?? defaultValues.gstNumber
   );
   const [gstDoc, setGstDoc] = useState(null);
 
-  const [bankDetails, setBankDetails] = useState({
-    accountHolderName: isNewMode
-      ? userData?.fullName || ""
-      : currentEditShop?.bankDetails?.accountHolderName || userData?.fullName || "",
-    accountNumber: isNewMode
-      ? ""
-      : currentEditShop?.bankDetails?.accountNumber || "",
-    ifscCode: isNewMode ? "" : currentEditShop?.bankDetails?.ifscCode || "",
-    bankName: isNewMode ? "" : currentEditShop?.bankDetails?.bankName || "",
-  });
+  const [bankDetails, setBankDetails] = useState(() =>
+    initialDraft?.bankDetails && typeof initialDraft.bankDetails === "object"
+      ? { ...defaultValues.bankDetails, ...initialDraft.bankDetails }
+      : defaultValues.bankDetails
+  );
   const [bankDoc, setBankDoc] = useState(null);
 
-  const [contractAccepted, setContractAccepted] = useState(
-    isNewMode ? false : Boolean(currentEditShop?.contractAccepted)
+  const [contractAccepted, setContractAccepted] = useState(() =>
+    typeof initialDraft?.contractAccepted === "boolean"
+      ? initialDraft.contractAccepted
+      : defaultValues.contractAccepted
   );
   const [contractSignedBy, setContractSignedBy] = useState(
-    isNewMode
-      ? userData?.fullName || ""
-      : currentEditShop?.contractSignedBy || userData?.fullName || ""
+    () => initialDraft?.contractSignedBy ?? defaultValues.contractSignedBy
   );
+
+  const [baselineSerialized] = useState(() => JSON.stringify(defaultValues));
+
+  const draftPayload = useMemo(
+    () => ({
+      registrationType,
+      selectedBrandId,
+      currentStep,
+      completedSteps,
+      selectedFranchiseShopId,
+      name,
+      outletName,
+      description,
+      address,
+      citys,
+      state,
+      pincode,
+      position,
+      ownerContact,
+      localVerifiedEmails,
+      serviceType,
+      cuisines,
+      starterItems,
+      openTime,
+      closeTime,
+      deliveryTime,
+      openDays,
+      scheduleForLater,
+      fssaiNumber,
+      fssaiExpiry,
+      entityType,
+      panNumber,
+      panName,
+      isGstRegistered,
+      gstNumber,
+      bankDetails,
+      contractAccepted,
+      contractSignedBy,
+    }),
+    [
+      registrationType,
+      selectedBrandId,
+      currentStep,
+      completedSteps,
+      selectedFranchiseShopId,
+      name,
+      outletName,
+      description,
+      address,
+      citys,
+      state,
+      pincode,
+      position,
+      ownerContact,
+      localVerifiedEmails,
+      serviceType,
+      cuisines,
+      starterItems,
+      openTime,
+      closeTime,
+      deliveryTime,
+      openDays,
+      scheduleForLater,
+      fssaiNumber,
+      fssaiExpiry,
+      entityType,
+      panNumber,
+      panName,
+      isGstRegistered,
+      gstNumber,
+      bankDetails,
+      contractAccepted,
+      contractSignedBy,
+    ]
+  );
+
+  const draftSerialized = useMemo(
+    () => JSON.stringify(draftPayload),
+    [draftPayload]
+  );
+
+  const hasShopDraft =
+    Boolean(initialDraft) ||
+    hasInitialSubDraft ||
+    draftSerialized !== baselineSerialized;
+
+  useEffect(() => {
+    if (isSubmittedRef.current || registeredShop) return;
+    if (!initialDraft && draftSerialized === baselineSerialized) return;
+    writeDraft(draftKey, draftPayload);
+  }, [
+    draftKey,
+    registeredShop,
+    draftPayload,
+    draftSerialized,
+    baselineSerialized,
+    initialDraft,
+  ]);
+
+  const handleClearDraft = () => {
+    isSubmittedRef.current = true;
+    clearDraft(draftKey);
+    clearDraft(DRAFT_KEYS.shopSubInputs(draftKey));
+    glassToast("Saved form draft cleared", "success");
+    onResetDraft?.();
+  };
 
   const [isLoading, setIsLoading] = useState(false);
 
@@ -648,6 +869,9 @@ const ShopForm = ({
         dispatch(setMyShops(result.data.shops));
       }
 
+      isSubmittedRef.current = true;
+      clearDraft(draftKey);
+      clearDraft(DRAFT_KEYS.shopSubInputs(draftKey));
       setIsLoading(false);
       markCompleted(4);
 
@@ -757,6 +981,18 @@ const ShopForm = ({
         <div className="absolute -top-10 -right-10 w-44 h-44 bg-white/10 rounded-full blur-2xl" />
         <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
+
+            <motion.button
+              type="button"
+              whileHover={{ x: -2 }}
+              whileTap={{ scale: 0.94 }}
+              onClick={() => navigate("/")}
+              className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white/20 hover:bg-white/30 backdrop-blur-md border border-white/25 flex items-center justify-center text-white transition cursor-pointer shrink-0"
+              title="Back to Dashboard"
+            >
+              <IoArrowBackOutline size={20} />
+            </motion.button>
+            
             <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-md border border-white/25 flex items-center justify-center shrink-0">
               <FaUtensils className="w-5 h-5 text-white" />
             </div>
@@ -772,10 +1008,23 @@ const ShopForm = ({
             </div>
           </div>
 
-          <div className="text-xs font-bold bg-white/15 backdrop-blur-md border border-white/20 rounded-xl px-3.5 py-2 self-start sm:self-auto">
-            {isNewMode
-              ? "Go live in 4 simple steps"
-              : "Update info, menu, KYC & bank details"}
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            {hasShopDraft && (
+              <button
+                type="button"
+                onClick={handleClearDraft}
+                className="inline-flex items-center gap-1.5 text-xs font-bold bg-white text-[#E23744] hover:bg-rose-50 rounded-xl px-3.5 py-2 shadow-sm transition cursor-pointer"
+                title="Clear locally saved form inputs"
+              >
+                <FiRotateCcw size={13} />
+                <span>{initialDraft ? "Discard Draft" : "Clear Draft"}</span>
+              </button>
+            )}
+            <div className="text-xs font-bold bg-white/15 backdrop-blur-md border border-white/20 rounded-xl px-3.5 py-2">
+              {isNewMode
+                ? "Go live in 4 simple steps"
+                : "Update info, menu, KYC & bank details"}
+            </div>
           </div>
         </div>
       </div>
@@ -808,7 +1057,7 @@ const ShopForm = ({
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-4 lg:sticky lg:top-6">
+        <div className="lg:col-span-4 lg:sticky lg:top-20">
           <VingoOnboardingStepper
             currentStep={currentStep}
             completedSteps={completedSteps}
@@ -857,6 +1106,7 @@ const ShopForm = ({
               setBackendImage={setBackendImage}
               setCuisines={setCuisines}
               setServiceType={setServiceType}
+              draftScopeKey={draftKey}
               onNext={() => handleNextStep(1)}
             />
           )}
@@ -887,6 +1137,7 @@ const ShopForm = ({
               setOpenDays={setOpenDays}
               scheduleForLater={scheduleForLater}
               setScheduleForLater={setScheduleForLater}
+              draftScopeKey={draftKey}
               onBack={() => {
                 setCurrentStep(1);
                 scrollToTop();
@@ -1001,32 +1252,11 @@ const CreateEditShop = () => {
     return myShopData || (myShops?.length > 0 ? myShops[0] : null);
   }, [isNewMode, shopIdParam, myShops, myShopData]);
 
+  const [draftVersion, setDraftVersion] = useState(0);
   const formKey = isNewMode ? "new" : currentEditShop?._id || "edit";
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] dark:bg-zinc-950 px-3 sm:px-6 pt-18 pb-12 relative font-sans transition-colors duration-200">
-      <motion.button
-        type="button"
-        whileHover={{ x: -2 }}
-        whileTap={{ scale: 0.94 }}
-        onClick={() => navigate("/")}
-        className="fixed top-4 left-4 sm:top-6 sm:left-6 z-30 w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md shadow-md border border-slate-200/80 dark:border-zinc-800 flex items-center justify-center hover:border-[#E23744] transition cursor-pointer"
-        title="Back to Dashboard"
-      >
-        <IoArrowBackOutline size={20} className="text-[#E23744]" />
-      </motion.button>
-
-      <motion.button
-        type="button"
-        whileHover={{ scale: 1.05 }}
-        whileTap={{ scale: 0.95 }}
-        onClick={() => dispatch(toggleTheme())}
-        className="fixed top-4 right-4 sm:top-6 sm:right-6 z-30 w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md shadow-md border border-slate-200/80 dark:border-zinc-800 flex items-center justify-center text-slate-700 dark:text-amber-400 cursor-pointer"
-        title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
-      >
-        {theme === "dark" ? <FiSun size={18} /> : <FiMoon size={18} />}
-      </motion.button>
-
+    <div className="min-h-full bg-[#F8FAFC] dark:bg-zinc-950 px-3 sm:px-6 pt-5 sm:pt-6 pb-12 relative font-sans transition-colors duration-200">
       <motion.div
         initial={{ opacity: 0, y: 18 }}
         animate={{ opacity: 1, y: 0 }}
@@ -1034,13 +1264,15 @@ const CreateEditShop = () => {
         className="relative z-10 w-full max-w-6xl mx-auto"
       >
         <ShopForm
-          key={formKey}
+          key={`${formKey}-${draftVersion}`}
+          formKey={formKey}
           isNewMode={isNewMode}
           currentEditShop={currentEditShop}
           city={city}
           userData={userData}
           myShops={myShops}
           setSearchParams={setSearchParams}
+          onResetDraft={() => setDraftVersion((v) => v + 1)}
         />
       </motion.div>
     </div>

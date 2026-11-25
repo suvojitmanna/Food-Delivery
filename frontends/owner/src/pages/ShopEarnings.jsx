@@ -216,8 +216,8 @@ const ShopEarnings = () => {
   }
 
   return (
-    <div className="w-full min-h-screen bg-[#F8FAFC] dark:bg-zinc-950 text-slate-800 dark:text-zinc-100 transition-colors duration-200 font-sans pb-16">
-      <header className="sticky top-0 z-40 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-xl border-b border-slate-200/80 dark:border-zinc-800/80 px-4 sm:px-8 py-3.5 flex items-center justify-between gap-3">
+    <div className="w-full min-h-full bg-[#F8FAFC] dark:bg-zinc-950 text-slate-800 dark:text-zinc-100 transition-colors duration-200 font-sans pb-16">
+      <div className="bg-white/90 dark:bg-zinc-900/90 border-b border-slate-200/80 dark:border-zinc-800/80 px-4 sm:px-8 py-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
@@ -295,7 +295,7 @@ const ShopEarnings = () => {
             <span className="sm:hidden">Settle</span>
           </button>
         </div>
-      </header>
+      </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
         <div className="p-6 sm:p-7 rounded-3xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-6">

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import axios from "axios";
 import {
   FiTag,
@@ -6,28 +6,65 @@ import {
   FiTrash2,
   FiX,
   FiRefreshCw,
+  FiRotateCcw,
 } from "react-icons/fi";
 import { serverUrl, glassToast } from "../config";
+import {
+  DRAFT_KEYS,
+  clearDraft,
+  readDraft,
+  writeDraft,
+} from "../utils/draftStorage";
 
-const OwnerCouponModal = ({ isOpen, onClose, shopData }) => {
+const DEFAULT_COUPON_FORM = {
+  code: "",
+  title: "",
+  description: "",
+  discountType: "percentage",
+  discountValue: "",
+  maxDiscount: "",
+  minOrderValue: "",
+  expiryDate: "",
+  usageLimit: "",
+  perUserLimit: 1,
+};
+
+const OwnerCouponModalInner = ({ isOpen, onClose, shopData }) => {
+  const couponDraftKey = DRAFT_KEYS.coupon(shopData?._id);
+  const [initialDraft] = useState(() => readDraft(couponDraftKey));
+  const isSubmittedRef = useRef(false);
+
   const [coupons, setCoupons] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [showCreateForm, setShowCreateForm] = useState(() =>
+    Boolean(initialDraft?.showCreateForm)
+  );
   const [submitting, setSubmitting] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
-  const [formData, setFormData] = useState({
-    code: "",
-    title: "",
-    description: "",
-    discountType: "percentage",
-    discountValue: "",
-    maxDiscount: "",
-    minOrderValue: "",
-    expiryDate: "",
-    usageLimit: "",
-    perUserLimit: 1,
+  const [formData, setFormData] = useState(() => {
+    const saved = initialDraft?.formData;
+    return saved && typeof saved === "object"
+      ? { ...DEFAULT_COUPON_FORM, ...saved }
+      : { ...DEFAULT_COUPON_FORM };
   });
+
+  const defaultFormJson = useMemo(
+    () => JSON.stringify(DEFAULT_COUPON_FORM),
+    []
+  );
+  const currentFormJson = useMemo(() => JSON.stringify(formData), [formData]);
+  const hasCouponDraft =
+    Boolean(initialDraft) || showCreateForm || currentFormJson !== defaultFormJson;
+
+  useEffect(() => {
+    if (isSubmittedRef.current) {
+      isSubmittedRef.current = false;
+      return;
+    }
+    if (!hasCouponDraft) return;
+    writeDraft(couponDraftKey, { showCreateForm, formData });
+  }, [couponDraftKey, hasCouponDraft, showCreateForm, formData]);
 
   const fetchCoupons = useCallback(async () => {
     if (!shopData?._id) return;
@@ -150,6 +187,8 @@ const OwnerCouponModal = ({ isOpen, onClose, shopData }) => {
       });
 
       if (data.success) {
+        isSubmittedRef.current = true;
+        clearDraft(couponDraftKey);
         setCoupons((prev) => [data.coupon, ...prev]);
         setShowCreateForm(false);
         setFormData({
@@ -258,9 +297,25 @@ const OwnerCouponModal = ({ isOpen, onClose, shopData }) => {
                 <h4 className="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
                   <FiTag className="text-[#ff4d2d]" /> New Outlet Coupon
                 </h4>
-                <span className="text-[11px] font-bold text-orange-600 dark:text-orange-400">
-                  Target: {shopData.name} ({shopData.city})
-                </span>
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  {(Boolean(initialDraft) || currentFormJson !== defaultFormJson) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        isSubmittedRef.current = true;
+                        clearDraft(couponDraftKey);
+                        setFormData({ ...DEFAULT_COUPON_FORM });
+                        glassToast("Coupon draft cleared", "success");
+                      }}
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+                    >
+                      <FiRotateCcw size={12} /> Clear Draft
+                    </button>
+                  )}
+                  <span className="text-[11px] font-bold text-orange-600 dark:text-orange-400">
+                    Target: {shopData.name} ({shopData.city})
+                  </span>
+                </div>
               </div>
 
               <form onSubmit={handleCreateCoupon} className="space-y-3.5 text-xs sm:text-sm">
@@ -563,6 +618,18 @@ const OwnerCouponModal = ({ isOpen, onClose, shopData }) => {
         </div>
       </div>
     </div>
+  );
+};
+
+const OwnerCouponModal = ({ isOpen, onClose, shopData }) => {
+  if (!isOpen || !shopData) return null;
+  return (
+    <OwnerCouponModalInner
+      key={shopData._id || "default"}
+      isOpen={isOpen}
+      onClose={onClose}
+      shopData={shopData}
+    />
   );
 };
 

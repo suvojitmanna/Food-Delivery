@@ -2,14 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { FaPlus, FaBowlFood } from "react-icons/fa6";
 import { IoArrowBackOutline } from "react-icons/io5";
 import { MdOutlineImage } from "react-icons/md";
-import { FiRotateCcw, FiSun, FiMoon } from "react-icons/fi";
+import { FiRotateCcw } from "react-icons/fi";
 import { useSelector, useDispatch } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { serverUrl, glassToast } from "../config";
 import axios from "axios";
 import { setMyShopData } from "../redux/ownerSlice";
-import { toggleTheme } from "../redux/userSlice";
 import {
   DRAFT_KEYS,
   clearDraft,
@@ -49,7 +48,7 @@ const CATEGORIES = [
 
 const AddItem = () => {
   const { myShopData, myShops } = useSelector((state) => state.owner);
-  const { userData, theme } = useSelector((state) => state.user);
+  const { userData } = useSelector((state) => state.user);
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
@@ -189,31 +188,9 @@ const AddItem = () => {
   const isFormValid = name.trim() && price && category && type && backendImage;
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] dark:bg-zinc-950 flex items-center justify-center px-4 py-12 sm:py-16 relative overflow-hidden transition-colors duration-200">
+    <div className="min-h-full bg-[#F8FAFC] dark:bg-zinc-950 flex flex-col items-center px-4 py-6 sm:py-8 relative overflow-hidden transition-colors duration-200">
       <div className="absolute top-0 left-0 w-72 h-72 bg-orange-200/20 dark:bg-orange-950/20 blur-3xl rounded-full pointer-events-none" />
       <div className="absolute bottom-0 right-0 w-72 h-72 bg-orange-300/10 dark:bg-orange-900/10 blur-3xl rounded-full pointer-events-none" />
-
-      <motion.button
-        type="button"
-        whileHover={{ x: -2 }}
-        whileTap={{ scale: 0.94 }}
-        onClick={() => navigate(-1)}
-        className="fixed top-4 left-4 sm:top-6 sm:left-6 z-30 w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md shadow-md border border-slate-200/80 dark:border-zinc-800 flex items-center justify-center hover:border-[#ff4d2d] transition cursor-pointer"
-        title="Back"
-      >
-        <IoArrowBackOutline size={20} className="text-[#ff4d2d]" />
-      </motion.button>
-
-      <motion.button
-        type="button"
-        whileHover={{ scale: 1.05 }}
-        whileTap={{ scale: 0.95 }}
-        onClick={() => dispatch(toggleTheme())}
-        className="fixed top-4 right-4 sm:top-6 sm:right-6 z-30 w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md shadow-md border border-slate-200/80 dark:border-zinc-800 flex items-center justify-center text-slate-700 dark:text-amber-400 cursor-pointer"
-        title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
-      >
-        {theme === "dark" ? <FiSun size={18} /> : <FiMoon size={18} />}
-      </motion.button>
 
       <motion.div
         initial={{ opacity: 0, y: 24 }}
@@ -221,6 +198,17 @@ const AddItem = () => {
         transition={{ duration: 0.35 }}
         className="relative z-10 w-full max-w-2xl"
       >
+        <div className="mb-4 flex items-center justify-between">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 text-xs font-bold text-slate-700 dark:text-zinc-200 hover:border-[#ff4d2d] hover:text-[#ff4d2d] shadow-2xs transition cursor-pointer"
+          >
+            <IoArrowBackOutline size={16} className="text-[#ff4d2d]" />
+            <span>Back</span>
+          </button>
+        </div>
+
         <div className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-2xl rounded-3xl overflow-hidden">
           <div
             className="relative px-8 py-12 overflow-hidden border-b border-slate-100 dark:border-zinc-800"

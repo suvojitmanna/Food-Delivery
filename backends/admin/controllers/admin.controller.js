@@ -3,6 +3,8 @@ import Shop from "../models/shop.model.js";
 import Item from "../models/item.model.js";
 import Order from "../models/order.model.js";
 import DeliverAssignment from "../models/deliveryAssignment.model.js";
+import "../models/brand.model.js";
+import "../models/address.model.js";
 
 export const getAdminOverview = async (req, res) => {
   try {
@@ -395,6 +397,7 @@ export const verifyShop = async (req, res) => {
       "owner",
       "fullName email mobile profilePic authType createdAt isEmailVerified isProfileComplete"
     );
+    await shop.populate("brand", "name logo");
     await shop.populate("verifiedBy", "fullName email");
     await shop.populate("items");
 

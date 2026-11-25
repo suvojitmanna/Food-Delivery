@@ -344,8 +344,8 @@ const OrderDetails = () => {
   }
 
   return (
-    <div className="min-h-screen w-full bg-[#FAF9F6] dark:bg-[#0e0e11] text-slate-800 dark:text-zinc-100 font-sans pb-12 selection:bg-[#ff4d2d]/30 transition-colors duration-200">
-      <header className="sticky top-0 z-40 w-full bg-white/90 dark:bg-[#0e0e11]/90 backdrop-blur-md border-b border-slate-200/80 dark:border-zinc-800/80 px-4 py-3.5 transition-colors">
+    <div className="min-h-full w-full bg-[#FAF9F6] dark:bg-[#0e0e11] text-slate-800 dark:text-zinc-100 font-sans pb-12 selection:bg-[#ff4d2d]/30 transition-colors duration-200">
+      <div className="w-full bg-white/90 dark:bg-[#0e0e11]/90 border-b border-slate-200/80 dark:border-zinc-800/80 px-4 py-3.5 transition-colors">
         <div className="max-w-md mx-auto flex items-center justify-between">
           <button
             onClick={() => navigate("/my-orders")}
@@ -367,7 +367,7 @@ const OrderDetails = () => {
             <span>Support</span>
           </button>
         </div>
-      </header>
+      </div>
 
       <main className="max-w-md mx-auto px-4 pt-4 space-y-3.5">
         <div className="bg-white dark:bg-[#18181b] border border-slate-200/80 dark:border-zinc-800/80 rounded-2xl p-4 flex items-center justify-between gap-3 shadow-[0_2px_12px_-3px_rgba(0,0,0,0.04)] dark:shadow-sm transition-colors">

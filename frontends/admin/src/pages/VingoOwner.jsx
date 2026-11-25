@@ -1,11 +1,9 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useSelector, useDispatch } from "react-redux";
 import axios from "axios";
 import {
-  FiTrendingUp,
   FiShoppingBag,
-  FiUsers,
   FiDollarSign,
   FiSearch,
   FiTrash2,
@@ -14,27 +12,65 @@ import {
   FiChevronRight,
   FiEye,
   FiAlertCircle,
-  FiArrowLeft,
   FiSun,
   FiMoon,
-  FiTag,
   FiCheckCircle,
   FiXCircle,
+  FiMenu,
 } from "react-icons/fi";
-import { MdStorefront, MdOutlineDeliveryDining } from "react-icons/md";
-import { FaCrown, FaUtensils, FaMotorcycle } from "react-icons/fa6";
+import {
+  MdStorefront,
+  MdOutlineDeliveryDining,
+  MdOutlineAccountBalanceWallet,
+} from "react-icons/md";
+import { FaMotorcycle } from "react-icons/fa6";
 import { serverUrl, glassToast, playNotificationSound } from "../config";
 import AdminCouponsTab from "../components/AdminCouponsTab";
 import AdminShopInspectorModal from "../components/AdminShopInspectorModal";
+import AdminSidebar from "../components/AdminSidebar";
+import { getAdminNavItemById } from "../constants/adminNav";
 import { setUserData, toggleTheme } from "../redux/userSlice";
 import socket from "../socket";
+
+const VALID_TABS = new Set([
+  "overview",
+  "orders",
+  "shops",
+  "delivery",
+  "menu",
+  "users",
+  "coupons",
+]);
 
 const VingoOwner = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { userData, theme } = useSelector((state) => state.user);
 
-  const [activeTab, setActiveTab] = useState("overview");
+  const tabParam = searchParams.get("tab");
+  const activeTab = VALID_TABS.has(tabParam) ? tabParam : "overview";
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+
+  const setActiveTab = useCallback(
+    (nextTab) => {
+      if (!VALID_TABS.has(nextTab)) return;
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (nextTab === "overview") {
+            next.delete("tab");
+          } else {
+            next.set("tab", nextTab);
+          }
+          return next;
+        },
+        { replace: true }
+      );
+    },
+    [setSearchParams]
+  );
+
   const [refreshing, setRefreshing] = useState(false);
 
   const [stats, setStats] = useState({
@@ -649,165 +685,138 @@ const VingoOwner = () => {
     });
   }, [usersList, searchQuery, userRoleFilter]);
 
-  return (
-    <div className="w-full min-h-screen bg-[#f8fafc] dark:bg-[black] text-slate-800 dark:text-zinc-100 transition-colors duration-200 font-sans pb-16">
-            <header className="sticky top-0 z-40 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md border-b border-gray-200 dark:border-zinc-800 px-4 sm:px-8 py-3.5 flex items-center justify-between shadow-sm">
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => navigate("/")}
-            className="p-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700 transition cursor-pointer"
-            title="Go to Home"
-          >
-            <FiArrowLeft size={18} />
-          </button>
+  const activeSection = getAdminNavItemById(activeTab);
+  const ActiveSectionIcon = activeSection.icon;
 
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#E23744] to-rose-500 flex items-center justify-center text-white shadow-md shadow-rose-500/20">
-              <FaCrown size={18} />
+  return (
+    <div className="w-full min-h-screen flex bg-[#f8fafc] dark:bg-[black] text-slate-800 dark:text-zinc-100 transition-colors duration-200 font-sans">
+      <AdminSidebar
+        activeKey={activeTab}
+        onSelectTab={(tabId) => {
+          setActiveTab(tabId);
+          setSearchQuery("");
+        }}
+        stats={stats}
+        mobileOpen={mobileSidebarOpen}
+        onCloseMobile={() => setMobileSidebarOpen(false)}
+      />
+
+      <div className="flex-1 min-w-0 flex flex-col pb-16">
+        <header className="sticky top-0 z-30 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md border-b border-gray-200/80 dark:border-zinc-800 px-4 sm:px-6 lg:px-8 h-[68px] flex items-center justify-between gap-3 shadow-xs">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileSidebarOpen(true)}
+              aria-label="Open navigation menu"
+              className="lg:hidden p-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-200 hover:bg-gray-200 dark:hover:bg-zinc-700 transition cursor-pointer shrink-0"
+            >
+              <FiMenu size={19} />
+            </button>
+
+            <div className="w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-[#E23744] dark:text-rose-400 border border-rose-200/70 dark:border-rose-900/40 hidden sm:flex items-center justify-center shrink-0">
+              <ActiveSectionIcon size={18} />
             </div>
-            <div>
+
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="font-black text-lg tracking-tight text-gray-900 dark:text-white">
-                  VINGO
-                </span>
-                <span className="text-[10px] uppercase font-black px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/50 text-[#E23744] dark:text-rose-400 border border-rose-200 dark:border-rose-900/40">
+                <h1 className="font-black text-base sm:text-lg tracking-tight text-gray-900 dark:text-white truncate">
+                  {activeSection.label}
+                </h1>
+                <span className="hidden md:inline-block text-[10px] uppercase font-black px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/50 text-[#E23744] dark:text-rose-400 border border-rose-200 dark:border-rose-900/40 shrink-0">
                   HQ Owner
                 </span>
               </div>
-              <p className="text-[11px] text-gray-500 dark:text-zinc-400 hidden sm:block">
-                Master Control Center • Restaurants, Partners & Orders
+              <p className="text-[11px] text-gray-500 dark:text-zinc-400 hidden sm:block truncate">
+                {activeSection.description} • Vingo Master Control Center
               </p>
             </div>
           </div>
-        </div>
 
-                <div className="flex items-center gap-3">
-                    <div className="hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/40 text-xs font-semibold">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            Live Real-time
-          </div>
-
-                    <button
-            onClick={() => dispatch(toggleTheme())}
-            className="p-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700 transition cursor-pointer"
-            title="Toggle theme"
-          >
-            {theme === "dark" ? <FiSun size={18} /> : <FiMoon size={18} />}
-          </button>
-
-                    <button
-            onClick={() => {
-              fetchOverview();
-              if (activeTab === "shops") fetchShops();
-              if (activeTab === "delivery") fetchDeliveryBoys();
-              if (activeTab === "orders") fetchOrders();
-              if (activeTab === "menu") fetchMenuItems();
-              if (activeTab === "users") fetchUsers();
-              glassToast("Dashboard data refreshed", "success");
-            }}
-            disabled={refreshing}
-            className="p-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700 transition cursor-pointer"
-            title="Refresh"
-          >
-            <FiRefreshCw size={18} className={refreshing ? "animate-spin" : ""} />
-          </button>
-
-                    <div className="flex items-center gap-2 pl-2 border-l border-gray-200 dark:border-zinc-800">
-            <div className="w-8 h-8 rounded-full bg-rose-100 dark:bg-rose-950/60 text-[#E23744] flex items-center justify-center font-black text-xs">
-              {userData?.fullName ? userData.fullName[0].toUpperCase() : "A"}
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            <div className="hidden xl:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/40 text-xs font-semibold">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+              Live Real-time
             </div>
-            <div className="hidden lg:block text-left">
-              <p className="text-xs font-bold leading-tight truncate max-w-[120px] text-gray-800 dark:text-zinc-100">
-                {userData?.fullName || "Admin"}
-              </p>
-              <span className="text-[10px] text-gray-400 capitalize">
-                Role: {userData?.role || "Admin"}
-              </span>
-            </div>
-          </div>
-        </div>
-      </header>
 
-            {userData?.role !== "admin" && (
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-4">
-          <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950/30 dark:to-orange-950/30 border border-amber-200 dark:border-amber-800/40 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-xl bg-amber-500 text-white shrink-0">
-                <FiAlertCircle size={20} />
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-amber-900 dark:text-amber-200">
-                  You are viewing Vingo Owner page with role: "{userData?.role || "user"}"
-                </h4>
-                <p className="text-xs text-amber-700 dark:text-amber-300">
-                  To unlock full master platform administration, click the button to claim Vingo Owner (Admin) access.
-                </p>
-              </div>
-            </div>
             <button
-              onClick={handleClaimAdmin}
-              className="px-4 py-2 bg-gradient-to-r from-[#E23744] to-rose-600 text-white font-bold text-xs rounded-xl shadow hover:shadow-md transition active:scale-95 cursor-pointer whitespace-nowrap"
+              type="button"
+              onClick={() => navigate("/vingo-earnings")}
+              className="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-900/40 hover:bg-emerald-100 dark:hover:bg-emerald-950/70 text-xs font-bold transition cursor-pointer"
             >
-              👑 Claim Vingo Owner Access
+              <MdOutlineAccountBalanceWallet size={15} />
+              <span>Treasury</span>
             </button>
-          </div>
-        </div>
-      )}
 
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
-                <div className="flex overflow-x-auto scrollbar-hide gap-2 p-1.5 bg-white dark:bg-zinc-900 rounded-2xl border border-gray-200 dark:border-zinc-800 shadow-sm">
-          {[
-            { id: "overview", label: "Executive Overview", icon: FiTrendingUp },
-            { id: "orders", label: "All Platform Orders", icon: FiShoppingBag, count: stats.activeOrders },
-            {
-              id: "shops",
-              label: "Restaurants & Shops",
-              icon: MdStorefront,
-              count: stats.totalShops,
-              pendingCount: stats.pendingVerificationShops,
-            },
-            { id: "delivery", label: "Delivery Partners", icon: MdOutlineDeliveryDining, count: stats.totalDeliveryBoys },
-            { id: "menu", label: "Food Dishes & Menus", icon: FaUtensils, count: stats.totalMenuItems },
-            { id: "users", label: "Registered Customers", icon: FiUsers, count: stats.totalUsers },
-            { id: "coupons", label: "Coupons & Offers", icon: FiTag },
-          ].map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
-            return (
+            <button
+              type="button"
+              onClick={() => dispatch(toggleTheme())}
+              className="p-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700 transition cursor-pointer"
+              title="Toggle theme"
+            >
+              {theme === "dark" ? <FiSun size={18} /> : <FiMoon size={18} />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                fetchOverview();
+                if (activeTab === "shops") fetchShops();
+                if (activeTab === "delivery") fetchDeliveryBoys();
+                if (activeTab === "orders") fetchOrders();
+                if (activeTab === "menu") fetchMenuItems();
+                if (activeTab === "users") fetchUsers();
+                glassToast("Dashboard data refreshed", "success");
+              }}
+              disabled={refreshing}
+              className="p-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700 transition cursor-pointer"
+              title="Refresh"
+            >
+              <FiRefreshCw size={18} className={refreshing ? "animate-spin" : ""} />
+            </button>
+
+            <div className="flex items-center gap-2 pl-2 border-l border-gray-200 dark:border-zinc-800">
+              <div className="w-8 h-8 rounded-full bg-rose-100 dark:bg-rose-950/60 text-[#E23744] flex items-center justify-center font-black text-xs">
+                {userData?.fullName ? userData.fullName[0].toUpperCase() : "A"}
+              </div>
+              <div className="hidden md:block text-left">
+                <p className="text-xs font-bold leading-tight truncate max-w-[120px] text-gray-800 dark:text-zinc-100">
+                  {userData?.fullName || "Admin"}
+                </p>
+                <span className="text-[10px] text-gray-400 capitalize">
+                  Role: {userData?.role || "Admin"}
+                </span>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        {userData?.role !== "admin" && (
+          <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+            <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950/30 dark:to-orange-950/30 border border-amber-200 dark:border-amber-800/40 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-xl bg-amber-500 text-white shrink-0">
+                  <FiAlertCircle size={20} />
+                </div>
+                <div>
+                  <h4 className="text-sm font-bold text-amber-900 dark:text-amber-200">
+                    You are viewing Vingo Owner page with role: "{userData?.role || "user"}"
+                  </h4>
+                  <p className="text-xs text-amber-700 dark:text-amber-300">
+                    To unlock full master platform administration, click the button to claim Vingo Owner (Admin) access.
+                  </p>
+                </div>
+              </div>
               <button
-                key={tab.id}
-                onClick={() => {
-                  setActiveTab(tab.id);
-                  setSearchQuery("");
-                }}
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all whitespace-nowrap cursor-pointer ${
-                  isActive
-                    ? "bg-[#E23744] text-white shadow-md shadow-rose-500/20"
-                    : "text-gray-600 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800"
-                }`}
+                onClick={handleClaimAdmin}
+                className="px-4 py-2 bg-gradient-to-r from-[#E23744] to-rose-600 text-white font-bold text-xs rounded-xl shadow hover:shadow-md transition active:scale-95 cursor-pointer whitespace-nowrap"
               >
-                <Icon size={16} />
-                <span>{tab.label}</span>
-                {tab.count !== undefined && (
-                  <span
-                    className={`ml-1 px-1.5 py-0.5 rounded-md text-[10px] font-black ${
-                      isActive
-                        ? "bg-white/20 text-white"
-                        : "bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-400"
-                    }`}
-                  >
-                    {tab.count}
-                  </span>
-                )}
-                {tab.pendingCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-md text-[10px] font-black bg-amber-400 text-amber-950">
-                    {tab.pendingCount} pending
-                  </span>
-                )}
+                👑 Claim Vingo Owner Access
               </button>
-            );
-          })}
-        </div>
+            </div>
+          </div>
+        )}
+
+        <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
 
                 {activeTab === "overview" && (
           <div className="space-y-6 animate-in fade-in duration-300">
@@ -1997,6 +2006,7 @@ const VingoOwner = () => {
         onSelectShopId={openShopInspector}
         actionLoading={verifyActionLoading}
       />
+      </div>
     </div>
   );
 };

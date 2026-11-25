@@ -18,6 +18,7 @@ import EditItem from "./pages/editItem";
 import ShopEarnings from "./pages/ShopEarnings";
 import MyOrdersPage from "./pages/myOrders";
 import OrderDetails from "./components/OrderDetails";
+import OwnerLayout from "./components/OwnerLayout";
 
 import useGetCurrentUser from "./hooks/useGetCurrentUser";
 import useGetMyShop from "./hooks/useGetMyShop";
@@ -178,7 +179,7 @@ const App = () => {
   const renderProtected = (element) => {
     if (!userData) return <Navigate to="/signin" />;
     if (needsMobileCompletion) return <Navigate to="/select-role" />;
-    return element;
+    return <OwnerLayout>{element}</OwnerLayout>;
   };
 
   if (loading) {

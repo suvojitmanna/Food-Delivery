@@ -1,8 +1,7 @@
-import { useState, useMemo, useEffect } from "react";
-import Nav from "./Nav";
+import { useState, useMemo, useEffect, useCallback } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import { motion, AnimatePresence } from "framer-motion";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import OwnerCouponModal from "./OwnerCouponModal";
 import { switchActiveShop } from "../redux/ownerSlice";
 import {
@@ -58,8 +57,27 @@ const Dashboard = ({ shopData, onNavigate }) => {
   const { myShops } = useSelector((state) => state.owner);
   const { myOrders } = useSelector((state) => state.user);
   const dispatch = useDispatch();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const [hubTab, setHubTab] = useState("orders");
+  const rawTab = searchParams.get("tab");
+  const hubTab = useMemo(() => {
+    const allowed = ["orders", "outlets", "menu", "analytics"];
+    return allowed.includes(rawTab) ? rawTab : "orders";
+  }, [rawTab]);
+
+  const setHubTab = useCallback(
+    (nextTab) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.set("tab", nextTab);
+          return next;
+        },
+        { replace: true }
+      );
+    },
+    [setSearchParams]
+  );
 
   const [activeTab, setActiveTab] = useState("All");
   const [availabilityFilter, setAvailabilityFilter] = useState("all");
@@ -621,9 +639,7 @@ const OwnerDashboard = () => {
   const navigate = useNavigate();
 
   return (
-    <div className="w-full min-h-screen bg-[#F8FAFC] dark:bg-zinc-950 flex flex-col items-center antialiased text-slate-800 dark:text-zinc-100 font-sans pb-16 pt-20 sm:pt-22 transition-colors duration-200">
-      <Nav />
-
+    <div className="w-full min-h-full bg-[#F8FAFC] dark:bg-zinc-950 flex flex-col items-center antialiased text-slate-800 dark:text-zinc-100 font-sans pb-16 pt-4 sm:pt-6 transition-colors duration-200">
       <AnimatePresence mode="wait">
         {!myShopData ? (
           <EmptyState key="empty" onNavigate={navigate} />

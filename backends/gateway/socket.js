@@ -1,6 +1,7 @@
 import User from "./models/user.model.js";
 import Shop from "./models/shop.model.js";
 import DeliverAssignment from "./models/deliveryAssignment.model.js";
+import "./models/order.model.js";
 
 export const socketHandler = (io) => {
   io.on("connection", (socket) => {

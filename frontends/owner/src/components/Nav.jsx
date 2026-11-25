@@ -8,7 +8,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { serverUrl, glassToast } from "../config";
 import { setUserData, toggleTheme } from "../redux/userSlice";
 import { switchActiveShop } from "../redux/ownerSlice";
-import { FaPlus, FaUserCircle } from "react-icons/fa";
+import { FaUserCircle } from "react-icons/fa";
 import { TbReceipt2 } from "react-icons/tb";
 import {
   FiMic,
@@ -23,6 +23,7 @@ import {
   FiShield,
   FiX,
   FiExternalLink,
+  FiMenu,
 } from "react-icons/fi";
 import { useNavigate, useLocation } from "react-router-dom";
 import { RiEBikeLine } from "react-icons/ri";
@@ -57,9 +58,8 @@ const LocationMenu = ({
     >
       <div className="w-8 h-8 rounded-full bg-orange-100 dark:bg-orange-950/60 text-[#ff4d2d] flex items-center justify-center shrink-0">
         <FiCrosshair
-          className={`text-sm ${
-            isGpsLoading ? "animate-spin" : "group-hover:scale-110 transition-transform"
-          }`}
+          className={`text-sm ${isGpsLoading ? "animate-spin" : "group-hover:scale-110 transition-transform"
+            }`}
         />
       </div>
       <div className="flex-1 min-w-0">
@@ -105,7 +105,12 @@ const LocationMenu = ({
   </motion.div>
 );
 
-const Nav = () => {
+const Nav = ({
+  insideOwnerLayout = false,
+  onOpenMobileSidebar,
+  accountModalOpen,
+  onAccountModalChange,
+}) => {
   const { userData, city, myOrders, theme } = useSelector((state) => state.user);
   const { myShopData, myShops } = useSelector((state) => state.owner);
   const dispatch = useDispatch();
@@ -113,7 +118,21 @@ const Nav = () => {
   const location = useLocation();
 
   const [showInfo, setShowInfo] = useState(false);
-  const [showAccountModal, setShowAccountModal] = useState(false);
+  const [internalAccountModal, setInternalAccountModal] = useState(false);
+  const showAccountModal =
+    typeof accountModalOpen === "boolean" ? accountModalOpen : internalAccountModal;
+  const setShowAccountModal = useCallback(
+    (next) => {
+      if (onAccountModalChange) {
+        onAccountModalChange(
+          typeof next === "function" ? next(showAccountModal) : next
+        );
+      } else {
+        setInternalAccountModal(next);
+      }
+    },
+    [onAccountModalChange, showAccountModal]
+  );
   const [showChangeEmailBox, setShowChangeEmailBox] = useState(false);
   const [newAccountEmail, setNewAccountEmail] = useState("");
   const [showExtraEmailBox, setShowExtraEmailBox] = useState(false);
@@ -634,21 +653,62 @@ const Nav = () => {
 
   const shopsList = Array.isArray(myShops) && myShops.length > 0 ? myShops : myShopData ? [myShopData] : [];
 
+  const layoutPageTitle = useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    const tab = params.get("tab") || "orders";
+    const mode = params.get("mode");
+    const p = location.pathname;
+    if (p === "/") {
+      if (!myShopData) return "Partner Setup";
+      if (tab === "menu") return "Menu & Stock Control";
+      if (tab === "outlets") return "All Outlets & Menus";
+      if (tab === "analytics") return "Operations & KPIs";
+      return "Live Orders (KDS)";
+    }
+    if (p === "/my-order" || p === "/my-orders") return "Store Orders";
+    if (p === "/shop-earnings") return "Earnings & Payouts";
+    if (p === "/add-item") return "Add New Dish";
+    if (p.startsWith("/edit-item")) return "Edit Dish";
+    if (p === "/create-edit-shop") {
+      return mode === "new" || !myShopData ? "Register Restaurant" : "Outlet Settings";
+    }
+    if (p.startsWith("/track-order")) return "Order Details";
+    return "Partner Studio";
+  }, [location.pathname, location.search, myShopData]);
+
   return (
     <>
       <header
-        className={`fixed top-0 left-0 w-full z-50 transition-all duration-300 transform ${showResponsiveSearch || showSearch
-          ? "translate-y-0 opacity-100 pointer-events-auto"
-          : "-translate-y-full opacity-0 pointer-events-none"
-          }`}
+        className={
+          insideOwnerLayout
+            ? "sticky top-0 left-0 w-full z-30 transition-all duration-300"
+            : `fixed top-0 left-0 w-full z-50 transition-all duration-300 transform ${
+                showResponsiveSearch || showSearch
+                  ? "translate-y-0 opacity-100 pointer-events-auto"
+                  : "-translate-y-full opacity-0 pointer-events-none"
+              }`
+        }
       >
         <nav className="w-full bg-white/85 dark:bg-zinc-950/85 backdrop-blur-xl border-b border-slate-200/70 dark:border-zinc-800/80 shadow-[0_4px_24px_-8px_rgba(15,23,42,0.06)] dark:shadow-none transition-colors duration-200">
           <div className="max-w-7xl mx-auto px-4 md:px-6 h-16 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-4 md:gap-6 min-w-0">
+            <div className="flex items-center gap-3 md:gap-5 min-w-0">
+              {insideOwnerLayout && onOpenMobileSidebar && (
+                <button
+                  type="button"
+                  onClick={onOpenMobileSidebar}
+                  aria-label="Open left navigation menu"
+                  className="lg:hidden w-10 h-10 rounded-xl flex items-center justify-center bg-slate-100/80 dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 text-slate-700 dark:text-zinc-200 hover:border-[#ff4d2d]/50 hover:text-[#ff4d2d] transition cursor-pointer shrink-0"
+                >
+                  <FiMenu size={19} />
+                </button>
+              )}
+
               <motion.div
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
-                className="flex items-center gap-2.5 cursor-pointer select-none shrink-0"
+                className={`${
+                  insideOwnerLayout ? "flex lg:hidden" : "flex"
+                } items-center gap-2.5 cursor-pointer select-none shrink-0`}
                 onClick={() => navigate("/")}
               >
                 <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#ff4d2d] to-rose-600 flex items-center justify-center shadow-md shadow-orange-500/20 dark:shadow-none">
@@ -666,6 +726,14 @@ const Nav = () => {
                 </div>
               </motion.div>
 
+              {insideOwnerLayout && (
+                <div className="hidden lg:flex items-center gap-2.5 min-w-0">
+                  <h2 className="text-sm font-black tracking-tight text-slate-900 dark:text-white truncate">
+                    {layoutPageTitle}
+                  </h2>
+                </div>
+              )}
+
               {userData?.role === "owner" && shopsList.length > 0 && myShopData && (
                 <div className="relative hidden md:block" ref={outletDropdownRef}>
                   <button
@@ -674,9 +742,8 @@ const Nav = () => {
                     className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100/80 dark:bg-zinc-900 hover:bg-slate-200/70 dark:hover:bg-zinc-800 border border-slate-200/80 dark:border-zinc-800 transition-all cursor-pointer max-w-[260px]"
                   >
                     <span
-                      className={`w-2 h-2 rounded-full shrink-0 ${
-                        myShopData.isOpen !== false ? "bg-emerald-500 animate-pulse" : "bg-rose-500"
-                      }`}
+                      className={`w-2 h-2 rounded-full shrink-0 ${myShopData.isOpen !== false ? "bg-emerald-500 animate-pulse" : "bg-rose-500"
+                        }`}
                     />
                     <span className="text-xs font-bold text-slate-800 dark:text-zinc-100 truncate">
                       {myShopData.name}
@@ -685,9 +752,8 @@ const Nav = () => {
                       · {myShopData.outletName || myShopData.city || "Main"}
                     </span>
                     <FaChevronDown
-                      className={`text-[10px] text-slate-400 shrink-0 transition-transform ${
-                        showOutletDropdown ? "rotate-180 text-[#ff4d2d]" : ""
-                      }`}
+                      className={`text-[10px] text-slate-400 shrink-0 transition-transform ${showOutletDropdown ? "rotate-180 text-[#ff4d2d]" : ""
+                        }`}
                     />
                   </button>
 
@@ -727,11 +793,10 @@ const Nav = () => {
                                   setShowOutletDropdown(false);
                                   glassToast(`Active kitchen: ${s.name} (${s.city || "Branch"})`, "success");
                                 }}
-                                className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-xl text-left transition cursor-pointer ${
-                                  isCurrent
-                                    ? "bg-orange-50 dark:bg-orange-950/40 text-[#ff4d2d] border border-orange-200/70 dark:border-orange-900/50"
-                                    : "hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200"
-                                }`}
+                                className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-xl text-left transition cursor-pointer ${isCurrent
+                                  ? "bg-orange-50 dark:bg-orange-950/40 text-[#ff4d2d] border border-orange-200/70 dark:border-orange-900/50"
+                                  : "hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200"
+                                  }`}
                               >
                                 <div className="flex items-center gap-2.5 min-w-0">
                                   <div className="w-8 h-8 rounded-lg overflow-hidden bg-slate-100 dark:bg-zinc-800 shrink-0 border border-slate-200/70 dark:border-zinc-700 flex items-center justify-center">
@@ -745,9 +810,8 @@ const Nav = () => {
                                     <p className="text-xs font-bold truncate">{s.name}</p>
                                     <p className="text-[10px] text-slate-500 dark:text-zinc-400 truncate flex items-center gap-1">
                                       <span
-                                        className={`w-1.5 h-1.5 rounded-full ${
-                                          s.isOpen !== false ? "bg-emerald-500" : "bg-rose-500"
-                                        }`}
+                                        className={`w-1.5 h-1.5 rounded-full ${s.isOpen !== false ? "bg-emerald-500" : "bg-rose-500"
+                                          }`}
                                       />
                                       {s.outletName || s.city || "Branch"}
                                     </p>
@@ -839,55 +903,6 @@ const Nav = () => {
             </div>
 
             <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-              {userData?.role === "owner" && (
-                <>
-                  {myShopData && (
-                    <motion.button
-                      whileHover={{ scale: 1.02 }}
-                      whileTap={{ scale: 0.97 }}
-                      className="flex items-center gap-1.5 px-3.5 sm:px-4 h-9 sm:h-10 bg-gradient-to-r from-[#ff4d2d] to-orange-500 hover:from-[#e83e1f] hover:to-orange-600 rounded-xl text-xs font-bold text-white shadow-sm shadow-orange-500/20 transition-all cursor-pointer"
-                      onClick={() => navigate("/add-item")}
-                    >
-                      <FaPlus size={11} />
-                      <span>Add Food</span>
-                    </motion.button>
-                  )}
-
-                  <motion.button
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.97 }}
-                    className={`relative hidden lg:flex items-center gap-2 h-10 px-4 rounded-xl border transition-all text-xs font-bold cursor-pointer ${
-                      location.pathname === "/my-order" || location.pathname === "/my-orders"
-                        ? "bg-orange-50 dark:bg-orange-950/40 border-[#ff4d2d]/40 text-[#ff4d2d]"
-                        : "bg-slate-100/70 dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800 text-slate-700 dark:text-zinc-200 hover:border-[#ff4d2d]/40 hover:text-[#ff4d2d]"
-                    }`}
-                    onClick={() => navigate("/my-order")}
-                  >
-                    <TbReceipt2 size={17} className="shrink-0" />
-                    <span>My Orders</span>
-                    {ownerPendingOrders.length > 0 && (
-                      <span className="px-1.5 py-0.5 min-w-[20px] rounded-full bg-[#ff4d2d] text-white text-[10px] font-black flex items-center justify-center shadow-sm">
-                        {ownerPendingOrders.length}
-                      </span>
-                    )}
-                  </motion.button>
-
-                  <motion.button
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.97 }}
-                    className={`relative hidden lg:flex items-center gap-1.5 h-10 px-4 rounded-xl border transition-all text-xs font-bold cursor-pointer ${
-                      location.pathname === "/shop-earnings"
-                        ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
-                        : "bg-emerald-50/80 dark:bg-emerald-950/30 border-emerald-200/80 dark:border-emerald-900/50 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100/80 dark:hover:bg-emerald-950/50"
-                    }`}
-                    onClick={() => navigate("/shop-earnings")}
-                  >
-                    <FiDollarSign size={15} className="shrink-0" />
-                    <span>Earnings</span>
-                  </motion.button>
-                </>
-              )}
-
               {userData?.role === "user" && (
                 <>
                   <motion.button
@@ -1060,6 +1075,23 @@ const Nav = () => {
                           <FaGear className="text-slate-400 text-sm" />
                           <span>Account Settings</span>
                         </button>
+
+
+                        <button
+                          onClick={() => dispatch(toggleTheme())}
+                          aria-label="Toggle dark mode"
+                          title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+                          className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all text-xs font-medium text-slate-700 dark:text-zinc-200 cursor-pointer hover:bg-slate-100/80 dark:hover:bg-zinc-800"
+                        >
+                          {theme === "dark" ? (<>
+                            <FiSun className="text-lg text-amber-400" />
+                            <span>Dark Mode</span>
+                          </>) : (<>
+                            <FiMoon className="text-lg text-blue-700" />
+                            <span>Light Mode</span>
+                          </>)}
+                        </button>
+
 
                         {userData?.role === "user" && (
                           <>
