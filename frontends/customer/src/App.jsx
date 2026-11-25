@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import { useDispatch, useSelector } from "react-redux";
-import { addMyOrder, setTheme, updateRealtimeOrderStatus, updateShopInMyCityStatus } from "./redux/userSlice";
+import { addMyOrder, setTheme, updateRealtimeOrderStatus, updateShopInMyCityStatus, updateItemInMyCityStock } from "./redux/userSlice";
 import { updateShopStatus, updateItemAvailability } from "./redux/ownerSlice";
 import { glassToast, playNotificationSound } from "./config";
 
@@ -161,11 +161,31 @@ const App = () => {
     };
 
     const handleItemAvailabilityUpdated = (data) => {
-      const { itemId, isAvailable, name } = data || {};
+      const { itemId, isAvailable, dailyQuantity, remainingQuantity, name } = data || {};
       dispatch(updateItemAvailability({ itemId, isAvailable }));
+      dispatch(
+        updateItemInMyCityStock({
+          itemId,
+          isAvailable,
+          dailyQuantity,
+          remainingQuantity,
+        })
+      );
       if (typeof isAvailable === "boolean" && !isAvailable) {
         glassToast(`⚠️ ${name ? `"${name}"` : "A menu item"} just went OUT OF STOCK`, "error");
       }
+    };
+
+    const handleItemStockUpdated = (data) => {
+      const { itemId, isAvailable, dailyQuantity, remainingQuantity } = data || {};
+      dispatch(
+        updateItemInMyCityStock({
+          itemId,
+          isAvailable,
+          dailyQuantity,
+          remainingQuantity,
+        })
+      );
     };
 
     socket.on("connect", handleConnect);
@@ -176,6 +196,7 @@ const App = () => {
     socket.on("delivery-otp", handleDeliveryOtp);
     socket.on("shop-status-updated", handleShopStatusUpdated);
     socket.on("item-availability-updated", handleItemAvailabilityUpdated);
+    socket.on("item-stock-updated", handleItemStockUpdated);
 
     socket.on("connect_error", (error) => {
       console.error("[Client Socket] Error:", error.message);
@@ -196,6 +217,7 @@ const App = () => {
       socket.off("delivery-otp", handleDeliveryOtp);
       socket.off("shop-status-updated", handleShopStatusUpdated);
       socket.off("item-availability-updated", handleItemAvailabilityUpdated);
+      socket.off("item-stock-updated", handleItemStockUpdated);
       socket.off("connect_error");
     };
   }, [userData?._id, dispatch]);

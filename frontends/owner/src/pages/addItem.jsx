@@ -76,6 +76,9 @@ const AddItem = () => {
   const [preparationTime, setPreparationTime] = useState(
     () => initialDraft?.preparationTime ?? 15
   );
+  const [dailyQuantity, setDailyQuantity] = useState(
+    () => initialDraft?.dailyQuantity ?? ""
+  );
   const [description, setDescription] = useState(
     () => initialDraft?.description || ""
   );
@@ -90,6 +93,7 @@ const AddItem = () => {
     category !== CATEGORIES[0] ||
     type !== "Veg" ||
     Number(preparationTime) !== 15 ||
+    dailyQuantity !== "" ||
     Boolean(description.trim());
 
   useEffect(() => {
@@ -105,6 +109,7 @@ const AddItem = () => {
       category,
       type,
       preparationTime,
+      dailyQuantity,
       description,
     });
   }, [
@@ -119,6 +124,7 @@ const AddItem = () => {
     category,
     type,
     preparationTime,
+    dailyQuantity,
     description,
   ]);
   const [backendImage, setBackendImage] = useState(null);
@@ -155,6 +161,10 @@ const AddItem = () => {
       formData.append("type", type);
       formData.append("description", description);
       formData.append("preparationTime", preparationTime);
+
+      if (dailyQuantity !== "" && dailyQuantity !== null && dailyQuantity !== undefined) {
+        formData.append("dailyQuantity", dailyQuantity);
+      }
 
       if (gst) formData.append("gst", gst);
       formData.append("hasPackingFee", hasPackingFee);
@@ -287,6 +297,7 @@ const AddItem = () => {
                     setCategory(CATEGORIES[0]);
                     setType("Veg");
                     setPreparationTime(15);
+                    setDailyQuantity("");
                     setDescription("");
                     glassToast("Dish draft cleared", "success");
                   }}
@@ -424,6 +435,32 @@ const AddItem = () => {
                   className="w-full h-12 px-4 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-slate-900 dark:text-zinc-100 focus:border-[#ff4d2d] outline-none transition-all text-sm font-medium"
                 />
               </div>
+            </div>
+
+            <div className="p-4 bg-orange-50/50 dark:bg-zinc-800/40 rounded-2xl border border-orange-200/70 dark:border-zinc-800">
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 block">
+                  Quantity Per Day{" "}
+                  <span className="text-[11px] font-normal normal-case text-slate-400">
+                    (Daily Stock Limit)
+                  </span>
+                </label>
+                <span className="text-[11px] font-bold text-orange-600 dark:text-orange-400 tabular-nums">
+                  {dailyQuantity !== "" ? `${dailyQuantity} / day` : "Unlimited"}
+                </span>
+              </div>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                placeholder="e.g., 50 (Leave blank for unlimited)"
+                value={dailyQuantity}
+                onChange={(e) => setDailyQuantity(e.target.value)}
+                className="w-full h-12 px-4 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 focus:border-[#ff4d2d] focus:ring-2 focus:ring-[#ff4d2d]/15 outline-none transition-all text-sm font-medium"
+              />
+              <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-1.5">
+                Automatically decreases when customers order and resets to this quantity every day.
+              </p>
             </div>
 
             <div>

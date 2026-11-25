@@ -55,7 +55,7 @@ const UserOrderPage = ({ orders = [] }) => {
   const [searchTerm, setSearchTerm] = useState("");
   const [isListening, setIsListening] = useState(false);
   const recognitionRef = useRef(null);
-  const { myOrders } = useSelector((state) => state.user);
+  const { myOrders, itemsInMyCity } = useSelector((state) => state.user);
 
   const [ratingOrder, setRatingOrder] = useState(null);
   const [foodRating, setFoodRating] = useState(5);
@@ -430,7 +430,23 @@ const UserOrderPage = ({ orders = [] }) => {
         ? item.item._id
         : item.item) || item._id;
 
+    const liveItem = itemsInMyCity?.find(
+      (it) => it._id?.toString() === itemId?.toString()
+    );
+    if (liveItem) {
+      const hasLimit =
+        liveItem.dailyQuantity !== null && liveItem.dailyQuantity !== undefined;
+      const remaining = hasLimit
+        ? Math.max(0, Number(liveItem.remainingQuantity ?? liveItem.dailyQuantity))
+        : null;
+      if (liveItem.isAvailable === false || (hasLimit && remaining <= 0)) {
+        glassToast(`⚠️ "${item.name}" is currently sold out.`, "error");
+        return;
+      }
+    }
+
     const normalizedItem = {
+      ...(liveItem || {}),
       ...item,
       _id: itemId,
       quantity: 1,
@@ -443,6 +459,7 @@ const UserOrderPage = ({ orders = [] }) => {
   const handleReorderAll = (order) => {
     if (!order?.shopOrders?.length) return;
     let addedCount = 0;
+    let skippedCount = 0;
     order.shopOrders.forEach((shopOrder) => {
       shopOrder.items?.forEach((item) => {
         const itemId =
@@ -450,10 +467,30 @@ const UserOrderPage = ({ orders = [] }) => {
             ? item.item._id
             : item.item) || item._id;
 
+        const liveItem = itemsInMyCity?.find(
+          (it) => it._id?.toString() === itemId?.toString()
+        );
+        let qtyToAdd = item.quantity || 1;
+        if (liveItem) {
+          const hasLimit =
+            liveItem.dailyQuantity !== null && liveItem.dailyQuantity !== undefined;
+          const remaining = hasLimit
+            ? Math.max(0, Number(liveItem.remainingQuantity ?? liveItem.dailyQuantity))
+            : null;
+          if (liveItem.isAvailable === false || (hasLimit && remaining <= 0)) {
+            skippedCount += 1;
+            return;
+          }
+          if (hasLimit) {
+            qtyToAdd = Math.min(qtyToAdd, remaining);
+          }
+        }
+
         const normalizedItem = {
+          ...(liveItem || {}),
           ...item,
           _id: itemId,
-          quantity: item.quantity || 1,
+          quantity: qtyToAdd,
         };
 
         dispatch(
@@ -467,10 +504,17 @@ const UserOrderPage = ({ orders = [] }) => {
     });
 
     if (addedCount > 0) {
-      glassToast("All items added to cart!", "success");
+      glassToast(
+        skippedCount > 0
+          ? `Added ${addedCount} available item(s). ${skippedCount} sold-out item(s) skipped.`
+          : "All items added to cart!",
+        "success"
+      );
       setTimeout(() => {
         window.dispatchEvent(new Event("open-cart-sheet"));
       }, 100);
+    } else if (skippedCount > 0) {
+      glassToast("All items from this order are currently sold out.", "error");
     }
   };
 

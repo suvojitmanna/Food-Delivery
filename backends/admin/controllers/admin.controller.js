@@ -186,7 +186,7 @@ export const getAllShops = async (req, res) => {
       .populate("verifiedBy", "fullName email")
       .populate(
         "items",
-        "name price originalPrice category type image isAvailable preparationTime gst hasPackingFee description rating totalReviews"
+        "name price originalPrice category type image isAvailable preparationTime gst hasPackingFee description rating totalReviews dailyQuantity remainingQuantity lastQuantityResetDate"
       )
       .sort({ createdAt: -1 });
 
@@ -267,7 +267,7 @@ export const getShopFullDetails = async (req, res) => {
       .populate("verifiedBy", "fullName email")
       .populate(
         "items",
-        "name price originalPrice category type image isAvailable preparationTime gst hasPackingFee description rating totalReviews"
+        "name price originalPrice category type image isAvailable preparationTime gst hasPackingFee description rating totalReviews dailyQuantity remainingQuantity lastQuantityResetDate"
       );
 
     if (!shop) {
@@ -325,7 +325,7 @@ export const getOwnerFullDetails = async (req, res) => {
       .populate("verifiedBy", "fullName email")
       .populate(
         "items",
-        "name price originalPrice category type image isAvailable preparationTime gst hasPackingFee description rating totalReviews"
+        "name price originalPrice category type image isAvailable preparationTime gst hasPackingFee description rating totalReviews dailyQuantity remainingQuantity lastQuantityResetDate"
       )
       .sort({ createdAt: -1 });
 

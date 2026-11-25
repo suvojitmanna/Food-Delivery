@@ -161,6 +161,13 @@ const SidebarNavBody = ({
         title: "Menu & Catalog",
         items: [
           {
+            id: "analytics",
+            label: "Operations & KPIs",
+            icon: FiBarChart2,
+            to: "/?tab=analytics",
+            isActive: pathname === "/" && currentTab === "analytics",
+          },
+          {
             id: "menu",
             label: "Menu & Stock",
             icon: FiLayers,
@@ -197,13 +204,6 @@ const SidebarNavBody = ({
             badgeTone: "neutral",
           },
           {
-            id: "analytics",
-            label: "Operations & KPIs",
-            icon: FiBarChart2,
-            to: "/?tab=analytics",
-            isActive: pathname === "/" && currentTab === "analytics",
-          },
-          {
             id: "coupons",
             label: "Offers & Coupons",
             icon: FiTag,
@@ -228,15 +228,15 @@ const SidebarNavBody = ({
         items: [
           ...(myShopData
             ? [
-                {
-                  id: "edit-shop",
-                  label: "Outlet Settings",
-                  icon: FiSliders,
-                  to: `/create-edit-shop?mode=edit&shopId=${myShopData._id}`,
-                  isActive:
-                    pathname === "/create-edit-shop" && currentMode !== "new",
-                },
-              ]
+              {
+                id: "edit-shop",
+                label: "Outlet Settings",
+                icon: FiSliders,
+                to: `/create-edit-shop?mode=edit&shopId=${myShopData._id}`,
+                isActive:
+                  pathname === "/create-edit-shop" && currentMode !== "new",
+              },
+            ]
             : []),
           {
             id: "new-shop",
@@ -320,9 +320,8 @@ const SidebarNavBody = ({
     <div className="flex flex-col h-full w-full">
       {/* Top Brand Header */}
       <div
-        className={`h-16 shrink-0 flex items-center border-b border-slate-200/70 dark:border-zinc-800/80 ${
-          isCompact ? "justify-center px-2" : "justify-between px-4"
-        }`}
+        className={`h-16 shrink-0 flex items-center border-b border-slate-200/70 dark:border-zinc-800/80 ${isCompact ? "justify-center px-2" : "justify-between px-4"
+          }`}
       >
         <motion.button
           type="button"
@@ -411,13 +410,11 @@ const SidebarNavBody = ({
                   ? `${myShopData.name} (${myShopData.outletName || myShopData.city || "Branch"})`
                   : "Switch active restaurant outlet"
               }
-              className={`w-full flex items-center rounded-2xl border transition-all cursor-pointer ${
-                isCompact ? "justify-center p-2" : "justify-between gap-2.5 p-2.5"
-              } ${
-                outletMenuOpen
+              className={`w-full flex items-center rounded-2xl border transition-all cursor-pointer ${isCompact ? "justify-center p-2" : "justify-between gap-2.5 p-2.5"
+                } ${outletMenuOpen
                   ? "bg-orange-50/90 dark:bg-orange-950/30 border-[#ff4d2d]/50 shadow-xs"
                   : "bg-slate-50/90 dark:bg-zinc-900/80 border-slate-200/80 dark:border-zinc-800 hover:border-orange-300 dark:hover:border-zinc-700"
-              }`}
+                }`}
             >
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="relative w-9 h-9 rounded-xl overflow-hidden bg-white dark:bg-zinc-800 border border-slate-200/80 dark:border-zinc-700 shrink-0 flex items-center justify-center">
@@ -431,13 +428,12 @@ const SidebarNavBody = ({
                     <FaStore size={14} className="text-[#ff4d2d]" />
                   )}
                   <span
-                    className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white dark:border-zinc-900 ${
-                      !isActiveShopVerified
+                    className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white dark:border-zinc-900 ${!isActiveShopVerified
                         ? "bg-amber-500"
                         : isActiveShopOpen
                           ? "bg-emerald-500"
                           : "bg-rose-500"
-                    }`}
+                      }`}
                   />
                 </div>
 
@@ -476,9 +472,8 @@ const SidebarNavBody = ({
               {!isCompact && (
                 <FiChevronDown
                   size={14}
-                  className={`text-slate-400 shrink-0 transition-transform ${
-                    outletMenuOpen ? "rotate-180 text-[#ff4d2d]" : ""
-                  }`}
+                  className={`text-slate-400 shrink-0 transition-transform ${outletMenuOpen ? "rotate-180 text-[#ff4d2d]" : ""
+                    }`}
                 />
               )}
             </button>
@@ -529,17 +524,15 @@ const SidebarNavBody = ({
                               "success"
                             );
                           }}
-                          className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-xl text-left transition cursor-pointer ${
-                            isCurrent
+                          className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-xl text-left transition cursor-pointer ${isCurrent
                               ? "bg-orange-50 dark:bg-orange-950/40 text-[#ff4d2d] border border-orange-200/70 dark:border-orange-900/50"
                               : "hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200"
-                          }`}
+                            }`}
                         >
                           <div className="flex items-center gap-2 min-w-0">
                             <span
-                              className={`w-2 h-2 rounded-full shrink-0 ${
-                                shopOpen ? "bg-emerald-500" : "bg-rose-500"
-                              }`}
+                              className={`w-2 h-2 rounded-full shrink-0 ${shopOpen ? "bg-emerald-500" : "bg-rose-500"
+                                }`}
                             />
                             <div className="min-w-0">
                               <p className="text-xs font-bold truncate">
@@ -569,9 +562,8 @@ const SidebarNavBody = ({
               if (isMobile && onCloseMobile) onCloseMobile();
             }}
             title="Setup Your Restaurant"
-            className={`w-full flex items-center rounded-2xl bg-gradient-to-r from-[#ff4d2d] to-orange-500 text-white shadow-sm shadow-orange-500/20 hover:from-[#e83e1f] hover:to-orange-600 transition cursor-pointer ${
-              isCompact ? "justify-center p-2.5" : "gap-2.5 p-3"
-            }`}
+            className={`w-full flex items-center rounded-2xl bg-gradient-to-r from-[#ff4d2d] to-orange-500 text-white shadow-sm shadow-orange-500/20 hover:from-[#e83e1f] hover:to-orange-600 transition cursor-pointer ${isCompact ? "justify-center p-2.5" : "gap-2.5 p-3"
+              }`}
           >
             <FiPlusCircle size={17} className="shrink-0" />
             {!isCompact && (
@@ -621,11 +613,10 @@ const SidebarNavBody = ({
                     onClick={() => handleNavClick(item)}
                     title={isCompact ? item.label : undefined}
                     aria-current={item.isActive ? "page" : undefined}
-                    className={`relative w-full flex items-center rounded-xl transition-colors duration-150 cursor-pointer group ${
-                      isCompact
+                    className={`relative w-full flex items-center rounded-xl transition-colors duration-150 cursor-pointer group ${isCompact
                         ? "justify-center h-11 px-2"
                         : "justify-between gap-2.5 px-3 py-2.5"
-                    } ${item.isActive ? "text-white" : inactiveClass}`}
+                      } ${item.isActive ? "text-white" : inactiveClass}`}
                   >
                     {item.isActive && (
                       <motion.span
@@ -653,13 +644,12 @@ const SidebarNavBody = ({
                       )}
                       <Icon
                         size={18}
-                        className={`shrink-0 transition-transform duration-150 group-hover:scale-110 ${
-                          item.isActive
+                        className={`shrink-0 transition-transform duration-150 group-hover:scale-110 ${item.isActive
                             ? "text-white"
                             : isEmerald
                               ? "text-emerald-600 dark:text-emerald-400"
                               : "text-slate-400 dark:text-zinc-400 group-hover:text-[#ff4d2d]"
-                        }`}
+                          }`}
                       />
                       {!isCompact && (
                         <span className="text-xs font-bold truncate">
@@ -687,13 +677,12 @@ const SidebarNavBody = ({
                       item.badge !== null &&
                       item.badge !== undefined && (
                         <span
-                          className={`absolute z-10 top-1.5 right-1.5 w-2 h-2 rounded-full ring-2 ring-white dark:ring-zinc-950 ${
-                            item.badgeTone === "urgent"
+                          className={`absolute z-10 top-1.5 right-1.5 w-2 h-2 rounded-full ring-2 ring-white dark:ring-zinc-950 ${item.badgeTone === "urgent"
                               ? "bg-[#ff4d2d] animate-ping"
                               : item.badgeTone === "danger"
                                 ? "bg-rose-500"
                                 : "bg-orange-400"
-                          }`}
+                            }`}
                         />
                       )}
                   </motion.button>
@@ -715,9 +704,8 @@ const SidebarNavBody = ({
             if (isMobile && onCloseMobile) onCloseMobile();
           }}
           title={isCompact ? "Account Settings" : undefined}
-          className={`w-full flex items-center rounded-xl text-xs font-semibold text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-900 hover:text-slate-900 dark:hover:text-white transition cursor-pointer ${
-            isCompact ? "justify-center h-10 px-2" : "gap-3 px-3 py-2"
-          }`}
+          className={`w-full flex items-center rounded-xl text-xs font-semibold text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-900 hover:text-slate-900 dark:hover:text-white transition cursor-pointer ${isCompact ? "justify-center h-10 px-2" : "gap-3 px-3 py-2"
+            }`}
         >
           <FaGear size={15} className="text-slate-400 dark:text-zinc-400 shrink-0" />
           {!isCompact && <span>Account Settings</span>}
@@ -732,9 +720,8 @@ const SidebarNavBody = ({
           title={
             theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"
           }
-          className={`w-full flex items-center rounded-xl text-xs font-semibold text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-900 hover:text-slate-900 dark:hover:text-white transition cursor-pointer ${
-            isCompact ? "justify-center h-10 px-2" : "justify-between px-3 py-2"
-          }`}
+          className={`w-full flex items-center rounded-xl text-xs font-semibold text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-900 hover:text-slate-900 dark:hover:text-white transition cursor-pointer ${isCompact ? "justify-center h-10 px-2" : "justify-between px-3 py-2"
+            }`}
         >
           <span className="flex items-center gap-3">
             <AnimatePresence mode="wait" initial={false}>
@@ -765,14 +752,12 @@ const SidebarNavBody = ({
         </motion.button>
 
         <div
-          className={`pt-2 mt-1 border-t border-slate-200/70 dark:border-zinc-800/80 flex items-center ${
-            isCompact ? "flex-col gap-2" : "justify-between gap-2"
-          }`}
+          className={`pt-2 mt-1 border-t border-slate-200/70 dark:border-zinc-800/80 flex items-center ${isCompact ? "flex-col gap-2" : "justify-between gap-2"
+            }`}
         >
           <div
-            className={`flex items-center gap-2.5 min-w-0 ${
-              isCompact ? "justify-center" : ""
-            }`}
+            className={`flex items-center gap-2.5 min-w-0 ${isCompact ? "justify-center" : ""
+              }`}
             title={userData?.fullName || "Partner"}
           >
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-slate-100 to-slate-200 dark:from-zinc-800 dark:to-zinc-700 border border-slate-200 dark:border-zinc-700 overflow-hidden flex items-center justify-center shrink-0">
@@ -843,9 +828,8 @@ const OwnerSidebar = ({
     <>
       {/* Desktop Fixed Left Sidebar */}
       <aside
-        className={`hidden lg:flex flex-col fixed top-0 left-0 bottom-0 z-40 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-xl border-r border-slate-200/80 dark:border-zinc-800/80 shadow-[4px_0_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-none transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] select-none ${
-          collapsed ? "w-[78px]" : "w-[264px]"
-        }`}
+        className={`hidden lg:flex flex-col fixed top-0 left-0 bottom-0 z-40 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-xl border-r border-slate-200/80 dark:border-zinc-800/80 shadow-[4px_0_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-none transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] select-none ${collapsed ? "w-[78px]" : "w-[264px]"
+          }`}
       >
         <SidebarNavBody
           collapsed={collapsed}

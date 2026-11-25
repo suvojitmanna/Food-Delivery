@@ -1071,32 +1071,6 @@ const Nav = ({
                 </motion.button>
               )}
 
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.94 }}
-                onClick={() => dispatch(toggleTheme())}
-                aria-label="Toggle dark mode"
-                title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
-                className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center bg-slate-100/80 dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 text-slate-700 dark:text-amber-400 hover:bg-orange-50 dark:hover:bg-zinc-800 hover:border-orange-200 dark:hover:border-zinc-700 transition-all cursor-pointer overflow-hidden"
-              >
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.span
-                    key={theme === "dark" ? "sun" : "moon"}
-                    initial={{ rotate: -40, scale: 0.65, opacity: 0 }}
-                    animate={{ rotate: 0, scale: 1, opacity: 1 }}
-                    exit={{ rotate: 40, scale: 0.65, opacity: 0 }}
-                    transition={{ duration: 0.16 }}
-                    className="flex items-center justify-center"
-                  >
-                    {theme === "dark" ? (
-                      <FiSun className="text-lg text-amber-400" />
-                    ) : (
-                      <FiMoon className="text-lg text-slate-700" />
-                    )}
-                  </motion.span>
-                </AnimatePresence>
-              </motion.button>
-
               <div className="relative" ref={dropdownRef}>
                 <motion.button
                   whileHover={{ scale: 1.02 }}

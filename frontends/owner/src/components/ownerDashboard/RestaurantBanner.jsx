@@ -14,7 +14,7 @@ const RestaurantBanner = ({ shopData, onNavigate }) => {
   return (
     <motion.div
       variants={itemVariants}
-      className="bg-white dark:bg-zinc-900 rounded-3xl border border-slate-200/80 dark:border-zinc-800 overflow-hidden shadow-xs group transition-colors duration-200"
+      className="bg-white dark:bg-zinc-900 rounded-md border border-slate-200/80 dark:border-zinc-800 overflow-hidden shadow-xs group transition-colors duration-200"
     >
       <div className="relative h-52 sm:h-72 overflow-hidden bg-zinc-900">
         {shopData.image && (

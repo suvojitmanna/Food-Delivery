@@ -114,6 +114,10 @@ const shopOrderSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    stockRestored: {
+      type: Boolean,
+      default: false,
+    },
   },
   { timestamps: true },
 );
@@ -269,6 +273,14 @@ const orderSchema = new mongoose.Schema(
     deliveryComment: {
       type: String,
       default: "",
+    },
+    stockDeducted: {
+      type: Boolean,
+      default: false,
+    },
+    stockRestored: {
+      type: Boolean,
+      default: false,
     },
   },
   {

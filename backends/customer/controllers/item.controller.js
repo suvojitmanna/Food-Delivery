@@ -1,6 +1,13 @@
 import Item from "../models/item.model.js";
 import Shop from "../models/shop.model.js";
 import uploadOnCloudinary from "../utils/cloudinary.js";
+import {
+  emitItemStockUpdates,
+  formatItemStockPayload,
+  getTodayISTDateStr,
+  parseDailyQuantityInput,
+  syncDailyStockForItems,
+} from "../../../shared/utils/itemStock.js";
 
 export const addItem = async (req, res) => {
   try {
@@ -18,6 +25,7 @@ export const addItem = async (req, res) => {
       preparationTime,
       hasPackingFee,
       gst,
+      dailyQuantity,
     } = req.body;
     if (!name || !price || !category || !type) {
       return res.status(400).json({
@@ -25,6 +33,23 @@ export const addItem = async (req, res) => {
         message: "Please fill all required fields",
       });
     }
+
+    const parsedDaily = parseDailyQuantityInput(dailyQuantity);
+    if (parsedDaily.error) {
+      return res.status(400).json({
+        success: false,
+        message: parsedDaily.error,
+      });
+    }
+    const resolvedDailyQty =
+      parsedDaily.provided && parsedDaily.value !== undefined
+        ? parsedDaily.value
+        : null;
+    const resolvedRemainingQty = resolvedDailyQty;
+    const resolvedResetDate =
+      resolvedDailyQty !== null ? getTodayISTDateStr() : "";
+    const resolvedAutoOutOfStock = resolvedDailyQty === 0;
+    const resolvedIsAvailable = resolvedDailyQty === 0 ? false : isAvailable;
 
     const targetShopId = req.body.shop || req.body.shopId;
     let shop = null;
@@ -66,18 +91,23 @@ export const addItem = async (req, res) => {
       category,
       shop: shop._id,
       type,
-      isAvailable,
+      isAvailable: resolvedIsAvailable,
       isFeatured,
       rating,
       totalReviews,
       preparationTime,
       hasPackingFee,
       gst,
+      dailyQuantity: resolvedDailyQty,
+      remainingQuantity: resolvedRemainingQty,
+      lastQuantityResetDate: resolvedResetDate,
+      autoOutOfStock: resolvedAutoOutOfStock,
     });
 
     shop.items.push(item._id);
     await shop.save();
     const updatedShop = await Shop.findById(shop._id).populate("items");
+    await syncDailyStockForItems(Item, updatedShop?.items || []);
 
     return res.status(201).json({
       success: true,
@@ -111,6 +141,8 @@ export const editItem = async (req, res) => {
       preparationTime,
       hasPackingFee,
       gst,
+      dailyQuantity,
+      remainingQuantity,
     } = req.body;
 
     const item = await Item.findById(itemId);
@@ -130,6 +162,26 @@ export const editItem = async (req, res) => {
         message: "You are not authorized to edit this item",
       });
     }
+
+    await syncDailyStockForItems(Item, [item]);
+    const prevAvailable = item.isAvailable !== false;
+
+    const parsedDaily = parseDailyQuantityInput(dailyQuantity);
+    if (parsedDaily.error) {
+      return res.status(400).json({
+        success: false,
+        message: parsedDaily.error,
+      });
+    }
+
+    const parsedRemaining = parseDailyQuantityInput(remainingQuantity);
+    if (parsedRemaining.error) {
+      return res.status(400).json({
+        success: false,
+        message: parsedRemaining.error,
+      });
+    }
+
     let imageUrl = item.image;
     if (req.file) {
       const uploadedImage = await uploadOnCloudinary(req.file.path);
@@ -152,8 +204,76 @@ export const editItem = async (req, res) => {
     item.preparationTime = preparationTime || item.preparationTime;
     item.hasPackingFee = hasPackingFee || item.hasPackingFee;
     item.gst = gst || item.gst;
+
+    if (parsedDaily.provided) {
+      if (parsedDaily.value === null) {
+        item.dailyQuantity = null;
+        item.remainingQuantity = null;
+        item.lastQuantityResetDate = "";
+        if (item.autoOutOfStock) {
+          item.isAvailable = true;
+          item.autoOutOfStock = false;
+        }
+      } else {
+        const prevDaily = item.dailyQuantity;
+        const newDaily = parsedDaily.value;
+        item.dailyQuantity = newDaily;
+        item.lastQuantityResetDate = getTodayISTDateStr();
+
+        if (parsedRemaining.provided && parsedRemaining.value !== null) {
+          item.remainingQuantity = Math.min(newDaily, parsedRemaining.value);
+        } else if (prevDaily === null || prevDaily === undefined) {
+          item.remainingQuantity = newDaily;
+        } else {
+          const delta = newDaily - Number(prevDaily);
+          const currentRem = Number(item.remainingQuantity ?? newDaily);
+          item.remainingQuantity = Math.max(
+            0,
+            Math.min(newDaily, currentRem + delta),
+          );
+        }
+
+        if (item.remainingQuantity <= 0) {
+          item.remainingQuantity = 0;
+          item.isAvailable = false;
+          item.autoOutOfStock = true;
+        } else if (item.autoOutOfStock) {
+          item.isAvailable = true;
+          item.autoOutOfStock = false;
+        }
+      }
+    } else if (
+      parsedRemaining.provided &&
+      parsedRemaining.value !== null &&
+      item.dailyQuantity !== null &&
+      item.dailyQuantity !== undefined
+    ) {
+      item.remainingQuantity = Math.min(
+        item.dailyQuantity,
+        parsedRemaining.value,
+      );
+      item.lastQuantityResetDate = getTodayISTDateStr();
+      if (item.remainingQuantity <= 0) {
+        item.remainingQuantity = 0;
+        item.isAvailable = false;
+        item.autoOutOfStock = true;
+      } else if (item.autoOutOfStock) {
+        item.isAvailable = true;
+        item.autoOutOfStock = false;
+      }
+    }
+
     await item.save();
     await item.populate("shop");
+
+    const io = req.app.get("io");
+    emitItemStockUpdates(io, [
+      formatItemStockPayload(
+        item,
+        prevAvailable !== (item.isAvailable !== false),
+      ),
+    ]);
+
     return res.status(200).json({
       success: true,
       message: "Item updated successfully",
@@ -178,6 +298,7 @@ export const getSingleItem = async (req, res) => {
         message: "Item not found",
       });
     }
+    await syncDailyStockForItems(Item, [item]);
     res.status(200).json({
       success: true,
       item,
@@ -239,8 +360,11 @@ export const getItemByCity = async (req, res) => {
     const items = allItems.filter(
       (item) =>
         item.shop &&
-        !["draft", "under_review", "rejected"].includes(item.shop.onboardingStatus)
+        !["draft", "under_review", "rejected"].includes(
+          item.shop.onboardingStatus,
+        ),
     );
+    await syncDailyStockForItems(Item, items);
 
     return res.status(200).json({
       success: true,
@@ -367,14 +491,19 @@ export const globalSearch = async (req, res) => {
     const itemMatches = await Item.find({
       $or: [{ name: regex }, { description: regex }, { category: regex }],
     })
-      .populate("shop", "name image description location city isOpen openTime closeTime onboardingStatus")
+      .populate(
+        "shop",
+        "name image description location city isOpen openTime closeTime onboardingStatus",
+      )
       .lean();
 
     const items = itemMatches
       .map((item) => {
         const shop = item.shop;
         if (!shop) return null;
-        if (["draft", "under_review", "rejected"].includes(shop.onboardingStatus)) {
+        if (
+          ["draft", "under_review", "rejected"].includes(shop.onboardingStatus)
+        ) {
           return null;
         }
         if (!isShopCurrentlyOpen(shop)) {
@@ -418,6 +547,8 @@ export const globalSearch = async (req, res) => {
       ...new Set(items.map((item) => item.category).filter(Boolean)),
     ];
 
+    await syncDailyStockForItems(Item, items);
+
     return res.status(200).json({
       success: true,
       restaurants,
@@ -459,24 +590,41 @@ export const toggleItemAvailability = async (req, res) => {
       });
     }
 
-    item.isAvailable =
+    await syncDailyStockForItems(Item, [item]);
+
+    const nextAvailable =
       typeof isAvailable === "boolean" ? isAvailable : !item.isAvailable;
+    item.isAvailable = nextAvailable;
+    item.autoOutOfStock = false;
+
+    if (
+      nextAvailable === true &&
+      item.dailyQuantity !== null &&
+      item.dailyQuantity !== undefined &&
+      item.dailyQuantity > 0 &&
+      (item.remainingQuantity === null ||
+        item.remainingQuantity === undefined ||
+        item.remainingQuantity <= 0)
+    ) {
+      item.remainingQuantity = item.dailyQuantity;
+      item.lastQuantityResetDate = getTodayISTDateStr();
+    }
+
     await item.save();
 
     const updatedShop = await Shop.findById(shop._id).populate("items");
+    await syncDailyStockForItems(Item, updatedShop?.items || []);
 
     const io = req.app.get("io");
     if (io) {
-      io.emit("item-availability-updated", {
-        itemId: item._id,
-        shopId: shop._id,
-        isAvailable: item.isAvailable,
-      });
+      const payload = formatItemStockPayload(item, true);
+      io.emit("item-stock-updated", payload);
+      io.emit("item-availability-updated", payload);
     }
 
     return res.status(200).json({
       success: true,
-      message: `${item.name} is now ${item.isAvailable ? "In Stock (Available)" : "Out of Stock (Sold Out)"}`,
+      message: `${item.name} is now ${item.isAvailable ? "In Stock (Available)" : "Out of Stock (Out of Stock)"}`,
       item,
       shop: updatedShop,
     });

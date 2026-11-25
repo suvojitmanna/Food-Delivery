@@ -3,6 +3,7 @@ import Order from "../models/order.model.js";
 import Item from "../models/item.model.js";
 import Brand from "../models/brand.model.js";
 import uploadOnCloudinary from "../utils/cloudinary.js";
+import { syncDailyStockForShops } from "../../../shared/utils/itemStock.js";
 
 export const getBrands = async (req, res) => {
   try {
@@ -372,6 +373,8 @@ export const getMyShop = async (req, res) => {
       .populate("items")
       .sort({ createdAt: -1 });
 
+    await syncDailyStockForShops(Item, shops);
+
     let currentShop = null;
     if (shopId) {
       currentShop = shops.find((s) => s._id.toString() === shopId.toString());
@@ -441,6 +444,8 @@ export const getShopByCity = async (req, res) => {
       .populate("owner")
       .populate("brand")
       .populate("items");
+
+    await syncDailyStockForShops(Item, shops);
 
     return res.status(200).json({
       success: true,

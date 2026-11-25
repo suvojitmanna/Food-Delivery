@@ -3,7 +3,7 @@ import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import { useDispatch, useSelector } from "react-redux";
 import { addMyOrder, setTheme, updateRealtimeOrderStatus } from "./redux/userSlice";
-import { updateShopStatus, updateItemAvailability, updateShopVerification } from "./redux/ownerSlice";
+import { updateShopStatus, updateItemAvailability, updateItemStock, updateShopVerification } from "./redux/ownerSlice";
 import { glassToast, playNotificationSound } from "./config";
 
 import Signup from "./pages/signup";
@@ -137,9 +137,31 @@ const App = () => {
     };
 
     const handleItemAvailabilityUpdated = (data) => {
-      const { itemId, isAvailable, name } = data || {};
-      dispatch(updateItemAvailability({ itemId, isAvailable }));
-      glassToast(`${name || "Item"} is now ${isAvailable ? "In Stock" : "Out of Stock"}`, isAvailable ? "success" : "error");
+      const { itemId, isAvailable, dailyQuantity, remainingQuantity, name } = data || {};
+      dispatch(
+        updateItemAvailability({
+          itemId,
+          isAvailable,
+          dailyQuantity,
+          remainingQuantity,
+        })
+      );
+      glassToast(
+        `${name || "Item"} is now ${isAvailable ? "In Stock" : "Out of Stock"}`,
+        isAvailable ? "success" : "error"
+      );
+    };
+
+    const handleItemStockUpdated = (data) => {
+      const { itemId, isAvailable, dailyQuantity, remainingQuantity } = data || {};
+      dispatch(
+        updateItemStock({
+          itemId,
+          isAvailable,
+          dailyQuantity,
+          remainingQuantity,
+        })
+      );
     };
 
     socket.on("connect", handleConnect);
@@ -150,6 +172,7 @@ const App = () => {
     socket.on("shop-status-updated", handleShopStatusUpdated);
     socket.on("shop-verification-updated", handleShopVerificationUpdated);
     socket.on("item-availability-updated", handleItemAvailabilityUpdated);
+    socket.on("item-stock-updated", handleItemStockUpdated);
 
     if (!socket.connected) {
       socket.connect();
@@ -166,6 +189,7 @@ const App = () => {
       socket.off("shop-status-updated", handleShopStatusUpdated);
       socket.off("shop-verification-updated", handleShopVerificationUpdated);
       socket.off("item-availability-updated", handleItemAvailabilityUpdated);
+      socket.off("item-stock-updated", handleItemStockUpdated);
     };
   }, [userData?._id, dispatch]);
 

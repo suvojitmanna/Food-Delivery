@@ -33,28 +33,67 @@ const ownerSlice = createSlice({
     },
 
     updateItemAvailability: (state, action) => {
-      const { itemId, isAvailable } = action.payload;
+      const { itemId, isAvailable, dailyQuantity, remainingQuantity } = action.payload;
+      const applyUpdate = (item) => {
+        if (typeof isAvailable === "boolean") item.isAvailable = isAvailable;
+        if (dailyQuantity !== undefined) item.dailyQuantity = dailyQuantity;
+        if (remainingQuantity !== undefined) item.remainingQuantity = remainingQuantity;
+      };
       if (state.myShopData?.items) {
         const item = state.myShopData.items.find(
           (i) => (i._id || i.id)?.toString() === itemId?.toString()
         );
         if (item) {
-          item.isAvailable = isAvailable;
+          applyUpdate(item);
         }
       }
       state.myShops = state.myShops.map((shop) => {
-        if (shop._id?.toString() === state.myShopData?._id?.toString() && shop.items) {
+        if (shop.items) {
           return {
             ...shop,
             items: shop.items.map((i) =>
               (i._id || i.id)?.toString() === itemId?.toString()
-                ? { ...i, isAvailable }
+                ? {
+                    ...i,
+                    ...(typeof isAvailable === "boolean" ? { isAvailable } : {}),
+                    ...(dailyQuantity !== undefined ? { dailyQuantity } : {}),
+                    ...(remainingQuantity !== undefined ? { remainingQuantity } : {}),
+                  }
                 : i
             ),
           };
         }
         return shop;
       });
+    },
+
+    updateItemStock: (state, action) => {
+      const { itemId, isAvailable, dailyQuantity, remainingQuantity } = action.payload || {};
+      if (!itemId) return;
+      const patch = {
+        ...(typeof isAvailable === "boolean" ? { isAvailable } : {}),
+        ...(dailyQuantity !== undefined ? { dailyQuantity } : {}),
+        ...(remainingQuantity !== undefined ? { remainingQuantity } : {}),
+      };
+      if (state.myShopData?.items) {
+        state.myShopData.items = state.myShopData.items.map((i) =>
+          (i._id || i.id)?.toString() === itemId?.toString()
+            ? { ...i, ...patch }
+            : i
+        );
+      }
+      state.myShops = state.myShops.map((shop) =>
+        shop.items
+          ? {
+              ...shop,
+              items: shop.items.map((i) =>
+                (i._id || i.id)?.toString() === itemId?.toString()
+                  ? { ...i, ...patch }
+                  : i
+              ),
+            }
+          : shop
+      );
     },
 
     updateShopStatus: (state, action) => {
@@ -101,6 +140,7 @@ export const {
   switchActiveShop,
   setLoading,
   updateItemAvailability,
+  updateItemStock,
   updateShopStatus,
   updateShopVerification,
 } = ownerSlice.actions;
