@@ -2,21 +2,18 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useSelector, useDispatch } from "react-redux";
 import axios from "axios";
+import { motion } from "framer-motion";
 import {
   FiShoppingBag,
   FiDollarSign,
   FiSearch,
   FiTrash2,
   FiPlus,
-  FiRefreshCw,
   FiChevronRight,
   FiEye,
   FiAlertCircle,
-  FiSun,
-  FiMoon,
   FiCheckCircle,
   FiXCircle,
-  FiMenu,
 } from "react-icons/fi";
 import {
   MdStorefront,
@@ -28,8 +25,9 @@ import { serverUrl, glassToast, playNotificationSound } from "../config";
 import AdminCouponsTab from "../components/AdminCouponsTab";
 import AdminShopInspectorModal from "../components/AdminShopInspectorModal";
 import AdminSidebar from "../components/AdminSidebar";
+import AdminTopbar from "../components/AdminTopbar";
 import { getAdminNavItemById } from "../constants/adminNav";
-import { setUserData, toggleTheme } from "../redux/userSlice";
+import { setUserData } from "../redux/userSlice";
 import socket from "../socket";
 
 const VALID_TABS = new Set([
@@ -46,7 +44,7 @@ const VingoOwner = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { userData, theme } = useSelector((state) => state.user);
+  const { userData } = useSelector((state) => state.user);
 
   const tabParam = searchParams.get("tab");
   const activeTab = VALID_TABS.has(tabParam) ? tabParam : "overview";
@@ -702,93 +700,36 @@ const VingoOwner = () => {
       />
 
       <div className="flex-1 min-w-0 flex flex-col pb-16">
-        <header className="sticky top-0 z-30 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md border-b border-gray-200/80 dark:border-zinc-800 px-4 sm:px-6 lg:px-8 h-[68px] flex items-center justify-between gap-3 shadow-xs">
-          <div className="flex items-center gap-3 min-w-0">
-            <button
+        <AdminTopbar
+          onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
+          icon={ActiveSectionIcon}
+          title={activeSection.label}
+          subtitle={`${activeSection.description} • Vingo Master Control Center`}
+          badgeText="HQ Owner"
+          liveLabel="Live Real-time"
+          onRefresh={() => {
+            fetchOverview();
+            if (activeTab === "shops") fetchShops();
+            if (activeTab === "delivery") fetchDeliveryBoys();
+            if (activeTab === "orders") fetchOrders();
+            if (activeTab === "menu") fetchMenuItems();
+            if (activeTab === "users") fetchUsers();
+            glassToast("Dashboard data refreshed", "success");
+          }}
+          refreshing={refreshing}
+          rightActions={
+            <motion.button
               type="button"
-              onClick={() => setMobileSidebarOpen(true)}
-              aria-label="Open navigation menu"
-              className="lg:hidden p-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-200 hover:bg-gray-200 dark:hover:bg-zinc-700 transition cursor-pointer shrink-0"
-            >
-              <FiMenu size={19} />
-            </button>
-
-            <div className="w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-[#E23744] dark:text-rose-400 border border-rose-200/70 dark:border-rose-900/40 hidden sm:flex items-center justify-center shrink-0">
-              <ActiveSectionIcon size={18} />
-            </div>
-
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h1 className="font-black text-base sm:text-lg tracking-tight text-gray-900 dark:text-white truncate">
-                  {activeSection.label}
-                </h1>
-                <span className="hidden md:inline-block text-[10px] uppercase font-black px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/50 text-[#E23744] dark:text-rose-400 border border-rose-200 dark:border-rose-900/40 shrink-0">
-                  HQ Owner
-                </span>
-              </div>
-              <p className="text-[11px] text-gray-500 dark:text-zinc-400 hidden sm:block truncate">
-                {activeSection.description} • Vingo Master Control Center
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-            <div className="hidden xl:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/40 text-xs font-semibold">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              Live Real-time
-            </div>
-
-            <button
-              type="button"
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.96 }}
               onClick={() => navigate("/vingo-earnings")}
-              className="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-900/40 hover:bg-emerald-100 dark:hover:bg-emerald-950/70 text-xs font-bold transition cursor-pointer"
+              className="hidden sm:flex items-center gap-1.5 px-3.5 h-9 sm:h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-900/40 hover:bg-emerald-100 dark:hover:bg-emerald-950/70 text-xs font-bold transition cursor-pointer"
             >
               <MdOutlineAccountBalanceWallet size={15} />
               <span>Treasury</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => dispatch(toggleTheme())}
-              className="p-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700 transition cursor-pointer"
-              title="Toggle theme"
-            >
-              {theme === "dark" ? <FiSun size={18} /> : <FiMoon size={18} />}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                fetchOverview();
-                if (activeTab === "shops") fetchShops();
-                if (activeTab === "delivery") fetchDeliveryBoys();
-                if (activeTab === "orders") fetchOrders();
-                if (activeTab === "menu") fetchMenuItems();
-                if (activeTab === "users") fetchUsers();
-                glassToast("Dashboard data refreshed", "success");
-              }}
-              disabled={refreshing}
-              className="p-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700 transition cursor-pointer"
-              title="Refresh"
-            >
-              <FiRefreshCw size={18} className={refreshing ? "animate-spin" : ""} />
-            </button>
-
-            <div className="flex items-center gap-2 pl-2 border-l border-gray-200 dark:border-zinc-800">
-              <div className="w-8 h-8 rounded-full bg-rose-100 dark:bg-rose-950/60 text-[#E23744] flex items-center justify-center font-black text-xs">
-                {userData?.fullName ? userData.fullName[0].toUpperCase() : "A"}
-              </div>
-              <div className="hidden md:block text-left">
-                <p className="text-xs font-bold leading-tight truncate max-w-[120px] text-gray-800 dark:text-zinc-100">
-                  {userData?.fullName || "Admin"}
-                </p>
-                <span className="text-[10px] text-gray-400 capitalize">
-                  Role: {userData?.role || "Admin"}
-                </span>
-              </div>
-            </div>
-          </div>
-        </header>
+            </motion.button>
+          }
+        />
 
         {userData?.role !== "admin" && (
           <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
@@ -819,7 +760,12 @@ const VingoOwner = () => {
         <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
 
                 {activeTab === "overview" && (
-          <div className="space-y-6 animate-in fade-in duration-300">
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.22 }}
+            className="space-y-6"
+          >
                         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                             <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-col justify-between">
                 <div className="flex items-center justify-between">
@@ -1078,11 +1024,16 @@ const VingoOwner = () => {
                 </div>
               </div>
             </div>
-          </div>
+          </motion.div>
         )}
 
                 {activeTab === "orders" && (
-          <div className="space-y-4 animate-in fade-in duration-300">
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.22 }}
+            className="space-y-4"
+          >
                         <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
               <div className="relative w-full md:w-80">
                 <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
@@ -1243,11 +1194,16 @@ const VingoOwner = () => {
                 </table>
               </div>
             </div>
-          </div>
+          </motion.div>
         )}
 
                 {activeTab === "shops" && (
-          <div className="space-y-4 animate-in fade-in duration-300">
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.22 }}
+            className="space-y-4"
+          >
             <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
               <div className="relative w-full lg:w-80">
                 <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
@@ -1469,11 +1425,16 @@ const VingoOwner = () => {
                 </p>
               )}
             </div>
-          </div>
+          </motion.div>
         )}
 
                 {activeTab === "delivery" && (
-          <div className="space-y-4 animate-in fade-in duration-300">
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.22 }}
+            className="space-y-4"
+          >
                         <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex items-center justify-between gap-4">
               <div className="relative w-full md:w-80">
                 <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
@@ -1581,11 +1542,16 @@ const VingoOwner = () => {
                 </p>
               )}
             </div>
-          </div>
+          </motion.div>
         )}
 
                 {activeTab === "menu" && (
-          <div className="space-y-4 animate-in fade-in duration-300">
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.22 }}
+            className="space-y-4"
+          >
                         <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
               <div className="relative w-full md:w-80">
                 <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
@@ -1701,11 +1667,16 @@ const VingoOwner = () => {
                 </p>
               )}
             </div>
-          </div>
+          </motion.div>
         )}
 
                 {activeTab === "users" && (
-          <div className="space-y-4 animate-in fade-in duration-300">
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.22 }}
+            className="space-y-4"
+          >
                         <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
               <div className="relative w-full md:w-80">
                 <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
@@ -1832,7 +1803,7 @@ const VingoOwner = () => {
                 </table>
               </div>
             </div>
-          </div>
+          </motion.div>
         )}
 
         {activeTab === "coupons" && (

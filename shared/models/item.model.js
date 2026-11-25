@@ -97,6 +97,24 @@ const itemSchema = new mongoose.Schema(
       type: Number,
       default: 15,
     },
+    dailyQuantity: {
+      type: Number,
+      default: null,
+      min: 0,
+    },
+    remainingQuantity: {
+      type: Number,
+      default: null,
+      min: 0,
+    },
+    lastQuantityResetDate: {
+      type: String,
+      default: "",
+    },
+    autoOutOfStock: {
+      type: Boolean,
+      default: false,
+    },
   },
   {
     timestamps: true,

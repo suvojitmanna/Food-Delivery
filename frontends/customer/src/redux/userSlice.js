@@ -178,6 +178,49 @@ const userSlice = createSlice({
                 });
             }
         },
+        updateItemInMyCityStock: (state, action) => {
+            const updates = Array.isArray(action.payload)
+                ? action.payload
+                : action.payload
+                    ? [action.payload]
+                    : [];
+            if (updates.length === 0) return;
+
+            const updateMap = new Map();
+            updates.forEach((u) => {
+                const id = (u?.itemId || u?._id || u?.id)?.toString();
+                if (!id) return;
+                updateMap.set(id, {
+                    ...(typeof u.isAvailable === "boolean" ? { isAvailable: u.isAvailable } : {}),
+                    ...(u.dailyQuantity !== undefined ? { dailyQuantity: u.dailyQuantity } : {}),
+                    ...(u.remainingQuantity !== undefined ? { remainingQuantity: u.remainingQuantity } : {}),
+                });
+            });
+            if (updateMap.size === 0) return;
+
+            if (Array.isArray(state.itemsInMyCity)) {
+                state.itemsInMyCity = state.itemsInMyCity.map((item) => {
+                    const id = (item._id || item.id)?.toString();
+                    const patch = id ? updateMap.get(id) : null;
+                    return patch ? { ...item, ...patch } : item;
+                });
+            }
+
+            if (Array.isArray(state.shopInMyCity)) {
+                state.shopInMyCity = state.shopInMyCity.map((shop) =>
+                    Array.isArray(shop.items)
+                        ? {
+                            ...shop,
+                            items: shop.items.map((item) => {
+                                const id = (item._id || item.id)?.toString();
+                                const patch = id ? updateMap.get(id) : null;
+                                return patch ? { ...item, ...patch } : item;
+                            }),
+                        }
+                        : shop
+                );
+            }
+        },
     },
 });
 
@@ -201,6 +244,7 @@ export const {
     toggleTheme,
     setTheme,
     updateShopInMyCityStatus,
+    updateItemInMyCityStock,
 } = userSlice.actions;
 
 export default userSlice.reducer;

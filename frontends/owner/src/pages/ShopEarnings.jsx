@@ -14,13 +14,10 @@ import {
   FiSearch,
   FiChevronRight,
   FiAlertCircle,
-  FiSun,
-  FiMoon,
 } from "react-icons/fi";
 import { MdOutlineAccountBalance, MdStorefront } from "react-icons/md";
 import { FaMoneyBillWave, FaUtensils } from "react-icons/fa6";
 import { serverUrl, glassToast } from "../config";
-import { toggleTheme } from "../redux/userSlice";
 
 const defaultEarnings = {
   grossRevenue: 0,
@@ -265,15 +262,6 @@ const ShopEarnings = () => {
               </select>
             </div>
           )}
-
-          <button
-            type="button"
-            onClick={() => dispatch(toggleTheme())}
-            className="w-10 h-10 rounded-xl flex items-center justify-center bg-slate-100/80 dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 text-slate-700 dark:text-amber-400 hover:bg-slate-200 dark:hover:bg-zinc-800 transition cursor-pointer"
-            title="Toggle Theme"
-          >
-            {theme === "dark" ? <FiSun size={17} /> : <FiMoon size={17} />}
-          </button>
 
           <button
             type="button"

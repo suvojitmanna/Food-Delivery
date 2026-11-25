@@ -46,7 +46,7 @@ const OwnerMenuItemsGrid = ({ processedItems, activeTab, onNavigate }) => {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="grid grid-cols-1 lg:grid-cols-2 gap-4 w-full"
+          className="grid grid-cols-1 lg:grid-cols-0 gap-4 w-full"
         >
           {processedItems.map((item) => (
             <OwnerItemCard data={item} key={item.id ?? item._id} />

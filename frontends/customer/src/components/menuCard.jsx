@@ -313,7 +313,31 @@ const MenuCard = () => {
     return () => document.removeEventListener("mousedown", handleOutsideClick);
   }, [selectedItem]);
 
+  const getItemStockInfo = (item) => {
+    const hasDailyLimit =
+      item?.dailyQuantity !== null && item?.dailyQuantity !== undefined;
+    const remaining = hasDailyLimit
+      ? Math.max(0, Number(item.remainingQuantity ?? item.dailyQuantity))
+      : null;
+    const isOutOfStock =
+      item?.isAvailable === false || (hasDailyLimit && remaining <= 0);
+    return { hasDailyLimit, remaining, isOutOfStock };
+  };
+
   const handleAdd = (item) => {
+    const { hasDailyLimit, remaining, isOutOfStock } = getItemStockInfo(item);
+    if (isOutOfStock) {
+      glassToast(`⚠️ "${item.name}" is currently sold out.`, "error");
+      return;
+    }
+    const currentCartQty = cartCount[item._id]?.quantity || 0;
+    if (hasDailyLimit && currentCartQty >= remaining) {
+      glassToast(
+        `Only ${remaining} ${remaining === 1 ? "portion" : "portions"} of "${item.name}" left today.`,
+        "error"
+      );
+      return;
+    }
     if (!openInfo.isOpen && (!selectedSchedule || !scheduleAvailability.available)) {
       glassToast(
         `⚠️ ${shop?.name || "This restaurant"} is closed. Opens next day at ${openInfo.formattedOpen}.`,
@@ -993,14 +1017,30 @@ const MenuCard = () => {
                               </span>
                               <button
                                 type="button"
-                                onClick={() =>
+                                onClick={() => {
+                                  const liveItem =
+                                    itemsInMyCity?.find((it) => it._id === item._id) ||
+                                    item;
+                                  const { hasDailyLimit, remaining, isOutOfStock } =
+                                    getItemStockInfo(liveItem);
+                                  if (isOutOfStock) {
+                                    glassToast(`⚠️ "${item.name}" is sold out.`, "error");
+                                    return;
+                                  }
+                                  if (hasDailyLimit && Number(item.quantity || 0) >= remaining) {
+                                    glassToast(
+                                      `Only ${remaining} ${remaining === 1 ? "portion" : "portions"} of "${item.name}" left today.`,
+                                      "error"
+                                    );
+                                    return;
+                                  }
                                   dispatch(
                                     addToCart({
-                                      item,
+                                      item: liveItem,
                                       shop: shop || item.shop,
                                     })
-                                  )
-                                }
+                                  );
+                                }}
                                 className="w-1/3 h-full flex items-center justify-center text-sm font-black text-[#ff4d2d] hover:bg-orange-50 dark:hover:bg-orange-950/40 cursor-pointer"
                               >
                                 +
@@ -1203,118 +1243,169 @@ const MenuCard = () => {
                   </h2>
 
                   <AnimatePresence mode="popLayout">
-                    {displayItems?.map((item, index) => (
-                      <motion.div
-                        key={item._id || index}
-                        layout
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, scale: 0.95 }}
-                        className="border-b border-gray-200/70 dark:border-zinc-800 py-5 sm:py-6 last:border-0 group"
-                      >
-                        <div className="flex items-start justify-between gap-4 sm:gap-8">
-                          <div className="flex-1 pr-2 sm:pr-4">
-                            {item.type?.toLowerCase() && (
-                              <div className="mb-2">
-                                <div className={`w-4 h-4 rounded-sm border flex items-center justify-center ${item.type?.toLowerCase() === "veg" ? "border-[#1D8F24]" : "border-[#E23744]"}`}>
-                                  <div className={`w-2 h-2 rounded-full ${item.type?.toLowerCase() === "veg" ? "bg-[#1D8F24]" : "bg-[#E23744]"}`} />
-                                </div>
-                              </div>
-                            )}
-                            <h3 className="text-[17px] sm:text-[19px] font-bold text-gray-800 dark:text-zinc-100 leading-snug">
-                              {item.name}
-                            </h3>
-                            <p className="text-[15px] sm:text-[16px] font-bold text-gray-900 dark:text-white mt-1.5">
-                              ₹{item.price}
-                            </p>
-                            <div className="flex items-center gap-2 mt-2.5">
-                              <div className={`flex items-center gap-1 px-1.5 py-0.5 rounded text-white text-[11px] font-bold ${item.type?.toLowerCase() === "veg" ? "bg-[#24963F]" : "bg-[#E23744]"}`}>
-                                <span>{item.rating || "4.0"}</span>
-                                <FaStar className="text-[9px]" />
-                              </div>
-                              <span className="text-gray-500 dark:text-zinc-400 text-xs font-semibold">
-                                ({item.totalReviews || 3} votes)
-                              </span>
-                            </div>
-                            <div className="mt-3.5">
-                              <p className={`text-gray-500 dark:text-zinc-400 text-[13px] sm:text-[14px] leading-relaxed font-medium ${expandedItem === item._id ? "" : "line-clamp-2"}`}>
-                                {item.description}
-                              </p>
-                              {item.description?.length > 100 && (
-                                <button
-                                  onClick={() =>
-                                    setExpandedItem(
-                                      expandedItem === item._id ? null : item._id,
-                                    )
-                                  }
-                                  className="text-gray-800 dark:text-zinc-300 text-[13px] font-bold mt-1.5 hover:text-gray-600 dark:hover:text-zinc-100 transition-all cursor-pointer">
-                                  {expandedItem === item._id
-                                    ? "Read less"
-                                    : "Read more"}
-                                </button>
-                              )}
-                            </div>
-                          </div>
+                    {displayItems?.map((item, index) => {
+                      const { hasDailyLimit, remaining, isOutOfStock } = getItemStockInfo(item);
+                      const inCartQty = cartCount[item._id]?.quantity || 0;
+                      const reachedMaxStock = hasDailyLimit && inCartQty >= remaining;
 
-                          <div className="relative min-w-[130px] sm:min-w-[156px] flex-shrink-0 mt-2">
-                            <div className="relative rounded-2xl overflow-hidden bg-gray-50 dark:bg-zinc-800 shadow-sm border border-gray-100 dark:border-zinc-800">
-                              <img
-                                src={item.image}
-                                alt={item.name}
-                                onClick={() => setSelectedItem(item)}
-                                className="w-[130px] h-[130px] sm:w-[156px] sm:h-[156px] object-cover cursor-pointer hover:scale-105 transition-transform duration-500" />
-                            </div>
-                            <div className="absolute -bottom-4 left-1/2 -translate-x-1/2 w-[110px] sm:w-[120px] h-10 shadow-lg rounded-xl">
-                              {cartCount[item._id] ? (
-                                <div
-                                  className={`flex items-center justify-between w-full h-full bg-white dark:bg-zinc-900 border ${item.type?.toLowerCase() === "veg" ? "border-[#1D8F24]" : "border-[#E23744]"
-                                    } rounded-xl overflow-hidden`}
-                                >
-                                  <button
-                                    onClick={() =>
-                                      dispatch(
-                                        removeFromCart({
-                                          shopId: shop?._id,
-                                          itemId: item._id,
-                                        }),
-                                      )
-                                    }
-                                    className="w-1/3 h-full flex items-center justify-center text-xl font-bold text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800 cursor-pointer"
-                                  >
-                                    −
-                                  </button>
+                      return (
+                        <motion.div
+                          key={item._id || index}
+                          layout
+                          initial={{ opacity: 0, y: 20 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, scale: 0.95 }}
+                          className="border-b border-gray-200/70 dark:border-zinc-800 py-5 sm:py-6 last:border-0 group"
+                        >
+                          <div className="flex items-start justify-between gap-4 sm:gap-8">
+                            <div className="flex-1 pr-2 sm:pr-4">
+                              {item.type?.toLowerCase() && (
+                                <div className="mb-2">
+                                  <div className={`w-4 h-4 rounded-sm border flex items-center justify-center ${item.type?.toLowerCase() === "veg" ? "border-[#1D8F24]" : "border-[#E23744]"}`}>
+                                    <div className={`w-2 h-2 rounded-full ${item.type?.toLowerCase() === "veg" ? "bg-[#1D8F24]" : "bg-[#E23744]"}`} />
+                                  </div>
+                                </div>
+                              )}
+                              <h3 className="text-[17px] sm:text-[19px] font-bold text-gray-800 dark:text-zinc-100 leading-snug">
+                                {item.name}
+                              </h3>
+                              <p className="text-[15px] sm:text-[16px] font-bold text-gray-900 dark:text-white mt-1.5">
+                                ₹{item.price}
+                              </p>
+                              <div className="flex flex-wrap items-center gap-2 mt-2.5">
+                                <div className={`flex items-center gap-1 px-1.5 py-0.5 rounded text-white text-[11px] font-bold ${item.type?.toLowerCase() === "veg" ? "bg-[#24963F]" : "bg-[#E23744]"}`}>
+                                  <span>{item.rating || "4.0"}</span>
+                                  <FaStar className="text-[9px]" />
+                                </div>
+                                <span className="text-gray-500 dark:text-zinc-400 text-xs font-semibold">
+                                  ({item.totalReviews || 3} votes)
+                                </span>
+                                {isOutOfStock ? (
+                                  <span className="px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900 text-[11px] font-bold">
+                                    Out of Stock
+                                  </span>
+                                ) : hasDailyLimit ? (
                                   <span
-                                    className={`w-1/3 h-full flex items-center justify-center text-[15px] font-black ${item.type?.toLowerCase() === "veg" ? "text-[#1D8F24]" : "text-[#E23744]"
+                                    className={`px-2 py-0.5 rounded-md text-[11px] font-bold border tabular-nums ${remaining <= 5
+                                        ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800"
+                                        : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800"
                                       }`}
                                   >
-                                    {cartCount[item._id].quantity}
+                                    {remaining <= 5
+                                      ? `Only ${remaining} left today`
+                                      : `${remaining} left today`}
                                   </span>
+                                ) : null}
+                              </div>
+                              <div className="mt-3.5">
+                                <p className={`text-gray-500 dark:text-zinc-400 text-[13px] sm:text-[14px] leading-relaxed font-medium ${expandedItem === item._id ? "" : "line-clamp-2"}`}>
+                                  {item.description}
+                                </p>
+                                {item.description?.length > 100 && (
+                                  <button
+                                    onClick={() =>
+                                      setExpandedItem(
+                                        expandedItem === item._id ? null : item._id,
+                                      )
+                                    }
+                                    className="text-gray-800 dark:text-zinc-300 text-[13px] font-bold mt-1.5 hover:text-gray-600 dark:hover:text-zinc-100 transition-all cursor-pointer">
+                                    {expandedItem === item._id
+                                      ? "Read less"
+                                      : "Read more"}
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="relative min-w-[130px] sm:min-w-[156px] flex-shrink-0 mt-2">
+                              <div className="relative rounded-2xl overflow-hidden bg-gray-50 dark:bg-zinc-800 shadow-sm border border-gray-100 dark:border-zinc-800">
+                                <img
+                                  src={item.image}
+                                  alt={item.name}
+                                  onClick={() => setSelectedItem(item)}
+                                  className={`w-[130px] h-[130px] sm:w-[156px] sm:h-[156px] object-cover cursor-pointer hover:scale-105 transition-transform duration-500 ${isOutOfStock ? "grayscale contrast-75 brightness-75" : ""
+                                    }`} />
+                                {isOutOfStock && (
+                                  <div
+                                    onClick={() => setSelectedItem(item)}
+                                    className="absolute inset-0 bg-black/45 flex items-center justify-center cursor-pointer"
+                                  >
+                                    <span className="px-2.5 py-1 rounded-md bg-rose-600 text-white text-[10px] font-black uppercase tracking-wider shadow">
+                                      Out of Stock
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
+                              <div className="absolute -bottom-4 left-1/2 -translate-x-1/2 w-[110px] sm:w-[120px] h-10 shadow-lg rounded-xl">
+                                {cartCount[item._id] ? (
+                                  <div
+                                    className={`flex items-center justify-between w-full h-full bg-white dark:bg-zinc-900 border ${item.type?.toLowerCase() === "veg" ? "border-[#1D8F24]" : "border-[#E23744]"
+                                      } rounded-xl overflow-hidden`}
+                                  >
+                                    <button
+                                      onClick={() =>
+                                        dispatch(
+                                          removeFromCart({
+                                            shopId: shop?._id,
+                                            itemId: item._id,
+                                          }),
+                                        )
+                                      }
+                                      className="w-1/3 h-full flex items-center justify-center text-xl font-bold text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800 cursor-pointer"
+                                    >
+                                      −
+                                    </button>
+                                    <span
+                                      className={`w-1/3 h-full flex items-center justify-center text-[15px] font-black ${item.type?.toLowerCase() === "veg" ? "text-[#1D8F24]" : "text-[#E23744]"
+                                        }`}
+                                    >
+                                      {cartCount[item._id].quantity}
+                                    </span>
+                                    <button
+                                      onClick={() => handleAdd(item)}
+                                      disabled={isOutOfStock || reachedMaxStock}
+                                      title={
+                                        isOutOfStock
+                                          ? "Sold out"
+                                          : reachedMaxStock
+                                            ? `Only ${remaining} left today`
+                                            : "Add one more"
+                                      }
+                                      className={`w-1/3 h-full flex items-center justify-center text-xl font-bold ${isOutOfStock || reachedMaxStock
+                                          ? "text-gray-300 dark:text-zinc-600 cursor-not-allowed"
+                                          : item.type?.toLowerCase() === "veg"
+                                            ? "text-[#1D8F24] hover:bg-green-50 dark:hover:bg-green-950/30 cursor-pointer"
+                                            : "text-[#E23744] hover:bg-red-50 dark:hover:bg-rose-950/30 cursor-pointer"
+                                        }`}
+                                    >
+                                      +
+                                    </button>
+                                  </div>
+                                ) : isOutOfStock ? (
+                                  <button
+                                    type="button"
+                                    disabled
+                                    className="w-full h-full bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-400 dark:text-zinc-500 rounded-xl font-black text-xs uppercase tracking-wider shadow-sm cursor-not-allowed"
+                                  >
+                                    Out of Stock
+                                  </button>
+                                ) : (
                                   <button
                                     onClick={() => handleAdd(item)}
-                                    className={`w-1/3 h-full flex items-center justify-center text-xl font-bold ${item.type?.toLowerCase() === "veg"
-                                      ? "text-[#1D8F24] hover:bg-green-50 dark:hover:bg-green-950/30"
-                                      : "text-[#E23744] hover:bg-red-50 dark:hover:bg-rose-950/30"
-                                      } cursor-pointer`}
+                                    className={`w-full h-full bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 ${item.type?.toLowerCase() === "veg"
+                                      ? "hover:border-[#1D8F24] dark:hover:border-[#1D8F24] text-[#1D8F24]"
+                                      : "hover:border-[#E23744] dark:hover:border-[#E23744] text-[#E23744]"
+                                      } rounded-xl font-black text-[15px] uppercase tracking-wider shadow-sm transition-colors cursor-pointer`}
                                   >
-                                    +
+                                    Add
                                   </button>
-                                </div>
-                              ) : (
-                                <button
-                                  onClick={() => handleAdd(item)}
-                                  className={`w-full h-full bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 ${item.type?.toLowerCase() === "veg"
-                                    ? "hover:border-[#1D8F24] dark:hover:border-[#1D8F24] text-[#1D8F24]"
-                                    : "hover:border-[#E23744] dark:hover:border-[#E23744] text-[#E23744]"
-                                    } rounded-xl font-black text-[15px] uppercase tracking-wider shadow-sm transition-colors cursor-pointer`}
-                                >
-                                  Add
-                                </button>
-                              )}
+                                )}
+                              </div>
                             </div>
                           </div>
-                        </div>
-                      </motion.div>
-                    ))}
+                        </motion.div>
+                      );
+                    })}
                   </AnimatePresence>
 
                   {displayItems?.length === 0 && (
@@ -1387,99 +1478,126 @@ const MenuCard = () => {
             </div>
             <div className="flex-1 overflow-y-auto bg-white dark:bg-zinc-950 px-4 py-2 pb-24">
               {searchResults?.length > 0 ? (
-                searchResults.map((item) => (
-                  <div
-                    key={item._id}
-                    className="flex items-center justify-between gap-4 sm:px-12 lg:px-50 py-6 border-b border-gray-100 dark:border-zinc-800 bg-white dark:bg-zinc-950">
-                    <div className="flex-1 pr-2">
-                      {item.type?.toLowerCase() && (
-                        <div className="mb-2">
-                          <div className={`w-4 h-4 rounded-sm border flex items-center justify-center ${item.type?.toLowerCase() === "veg" ? "border-[#1D8F24]" : "border-[#E23744]"}`}>
-                            <div className={`w-2 h-2 rounded-full ${item.type?.toLowerCase() === "veg" ? "bg-[#1D8F24]" : "bg-[#E23744]"}`}>
+                searchResults.map((item) => {
+                  const { hasDailyLimit, remaining, isOutOfStock } = getItemStockInfo(item);
+                  const inCartQty = cartCount[item._id]?.quantity || 0;
+                  const reachedMaxStock = hasDailyLimit && inCartQty >= remaining;
+                  return (
+                    <div
+                      key={item._id}
+                      className="flex items-center justify-between gap-4 sm:px-12 lg:px-50 py-6 border-b border-gray-100 dark:border-zinc-800 bg-white dark:bg-zinc-950">
+                      <div className="flex-1 pr-2">
+                        {item.type?.toLowerCase() && (
+                          <div className="mb-2">
+                            <div className={`w-4 h-4 rounded-sm border flex items-center justify-center ${item.type?.toLowerCase() === "veg" ? "border-[#1D8F24]" : "border-[#E23744]"}`}>
+                              <div className={`w-2 h-2 rounded-full ${item.type?.toLowerCase() === "veg" ? "bg-[#1D8F24]" : "bg-[#E23744]"}`}>
+                              </div>
                             </div>
                           </div>
+                        )}
+
+                        <h4 className="font-bold text-gray-800 dark:text-zinc-100 text-[17px] leading-snug">
+                          {item.name}
+                        </h4>
+                        <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                          <p className="text-gray-900 dark:text-white font-bold text-[15px]">
+                            ₹{item.price}
+                          </p>
+                          {isOutOfStock ? (
+                            <span className="px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900 text-[11px] font-bold">
+                              Out of Stock
+                            </span>
+                          ) : hasDailyLimit ? (
+                            <span className="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800 text-[11px] font-bold tabular-nums">
+                              {remaining} left today
+                            </span>
+                          ) : null}
                         </div>
-                      )}
 
-                      <h4 className="font-bold text-gray-800 dark:text-zinc-100 text-[17px] leading-snug">
-                        {item.name}
-                      </h4>
-                      <p className="text-gray-900 dark:text-white font-bold text-[15px] mt-1.5">
-                        ₹{item.price}
-                      </p>
-
-                      {item.description && (
-                        <p className="text-gray-500 dark:text-zinc-400 text-[13px] mt-2 line-clamp-2 font-medium">
-                          {item.description}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="relative min-w-[130px] shrink-0 mt-1">
-                      <div className="relative rounded-2xl overflow-hidden bg-gray-50 dark:bg-zinc-800 border border-gray-100 dark:border-zinc-800">
-                        {item.image ? (
-                          <img
-                            src={item.image}
-                            alt={item.name}
-                            className="w-[130px] h-[130px] object-cover"
-                          />
-                        ) : (
-                          <div className="w-[130px] h-[130px] bg-gray-100 dark:bg-zinc-800 flex items-center justify-center text-gray-400 text-xs">
-                            No Image
-                          </div>
+                        {item.description && (
+                          <p className="text-gray-500 dark:text-zinc-400 text-[13px] mt-2 line-clamp-2 font-medium">
+                            {item.description}
+                          </p>
                         )}
                       </div>
 
-                      <div className="absolute -bottom-4 left-1/2 -translate-x-1/2 w-[110px] h-10 shadow-lg rounded-xl">
-                        {cartCount[item._id] ? (
-                          <div
-                            className={`flex items-center justify-between w-full h-full bg-white dark:bg-zinc-900 border ${item.type?.toLowerCase() === "veg" ? "border-[#1D8F24]" : "border-[#E23744]"
-                              } rounded-xl overflow-hidden`}
-                          >
+                      <div className="relative min-w-[130px] shrink-0 mt-1">
+                        <div className="relative rounded-2xl overflow-hidden bg-gray-50 dark:bg-zinc-800 border border-gray-100 dark:border-zinc-800">
+                          {item.image ? (
+                            <img
+                              src={item.image}
+                              alt={item.name}
+                              className={`w-[130px] h-[130px] object-cover ${isOutOfStock ? "grayscale contrast-75 brightness-75" : ""}`}
+                            />
+                          ) : (
+                            <div className="w-[130px] h-[130px] bg-gray-100 dark:bg-zinc-800 flex items-center justify-center text-gray-400 text-xs">
+                              No Image
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="absolute -bottom-4 left-1/2 -translate-x-1/2 w-[110px] h-10 shadow-lg rounded-xl">
+                          {cartCount[item._id] ? (
+                            <div
+                              className={`flex items-center justify-between w-full h-full bg-white dark:bg-zinc-900 border ${item.type?.toLowerCase() === "veg" ? "border-[#1D8F24]" : "border-[#E23744]"
+                                } rounded-xl overflow-hidden`}
+                            >
+                              <button
+                                onClick={() =>
+                                  dispatch(
+                                    removeFromCart({
+                                      shopId: shop?._id,
+                                      itemId: item._id,
+                                    }),
+                                  )
+                                }
+                                className="w-1/3 h-full flex items-center justify-center text-xl font-bold text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800 cursor-pointer"
+                              >
+                                −
+                              </button>
+                              <span
+                                className={`w-1/3 h-full flex items-center justify-center text-[15px] font-black ${item.type?.toLowerCase() === "veg" ? "text-[#1D8F24]" : "text-[#E23744]"
+                                  }`}
+                              >
+                                {cartCount[item._id].quantity}
+                              </span>
+                              <button
+                                onClick={() => handleAdd(item)}
+                                disabled={isOutOfStock || reachedMaxStock}
+                                className={`w-1/3 h-full flex items-center justify-center text-xl font-bold ${isOutOfStock || reachedMaxStock
+                                    ? "text-gray-300 dark:text-zinc-600 cursor-not-allowed"
+                                    : item.type?.toLowerCase() === "veg"
+                                      ? "text-[#1D8F24] hover:bg-green-50 dark:hover:bg-green-950/30 cursor-pointer"
+                                      : "text-[#E23744] hover:bg-red-50 dark:hover:bg-rose-950/30 cursor-pointer"
+                                  }`}
+                              >
+                                +
+                              </button>
+                            </div>
+                          ) : isOutOfStock ? (
                             <button
-                              onClick={() =>
-                                dispatch(
-                                  removeFromCart({
-                                    shopId: shop?._id,
-                                    itemId: item._id,
-                                  }),
-                                )
-                              }
-                              className="w-1/3 h-full flex items-center justify-center text-xl font-bold text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800 cursor-pointer"
+                              type="button"
+                              disabled
+                              className="w-full h-full bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-400 dark:text-zinc-500 rounded-xl font-black text-xs uppercase tracking-wider shadow-sm cursor-not-allowed"
                             >
-                              −
+                              Out of Stock
                             </button>
-                            <span
-                              className={`w-1/3 h-full flex items-center justify-center text-[15px] font-black ${item.type?.toLowerCase() === "veg" ? "text-[#1D8F24]" : "text-[#E23744]"
-                                }`}
-                            >
-                              {cartCount[item._id].quantity}
-                            </span>
+                          ) : (
                             <button
                               onClick={() => handleAdd(item)}
-                              className={`w-1/3 h-full flex items-center justify-center text-xl font-bold ${item.type?.toLowerCase() === "veg"
-                                ? "text-[#1D8F24] hover:bg-green-50 dark:hover:bg-green-950/30"
-                                : "text-[#E23744] hover:bg-red-50 dark:hover:bg-rose-950/30"
-                                } cursor-pointer`}
+                              className={`w-full h-full bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 ${item.type?.toLowerCase() === "veg"
+                                ? "hover:border-[#1D8F24] dark:hover:border-[#1D8F24] text-[#1D8F24]"
+                                : "hover:border-[#E23744] dark:hover:border-[#E23744] text-[#E23744]"
+                                } rounded-xl font-black text-[15px] uppercase tracking-wider shadow-sm transition-colors cursor-pointer`}
                             >
-                              +
+                              Add
                             </button>
-                          </div>
-                        ) : (
-                          <button
-                            onClick={() => handleAdd(item)}
-                            className={`w-full h-full bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 ${item.type?.toLowerCase() === "veg"
-                              ? "hover:border-[#1D8F24] dark:hover:border-[#1D8F24] text-[#1D8F24]"
-                              : "hover:border-[#E23744] dark:hover:border-[#E23744] text-[#E23744]"
-                              } rounded-xl font-black text-[15px] uppercase tracking-wider shadow-sm transition-colors cursor-pointer`}
-                          >
-                            Add
-                          </button>
-                        )}
+                          )}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))
+                  );
+                })
               ) : (
                 <div className="mt-12 text-center text-gray-500 dark:text-zinc-400 font-medium">
                   No matches found for "{searchQuery}"
@@ -1552,100 +1670,129 @@ const MenuCard = () => {
       </AnimatePresence>
 
       <AnimatePresence>
-        {selectedItem && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+        {selectedItem && (() => {
+          const modalItem =
+            itemsInMyCity?.find((it) => it._id === selectedItem._id) || selectedItem;
+          const { hasDailyLimit, remaining, isOutOfStock } = getItemStockInfo(modalItem);
+          const inCartQty = cartCount[modalItem._id]?.quantity || 0;
+          const reachedMaxStock = hasDailyLimit && inCartQty >= remaining;
+          return (
             <motion.div
-              ref={modalRef}
-              initial={{ scale: 0.95, y: 20 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.95, y: 20 }}
-              className="bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-2xl overflow-hidden max-w-md w-full relative max-h-[90vh] flex flex-col shadow-2xl">
-              <button
-                onClick={() => setSelectedItem(null)}
-                className="absolute top-3 right-3 z-10 w-9 h-9 rounded-full bg-black/50 text-white flex items-center justify-center hover:bg-black/70 cursor-pointer">
-                <FiX className="text-xl" />
-              </button>
-              <div className="h-[250px] sm:h-[300px] relative shrink-0">
-                <img
-                  src={selectedItem.image}
-                  alt={selectedItem.name}
-                  className="w-full h-full object-cover"
-                />
-
-                <div className="absolute bottom-3 right-3 w-6 h-6 rounded-sm bg-white/80 backdrop-blur-xl shadow-lg flex items-center justify-center">
-                  <div
-                    className={`w-3 h-3 rounded-full ${selectedItem.type?.toLowerCase() === "veg"
-                      ? "bg-[#1D8F24]"
-                      : "bg-[#E23744]"
-                      }`}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+              <motion.div
+                ref={modalRef}
+                initial={{ scale: 0.95, y: 20 }}
+                animate={{ scale: 1, y: 0 }}
+                exit={{ scale: 0.95, y: 20 }}
+                className="bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-2xl overflow-hidden max-w-md w-full relative max-h-[90vh] flex flex-col shadow-2xl">
+                <button
+                  onClick={() => setSelectedItem(null)}
+                  className="absolute top-3 right-3 z-10 w-9 h-9 rounded-full bg-black/50 text-white flex items-center justify-center hover:bg-black/70 cursor-pointer">
+                  <FiX className="text-xl" />
+                </button>
+                <div className="h-[250px] sm:h-[300px] relative shrink-0">
+                  <img
+                    src={modalItem.image}
+                    alt={modalItem.name}
+                    className={`w-full h-full object-cover ${isOutOfStock ? "grayscale contrast-75 brightness-75" : ""}`}
                   />
-                </div>
-              </div>
-              <div className="overflow-y-auto custom-scrollbar flex-1 p-5">
-                <h2 className="text-2xl font-bold text-gray-900 dark:text-white leading-tight">
-                  {selectedItem.name}
-                </h2>
-                <p className="text-lg font-bold text-gray-900 dark:text-white mt-1">
-                  ₹{selectedItem.price}
-                </p>
-                <p className="text-gray-500 dark:text-zinc-400 text-sm mt-4 leading-relaxed font-medium">
-                  {selectedItem.description}
-                </p>
-                <div className="mt-8">
-                  {cartCount[selectedItem._id] ? (
+
+                  <div className="absolute bottom-3 right-3 w-6 h-6 rounded-sm bg-white/80 backdrop-blur-xl shadow-lg flex items-center justify-center">
                     <div
-                      className={`flex items-center justify-between w-full h-12 bg-white dark:bg-zinc-800 border ${selectedItem.type?.toLowerCase() === "veg" ? "border-[#1D8F24]" : "border-[#E23744]"
-                        } shadow-sm rounded-xl overflow-hidden`}
-                    >
-                      <button
-                        onClick={() =>
-                          dispatch(
-                            removeFromCart({
-                              shopId: shop?._id,
-                              itemId: selectedItem._id,
-                            }),
-                          )
-                        }
-                        className="w-1/3 h-full flex items-center justify-center text-2xl font-bold text-gray-600 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-700 cursor-pointer"
-                      >
-                        −
-                      </button>
-                      <span
-                        className={`w-1/3 h-full flex items-center justify-center text-lg font-black ${selectedItem.type?.toLowerCase() === "veg" ? "text-[#1D8F24]" : "text-[#E23744]"
-                          }`}
-                      >
-                        {cartCount[selectedItem._id].quantity}
-                      </span>
-                      <button
-                        onClick={() => handleAdd(selectedItem)}
-                        className={`w-1/3 h-full flex items-center justify-center text-2xl font-bold ${selectedItem.type?.toLowerCase() === "veg"
-                          ? "text-[#1D8F24] hover:bg-green-50 dark:hover:bg-green-950/30"
-                          : "text-[#E23744] hover:bg-rose-50 dark:hover:bg-rose-950/30"
-                          } cursor-pointer`}
-                      >
-                        +
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      onClick={() => handleAdd(selectedItem)}
-                      className={`w-full py-3.5 rounded-xl ${selectedItem.type?.toLowerCase() === "veg"
-                        ? "bg-[#1D8F24] hover:bg-[#18751e]"
-                        : "bg-[#E23744] hover:bg-[#d62e3b]"
-                        } text-white font-black text-[15px] uppercase tracking-wide cursor-pointer`}
-                    >
-                      Add Item
-                    </button>
-                  )}
+                      className={`w-3 h-3 rounded-full ${modalItem.type?.toLowerCase() === "veg"
+                        ? "bg-[#1D8F24]"
+                        : "bg-[#E23744]"
+                        }`}
+                    />
+                  </div>
                 </div>
-              </div>
+                <div className="overflow-y-auto custom-scrollbar flex-1 p-5">
+                  <h2 className="text-2xl font-bold text-gray-900 dark:text-white leading-tight">
+                    {modalItem.name}
+                  </h2>
+                  <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                    <p className="text-lg font-bold text-gray-900 dark:text-white">
+                      ₹{modalItem.price}
+                    </p>
+                    {isOutOfStock ? (
+                      <span className="px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900 text-xs font-bold">
+                        Out of Stock
+                      </span>
+                    ) : hasDailyLimit ? (
+                      <span className="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800 text-xs font-bold tabular-nums">
+                        {remaining} left today
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="text-gray-500 dark:text-zinc-400 text-sm mt-4 leading-relaxed font-medium">
+                    {modalItem.description}
+                  </p>
+                  <div className="mt-8">
+                    {cartCount[modalItem._id] ? (
+                      <div
+                        className={`flex items-center justify-between w-full h-12 bg-white dark:bg-zinc-800 border ${modalItem.type?.toLowerCase() === "veg" ? "border-[#1D8F24]" : "border-[#E23744]"
+                          } shadow-sm rounded-xl overflow-hidden`}
+                      >
+                        <button
+                          onClick={() =>
+                            dispatch(
+                              removeFromCart({
+                                shopId: shop?._id,
+                                itemId: modalItem._id,
+                              }),
+                            )
+                          }
+                          className="w-1/3 h-full flex items-center justify-center text-2xl font-bold text-gray-600 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-700 cursor-pointer"
+                        >
+                          −
+                        </button>
+                        <span
+                          className={`w-1/3 h-full flex items-center justify-center text-lg font-black ${modalItem.type?.toLowerCase() === "veg" ? "text-[#1D8F24]" : "text-[#E23744]"
+                            }`}
+                        >
+                          {cartCount[modalItem._id].quantity}
+                        </span>
+                        <button
+                          onClick={() => handleAdd(modalItem)}
+                          disabled={isOutOfStock || reachedMaxStock}
+                          className={`w-1/3 h-full flex items-center justify-center text-2xl font-bold ${isOutOfStock || reachedMaxStock
+                              ? "text-gray-300 dark:text-zinc-600 cursor-not-allowed"
+                              : modalItem.type?.toLowerCase() === "veg"
+                                ? "text-[#1D8F24] hover:bg-green-50 dark:hover:bg-green-950/30 cursor-pointer"
+                                : "text-[#E23744] hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
+                            }`}
+                        >
+                          +
+                        </button>
+                      </div>
+                    ) : isOutOfStock ? (
+                      <button
+                        type="button"
+                        disabled
+                        className="w-full py-3.5 rounded-xl bg-slate-200 dark:bg-zinc-800 text-slate-500 dark:text-zinc-400 font-black text-[15px] uppercase tracking-wide cursor-not-allowed"
+                      >
+                        Out of Stock Today
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => handleAdd(modalItem)}
+                        className={`w-full py-3.5 rounded-xl ${modalItem.type?.toLowerCase() === "veg"
+                          ? "bg-[#1D8F24] hover:bg-[#18751e]"
+                          : "bg-[#E23744] hover:bg-[#d62e3b]"
+                          } text-white font-black text-[15px] uppercase tracking-wide cursor-pointer`}
+                      >
+                        Add Item
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </motion.div>
             </motion.div>
-          </motion.div>
-        )}
+          );
+        })()}
       </AnimatePresence>
 
       <AnimatePresence>

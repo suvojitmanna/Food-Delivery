@@ -1,6 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { useSelector, useDispatch } from "react-redux";
 import axios from "axios";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -14,11 +13,8 @@ import {
   FiShoppingBag,
   FiSearch,
   FiChevronRight,
-  FiSun,
-  FiMoon,
   FiPieChart,
   FiShield,
-  FiMenu,
 } from "react-icons/fi";
 import {
   MdStorefront,
@@ -29,13 +25,11 @@ import {
 } from "react-icons/md";
 import { FaCrown, FaMoneyBillWave, FaMotorcycle } from "react-icons/fa6";
 import { serverUrl, glassToast } from "../config";
-import { toggleTheme } from "../redux/userSlice";
 import AdminSidebar from "../components/AdminSidebar";
+import AdminTopbar from "../components/AdminTopbar";
 
 const VingoEarnings = () => {
   const navigate = useNavigate();
-  const dispatch = useDispatch();
-  const { theme } = useSelector((state) => state.user);
 
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -311,19 +305,14 @@ const VingoEarnings = () => {
           onCloseMobile={() => setMobileSidebarOpen(false)}
         />
         <div className="flex-1 min-w-0 flex flex-col">
-          <header className="sticky top-0 z-30 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border-b border-gray-200/80 dark:border-zinc-800/80 px-4 sm:px-6 h-[68px] flex items-center gap-3 lg:hidden">
-            <button
-              type="button"
-              onClick={() => setMobileSidebarOpen(true)}
-              aria-label="Open navigation menu"
-              className="p-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-200 cursor-pointer"
-            >
-              <FiMenu size={19} />
-            </button>
-            <span className="font-black text-base text-gray-900 dark:text-white">
-              Vingo Platform Treasury
-            </span>
-          </header>
+          <AdminTopbar
+            onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
+            icon={FaCrown}
+            title="Vingo Platform Treasury"
+            subtitle="Global GMV, Commission Revenue & Multi-Merchant Settlements"
+            badgeText="Super Admin HQ"
+            liveLabel="Live Platform Feed"
+          />
           <div className="flex-1 flex items-center justify-center p-6">
             <div className="flex flex-col items-center gap-3">
               <div className="w-10 h-10 border-4 border-[#E23744] border-t-transparent rounded-full animate-spin"></div>
@@ -346,91 +335,57 @@ const VingoEarnings = () => {
       />
 
       <div className="flex-1 min-w-0 flex flex-col pb-20">
-        <header className="sticky top-0 z-30 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border-b border-gray-200/80 dark:border-zinc-800/80 shadow-xs">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 h-[68px] flex items-center justify-between gap-4">
-            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-              <button
+        <AdminTopbar
+          onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
+          icon={FaCrown}
+          title="Vingo Platform Treasury"
+          subtitle="Global GMV, Commission Revenue & Multi-Merchant Settlements"
+          badgeText="Super Admin HQ"
+          liveLabel="Live Platform Feed"
+          onRefresh={() => fetchEarnings(true)}
+          refreshing={refreshing}
+          leftExtra={
+            <motion.button
+              type="button"
+              whileHover={{ x: -2 }}
+              whileTap={{ scale: 0.94 }}
+              onClick={() => navigate("/vingo-owner")}
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-100/90 dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 hover:border-[#E23744]/50 text-slate-700 dark:text-zinc-300 flex items-center justify-center transition cursor-pointer shrink-0"
+              title="Back to Vingo Control Center"
+            >
+              <FiArrowLeft size={17} />
+            </motion.button>
+          }
+          rightActions={
+            <>
+              <motion.button
                 type="button"
-                onClick={() => setMobileSidebarOpen(true)}
-                aria-label="Open navigation menu"
-                className="lg:hidden p-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-200 hover:bg-gray-200 dark:hover:bg-zinc-700 transition cursor-pointer shrink-0"
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.96 }}
+                onClick={handleExportCSV}
+                className="hidden sm:flex items-center gap-1.5 px-3.5 h-9 sm:h-10 rounded-xl bg-slate-100/90 dark:bg-zinc-900 hover:bg-slate-200/70 dark:hover:bg-zinc-800 text-slate-800 dark:text-zinc-200 text-xs font-bold transition cursor-pointer border border-slate-200/80 dark:border-zinc-800"
               >
-                <FiMenu size={19} />
-              </button>
+                <FiDownload size={14} />
+                <span>Export CSV</span>
+              </motion.button>
 
-              <button
-                onClick={() => navigate("/vingo-owner")}
-                className="p-2.5 rounded-2xl bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 text-gray-700 dark:text-zinc-300 transition-all cursor-pointer shrink-0"
-                title="Back to Vingo Control Center"
+              <motion.button
+                type="button"
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.96 }}
+                onClick={() => {
+                  setPayoutAmount(summaryData.totalPlatformRevenue || "");
+                  setShowPayoutModal(true);
+                }}
+                className="flex items-center gap-2 px-3.5 sm:px-4 h-9 sm:h-10 rounded-xl bg-gradient-to-r from-[#E23744] via-rose-600 to-amber-600 hover:from-rose-600 hover:to-amber-500 text-white text-xs font-black shadow-md shadow-rose-500/25 transition cursor-pointer whitespace-nowrap"
               >
-                <FiArrowLeft size={18} />
-              </button>
-
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-tr from-amber-500 via-[#E23744] to-rose-600 hidden sm:flex items-center justify-center text-white shadow-md shadow-rose-500/20 shrink-0">
-                  <FaCrown size={20} className="text-amber-200" />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <h1 className="text-base sm:text-xl font-black tracking-tight text-gray-900 dark:text-white truncate">
-                      Vingo Platform Treasury
-                    </h1>
-                    <span className="hidden md:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-rose-50 dark:bg-rose-950/60 text-[#E23744] dark:text-rose-400 border border-rose-200 dark:border-rose-900/40 shrink-0">
-                      <FiShield size={11} /> Super Admin HQ
-                    </span>
-                  </div>
-                  <p className="text-xs text-gray-500 dark:text-zinc-400 hidden sm:block truncate">
-                    Global GMV, Commission Revenue & Multi-Merchant Settlements
-                  </p>
-                </div>
-              </div>
-            </div>
-
-          <div className="flex items-center gap-2.5">
-            <div className="hidden lg:flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/40 text-xs font-semibold">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              Live Platform Feed
-            </div>
-
-            <button
-              onClick={() => dispatch(toggleTheme())}
-              className="p-2.5 rounded-2xl bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700 transition cursor-pointer"
-              title="Toggle Theme"
-            >
-              {theme === "dark" ? <FiSun size={17} /> : <FiMoon size={17} />}
-            </button>
-
-            <button
-              onClick={fetchEarnings}
-              disabled={refreshing}
-              className="p-2.5 rounded-2xl bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700 transition cursor-pointer"
-              title="Refresh Financial Ledger"
-            >
-              <FiRefreshCw size={17} className={refreshing ? "animate-spin" : ""} />
-            </button>
-
-            <button
-              onClick={handleExportCSV}
-              className="hidden sm:flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 text-gray-800 dark:text-zinc-200 text-xs font-bold transition cursor-pointer border border-gray-200 dark:border-zinc-700"
-            >
-              <FiDownload size={14} />
-              <span>Export CSV</span>
-            </button>
-
-            <button
-              onClick={() => {
-                setPayoutAmount(summaryData.totalPlatformRevenue || "");
-                setShowPayoutModal(true);
-              }}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-[#E23744] via-rose-600 to-amber-600 hover:from-rose-600 hover:to-amber-500 text-white text-xs sm:text-sm font-black shadow-md shadow-rose-500/25 active:scale-95 transition cursor-pointer whitespace-nowrap"
-            >
-              <MdOutlineAccountBalance size={18} />
-              <span className="hidden sm:inline">Disburse / Settle</span>
-              <span className="sm:hidden">Settle</span>
-            </button>
-          </div>
-        </div>
-      </header>
+                <MdOutlineAccountBalance size={16} />
+                <span className="hidden sm:inline">Disburse / Settle</span>
+                <span className="sm:hidden">Settle</span>
+              </motion.button>
+            </>
+          }
+        />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-3xl bg-white dark:bg-zinc-900 border border-gray-200/80 dark:border-zinc-800/80 shadow-xs">

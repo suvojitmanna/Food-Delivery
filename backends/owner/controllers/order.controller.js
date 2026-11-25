@@ -1,11 +1,17 @@
 import Order from "../models/order.model.js";
 import Shop from "../models/shop.model.js";
+import Item from "../models/item.model.js";
 import User from "../models/user.model.js";
 import DeliverAssignment from "../models/deliveryAssignment.model.js";
 import Coupon from "../models/coupon.model.js";
 import "../models/address.model.js";
 import mongoose from "mongoose";
 import { sendDeliveryOtpMail } from "../utils/mail.js";
+import {
+  emitItemStockUpdates,
+  reserveOrderItemsStock,
+  restoreOrderItemsStock,
+} from "../../../shared/utils/itemStock.js";
 import dotenv from "dotenv";
 import Razorpay from "razorpay";
 import crypto from "crypto";
@@ -271,13 +277,31 @@ export const placeOrder = async (req, res) => {
       shopOrders,
     };
     if (paymentMethod === "cod") {
-      const createdOrder = await Order.create({
-        ...orderData,
-        paymentMethod: "cod",
-        paymentStatus: "pending",
-        orderStatus: "pending",
-        payment: false,
+      const stockResult = await reserveOrderItemsStock(Item, shopOrders, {
+        deduct: true,
+        strictStock: true,
       });
+      if (!stockResult.ok) {
+        return res.status(stockResult.status || 400).json({
+          success: false,
+          message: stockResult.message,
+        });
+      }
+
+      let createdOrder;
+      try {
+        createdOrder = await Order.create({
+          ...orderData,
+          paymentMethod: "cod",
+          paymentStatus: "pending",
+          orderStatus: "pending",
+          payment: false,
+          stockDeducted: true,
+        });
+      } catch (createErr) {
+        await restoreOrderItemsStock(Item, shopOrders);
+        throw createErr;
+      }
 
       if (couponCode) {
         await Coupon.findOneAndUpdate(
@@ -302,6 +326,7 @@ export const placeOrder = async (req, res) => {
         .populate("user", "fullName email mobile profilePic");
 
       const io = req.app.get("io");
+      emitItemStockUpdates(io, stockResult.updatedItems);
       if (io) {
         order.shopOrders.forEach((shopOrder) => {
           const ownerSocketId = shopOrder.owner?.socketId;
@@ -350,10 +375,22 @@ export const placeOrder = async (req, res) => {
         success: true,
         paymentRequired: false,
         order,
+        updatedStockItems: stockResult.updatedItems,
       });
     }
 
     if (paymentMethod === "online") {
+      const stockCheck = await reserveOrderItemsStock(Item, shopOrders, {
+        deduct: false,
+        strictStock: true,
+      });
+      if (!stockCheck.ok) {
+        return res.status(stockCheck.status || 400).json({
+          success: false,
+          message: stockCheck.message,
+        });
+      }
+
       const razorpayOrder = await instance.orders.create({
         amount: Math.round(calculatedTotal * 100),
         currency: "INR",
@@ -369,6 +406,7 @@ export const placeOrder = async (req, res) => {
         orderStatus: "payment_pending",
         razorpayOrderId: razorpayOrder.id,
         payment: false,
+        stockDeducted: false,
       });
       const order = await Order.findById(createdOrder._id)
         .populate("deliveryAddress")
@@ -509,6 +547,24 @@ export const verifyRazorpayPayment = async (req, res) => {
 
     const wasPaymentPending = order.orderStatus === "payment_pending";
 
+    let deductedStockItems = [];
+    if (!order.stockDeducted) {
+      const claimed = await Order.findOneAndUpdate(
+        { _id: order._id, stockDeducted: { $ne: true } },
+        { $set: { stockDeducted: true } },
+        { returnDocument: "after" }
+      );
+      if (claimed) {
+        const stockResult = await reserveOrderItemsStock(
+          Item,
+          order.shopOrders,
+          { deduct: true, strictStock: false }
+        );
+        deductedStockItems = stockResult.updatedItems || [];
+        order.stockDeducted = true;
+      }
+    }
+
     order.paymentMethod = "online";
     order.paymentStatus = "paid";
     order.payment = true;
@@ -542,6 +598,7 @@ export const verifyRazorpayPayment = async (req, res) => {
       .populate("user", "fullName email mobile profilePic");
 
     const io = req.app.get("io");
+    emitItemStockUpdates(io, deductedStockItems);
     if (io) {
       io.emit("orderPaymentUpdated", {
         orderId: populatedOrder._id.toString(),
@@ -632,6 +689,7 @@ export const verifyRazorpayPayment = async (req, res) => {
       success: true,
       message: "Payment verified successfully",
       order: populatedOrder,
+      updatedStockItems: deductedStockItems,
     });
   } catch (error) {
     console.error("Razorpay verification error:", error);
@@ -685,6 +743,27 @@ export const paymentFailed = async (req, res) => {
   }
 };
 
+const restoreCancelledOrderStock = async (order, io) => {
+  if (!order?.stockDeducted || order?.stockRestored) return;
+  const claimed = await Order.findOneAndUpdate(
+    { _id: order._id, stockDeducted: true, stockRestored: { $ne: true } },
+    { $set: { stockRestored: true } },
+    { returnDocument: "after" }
+  );
+  if (!claimed) return;
+
+  const unRestoredShopOrders = (order.shopOrders || []).filter(
+    (so) => !so.stockRestored
+  );
+  const restoredItems = await restoreOrderItemsStock(Item, unRestoredShopOrders);
+  (order.shopOrders || []).forEach((so) => {
+    so.stockRestored = true;
+  });
+  order.stockRestored = true;
+  await order.save();
+  emitItemStockUpdates(io, restoredItems);
+};
+
 export const cancelOrder = async (req, res) => {
   try {
     const { orderId } = req.params;
@@ -715,6 +794,7 @@ export const cancelOrder = async (req, res) => {
       });
 
       await order.save();
+      await restoreCancelledOrderStock(order, io);
       const populatedOrder = await Order.findById(order._id)
         .populate("deliveryAddress")
         .populate("shopOrders.shop")
@@ -835,6 +915,7 @@ export const cancelOrder = async (req, res) => {
           shopOrder.status = "cancelled";
         });
         await order.save();
+        await restoreCancelledOrderStock(order, io);
         const assignments = await DeliverAssignment.find({
           order: order._id,
           status: {
@@ -923,6 +1004,7 @@ export const cancelOrder = async (req, res) => {
       });
 
       await order.save();
+      await restoreCancelledOrderStock(order, io);
       const assignments = await DeliverAssignment.find({
         order: order._id,
         status: {
@@ -1163,6 +1245,7 @@ export const updateOrderStatus = async (req, res) => {
         message: "Shop order not found",
       });
     }
+    const prevShopOrderStatus = shopOrder.status;
     shopOrder.status = status;
     if (req.body.prepTimeMinutes) {
       shopOrder.prepTimeMinutes = Number(req.body.prepTimeMinutes);
@@ -1170,6 +1253,18 @@ export const updateOrderStatus = async (req, res) => {
     }
     if (status === "cancelled") {
       order.orderStatus = "cancelled";
+      if (
+        prevShopOrderStatus !== "cancelled" &&
+        order.stockDeducted &&
+        !shopOrder.stockRestored
+      ) {
+        shopOrder.stockRestored = true;
+        if (order.shopOrders.every((so) => so.stockRestored)) {
+          order.stockRestored = true;
+        }
+        const restoredItems = await restoreOrderItemsStock(Item, [shopOrder]);
+        emitItemStockUpdates(io, restoredItems);
+      }
     } else if (status === "out for delivery" || status === "out_for_delivery") {
       order.orderStatus = "out for delivery";
     } else if (status === "accepted" || status === "confirmed") {

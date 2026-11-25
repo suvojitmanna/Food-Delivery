@@ -76,6 +76,9 @@ const AddItem = () => {
   const [preparationTime, setPreparationTime] = useState(
     () => initialDraft?.preparationTime ?? 15
   );
+  const [dailyQuantity, setDailyQuantity] = useState(
+    () => initialDraft?.dailyQuantity ?? ""
+  );
   const [description, setDescription] = useState(
     () => initialDraft?.description || ""
   );
@@ -90,6 +93,7 @@ const AddItem = () => {
     category !== CATEGORIES[0] ||
     type !== "Veg" ||
     Number(preparationTime) !== 15 ||
+    dailyQuantity !== "" ||
     Boolean(description.trim());
 
   useEffect(() => {
@@ -105,6 +109,7 @@ const AddItem = () => {
       category,
       type,
       preparationTime,
+      dailyQuantity,
       description,
     });
   }, [
@@ -119,6 +124,7 @@ const AddItem = () => {
     category,
     type,
     preparationTime,
+    dailyQuantity,
     description,
   ]);
   const [backendImage, setBackendImage] = useState(null);
@@ -156,6 +162,10 @@ const AddItem = () => {
       formData.append("description", description);
       formData.append("preparationTime", preparationTime);
 
+      if (dailyQuantity !== "" && dailyQuantity !== null && dailyQuantity !== undefined) {
+        formData.append("dailyQuantity", dailyQuantity);
+      }
+
       if (gst) formData.append("gst", gst);
       formData.append("hasPackingFee", hasPackingFee);
 
@@ -188,7 +198,7 @@ const AddItem = () => {
   const isFormValid = name.trim() && price && category && type && backendImage;
 
   return (
-    <div className="min-h-full bg-[#F8FAFC] dark:bg-zinc-950 flex flex-col items-center px-4 py-6 sm:py-8 relative overflow-hidden transition-colors duration-200">
+    <div className="min-h-full bg-[#F8FAFC] dark:bg-zinc-950 flex flex-col items-center px-0 py-6 sm:py-0 relative overflow-hidden transition-colors duration-200">
       <div className="absolute top-0 left-0 w-72 h-72 bg-orange-200/20 dark:bg-orange-950/20 blur-3xl rounded-full pointer-events-none" />
       <div className="absolute bottom-0 right-0 w-72 h-72 bg-orange-300/10 dark:bg-orange-900/10 blur-3xl rounded-full pointer-events-none" />
 
@@ -198,18 +208,8 @@ const AddItem = () => {
         transition={{ duration: 0.35 }}
         className="relative z-10 w-full max-w-2xl"
       >
-        <div className="mb-4 flex items-center justify-between">
-          <button
-            type="button"
-            onClick={() => navigate(-1)}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 text-xs font-bold text-slate-700 dark:text-zinc-200 hover:border-[#ff4d2d] hover:text-[#ff4d2d] shadow-2xs transition cursor-pointer"
-          >
-            <IoArrowBackOutline size={16} className="text-[#ff4d2d]" />
-            <span>Back</span>
-          </button>
-        </div>
 
-        <div className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-2xl rounded-3xl overflow-hidden">
+        <div className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-2xl overflow-hidden">
           <div
             className="relative px-8 py-12 overflow-hidden border-b border-slate-100 dark:border-zinc-800"
             style={{
@@ -265,11 +265,10 @@ const AddItem = () => {
                     key={s._id}
                     type="button"
                     onClick={() => setSelectedShopId(s._id)}
-                    className={`px-3 py-1.5 rounded-xl font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                      (selectedShopId || myShopData?._id) === s._id
-                        ? "bg-[#ff4d2d] text-white shadow-xs"
-                        : "bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 hover:border-orange-300"
-                    }`}
+                    className={`px-3 py-1.5 rounded-xl font-bold transition flex items-center gap-1.5 cursor-pointer ${(selectedShopId || myShopData?._id) === s._id
+                      ? "bg-[#ff4d2d] text-white shadow-xs"
+                      : "bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 hover:border-orange-300"
+                      }`}
                   >
                     <span>{s.name}</span>
                     <span className="text-[10px] opacity-80">({s.city})</span>
@@ -298,6 +297,7 @@ const AddItem = () => {
                     setCategory(CATEGORIES[0]);
                     setType("Veg");
                     setPreparationTime(15);
+                    setDailyQuantity("");
                     setDescription("");
                     glassToast("Dish draft cleared", "success");
                   }}
@@ -386,22 +386,19 @@ const AddItem = () => {
                 <button
                   type="button"
                   onClick={() => setHasPackingFee(!hasPackingFee)}
-                  className={`w-full h-12 px-4 rounded-xl border transition-all flex items-center justify-between cursor-pointer ${
-                    hasPackingFee
-                      ? "bg-orange-50 dark:bg-orange-950/40 border-[#ff4d2d] text-[#ff4d2d]"
-                      : "bg-white dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300"
-                  }`}
+                  className={`w-full h-12 px-4 rounded-xl border transition-all flex items-center justify-between cursor-pointer ${hasPackingFee
+                    ? "bg-orange-50 dark:bg-orange-950/40 border-[#ff4d2d] text-[#ff4d2d]"
+                    : "bg-white dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300"
+                    }`}
                 >
                   <span className="font-semibold text-xs">Apply ₹10 Packing Fee</span>
                   <div
-                    className={`w-10 h-5 rounded-full p-0.5 transition-colors flex items-center ${
-                      hasPackingFee ? "bg-[#ff4d2d]" : "bg-slate-200 dark:bg-zinc-700"
-                    }`}
+                    className={`w-10 h-5 rounded-full p-0.5 transition-colors flex items-center ${hasPackingFee ? "bg-[#ff4d2d]" : "bg-slate-200 dark:bg-zinc-700"
+                      }`}
                   >
                     <div
-                      className={`w-4 h-4 bg-white rounded-full shadow-xs transform transition-transform ${
-                        hasPackingFee ? "translate-x-5" : "translate-x-0"
-                      }`}
+                      className={`w-4 h-4 bg-white rounded-full shadow-xs transform transition-transform ${hasPackingFee ? "translate-x-5" : "translate-x-0"
+                        }`}
                     />
                   </div>
                 </button>
@@ -440,6 +437,32 @@ const AddItem = () => {
               </div>
             </div>
 
+            <div className="p-4 bg-orange-50/50 dark:bg-zinc-800/40 rounded-2xl border border-orange-200/70 dark:border-zinc-800">
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 block">
+                  Quantity Per Day{" "}
+                  <span className="text-[11px] font-normal normal-case text-slate-400">
+                    (Daily Stock Limit)
+                  </span>
+                </label>
+                <span className="text-[11px] font-bold text-orange-600 dark:text-orange-400 tabular-nums">
+                  {dailyQuantity !== "" ? `${dailyQuantity} / day` : "Unlimited"}
+                </span>
+              </div>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                placeholder="e.g., 50 (Leave blank for unlimited)"
+                value={dailyQuantity}
+                onChange={(e) => setDailyQuantity(e.target.value)}
+                className="w-full h-12 px-4 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 focus:border-[#ff4d2d] focus:ring-2 focus:ring-[#ff4d2d]/15 outline-none transition-all text-sm font-medium"
+              />
+              <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-1.5">
+                Automatically decreases when customers order and resets to this quantity every day.
+              </p>
+            </div>
+
             <div>
               <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1.5 block">
                 Food Type
@@ -450,22 +473,20 @@ const AddItem = () => {
                     key={foodType}
                     type="button"
                     onClick={() => setType(foodType)}
-                    className={`h-11 rounded-xl font-bold text-xs transition-all border flex items-center justify-center gap-2 cursor-pointer ${
-                      type === foodType
-                        ? foodType === "Veg"
-                          ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
-                          : "bg-rose-600 text-white border-rose-600 shadow-sm"
-                        : "bg-slate-50 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-zinc-700"
-                    }`}
+                    className={`h-11 rounded-xl font-bold text-xs transition-all border flex items-center justify-center gap-2 cursor-pointer ${type === foodType
+                      ? foodType === "Veg"
+                        ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
+                        : "bg-rose-600 text-white border-rose-600 shadow-sm"
+                      : "bg-slate-50 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-zinc-700"
+                      }`}
                   >
                     <span
-                      className={`w-2 h-2 rounded-full ${
-                        type === foodType
-                          ? "bg-white"
-                          : foodType === "Veg"
+                      className={`w-2 h-2 rounded-full ${type === foodType
+                        ? "bg-white"
+                        : foodType === "Veg"
                           ? "bg-emerald-600"
                           : "bg-rose-600"
-                      }`}
+                        }`}
                     />
                     {foodType}
                   </button>
@@ -524,11 +545,10 @@ const AddItem = () => {
               whileTap={!loading && isFormValid ? { scale: 0.98 } : {}}
               disabled={loading || !isFormValid}
               type="submit"
-              className={`w-full h-13 rounded-2xl text-white font-extrabold text-sm transition-all flex items-center justify-center gap-2.5 ${
-                loading || !isFormValid
-                  ? "bg-slate-300 dark:bg-zinc-800 text-slate-500 cursor-not-allowed"
-                  : "bg-gradient-to-r from-[#ff4d2d] to-orange-500 shadow-lg shadow-orange-500/20 cursor-pointer"
-              }`}
+              className={`w-full h-13 rounded-2xl text-white font-extrabold text-sm transition-all flex items-center justify-center gap-2.5 ${loading || !isFormValid
+                ? "bg-slate-300 dark:bg-zinc-800 text-slate-500 cursor-not-allowed"
+                : "bg-gradient-to-r from-[#ff4d2d] to-orange-500 shadow-lg shadow-orange-500/20 cursor-pointer"
+                }`}
             >
               <FaPlus className={loading ? "animate-spin" : ""} size={14} />
               <span>{loading ? "Publishing Dish..." : "Publish Item to Menu"}</span>

@@ -61,6 +61,8 @@ const EditItem = () => {
   const [gst, setGst] = useState("");
   const [hasPackingFee, setHasPackingFee] = useState(false);
   const [preparationTime, setPreparationTime] = useState(15);
+  const [dailyQuantity, setDailyQuantity] = useState("");
+  const [remainingQuantity, setRemainingQuantity] = useState("");
   const [category, setCategory] = useState("");
   const [type, setType] = useState("Veg");
   const [description, setDescription] = useState("");
@@ -80,6 +82,8 @@ const EditItem = () => {
       gst,
       hasPackingFee,
       preparationTime,
+      dailyQuantity,
+      remainingQuantity,
       category,
       type,
       description,
@@ -91,6 +95,8 @@ const EditItem = () => {
       gst,
       hasPackingFee,
       preparationTime,
+      dailyQuantity,
+      remainingQuantity,
       category,
       type,
       description,
@@ -135,6 +141,14 @@ const EditItem = () => {
           gst: item.gst ?? "",
           hasPackingFee: Boolean(item.hasPackingFee),
           preparationTime: item.preparationTime || 15,
+          dailyQuantity:
+            item.dailyQuantity !== null && item.dailyQuantity !== undefined
+              ? String(item.dailyQuantity)
+              : "",
+          remainingQuantity:
+            item.remainingQuantity !== null && item.remainingQuantity !== undefined
+              ? String(item.remainingQuantity)
+              : "",
           category: item.category || "",
           type: item.type === "Non Veg" ? "Non-Veg" : item.type || "Veg",
           description: item.description || "",
@@ -155,6 +169,10 @@ const EditItem = () => {
           setPreparationTime(
             savedDraft.preparationTime ?? baseValues.preparationTime
           );
+          setDailyQuantity(savedDraft.dailyQuantity ?? baseValues.dailyQuantity);
+          setRemainingQuantity(
+            savedDraft.remainingQuantity ?? baseValues.remainingQuantity
+          );
           setCategory(savedDraft.category ?? baseValues.category);
           setType(savedDraft.type ?? baseValues.type);
           setDescription(savedDraft.description ?? baseValues.description);
@@ -166,6 +184,8 @@ const EditItem = () => {
           setGst(baseValues.gst);
           setHasPackingFee(baseValues.hasPackingFee);
           setPreparationTime(baseValues.preparationTime);
+          setDailyQuantity(baseValues.dailyQuantity);
+          setRemainingQuantity(baseValues.remainingQuantity);
           setCategory(baseValues.category);
           setType(baseValues.type);
           setDescription(baseValues.description);
@@ -202,6 +222,10 @@ const EditItem = () => {
       formData.append("type", type);
       formData.append("description", description);
       formData.append("preparationTime", preparationTime);
+      formData.append("dailyQuantity", dailyQuantity === "" ? "" : dailyQuantity);
+      if (dailyQuantity !== "" && remainingQuantity !== "") {
+        formData.append("remainingQuantity", remainingQuantity);
+      }
       if (gst !== "") formData.append("gst", gst);
       formData.append("hasPackingFee", hasPackingFee);
       if (originalPrice) formData.append("originalPrice", originalPrice);
@@ -301,6 +325,8 @@ const EditItem = () => {
                       setGst(serverItemData.gst);
                       setHasPackingFee(serverItemData.hasPackingFee);
                       setPreparationTime(serverItemData.preparationTime);
+                      setDailyQuantity(serverItemData.dailyQuantity);
+                      setRemainingQuantity(serverItemData.remainingQuantity);
                       setCategory(serverItemData.category);
                       setType(serverItemData.type);
                       setDescription(serverItemData.description);
@@ -461,6 +487,67 @@ const EditItem = () => {
                     value={preparationTime}
                     onChange={(e) => setPreparationTime(e.target.value)}
                     className="w-full h-12 px-4 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-slate-900 dark:text-zinc-100 focus:border-[#ff4d2d] outline-none text-sm font-medium"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-orange-50/50 dark:bg-zinc-800/40 rounded-2xl border border-orange-200/70 dark:border-zinc-800">
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 block">
+                      Quantity Per Day
+                    </label>
+                    <span className="text-[11px] font-bold text-orange-600 dark:text-orange-400 tabular-nums">
+                      {dailyQuantity !== "" ? `${dailyQuantity} / day` : "Unlimited"}
+                    </span>
+                  </div>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    placeholder="Leave blank for unlimited"
+                    value={dailyQuantity}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setDailyQuantity(val);
+                      if (val === "") {
+                        setRemainingQuantity("");
+                      } else if (
+                        serverItemData?.dailyQuantity === "" ||
+                        remainingQuantity === ""
+                      ) {
+                        setRemainingQuantity(val);
+                      }
+                    }}
+                    className="w-full h-12 px-4 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 focus:border-[#ff4d2d] outline-none text-sm font-medium"
+                  />
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 block">
+                      Remaining Today
+                    </label>
+                    {dailyQuantity !== "" && (
+                      <button
+                        type="button"
+                        onClick={() => setRemainingQuantity(dailyQuantity)}
+                        className="text-[11px] font-bold text-[#ff4d2d] hover:underline cursor-pointer"
+                      >
+                        Reset to {dailyQuantity}
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    type="number"
+                    min="0"
+                    max={dailyQuantity !== "" ? dailyQuantity : undefined}
+                    step="1"
+                    disabled={dailyQuantity === ""}
+                    placeholder={dailyQuantity === "" ? "Unlimited" : "Available today"}
+                    value={dailyQuantity === "" ? "" : remainingQuantity}
+                    onChange={(e) => setRemainingQuantity(e.target.value)}
+                    className="w-full h-12 px-4 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 focus:border-[#ff4d2d] outline-none text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
                   />
                 </div>
               </div>

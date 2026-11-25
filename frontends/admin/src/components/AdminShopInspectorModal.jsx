@@ -187,11 +187,10 @@ const AdminShopInspectorModal = ({
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveSubTab(tab.id)}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition cursor-pointer ${
-                    activeSubTab === tab.id
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition cursor-pointer ${activeSubTab === tab.id
                       ? "bg-[#E23744] text-white shadow-xs"
                       : "bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700"
-                  }`}
+                    }`}
                 >
                   {tab.label}
                 </button>
@@ -369,13 +368,12 @@ const AdminShopInspectorModal = ({
                               {item.preparationTime || 15}m
                             </p>
                             <span
-                              className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                item.isAvailable !== false
+                              className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${item.isAvailable !== false
                                   ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600"
                                   : "bg-rose-50 dark:bg-rose-950/40 text-rose-600"
-                              }`}
+                                }`}
                             >
-                              {item.isAvailable !== false ? "In Stock" : "Sold Out"}
+                              {item.isAvailable !== false ? "In Stock" : "Out of Stock"}
                             </span>
                           </div>
                         </div>
@@ -539,11 +537,10 @@ const AdminShopInspectorModal = ({
                     return (
                       <div
                         key={owned._id}
-                        className={`p-4 rounded-2xl border space-y-3 ${
-                          isCurrent
+                        className={`p-4 rounded-2xl border space-y-3 ${isCurrent
                             ? "border-[#E23744] bg-rose-50/40 dark:bg-rose-950/15"
                             : "border-gray-200/80 dark:border-zinc-800"
-                        }`}
+                          }`}
                       >
                         <div className="flex items-center gap-3">
                           <img

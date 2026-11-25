@@ -6,6 +6,7 @@ import Brand from "../models/brand.model.js";
 import User from "../models/user.model.js";
 import uploadOnCloudinary from "../utils/cloudinary.js";
 import { sendBusinessEmailOtp } from "../utils/mail.js";
+import { syncDailyStockForShops } from "../../../shared/utils/itemStock.js";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -722,6 +723,8 @@ export const getMyShop = async (req, res) => {
       .populate("items")
       .sort({ createdAt: -1 });
 
+    await syncDailyStockForShops(Item, shops);
+
     let currentShop = null;
     if (shopId) {
       currentShop = shops.find((s) => s._id.toString() === shopId.toString());
@@ -791,6 +794,8 @@ export const getShopByCity = async (req, res) => {
       .populate("owner")
       .populate("brand")
       .populate("items");
+
+    await syncDailyStockForShops(Item, shops);
 
     return res.status(200).json({
       success: true,

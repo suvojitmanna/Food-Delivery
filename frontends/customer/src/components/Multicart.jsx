@@ -23,7 +23,7 @@ import { TbEdit } from "react-icons/tb";
 import { addToCart, clearAllCart, removeFromCart, setShopSchedule, clearShopSchedule } from "../redux/cartSlice";
 import axios from "axios";
 import { glassToast, serverUrl } from "../config";
-import { addMyOrder } from "../redux/userSlice";
+import { addMyOrder, updateItemInMyCityStock } from "../redux/userSlice";
 import { FaStar } from "react-icons/fa6";
 import DeliveryModeCard from "./DeliveryModeCard";
 import CouponModal from "./CouponModal";
@@ -65,9 +65,40 @@ const MultiCart = () => {
   const billRef = useRef(null);
   const paymentMenuRef = useRef(null);
   const allCarts = useSelector((state) => state.cart.carts);
+  const { itemsInMyCity } = useSelector((state) => state.user);
   const activeCarts = Object.entries(allCarts || {}).filter(
     ([, cart]) => cart.items && Object.keys(cart.items).length > 0,
   );
+
+  const getLiveItemStock = (cartItem) => {
+    const liveItem =
+      itemsInMyCity?.find((it) => it._id?.toString() === cartItem?._id?.toString()) ||
+      cartItem;
+    const hasDailyLimit =
+      liveItem?.dailyQuantity !== null && liveItem?.dailyQuantity !== undefined;
+    const remaining = hasDailyLimit
+      ? Math.max(0, Number(liveItem.remainingQuantity ?? liveItem.dailyQuantity))
+      : null;
+    const isOutOfStock =
+      liveItem?.isAvailable === false || (hasDailyLimit && remaining <= 0);
+    return { liveItem, hasDailyLimit, remaining, isOutOfStock };
+  };
+
+  const handleIncrementCartItem = (cartItem, shopId) => {
+    const { hasDailyLimit, remaining, isOutOfStock } = getLiveItemStock(cartItem);
+    if (isOutOfStock) {
+      glassToast(`⚠️ "${cartItem.name}" is sold out.`, "error");
+      return;
+    }
+    if (hasDailyLimit && Number(cartItem.quantity || 0) >= remaining) {
+      glassToast(
+        `Only ${remaining} ${remaining === 1 ? "portion" : "portions"} of "${cartItem.name}" available today.`,
+        "error"
+      );
+      return;
+    }
+    dispatch(addToCart({ item: cartItem, shop: cartItem.shop, shopId }));
+  };
 
   const [selectedSchedule, setSelectedSchedule] = useState(() => {
     try {
@@ -426,9 +457,9 @@ const MultiCart = () => {
   }
 
   const handlePlaceOrder = async (overrideMethod) => {
+    const activePaymentMethod = overrideMethod || paymentMethod;
     try {
       setIsPlacingOrder(true);
-      const activePaymentMethod = overrideMethod || paymentMethod;
       if (!selectedAddress) {
         glassToast("Please select a delivery address.", "error");
         navigate("/DeliveryAddressPage");
@@ -496,6 +527,9 @@ const MultiCart = () => {
       }
 
       if (activePaymentMethod === "COD") {
+        if (Array.isArray(data.updatedStockItems) && data.updatedStockItems.length > 0) {
+          dispatch(updateItemInMyCityStock(data.updatedStockItems));
+        }
         activeCarts.forEach(([sId]) => {
           sessionStorage.removeItem(`selectedSchedule_${sId}`);
           sessionStorage.removeItem(`deliveryMode_${sId}`);
@@ -562,6 +596,12 @@ const MultiCart = () => {
             );
             if (verifyResponse.data.success) {
               orderHandled = true;
+              if (
+                Array.isArray(verifyResponse.data.updatedStockItems) &&
+                verifyResponse.data.updatedStockItems.length > 0
+              ) {
+                dispatch(updateItemInMyCityStock(verifyResponse.data.updatedStockItems));
+              }
               const verifiedOrder = verifyResponse.data.order;
               activeCarts.forEach(([sId]) => {
                 sessionStorage.removeItem(`selectedSchedule_${sId}`);
@@ -609,7 +649,7 @@ const MultiCart = () => {
     } catch (error) {
       console.error("Place order error:", error);
       glassToast(error.response?.data?.message || "Failed to place order.", "error");
-      if (activePaymentMethod !== "COD") {
+      if (activePaymentMethod !== "COD" && error.response?.status !== 400) {
         setShowPaymentFailureModal(true);
       }
     } finally {
@@ -883,7 +923,10 @@ const MultiCart = () => {
 
                   <div className="space-y-4 sm:space-y-5">
                     <AnimatePresence>
-                      {shopItems.map((item) => (
+                      {shopItems.map((item) => {
+                        const { hasDailyLimit, remaining, isOutOfStock } = getLiveItemStock(item);
+                        const reachedMax = hasDailyLimit && Number(item.quantity || 0) >= remaining;
+                        return (
                         <motion.div
                           key={item._id}
                           layout
@@ -910,6 +953,15 @@ const MultiCart = () => {
                                     {item.addons}
                                   </p>
                                 )}
+                                {isOutOfStock ? (
+                                  <p className="text-[11px] font-bold text-rose-600 dark:text-rose-400 mt-0.5">
+                                    Sold out today — remove item to proceed
+                                  </p>
+                                ) : hasDailyLimit && (remaining <= 5 || Number(item.quantity || 0) > remaining) ? (
+                                  <p className="text-[11px] font-bold text-amber-600 dark:text-amber-400 mt-0.5">
+                                    Only {remaining} left today
+                                  </p>
+                                ) : null}
                               </div>
                             </div>
 
@@ -929,16 +981,13 @@ const MultiCart = () => {
                                   {item.quantity}
                                 </span>
                                 <button
-                                  onClick={() =>
-                                    dispatch(
-                                      addToCart({
-                                        item,
-                                        shop: item.shop,
-                                        shopId,
-                                      }),
-                                    )
-                                  }
-                                  className="w-7 sm:w-8 h-full flex items-center justify-center text-[#E23744] active:bg-red-100 dark:active:bg-red-900/40 transition-colors">
+                                  onClick={() => handleIncrementCartItem(item, shopId)}
+                                  disabled={isOutOfStock || reachedMax}
+                                  className={`w-7 sm:w-8 h-full flex items-center justify-center transition-colors ${
+                                    isOutOfStock || reachedMax
+                                      ? "text-gray-300 dark:text-zinc-600 cursor-not-allowed"
+                                      : "text-[#E23744] active:bg-red-100 dark:active:bg-red-900/40 cursor-pointer"
+                                  }`}>
                                   <FiPlus size={13} />
                                 </button>
                               </div>
@@ -956,7 +1005,8 @@ const MultiCart = () => {
                           </div>
                           <div className="border-b border-gray-100 dark:border-zinc-800 border-dashed mt-2"></div>
                         </motion.div>
-                      ))}
+                        );
+                      })}
                     </AnimatePresence>
                   </div>
                 </div>

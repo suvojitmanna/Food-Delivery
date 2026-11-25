@@ -6,7 +6,7 @@ import { FiAlertTriangle } from "react-icons/fi";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { serverUrl, glassToast } from "../config";
-import { setMyShopData, updateItemAvailability } from "../redux/ownerSlice";
+import { setMyShopData, updateItemAvailability, updateItemStock } from "../redux/ownerSlice";
 import { useDispatch } from "react-redux";
 import toast from "react-hot-toast";
 
@@ -18,6 +18,12 @@ const OwnerItemCard = ({ data }) => {
   const [isDeleting, setIsDeleting] = useState(false);
 
   const isAvailable = data.isAvailable !== false;
+  const hasDailyLimit =
+    data.dailyQuantity !== null && data.dailyQuantity !== undefined;
+  const dailyQty = hasDailyLimit ? Number(data.dailyQuantity) : null;
+  const remainingQty = hasDailyLimit
+    ? Math.max(0, Number(data.remainingQuantity ?? dailyQty))
+    : null;
 
   const handleToggleStock = async () => {
     if (isTogglingStock) return;
@@ -34,6 +40,16 @@ const OwnerItemCard = ({ data }) => {
       );
 
       if (res.data?.success) {
+        if (res.data.item) {
+          dispatch(
+            updateItemStock({
+              itemId: res.data.item._id,
+              isAvailable: res.data.item.isAvailable,
+              dailyQuantity: res.data.item.dailyQuantity,
+              remainingQuantity: res.data.item.remainingQuantity,
+            })
+          );
+        }
         glassToast(
           nextStatus
             ? `🟢 ${data.name} is now IN STOCK`
@@ -74,24 +90,22 @@ const OwnerItemCard = ({ data }) => {
   return (
     <>
       <div
-        className={`relative flex flex-col sm:flex-row bg-white dark:bg-zinc-900 rounded-2xl shadow-xs hover:shadow-md transition-all duration-200 border ${
-          isAvailable
-            ? "border-slate-200/80 dark:border-zinc-800 hover:border-orange-300 dark:hover:border-zinc-700"
-            : "border-rose-200/80 dark:border-rose-950/60 bg-rose-50/10 dark:bg-zinc-900/60"
-        } w-full overflow-hidden`}
+        className={`relative flex flex-col sm:flex-row bg-white dark:bg-zinc-900 rounded-2xl shadow-xs hover:shadow-md transition-all duration-200 borderv ${isAvailable
+          ? "border-slate-200/80 dark:border-zinc-800 hover:border-orange-300 dark:hover:border-zinc-700"
+          : "border-rose-200/80 dark:border-rose-950/60 bg-rose-50/10 dark:bg-zinc-900/60"
+          } w-full overflow-hidden`}
       >
-        <div className="relative w-full sm:w-40 h-40 sm:h-auto shrink-0 bg-slate-100 dark:bg-zinc-800">
+        <div className="relative w-full sm:w-60 h-40 sm:h-auto shrink-0 bg-slate-100 dark:bg-zinc-800">
           <img
             src={data.image}
             alt={data.name}
-            className={`w-full h-full object-cover transition-all duration-300 ${
-              !isAvailable ? "grayscale contrast-75 brightness-75" : ""
-            }`}
+            className={`w-full h-full object-cover transition-all duration-300 ${!isAvailable ? "grayscale contrast-75 brightness-75" : ""
+              }`}
           />
           {!isAvailable && (
             <div className="absolute inset-0 bg-black/60 backdrop-blur-[1px] flex flex-col items-center justify-center p-2 text-center">
               <span className="px-2.5 py-1 rounded-md bg-rose-600 text-white text-[10px] font-black uppercase tracking-wider shadow-md">
-                Sold Out
+                Out of Stock
               </span>
               <span className="text-[10px] text-zinc-200 mt-1 font-medium">
                 Hidden from diners
@@ -99,15 +113,11 @@ const OwnerItemCard = ({ data }) => {
             </div>
           )}
 
-          <div className="absolute top-2.5 left-2.5 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md px-2 py-0.5 rounded-md shadow-xs border border-slate-100 dark:border-zinc-800 flex items-center gap-1.5">
+          <div className="absolute top-37 left-54 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md px-1 py-1 rounded-md shadow-xs border border-slate-100 dark:border-zinc-800 flex items-center gap-1.5">
             <span
-              className={`w-2 h-2 rounded-full ${
-                isVeg ? "bg-emerald-600" : "bg-rose-600"
-              }`}
+              className={`w-2 h-2 rounded-full ${isVeg ? "bg-emerald-600" : "bg-rose-600"
+                }`}
             />
-            <span className="text-[10px] font-extrabold text-slate-700 dark:text-zinc-200 uppercase">
-              {data.type || "Veg"}
-            </span>
           </div>
         </div>
 
@@ -138,9 +148,17 @@ const OwnerItemCard = ({ data }) => {
                   ⏱️ {data.preparationTime}m prep
                 </span>
               )}
-              {data.gst > 0 && (
-                <span className="text-slate-400 dark:text-zinc-500 font-medium text-[11px]">
-                  · {data.gst}% GST
+              {hasDailyLimit && (
+                <span
+                  className={`px-2 py-0.5 rounded-md font-bold text-[11px] border tabular-nums ${remainingQty <= 0
+                      ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800"
+                      : remainingQty <= 5
+                        ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800"
+                        : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800"
+                    }`}
+                  title="Daily stock resets automatically each day and decreases on customer orders"
+                >
+                  📦 {remainingQty}/{dailyQty} left today
                 </span>
               )}
             </div>
@@ -157,17 +175,15 @@ const OwnerItemCard = ({ data }) => {
               type="button"
               onClick={handleToggleStock}
               disabled={isTogglingStock}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
-                isAvailable
-                  ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100"
-                  : "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-800 hover:bg-rose-100"
-              }`}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${isAvailable
+                ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100"
+                : "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-800 hover:bg-rose-100"
+                }`}
               title="Click to toggle item availability immediately"
             >
               <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  isAvailable ? "bg-emerald-500 animate-pulse" : "bg-rose-500"
-                }`}
+                className={`w-1.5 h-1.5 rounded-full ${isAvailable ? "bg-emerald-500 animate-pulse" : "bg-rose-500"
+                  }`}
               />
               <span>{isAvailable ? "In Stock" : "Out of Stock (86'd)"}</span>
             </button>
@@ -196,8 +212,7 @@ const OwnerItemCard = ({ data }) => {
 
       <AnimatePresence>
         {showDeleteModal && (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
             onClick={() => setShowDeleteModal(false)}
           >
             <motion.div

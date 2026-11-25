@@ -17,7 +17,6 @@ import {
   FiMicOff,
   FiNavigation,
   FiUser,
-  FiArrowLeft,
 } from "react-icons/fi";
 import {
   MdPhone,
@@ -386,17 +385,9 @@ const OwnerOrderPage = ({ orders = [] }) => {
   }, [safeOrders]);
 
   return (
-    <div className="w-full max-w-6xl mx-auto min-h-screen text-slate-800 dark:text-zinc-100 px-4 sm:px-6 py-6 sm:py-8 space-y-6 font-sans transition-colors duration-200">
+    <div className="w-full max-w-6xl mx-auto min-h-screen text-slate-800 dark:text-zinc-100 px-4 sm:px-6 py-6 sm:py-2 space-y-6 font-sans transition-colors duration-200">
       <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4">
         <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => navigate("/")}
-            className="p-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 text-slate-600 dark:text-zinc-300 hover:border-[#ff4d2d] hover:text-[#ff4d2d] transition cursor-pointer"
-            title="Back to Dashboard"
-          >
-            <FiArrowLeft size={18} />
-          </button>
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2.5 tracking-tight">
               <div className="p-2 bg-gradient-to-br from-[#ff4d2d] to-orange-500 rounded-xl shadow-sm">
