@@ -16,11 +16,8 @@ import {
 import {
   FiLayers,
   FiDollarSign,
-  FiZap,
   FiStar,
   FiShoppingBag,
-  FiPlus,
-  FiTag,
 } from "react-icons/fi";
 import { playNotificationSound } from "../config";
 

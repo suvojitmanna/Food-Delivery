@@ -20,7 +20,7 @@ const MenuCategoryFilter = ({
 }) => {
   return (
     <div className="mb-5">
-      <div className="flex flex-col md:flex-row items-start md:items-end justify-between gap-4 mb-4 pb-4 border-b border-slate-200/70 dark:border-zinc-800">
+      <div className="flex flex-col md:flex-row items-start md:items-end justify-between gap-4 mb-4 pb-4 border-b border-slate-200/70 dark:border-zinc-800 sm:-mt-3">
         <div>
           <p className="text-[10px] tracking-[0.16em] text-[#ff4d2d] font-extrabold uppercase select-none">
             Menu Management
