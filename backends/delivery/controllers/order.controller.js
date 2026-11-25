@@ -3,6 +3,8 @@ import Shop from "../models/shop.model.js";
 import User from "../models/user.model.js";
 import DeliverAssignment from "../models/deliveryAssignment.model.js";
 import Coupon from "../models/coupon.model.js";
+import "../models/address.model.js";
+import "../models/item.model.js";
 import mongoose from "mongoose";
 import { sendDeliveryOtpMail } from "../utils/mail.js";
 import dotenv from "dotenv";

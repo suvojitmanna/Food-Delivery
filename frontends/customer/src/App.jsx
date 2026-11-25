@@ -9,6 +9,7 @@ import { glassToast, playNotificationSound } from "./config";
 import Signup from "./pages/signup";
 import Signin from "./pages/signin";
 import ForgotPassword from "./pages/forgotPassword";
+import AuthError from "./pages/AuthError";
 import Home from "./pages/home";
 import SelectedRole from "./pages/selectedRole";
 import OrderPlaced from "./pages/OrderPlaced";
@@ -207,11 +208,14 @@ const App = () => {
   useGetMyOrders();
 
   const loading = userLoading || cityLoading || shopLoading || itemLoading;
+  const needsMobileCompletion = Boolean(userData && !userData.mobile);
   const hideFloatingCart =
     location.pathname.startsWith("/signin") ||
     location.pathname.startsWith("/signup") ||
     location.pathname.startsWith("/forgot-password") ||
-    location.pathname.startsWith("/selectedRole") ||
+    location.pathname.startsWith("/auth-error") ||
+    location.pathname.startsWith("/select-role") ||
+    location.pathname.startsWith("/complete-profile") ||
     location.pathname.startsWith("/cart") ||
     location.pathname.startsWith("/multi-cart") ||
     location.pathname.startsWith("/menu") ||
@@ -239,18 +243,19 @@ const App = () => {
   return (
     <>
       <Routes>
-        <Route path="/signup" element={!userData ? <Signup /> : <Navigate to="/" />} />
-        <Route path="/signin" element={!userData ? <Signin /> : <Navigate to="/" />} />
-        <Route path="/forgot-password" element={!userData ? <ForgotPassword /> : <Navigate to="/" />} />
+        <Route path="/signup" element={!userData ? <Signup /> : <Navigate to={needsMobileCompletion ? "/select-role" : "/"} />} />
+        <Route path="/signin" element={!userData ? <Signin /> : <Navigate to={needsMobileCompletion ? "/select-role" : "/"} />} />
+        <Route path="/forgot-password" element={!userData ? <ForgotPassword /> : <Navigate to={needsMobileCompletion ? "/select-role" : "/"} />} />
+        <Route path="/auth-error" element={<AuthError />} />
         <Route path="/change-location" element={<ChangeLocation />} />
         <Route
           path="/"
           element={
             userData ? (
-              userData.isProfileComplete ? (
-                <Home />
-              ) : (
+              needsMobileCompletion ? (
                 <Navigate to="/select-role" />
+              ) : (
+                <Home />
               )
             ) : (
               <Navigate to="/signin" />
@@ -261,7 +266,7 @@ const App = () => {
           path="/select-role"
           element={
             userData ? (
-              !userData.isProfileComplete ? (
+              needsMobileCompletion ? (
                 <SelectedRole />
               ) : (
                 <Navigate to="/" />
@@ -271,19 +276,33 @@ const App = () => {
             )
           }
         />
-        <Route path="/all-restaurants" element={userData ? <AllRestaurantCard /> : <Navigate to="/signin" />} />
-        <Route path="/menu/:id" element={userData ? <MenuCard /> : <Navigate to="/signin" />} />
-        <Route path="/cart/:shopId" element={<Cart />} />
-        <Route path="/multi-cart" element={<MultiCart />} />
-        <Route path="/offers" element={<OffersPage />} />
-        <Route path="/DeliveryAddressPage" element={<DeliveryAddressPage />} />
-        <Route path="/DeliveryAddressPage/:id" element={<DeliveryAddressPage />} />
-        <Route path="/order-placed" element={<OrderPlaced />} />
-        <Route path="/my-order" element={<MyOrder />} />
-        <Route path="/my-orders" element={<MyOrder />} />
-        <Route path="/track-order/:orderId" element={<TrackOrder />} />
-        <Route path="/orders/details/:orderId" element={<OrderDetails />} />
-        <Route path="/order-details/:orderId" element={<OrderDetails />} />
+        <Route
+          path="/complete-profile"
+          element={
+            userData ? (
+              needsMobileCompletion ? (
+                <SelectedRole />
+              ) : (
+                <Navigate to="/" />
+              )
+            ) : (
+              <Navigate to="/signin" />
+            )
+          }
+        />
+        <Route path="/all-restaurants" element={userData ? (needsMobileCompletion ? <Navigate to="/select-role" /> : <AllRestaurantCard />) : <Navigate to="/signin" />} />
+        <Route path="/menu/:id" element={userData ? (needsMobileCompletion ? <Navigate to="/select-role" /> : <MenuCard />) : <Navigate to="/signin" />} />
+        <Route path="/cart/:shopId" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <Cart />} />
+        <Route path="/multi-cart" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <MultiCart />} />
+        <Route path="/offers" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <OffersPage />} />
+        <Route path="/DeliveryAddressPage" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <DeliveryAddressPage />} />
+        <Route path="/DeliveryAddressPage/:id" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <DeliveryAddressPage />} />
+        <Route path="/order-placed" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <OrderPlaced />} />
+        <Route path="/my-order" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <MyOrder />} />
+        <Route path="/my-orders" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <MyOrder />} />
+        <Route path="/track-order/:orderId" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <TrackOrder />} />
+        <Route path="/orders/details/:orderId" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <OrderDetails />} />
+        <Route path="/order-details/:orderId" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <OrderDetails />} />
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>
 

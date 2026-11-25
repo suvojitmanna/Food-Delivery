@@ -3,6 +3,8 @@ import Shop from "../models/shop.model.js";
 import Item from "../models/item.model.js";
 import Order from "../models/order.model.js";
 import DeliverAssignment from "../models/deliveryAssignment.model.js";
+import "../models/brand.model.js";
+import "../models/address.model.js";
 
 export const getAdminOverview = async (req, res) => {
   try {
@@ -13,6 +15,8 @@ export const getAdminOverview = async (req, res) => {
       onlineDeliveryBoys,
       totalShops,
       openShops,
+      pendingVerificationShops,
+      rejectedShops,
       totalMenuItems,
       totalOrders,
       activeOrders,
@@ -26,6 +30,8 @@ export const getAdminOverview = async (req, res) => {
       User.countDocuments({ role: "deliveryBoy", isOnline: true }),
       Shop.countDocuments(),
       Shop.countDocuments({ isOpen: true }),
+      Shop.countDocuments({ onboardingStatus: "under_review" }),
+      Shop.countDocuments({ onboardingStatus: "rejected" }),
       Item.countDocuments(),
       Order.countDocuments(),
       Order.countDocuments({
@@ -62,8 +68,9 @@ export const getAdminOverview = async (req, res) => {
 
     const recentShops = await Shop.find()
       .populate("owner", "fullName email mobile")
+      .populate("items", "name price")
       .sort({ createdAt: -1 })
-      .limit(5);
+      .limit(6);
 
     const recentDeliveryBoys = await User.find({ role: "deliveryBoy" })
       .select("-password")
@@ -79,6 +86,8 @@ export const getAdminOverview = async (req, res) => {
         onlineDeliveryBoys,
         totalShops,
         openShops,
+        pendingVerificationShops,
+        rejectedShops,
         totalMenuItems,
         totalOrders,
         activeOrders,
@@ -100,23 +109,335 @@ export const getAdminOverview = async (req, res) => {
   }
 };
 
+const buildShopOrderStatsMap = async (shopIds = []) => {
+  const matchStage =
+    Array.isArray(shopIds) && shopIds.length > 0
+      ? [{ $match: { "shopOrders.shop": { $in: shopIds } } }]
+      : [];
+
+  const agg = await Order.aggregate([
+    ...matchStage,
+    { $unwind: "$shopOrders" },
+    ...(Array.isArray(shopIds) && shopIds.length > 0
+      ? [{ $match: { "shopOrders.shop": { $in: shopIds } } }]
+      : []),
+    {
+      $group: {
+        _id: "$shopOrders.shop",
+        totalOrders: { $sum: 1 },
+        deliveredOrders: {
+          $sum: { $cond: [{ $eq: ["$shopOrders.status", "delivered"] }, 1, 0] },
+        },
+        cancelledOrders: {
+          $sum: { $cond: [{ $eq: ["$shopOrders.status", "cancelled"] }, 1, 0] },
+        },
+        grossRevenue: {
+          $sum: {
+            $cond: [
+              { $eq: ["$shopOrders.status", "delivered"] },
+              { $ifNull: ["$shopOrders.subtotal", 0] },
+              0,
+            ],
+          },
+        },
+      },
+    },
+  ]);
+
+  const map = new Map();
+  agg.forEach((row) => {
+    const grossRevenue = Number(row.grossRevenue || 0);
+    const platformCommission = Math.round(grossRevenue * 0.1);
+    const totalOrders = Number(row.totalOrders || 0);
+    const deliveredOrders = Number(row.deliveredOrders || 0);
+    const cancelledOrders = Number(row.cancelledOrders || 0);
+    map.set(row._id?.toString(), {
+      totalOrders,
+      deliveredOrders,
+      cancelledOrders,
+      activeOrders: Math.max(0, totalOrders - deliveredOrders - cancelledOrders),
+      grossRevenue,
+      platformCommission,
+      netPayout: grossRevenue - platformCommission,
+    });
+  });
+
+  return map;
+};
+
+const EMPTY_ORDER_STATS = {
+  totalOrders: 0,
+  deliveredOrders: 0,
+  cancelledOrders: 0,
+  activeOrders: 0,
+  grossRevenue: 0,
+  platformCommission: 0,
+  netPayout: 0,
+};
+
 export const getAllShops = async (req, res) => {
   try {
     const shops = await Shop.find()
-      .populate("owner", "fullName email mobile profilePic")
-      .populate("items", "name price isAvailable image")
+      .populate(
+        "owner",
+        "fullName email mobile profilePic authType createdAt isEmailVerified isProfileComplete"
+      )
+      .populate("brand", "name logo")
+      .populate("verifiedBy", "fullName email")
+      .populate(
+        "items",
+        "name price originalPrice category type image isAvailable preparationTime gst hasPackingFee description rating totalReviews"
+      )
       .sort({ createdAt: -1 });
+
+    const orderStatsMap = await buildShopOrderStatsMap();
+
+    const enrichedShops = shops.map((shopDoc) => {
+      const obj = shopDoc.toObject();
+      const stats = orderStatsMap.get(shopDoc._id.toString()) || EMPTY_ORDER_STATS;
+      return {
+        ...obj,
+        orderStats: stats,
+      };
+    });
+
+    const pendingCount = enrichedShops.filter(
+      (s) => s.onboardingStatus === "under_review"
+    ).length;
+    const verifiedCount = enrichedShops.filter(
+      (s) => !["draft", "under_review", "rejected"].includes(s.onboardingStatus)
+    ).length;
+    const rejectedCount = enrichedShops.filter(
+      (s) => s.onboardingStatus === "rejected"
+    ).length;
 
     return res.status(200).json({
       success: true,
-      count: shops.length,
-      shops,
+      count: enrichedShops.length,
+      pendingCount,
+      verifiedCount,
+      rejectedCount,
+      shops: enrichedShops,
     });
   } catch (error) {
     console.error("Admin Get Shops Error:", error);
     return res.status(500).json({
       success: false,
       message: "Failed to fetch shops: " + error.message,
+    });
+  }
+};
+
+const fetchShopOrdersSummary = async (shopId) => {
+  if (!shopId) return [];
+  const orders = await Order.find({ "shopOrders.shop": shopId })
+    .populate("user", "fullName email mobile")
+    .populate("shopOrders.assignDeliveryBoy", "fullName mobile vehicleNumber")
+    .sort({ createdAt: -1 })
+    .limit(50);
+
+  return orders.map((order) => {
+    const subOrder = order.shopOrders.find(
+      (so) => (so.shop?._id || so.shop)?.toString() === shopId.toString()
+    );
+    return {
+      _id: order._id,
+      createdAt: order.createdAt,
+      paymentMethod: order.paymentMethod,
+      paymentStatus: order.paymentStatus,
+      customer: order.user,
+      deliveryAddress: order.deliveryAddress,
+      status: subOrder?.status || order.orderStatus || "pending",
+      subtotal: subOrder?.subtotal || 0,
+      items: subOrder?.items || [],
+      deliveryBoy: subOrder?.assignDeliveryBoy || null,
+    };
+  });
+};
+
+export const getShopFullDetails = async (req, res) => {
+  try {
+    const { shopId } = req.params;
+    const shop = await Shop.findById(shopId)
+      .populate(
+        "owner",
+        "fullName email mobile profilePic authType createdAt isEmailVerified isProfileComplete"
+      )
+      .populate("brand", "name logo")
+      .populate("verifiedBy", "fullName email")
+      .populate(
+        "items",
+        "name price originalPrice category type image isAvailable preparationTime gst hasPackingFee description rating totalReviews"
+      );
+
+    if (!shop) {
+      return res.status(404).json({ success: false, message: "Shop not found" });
+    }
+
+    const ownerId = shop.owner?._id || shop.owner;
+    const ownerShopsRaw = ownerId
+      ? await Shop.find({ owner: ownerId })
+          .populate("items", "name price originalPrice category type image isAvailable")
+          .sort({ createdAt: -1 })
+      : [shop];
+
+    const ownerShopIds = ownerShopsRaw.map((s) => s._id);
+    const statsMap = await buildShopOrderStatsMap(ownerShopIds);
+
+    const ownerShops = ownerShopsRaw.map((s) => ({
+      ...s.toObject(),
+      orderStats: statsMap.get(s._id.toString()) || EMPTY_ORDER_STATS,
+    }));
+
+    const shopOrders = await fetchShopOrdersSummary(shop._id);
+
+    const shopObj = {
+      ...shop.toObject(),
+      orderStats: statsMap.get(shop._id.toString()) || EMPTY_ORDER_STATS,
+    };
+
+    return res.status(200).json({
+      success: true,
+      shop: shopObj,
+      owner: shop.owner,
+      ownerShops,
+      orders: shopOrders,
+    });
+  } catch (error) {
+    console.error("Admin Get Shop Full Details Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch restaurant details: " + error.message,
+    });
+  }
+};
+
+export const getOwnerFullDetails = async (req, res) => {
+  try {
+    const { ownerId } = req.params;
+    const owner = await User.findById(ownerId).select("-password");
+    if (!owner) {
+      return res.status(404).json({ success: false, message: "Owner not found" });
+    }
+
+    const ownerShopsRaw = await Shop.find({ owner: ownerId })
+      .populate("brand", "name logo")
+      .populate("verifiedBy", "fullName email")
+      .populate(
+        "items",
+        "name price originalPrice category type image isAvailable preparationTime gst hasPackingFee description rating totalReviews"
+      )
+      .sort({ createdAt: -1 });
+
+    const ownerShopIds = ownerShopsRaw.map((s) => s._id);
+    const statsMap = await buildShopOrderStatsMap(ownerShopIds);
+
+    const ownerShops = ownerShopsRaw.map((s) => ({
+      ...s.toObject(),
+      orderStats: statsMap.get(s._id.toString()) || EMPTY_ORDER_STATS,
+    }));
+
+    const primaryShop = ownerShops[0] || null;
+    const shopOrders = primaryShop
+      ? await fetchShopOrdersSummary(primaryShop._id)
+      : [];
+
+    return res.status(200).json({
+      success: true,
+      owner,
+      shop: primaryShop,
+      ownerShops,
+      orders: shopOrders,
+    });
+  } catch (error) {
+    console.error("Admin Get Owner Full Details Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch owner details: " + error.message,
+    });
+  }
+};
+
+export const verifyShop = async (req, res) => {
+  try {
+    const { shopId } = req.params;
+    const { action, note } = req.body;
+
+    if (!["verify", "reject", "suspend"].includes(action)) {
+      return res.status(400).json({
+        success: false,
+        message: "Action must be verify, reject, or suspend",
+      });
+    }
+
+    const shop = await Shop.findById(shopId);
+    if (!shop) {
+      return res.status(404).json({ success: false, message: "Shop not found" });
+    }
+
+    if (action === "verify") {
+      shop.onboardingStatus = "verified";
+      shop.isOpen = true;
+      shop.verifiedAt = new Date();
+      shop.verifiedBy = req.user._id;
+      shop.verificationNote = (note || "").trim();
+    } else if (action === "reject") {
+      shop.onboardingStatus = "rejected";
+      shop.isOpen = false;
+      shop.verificationNote =
+        (note || "").trim() || "KYC or restaurant details require correction.";
+    } else {
+      shop.onboardingStatus = "under_review";
+      shop.isOpen = false;
+      shop.verificationNote = (note || "").trim();
+    }
+
+    await shop.save();
+    await shop.populate(
+      "owner",
+      "fullName email mobile profilePic authType createdAt isEmailVerified isProfileComplete"
+    );
+    await shop.populate("brand", "name logo");
+    await shop.populate("verifiedBy", "fullName email");
+    await shop.populate("items");
+
+    const io = req.app.get("io");
+    if (io) {
+      const payload = {
+        shopId: shop._id.toString(),
+        onboardingStatus: shop.onboardingStatus,
+        verificationNote: shop.verificationNote,
+        isOpen: shop.isOpen,
+        name: shop.name,
+      };
+      io.emit("shop-verification-updated", payload);
+      io.emit("shop-status-updated", {
+        shopId: shop._id.toString(),
+        isOpen: shop.isOpen,
+        rushMode: shop.rushMode,
+        name: shop.name,
+      });
+      if (shop.owner?._id) {
+        io.to(shop.owner._id.toString()).emit("shop-verification-updated", payload);
+      }
+    }
+
+    const actionLabels = {
+      verify: `${shop.name} verified and is now LIVE on Vingo!`,
+      reject: `${shop.name} verification rejected and taken offline.`,
+      suspend: `${shop.name} moved to Pending Review and taken offline.`,
+    };
+
+    return res.status(200).json({
+      success: true,
+      message: actionLabels[action],
+      shop,
+    });
+  } catch (error) {
+    console.error("Admin Verify Shop Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update verification status: " + error.message,
     });
   }
 };
@@ -129,6 +450,16 @@ export const updateShopStatus = async (req, res) => {
     const shop = await Shop.findById(shopId);
     if (!shop) {
       return res.status(404).json({ success: false, message: "Shop not found" });
+    }
+
+    if (
+      isOpen === true &&
+      ["draft", "under_review", "rejected"].includes(shop.onboardingStatus)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Verify this restaurant before opening it to customers.",
+      });
     }
 
     if (isOpen !== undefined) shop.isOpen = isOpen;

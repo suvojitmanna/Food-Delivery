@@ -209,6 +209,9 @@ export const placeOrder = async (req, res) => {
         if (!shop) {
           throw new Error("Shop not found");
         }
+        if (["draft", "under_review", "rejected"].includes(shop.onboardingStatus)) {
+          throw new Error(`"${shop.name}" is pending admin verification and is not live yet.`);
+        }
         if (!isScheduled && !isShopCurrentlyOpen(shop)) {
           throw new Error(`"${shop.name}" is currently closed and not accepting instant orders. (Operating hours: ${shop.openTime || "09:00"} – ${shop.closeTime || "22:00"}).`);
         }

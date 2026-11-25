@@ -722,18 +722,23 @@ export const googleAuthSuccess = async (req, res) => {
     if (req.user.role && req.user.role !== "deliveryBoy") {
       const roleNames = { user: "Customer", owner: "Restaurant Owner", deliveryBoy: "Delivery Partner", admin: "Platform Admin" };
       const userRoleLabel = roleNames[req.user.role] || req.user.role;
+      const errorMsg = `Access denied: This email is registered as a ${userRoleLabel}. You cannot use it on the Delivery Partner portal.`;
       return res.redirect(
-        `${clientUrl}/signin?error=${encodeURIComponent(
-          `Access denied: This email is registered as a ${userRoleLabel}. You cannot use it on the Delivery Partner portal.`
-        )}`
+        `${clientUrl}/auth-error?type=role-mismatch&email=${encodeURIComponent(
+          req.user.email || ""
+        )}&registeredRole=${encodeURIComponent(
+          req.user.role
+        )}&message=${encodeURIComponent(errorMsg)}`
       );
     }
 
-    if (req.user.authType === "local" && req.user.password) {
+    if (req.user.authType === "local" || (req.user.authType !== "google" && req.user.password)) {
+      const errorMsg =
+        "This email was registered using Email & Password OTP. Please sign in with your password and OTP instead of Google.";
       return res.redirect(
-        `${clientUrl}/signin?error=${encodeURIComponent(
-          "This email was registered using Email & Password OTP. Please sign in with your password instead of Google."
-        )}`
+        `${clientUrl}/auth-error?type=otp-account&email=${encodeURIComponent(
+          req.user.email || ""
+        )}&message=${encodeURIComponent(errorMsg)}`
       );
     }
 
@@ -768,22 +773,22 @@ export const googleAuthSuccess = async (req, res) => {
 
 export const completeProfile = async (req, res) => {
   try {
-    const { mobile } = req.body;
-    if (!mobile) {
+    const cleanMobile = String(req.body?.mobile || "").trim();
+    if (!cleanMobile) {
       return res.status(400).json({
         success: false,
         message: "Mobile number is required",
       });
     }
 
-    if (mobile.length !== 10) {
+    if (!/^\d{10}$/.test(cleanMobile)) {
       return res.status(400).json({
         success: false,
-        message: "Enter a valid mobile number",
+        message: "Please enter a valid 10-digit mobile number",
       });
     }
 
-    const user = await User.findById(req.userId);
+    const user = await User.findById(req.userId).select("-password");
 
     if (!user) {
       return res.status(404).json({
@@ -793,7 +798,7 @@ export const completeProfile = async (req, res) => {
     }
 
     const alreadyExists = await User.findOne({
-      mobile,
+      mobile: cleanMobile,
       _id: { $ne: user._id },
     });
 
@@ -804,17 +809,18 @@ export const completeProfile = async (req, res) => {
       });
     }
 
-    user.mobile = mobile;
+    user.mobile = cleanMobile;
     user.isProfileComplete = true;
 
     await user.save();
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       user,
+      message: "Mobile number saved successfully!",
     });
   } catch (error) {
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: error.message,
     });

@@ -12,11 +12,9 @@ import {
   FiZap,
   FiTag,
   FiDollarSign,
-  FiPower,
 } from "react-icons/fi";
 import { MdStorefront, MdOutlineFastfood } from "react-icons/md";
 import { useDispatch } from "react-redux";
-import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { serverUrl, glassToast } from "../../config";
 import { updateItemAvailability, updateShopStatus } from "../../redux/ownerSlice";
@@ -38,8 +36,19 @@ const AllOutletsMenuOverview = ({
 
   const handleToggleOnlineStatus = async (shop) => {
     if (!shop?._id) return;
-    const currentIsOpen = shop.isOpen !== false;
+    const isVerified = !["draft", "under_review", "rejected"].includes(
+      shop.onboardingStatus
+    );
+    const currentIsOpen = isVerified && shop.isOpen !== false;
     const nextIsOpen = !currentIsOpen;
+
+    if (!isVerified && nextIsOpen) {
+      glassToast(
+        "Pending Vingo Admin verification — outlet cannot go live yet.",
+        "error"
+      );
+      return;
+    }
 
     try {
       setTogglingShopId(shop._id);
@@ -133,7 +142,7 @@ const AllOutletsMenuOverview = ({
     }));
   };
 
-  const handleToggleStock = async (e, item, shopId) => {
+  const handleToggleStock = async (e, item) => {
     e.stopPropagation();
     if (togglingItemId === item._id) return;
 
@@ -170,9 +179,8 @@ const AllOutletsMenuOverview = ({
   const shopsList = Array.isArray(myShops) && myShops.length > 0 ? myShops : [];
 
   return (
-    <div className="flex flex-col gap-6 w-full">
-
-      <div className="bg-gradient-to-r from-orange-500 via-[#ff4d2d] to-amber-500 rounded-3xl p-6 sm:p-8 text-white shadow-lg relative overflow-hidden">
+    <div className="flex flex-col gap-5 w-full">
+      <div className="bg-gradient-to-r from-[#ff4d2d] via-orange-500 to-amber-500 rounded-3xl p-6 sm:p-7 text-white shadow-md relative overflow-hidden">
         <div className="absolute -top-12 -right-12 w-48 h-48 bg-white/10 rounded-full blur-2xl" />
         <div className="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
@@ -183,12 +191,13 @@ const AllOutletsMenuOverview = ({
             <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
               All Outlets & Menus ({shopsList.length})
             </h2>
-            <p className="text-xs sm:text-sm text-orange-100 font-medium mt-1 max-w-xl">
+            <p className="text-xs sm:text-sm text-orange-50 font-medium mt-1 max-w-xl">
               View each location's live store status and dish availability. Mark items available or out of stock with real-time customer sync.
             </p>
           </div>
 
           <button
+            type="button"
             onClick={() => onNavigate("/create-edit-shop?mode=new")}
             className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-white text-[#ff4d2d] font-black text-xs uppercase tracking-wider hover:bg-orange-50 transition shadow-md shrink-0 cursor-pointer"
           >
@@ -197,10 +206,14 @@ const AllOutletsMenuOverview = ({
         </div>
       </div>
 
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-5">
         {shopsList.map((shop) => {
           const isActive = shop._id === activeShopId;
-          const isExpanded = expandedOutlets[shop._id] !== false; 
+          const isVerified = !["draft", "under_review", "rejected"].includes(
+            shop.onboardingStatus
+          );
+          const isShopOnline = isVerified && shop.isOpen !== false;
+          const isExpanded = expandedOutlets[shop._id] !== false;
           const items = shop.items || [];
           const availableItems = items.filter((i) => i.isAvailable !== false);
           const outOfStockItems = items.filter((i) => i.isAvailable === false);
@@ -215,55 +228,62 @@ const AllOutletsMenuOverview = ({
           return (
             <motion.div
               key={shop._id}
-              initial={{ opacity: 0, y: 15 }}
+              initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              className={`bg-white dark:bg-zinc-900 rounded-3xl border transition-all duration-300 overflow-hidden shadow-sm ${
+              className={`bg-white dark:bg-zinc-900 rounded-3xl border transition-all duration-200 overflow-hidden shadow-xs ${
                 isActive
-                  ? "border-[#ff4d2d] ring-2 ring-orange-500/20 shadow-md"
-                  : "border-gray-200/80 dark:border-zinc-800 hover:border-orange-200"
+                  ? "border-[#ff4d2d] ring-2 ring-[#ff4d2d]/15 shadow-md"
+                  : "border-slate-200/80 dark:border-zinc-800 hover:border-orange-200"
               }`}
             >
-
-              <div className="p-5 sm:p-6 border-b border-gray-100 dark:border-zinc-800/80 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-5 bg-gradient-to-r from-transparent via-orange-50/10 to-transparent">
+              <div className="p-5 sm:p-6 border-b border-slate-100 dark:border-zinc-800/80 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
                 <div className="flex items-start gap-4 flex-1 min-w-0">
-                  <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden bg-gray-100 dark:bg-zinc-800 shrink-0 border border-gray-200/70 dark:border-zinc-700">
+                  <div className="relative w-16 h-16 sm:w-18 sm:h-18 rounded-2xl overflow-hidden bg-slate-100 dark:bg-zinc-800 shrink-0 border border-slate-200/70 dark:border-zinc-700">
                     <img
                       src={shop.image}
                       alt={shop.name}
                       className="w-full h-full object-cover"
                     />
-                    <div className="absolute top-1 right-1">
-                      <span
-                        className={`w-3 h-3 rounded-full block border-2 border-white dark:border-zinc-900 ${
-                          shop.isOpen !== false ? "bg-emerald-500" : "bg-rose-500"
-                        }`}
-                        title={shop.isOpen !== false ? "Store is Open" : "Store is Closed"}
-                      />
-                    </div>
+                    <span
+                      className={`absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full border-2 border-white dark:border-zinc-900 ${
+                        !isVerified
+                          ? "bg-amber-500"
+                          : isShopOnline
+                            ? "bg-emerald-500"
+                            : "bg-rose-500"
+                      }`}
+                      title={
+                        !isVerified
+                          ? "Pending Admin Verification"
+                          : isShopOnline
+                            ? "Store is Open"
+                            : "Store is Closed"
+                      }
+                    />
                   </div>
 
                   <div className="flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-lg sm:text-xl font-black text-gray-900 dark:text-white tracking-tight truncate">
+                      <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight truncate">
                         {shop.name}
                       </h3>
-                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-orange-100 dark:bg-zinc-800 text-[#ff4d2d]">
-                        {shop.city || "Branch"}
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-orange-100 dark:bg-zinc-800 text-[#ff4d2d]">
+                        {shop.outletName || shop.city || "Branch"}
                       </span>
                       {isActive && (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
                           <FiCheck size={11} /> Active View
                         </span>
                       )}
                     </div>
 
-                    <div className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-zinc-400 mt-1 truncate">
+                    <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-zinc-400 mt-1 truncate">
                       <FiMapPin className="text-[#ff4d2d] shrink-0" />
                       <span className="truncate">{shop.address || `${shop.city}, ${shop.state}`}</span>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 mt-3 text-xs font-bold">
-                      <span className="px-2.5 py-1 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300">
+                    <div className="flex flex-wrap items-center gap-2 mt-2.5 text-xs font-bold">
+                      <span className="px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300">
                         📋 {items.length} Total Dishes
                       </span>
                       <span className="px-2.5 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200/60 dark:border-emerald-800/40">
@@ -272,33 +292,36 @@ const AllOutletsMenuOverview = ({
                       <span className="px-2.5 py-1 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border border-rose-200/60 dark:border-rose-800/40">
                         🔴 {outOfStockItems.length} Sold Out
                       </span>
-                      <span className="text-gray-400 text-[11px] font-medium hidden sm:inline">
-                        <FiClock className="inline mr-1 text-orange-500" />
-                        {shop.openTime || "09:00"} - {shop.closeTime || "22:00"}
+                      <span className="text-slate-400 text-[11px] font-medium hidden sm:inline tabular-nums">
+                        <FiClock className="inline mr-1 text-[#ff4d2d]" />
+                        {shop.openTime || "09:00"} – {shop.closeTime || "22:00"}
                       </span>
                     </div>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5 self-end lg:self-center shrink-0">
+                <div className="flex flex-wrap items-center gap-2 self-end lg:self-center shrink-0">
                   {!isActive && (
                     <button
+                      type="button"
                       onClick={() => onSwitchShop(shop._id)}
-                      className="px-4 py-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-800 dark:text-zinc-200 hover:bg-[#ff4d2d] hover:text-white text-xs font-bold transition cursor-pointer"
+                      className="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-zinc-800 text-slate-800 dark:text-zinc-200 hover:bg-[#ff4d2d] hover:text-white text-xs font-bold transition cursor-pointer"
                     >
                       Make Active
                     </button>
                   )}
 
                   <button
+                    type="button"
                     onClick={() => onNavigate(`/create-edit-shop?mode=edit&shopId=${shop._id}`)}
-                    className="p-2.5 rounded-xl border border-gray-200 dark:border-zinc-700 text-gray-600 dark:text-zinc-300 hover:bg-orange-50 hover:text-[#ff4d2d] text-xs font-bold transition cursor-pointer"
+                    className="p-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 hover:bg-orange-50 hover:text-[#ff4d2d] text-xs font-bold transition cursor-pointer"
                     title="Edit Location & Operating Hours"
                   >
                     <FiEdit2 size={14} />
                   </button>
 
                   <button
+                    type="button"
                     onClick={() => onNavigate("/add-item")}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-orange-50 dark:bg-zinc-800 border border-orange-200 dark:border-zinc-700 text-[#ff4d2d] text-xs font-bold hover:bg-[#ff4d2d] hover:text-white transition cursor-pointer"
                   >
@@ -306,8 +329,9 @@ const AllOutletsMenuOverview = ({
                   </button>
 
                   <button
+                    type="button"
                     onClick={() => toggleExpand(shop._id)}
-                    className="p-2.5 rounded-xl bg-gray-50 dark:bg-zinc-800 text-gray-500 hover:text-gray-900 dark:hover:text-white transition cursor-pointer"
+                    className="p-2.5 rounded-xl bg-slate-100 dark:bg-zinc-800 text-slate-500 hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
                     title={isExpanded ? "Collapse Menu" : "Expand Menu"}
                   >
                     {isExpanded ? <FiChevronUp size={16} /> : <FiChevronDown size={16} />}
@@ -315,36 +339,50 @@ const AllOutletsMenuOverview = ({
                 </div>
               </div>
 
-              <div className="px-5 sm:px-6 py-3 bg-gray-50/70 dark:bg-zinc-950/40 border-b border-gray-100 dark:border-zinc-800/80 flex flex-wrap items-center justify-between gap-3">
+              <div className="px-5 sm:px-6 py-3 bg-slate-50/80 dark:bg-zinc-950/40 border-b border-slate-100 dark:border-zinc-800/80 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-gray-400 dark:text-zinc-500 mr-1">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-zinc-500 mr-1">
                     Outlet Controls:
                   </span>
 
                   <button
+                    type="button"
                     onClick={() => handleToggleOnlineStatus(shop)}
                     disabled={togglingShopId === shop._id}
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 border cursor-pointer active:scale-95 ${
-                      shop.isOpen !== false
-                        ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-100"
-                        : "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800/60 hover:bg-rose-100"
+                      !isVerified
+                        ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60"
+                        : isShopOnline
+                          ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-100"
+                          : "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800/60 hover:bg-rose-100"
                     }`}
                   >
                     <span
                       className={`w-2 h-2 rounded-full ${
-                        shop.isOpen !== false ? "bg-emerald-500 animate-pulse" : "bg-rose-500"
+                        !isVerified
+                          ? "bg-amber-500"
+                          : isShopOnline
+                            ? "bg-emerald-500 animate-pulse"
+                            : "bg-rose-500"
                       }`}
                     />
-                    <span>{shop.isOpen !== false ? "ONLINE (Accepting)" : "OFFLINE (Paused)"}</span>
+                    <span>
+                      {!isVerified
+                        ? "PENDING VERIFY"
+                        : isShopOnline
+                          ? "ONLINE (Accepting)"
+                          : "OFFLINE (Paused)"}
+                    </span>
                   </button>
 
                   <button
+                    type="button"
                     onClick={() => handleToggleRushMode(shop)}
                     disabled={togglingRushId === shop._id}
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 border cursor-pointer active:scale-95 ${
                       shop.rushMode === true
                         ? "bg-amber-500 text-white border-amber-600 shadow-xs hover:bg-amber-600"
-                        : "bg-white dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 border-gray-200 dark:border-zinc-700 hover:bg-gray-100"
+                        : "bg-white dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border-slate-200 dark:border-zinc-700 hover:bg-slate-100"
                     }`}
                   >
                     <FiZap
@@ -355,8 +393,9 @@ const AllOutletsMenuOverview = ({
                   </button>
 
                   <button
+                    type="button"
                     onClick={() => onNavigate(`/shop-earnings?shopId=${shop._id}`)}
-                    className="px-3 py-1.5 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-xs flex items-center gap-1.5 cursor-pointer active:scale-95 transition"
+                    className="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs flex items-center gap-1.5 cursor-pointer active:scale-95 transition"
                   >
                     <FiDollarSign size={13} />
                     <span>Payouts</span>
@@ -364,8 +403,9 @@ const AllOutletsMenuOverview = ({
 
                   {onOpenCouponModal && (
                     <button
+                      type="button"
                       onClick={() => onOpenCouponModal(shop)}
-                      className="px-3 py-1.5 rounded-xl text-xs font-bold bg-gradient-to-r from-orange-500 to-rose-500 text-white shadow-xs flex items-center gap-1.5 cursor-pointer active:scale-95 transition"
+                      className="px-3 py-1.5 rounded-xl text-xs font-bold bg-gradient-to-r from-[#ff4d2d] to-rose-500 text-white shadow-xs flex items-center gap-1.5 cursor-pointer active:scale-95 transition"
                     >
                       <FiTag size={13} />
                       <span>Offers</span>
@@ -373,54 +413,40 @@ const AllOutletsMenuOverview = ({
                   )}
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-bold text-gray-500 dark:text-zinc-400">
-                    Filter Dishes:
-                  </span>
-                  <div className="flex items-center bg-white dark:bg-zinc-800 p-1 rounded-xl border border-gray-200 dark:border-zinc-700 text-xs font-bold">
-                    <button
-                      onClick={() =>
-                        setFilterByStock((prev) => ({ ...prev, [shop._id]: "all" }))
-                      }
-                      className={`px-2.5 py-1 rounded-lg transition ${
-                        currentStockFilter === "all"
-                          ? "bg-[#ff4d2d] text-white"
-                          : "text-gray-600 dark:text-zinc-400 hover:text-gray-900"
-                      }`}
-                    >
-                      All
-                    </button>
-                    <button
-                      onClick={() =>
-                        setFilterByStock((prev) => ({
-                          ...prev,
-                          [shop._id]: "available",
-                        }))
-                      }
-                      className={`px-2.5 py-1 rounded-lg transition ${
-                        currentStockFilter === "available"
-                          ? "bg-emerald-600 text-white"
-                          : "text-emerald-600 hover:bg-emerald-50 dark:hover:bg-zinc-700"
-                      }`}
-                    >
-                      In Stock
-                    </button>
-                    <button
-                      onClick={() =>
-                        setFilterByStock((prev) => ({
-                          ...prev,
-                          [shop._id]: "unavailable",
-                        }))
-                      }
-                      className={`px-2.5 py-1 rounded-lg transition ${
-                        currentStockFilter === "unavailable"
-                          ? "bg-rose-600 text-white"
-                          : "text-rose-600 hover:bg-rose-50 dark:hover:bg-zinc-700"
-                      }`}
-                    >
-                      Sold Out
-                    </button>
-                  </div>
+                <div className="flex items-center gap-1 bg-white dark:bg-zinc-900 p-1 rounded-xl border border-slate-200/80 dark:border-zinc-800">
+                  <button
+                    type="button"
+                    onClick={() => setFilterByStock((prev) => ({ ...prev, [shop._id]: "all" }))}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                      currentStockFilter === "all"
+                        ? "bg-[#ff4d2d] text-white"
+                        : "text-slate-600 dark:text-zinc-400 hover:text-slate-900"
+                    }`}
+                  >
+                    All ({items.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFilterByStock((prev) => ({ ...prev, [shop._id]: "available" }))}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                      currentStockFilter === "available"
+                        ? "bg-emerald-600 text-white"
+                        : "text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-zinc-800"
+                    }`}
+                  >
+                    In Stock ({availableItems.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFilterByStock((prev) => ({ ...prev, [shop._id]: "unavailable" }))}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                      currentStockFilter === "unavailable"
+                        ? "bg-rose-600 text-white"
+                        : "text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-zinc-800"
+                    }`}
+                  >
+                    Sold Out ({outOfStockItems.length})
+                  </button>
                 </div>
               </div>
 
@@ -433,68 +459,31 @@ const AllOutletsMenuOverview = ({
                     transition={{ duration: 0.2 }}
                     className="p-5 sm:p-6 bg-slate-50/50 dark:bg-zinc-950/40"
                   >
-
-                    <div className="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-gray-200/60 dark:border-zinc-800">
-                      <div className="flex items-center gap-2">
-                        <MdOutlineFastfood className="text-orange-500" />
-                        <span className="text-xs font-bold text-gray-700 dark:text-zinc-300 uppercase tracking-wider">
-                          Outlet Menu Items ({items.length})
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-1.5 bg-white dark:bg-zinc-900 p-1 rounded-xl border border-gray-200/70 dark:border-zinc-800 shadow-2xs">
-                        <button
-                          onClick={() => setFilterByStock((prev) => ({ ...prev, [shop._id]: "all" }))}
-                          className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                            currentStockFilter === "all"
-                              ? "bg-[#ff4d2d] text-white shadow-xs"
-                              : "text-gray-600 dark:text-zinc-400 hover:text-gray-900"
-                          }`}
-                        >
-                          All ({items.length})
-                        </button>
-                        <button
-                          onClick={() => setFilterByStock((prev) => ({ ...prev, [shop._id]: "available" }))}
-                          className={`px-3 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
-                            currentStockFilter === "available"
-                              ? "bg-emerald-600 text-white shadow-xs"
-                              : "text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-zinc-800"
-                          }`}
-                        >
-                          <span>🟢 Available</span>
-                          <span className="opacity-80">({availableItems.length})</span>
-                        </button>
-                        <button
-                          onClick={() => setFilterByStock((prev) => ({ ...prev, [shop._id]: "unavailable" }))}
-                          className={`px-3 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
-                            currentStockFilter === "unavailable"
-                              ? "bg-rose-600 text-white shadow-xs"
-                              : "text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-zinc-800"
-                          }`}
-                        >
-                          <span>🔴 Sold Out</span>
-                          <span className="opacity-80">({outOfStockItems.length})</span>
-                        </button>
-                      </div>
+                    <div className="flex items-center gap-2 mb-4">
+                      <MdOutlineFastfood className="text-[#ff4d2d]" />
+                      <span className="text-xs font-extrabold text-slate-700 dark:text-zinc-300 uppercase tracking-wider">
+                        Outlet Menu Items ({visibleItems.length})
+                      </span>
                     </div>
 
                     {visibleItems.length === 0 ? (
-                      <div className="py-8 text-center flex flex-col items-center justify-center bg-white dark:bg-zinc-900 rounded-2xl border border-dashed border-gray-200 dark:border-zinc-800 p-6">
+                      <div className="py-8 text-center flex flex-col items-center justify-center bg-white dark:bg-zinc-900 rounded-2xl border border-dashed border-slate-200 dark:border-zinc-800 p-6">
                         <FiAlertCircle className="text-2xl text-orange-400 mb-2" />
-                        <p className="text-sm font-bold text-gray-700 dark:text-zinc-300">
+                        <p className="text-sm font-bold text-slate-700 dark:text-zinc-300">
                           {currentStockFilter === "unavailable"
                             ? "Good news! No items are currently out of stock."
                             : currentStockFilter === "available"
                             ? "No available items found under this filter."
                             : "No dishes registered for this outlet yet."}
                         </p>
-                        <p className="text-xs text-gray-400 dark:text-zinc-500 mt-1 mb-4">
+                        <p className="text-xs text-slate-400 dark:text-zinc-500 mt-1 mb-4">
                           {currentStockFilter === "all"
                             ? "Add dishes specifically to this branch to start taking orders."
                             : "Switch filters to view all listed dishes."}
                         </p>
                         {currentStockFilter === "all" && (
                           <button
+                            type="button"
                             onClick={() => onNavigate("/add-item")}
                             className="px-4 py-2 rounded-xl bg-[#ff4d2d] text-white text-xs font-bold hover:bg-orange-600 transition shadow-sm cursor-pointer"
                           >
@@ -513,12 +502,12 @@ const AllOutletsMenuOverview = ({
                               key={item._id}
                               className={`relative p-3.5 rounded-2xl border transition-all duration-200 bg-white dark:bg-zinc-900 flex flex-col justify-between gap-3 shadow-2xs ${
                                 isAvailable
-                                  ? "border-gray-200/70 dark:border-zinc-800 hover:border-orange-200"
+                                  ? "border-slate-200/70 dark:border-zinc-800 hover:border-orange-200"
                                   : "border-rose-200 dark:border-rose-950/50 bg-rose-50/20 dark:bg-rose-950/10"
                               }`}
                             >
                               <div className="flex items-start gap-3">
-                                <div className="relative w-16 h-16 rounded-xl overflow-hidden bg-gray-100 dark:bg-zinc-800 shrink-0 border border-gray-100 dark:border-zinc-700">
+                                <div className="relative w-16 h-16 rounded-xl overflow-hidden bg-slate-100 dark:bg-zinc-800 shrink-0 border border-slate-100 dark:border-zinc-700">
                                   <img
                                     src={item.image}
                                     alt={item.name}
@@ -540,26 +529,26 @@ const AllOutletsMenuOverview = ({
                                     <span
                                       className={`w-3.5 h-3.5 border flex items-center justify-center p-0.5 rounded-xs shrink-0 ${
                                         isVeg
-                                          ? "border-green-600 text-green-600"
-                                          : "border-red-600 text-red-600"
+                                          ? "border-emerald-600 text-emerald-600"
+                                          : "border-rose-600 text-rose-600"
                                       }`}
                                     >
                                       <span
                                         className={`w-1.5 h-1.5 rounded-full ${
-                                          isVeg ? "bg-green-600" : "bg-red-600"
+                                          isVeg ? "bg-emerald-600" : "bg-rose-600"
                                         }`}
                                       />
                                     </span>
-                                    <h4 className="font-extrabold text-sm text-gray-900 dark:text-white truncate">
+                                    <h4 className="font-extrabold text-sm text-slate-900 dark:text-white truncate">
                                       {item.name}
                                     </h4>
                                   </div>
 
                                   <div className="flex items-center gap-2 mt-1">
-                                    <span className="text-xs font-black text-gray-900 dark:text-zinc-100">
+                                    <span className="text-xs font-black text-slate-900 dark:text-zinc-100 tabular-nums">
                                       ₹{item.price}
                                     </span>
-                                    <span className="text-[10px] text-gray-400 font-semibold uppercase">
+                                    <span className="text-[10px] text-slate-400 font-semibold uppercase">
                                       {item.category}
                                     </span>
                                   </div>
@@ -568,21 +557,22 @@ const AllOutletsMenuOverview = ({
                                     {isAvailable ? (
                                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
                                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                        <span>Available (In Stock)</span>
+                                        <span>Available</span>
                                       </span>
                                     ) : (
                                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-800">
                                         <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-                                        <span>Not Available (Sold Out)</span>
+                                        <span>Sold Out</span>
                                       </span>
                                     )}
                                   </div>
                                 </div>
                               </div>
 
-                              <div className="pt-2.5 border-t border-gray-100 dark:border-zinc-800/80 flex items-center justify-between gap-2">
+                              <div className="pt-2.5 border-t border-slate-100 dark:border-zinc-800/80 flex items-center justify-between gap-2">
                                 <button
-                                  onClick={(e) => handleToggleStock(e, item, shop._id)}
+                                  type="button"
+                                  onClick={(e) => handleToggleStock(e, item)}
                                   disabled={togglingItemId === item._id}
                                   className={`flex-1 py-1.5 px-2.5 rounded-xl text-[11px] font-extrabold transition cursor-pointer flex items-center justify-center gap-1.5 ${
                                     isAvailable
@@ -595,8 +585,9 @@ const AllOutletsMenuOverview = ({
                                 </button>
 
                                 <button
+                                  type="button"
                                   onClick={() => onNavigate(`/edit-item/${item._id}`)}
-                                  className="p-1.5 rounded-lg text-gray-500 hover:text-[#ff4d2d] hover:bg-orange-50 dark:hover:bg-zinc-800 transition cursor-pointer"
+                                  className="p-1.5 rounded-lg text-slate-500 hover:text-[#ff4d2d] hover:bg-orange-50 dark:hover:bg-zinc-800 transition cursor-pointer"
                                   title="Edit Dish Details"
                                 >
                                   <FiEdit2 size={13} />

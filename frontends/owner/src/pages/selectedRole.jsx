@@ -1,271 +1,230 @@
 import { useState } from "react";
-import { roles } from "../constants/roles";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
-import { serverUrl } from "../config";
 import { useDispatch, useSelector } from "react-redux";
-import { setUserData } from "../redux/userSlice";
+import toast from "react-hot-toast";
+import { FiArrowRight, FiLogOut, FiMoon, FiPhone, FiShield, FiSun } from "react-icons/fi";
+import { FcGoogle } from "react-icons/fc";
+import { serverUrl } from "../config";
+import { setUserData, toggleTheme } from "../redux/userSlice";
+
+const PORTAL_META = {
+  badge: "Partner",
+  roleLabel: "Restaurant Owner",
+  accent: "#ff4d2d",
+  gradient: "from-[#ff4d2d] to-orange-500",
+  subtitle:
+    "Add your 10-digit mobile number for outlet verification, order alerts, and rider coordination.",
+};
 
 export default function RoleSelection() {
-  const [selectedRole, setSelectedRole] = useState(null);
-  const [hoveredRole, setHoveredRole] = useState(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
   const user = useSelector((state) => state.user.userData);
-  const [mobile, setMobile] = useState(user?.mobile || "");
-
-  const isGoogleUser = user?.authType === "google";
-  const showMobileInput = isGoogleUser && !user?.mobile;
+  const theme = useSelector((state) => state.user.theme);
+  const [mobile, setMobile] = useState(
+    (user?.mobile || "").replace(/\D/g, "").slice(0, 10)
+  );
+  const [errorMsg, setErrorMsg] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
-  const handleSubmit = async () => {
+  const isMobileValid = /^\d{10}$/.test(mobile);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!isMobileValid || isSubmitting) {
+      setErrorMsg("Please enter a valid 10-digit mobile number.");
+      return;
+    }
+
+    setErrorMsg("");
+    setIsSubmitting(true);
     try {
-      if (!selectedRole) return;
-
-      if (showMobileInput && mobile.length !== 10) {
-        alert("Enter a valid mobile number");
-        return;
-      }
-
-      setIsSubmitting(true);
-
-      const payload = {
-        role: selectedRole,
-      };
-
-      if (showMobileInput) {
-        payload.mobile = mobile;
-      }
-
       const { data } = await axios.put(
-        `${serverUrl}/api/user/update-role`,
-        payload,
-        {
-          withCredentials: true,
-        },
+        `${serverUrl}/api/auth/select-role`,
+        { mobile },
+        { withCredentials: true }
       );
 
       dispatch(setUserData(data.user));
-      const targetRoleConfig = roles.find((r) => r.key === selectedRole);
-      const currentPort = window.location.port;
-      if (targetRoleConfig?.port && currentPort && currentPort !== targetRoleConfig.port) {
-        window.location.href = `http://${window.location.hostname}:${targetRoleConfig.port}/`;
-      } else {
-        navigate("/");
-      }
+      toast.success("Mobile number saved! Welcome to Vingo Partner.");
+      navigate("/", { replace: true });
     } catch (error) {
-      console.error("Update role error:", error.response?.data || error.message);
+      const message =
+        error.response?.data?.message || "Failed to save mobile number";
+      setErrorMsg(message);
+      toast.error(message);
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const pageVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: {
-        staggerChildren: 0.08,
-        delayChildren: 0.05,
-      },
-    },
+  const handleSignOut = async () => {
+    try {
+      await axios.get(`${serverUrl}/api/auth/signout`, {
+        withCredentials: true,
+      });
+    } catch (err) {
+      console.error("Sign out error:", err.message);
+    } finally {
+      dispatch(setUserData(null));
+      navigate("/signin", { replace: true });
+    }
   };
 
-  const elementVariants = {
-    hidden: { y: 25, opacity: 0, scale: 0.98 },
-    visible: {
-      y: 0,
-      opacity: 1,
-      scale: 1,
-      transition: { type: "spring", stiffness: 220, damping: 22 },
-    },
-  };
-
-  const activeColor =
-    roles.find((r) => r.key === selectedRole)?.color || "#1a1a24";
+  const initials = (user?.fullName || user?.email || "O")
+    .trim()
+    .charAt(0)
+    .toUpperCase();
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center p-4 sm:p-6 md:p-8 md:pt-3 bg-[#FAF9F6] dark:bg-[black] text-[#1a1a24] dark:text-zinc-100 font-sans box-border selection:bg-transparent transition-colors duration-200">
-      <motion.div
-        variants={pageVariants}
-        initial="hidden"
-        animate="visible"
-        className="bg-white dark:bg-zinc-900 rounded-3xl shadow-2xl w-full max-w-[440px] p-6 sm:p-8 sm:pt-2 border border-gray-100 dark:border-zinc-800 flex flex-col justify-between transition-colors"
+    <div className="min-h-screen w-full flex items-center justify-center p-4 bg-[#F8FAFC] dark:bg-zinc-950 text-slate-800 dark:text-zinc-100 transition-colors duration-200 relative overflow-hidden">
+      <button
+        type="button"
+        onClick={() => dispatch(toggleTheme())}
+        className="fixed top-4 right-4 sm:top-6 sm:right-6 z-30 w-10 h-10 rounded-xl bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md shadow-sm border border-slate-200/80 dark:border-zinc-800 flex items-center justify-center text-slate-700 dark:text-amber-400 cursor-pointer"
+        title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
       >
-        <div>
+        {theme === "dark" ? <FiSun size={18} /> : <FiMoon size={18} />}
+      </button>
 
-          <motion.div variants={elementVariants} className="mb-5">
-            <h1 className="text-[28px] sm:text-[32px] font-black m-0 mb-2 text-[#1a1a24] dark:text-white tracking-tight">
-              Choose Your Role
-            </h1>
-            <p className="text-sm sm:text-base text-gray-500 dark:text-zinc-400 m-0 font-medium leading-relaxed">
-              Select how you want to use the platform to continue
-            </p>
-          </motion.div>
-
-          <div className="flex flex-col gap-3.5 mb-5">
-            {roles.map((role) => {
-              const isSelected = selectedRole === role.key;
-              const isHovered = hoveredRole === role.key;
-
-              return (
-                <motion.button
-                  key={role.key}
-                  variants={elementVariants}
-                  onClick={() => setSelectedRole(role.key)}
-                  onMouseEnter={() => setHoveredRole(role.key)}
-                  onMouseLeave={() => setHoveredRole(null)}
-                  whileTap={{ scale: 0.99 }}
-                  className="relative flex items-center gap-4 p-4.5 rounded-2xl border-2 text-left cursor-pointer w-full text-inherit outline-none overflow-hidden transition-all duration-300"
-                  style={{
-                    borderColor: isSelected
-                      ? role.color
-                      : isHovered
-                        ? "rgba(226, 55, 68, 0.4)"
-                        : "rgba(128, 128, 128, 0.2)",
-                    padding: "1.125rem",
-                  }}
-                >
-
-                  <AnimatePresence>
-                    {isSelected && (
-                      <motion.div
-                        layoutId="premiumGlowBg"
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        className="absolute inset-0 z-0 pointer-events-none"
-                        style={{ backgroundColor: `${role.color}15` }}
-                        transition={{
-                          type: "spring",
-                          stiffness: 300,
-                          damping: 28,
-                        }}
-                      />
-                    )}
-                  </AnimatePresence>
-
-                  <div className="relative z-10 flex items-center gap-4 w-full">
-                    <motion.span
-                      animate={{
-                        scale: isSelected ? 1.08 : isHovered ? 1.04 : 1,
-                      }}
-                      transition={{
-                        type: "spring",
-                        stiffness: 400,
-                        damping: 20,
-                      }}
-                      className="text-[32px] sm:text-[34px] select-none filter drop-shadow-sm flex-shrink-0"
-                    >
-                      {role.icon}
-                    </motion.span>
-
-                    <div className="flex-1 min-w-0">
-                      <div className="text-base sm:text-[17px] font-bold mb-0.5 text-gray-900 dark:text-white tracking-tight truncate">
-                        {role.label}
-                      </div>
-                      <div className="text-[13px] sm:text-sm text-gray-500 dark:text-zinc-400 font-medium leading-normal">
-                        {role.desc}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-center w-5 h-5 rounded-full border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 flex-shrink-0">
-                      {isSelected && (
-                        <motion.div
-                          layoutId="premiumActiveDot"
-                          className="w-2.5 h-2.5 rounded-full"
-                          style={{ backgroundColor: role.color }}
-                          transition={{
-                            type: "spring",
-                            stiffness: 500,
-                            damping: 26,
-                          }}
-                        />
-                      )}
-                    </div>
-                  </div>
-                </motion.button>
-              );
-            })}
-          </div>
+      <motion.div
+        initial={{ opacity: 0, y: 20, scale: 0.97 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: 0.35 }}
+        className="w-full max-w-md bg-white dark:bg-zinc-900 rounded-3xl shadow-2xl border border-slate-200/80 dark:border-zinc-800 p-6 sm:p-8"
+      >
+        <div className="flex items-center justify-center gap-2 mb-6">
+          <span className="text-[#E23744] italic font-black text-3xl tracking-tighter">
+            Vingo
+          </span>
+          <span className="px-2.5 py-0.5 rounded-md bg-orange-50 dark:bg-orange-950/50 border border-orange-200/70 dark:border-orange-900/50 text-[10px] font-extrabold uppercase tracking-wider text-[#ff4d2d]">
+            {PORTAL_META.badge}
+          </span>
         </div>
 
-        {isGoogleUser && (
-          <motion.div variants={elementVariants} className="mb-5">
-            <label className="block text-xs font-bold uppercase tracking-wider mb-2 text-gray-700 dark:text-zinc-300">
-              Mobile Number
-            </label>
+        <div className="mb-5">
+          <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+            Add Mobile Number
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400 mt-1 leading-relaxed">
+            {PORTAL_META.subtitle}
+          </p>
+        </div>
 
-            {user?.mobile ? (
-              <input
-                type="text"
-                value={user.mobile}
-                readOnly
-                className="w-full h-12 rounded-xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 px-4 text-gray-700 dark:text-zinc-300 cursor-not-allowed"
+        {user && (
+          <div className="mb-5 p-3.5 rounded-2xl bg-slate-50 dark:bg-zinc-800/70 border border-slate-200/80 dark:border-zinc-700/80 flex items-center gap-3">
+            {user.profilePic ? (
+              <img
+                src={user.profilePic}
+                alt={user.fullName || "Owner"}
+                className="w-11 h-11 rounded-full object-cover border border-slate-200 dark:border-zinc-700 shrink-0"
               />
             ) : (
-              <input
-                type="tel"
-                value={mobile}
-                onChange={(e) =>
-                  setMobile(e.target.value.replace(/\D/g, "").slice(0, 10))
-                }
-                placeholder="Enter mobile number"
-                className="w-full h-12 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-900 dark:text-white px-4 outline-none focus:border-[#E23744]"
-              />
+              <div
+                className="w-11 h-11 rounded-full flex items-center justify-center font-black text-white shrink-0"
+                style={{ backgroundColor: PORTAL_META.accent }}
+              >
+                {initials}
+              </div>
             )}
-          </motion.div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5">
+                <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                  {user.fullName || "Partner User"}
+                </p>
+                <FcGoogle size={15} className="shrink-0" />
+              </div>
+              <p className="text-xs text-slate-500 dark:text-zinc-400 truncate">
+                {user.email}
+              </p>
+            </div>
+          </div>
         )}
 
-        <motion.button
-          variants={elementVariants}
-          onClick={handleSubmit}
-          disabled={!selectedRole || isSubmitting}
-          whileTap={selectedRole && !isSubmitting ? { scale: 0.985 } : {}}
-          animate={{
-            backgroundColor: selectedRole
-              ? activeColor
-              : "rgba(128, 128, 128, 0.1)",
-            color: selectedRole ? "#ffffff" : "rgba(128, 128, 128, 0.5)",
-            boxShadow:
-              selectedRole && !isSubmitting
-                ? `0 14px 28px -8px ${activeColor}40`
-                : "0 0px 0px rgba(0,0,0,0)",
-          }}
-          transition={{ type: "spring", stiffness: 260, damping: 24 }}
-          className={`
-            w-full p-4 rounded-xl text-[15px] font-bold border-none tracking-wide flex items-center justify-center min-h-[54px] transition-all
-            ${selectedRole && !isSubmitting ? "cursor-pointer" : "cursor-not-allowed"}
-          `}
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label
+                htmlFor="google-mobile"
+                className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400"
+              >
+                Mobile Number *
+              </label>
+              <span className="text-[11px] font-semibold text-slate-400 dark:text-zinc-500 tabular-nums">
+                {mobile.length}/10
+              </span>
+            </div>
+
+            <div className="flex items-center rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 overflow-hidden focus-within:bg-white dark:focus-within:bg-zinc-800 focus-within:border-[#ff4d2d] transition-all">
+              <span className="px-3.5 h-12 flex items-center gap-1.5 text-sm font-bold text-slate-600 dark:text-zinc-300 bg-slate-100/80 dark:bg-zinc-800/90 border-r border-slate-200 dark:border-zinc-700 select-none">
+                <FiPhone size={14} style={{ color: PORTAL_META.accent }} />
+                +91
+              </span>
+              <input
+                id="google-mobile"
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                autoFocus
+                value={mobile}
+                onChange={(e) => {
+                  setErrorMsg("");
+                  setMobile(e.target.value.replace(/\D/g, "").slice(0, 10));
+                }}
+                placeholder="Enter 10-digit mobile number"
+                className="w-full h-12 px-3.5 bg-transparent text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 outline-none"
+                required
+              />
+            </div>
+
+            {errorMsg && (
+              <p className="mt-1.5 text-xs font-semibold text-red-500">
+                {errorMsg}
+              </p>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-zinc-400 bg-slate-50 dark:bg-zinc-800/50 rounded-xl px-3 py-2 border border-slate-100 dark:border-zinc-800">
+            <FiShield size={14} className="shrink-0 text-emerald-500" />
+            <span>One-time setup for your {PORTAL_META.roleLabel} account.</span>
+          </div>
+
+          <motion.button
+            type="submit"
+            disabled={!isMobileValid || isSubmitting}
+            whileHover={isMobileValid && !isSubmitting ? { scale: 1.01 } : {}}
+            whileTap={isMobileValid && !isSubmitting ? { scale: 0.98 } : {}}
+            className={`w-full h-12 rounded-xl font-extrabold text-sm text-white flex items-center justify-center gap-2 transition-all shadow-md ${
+              isMobileValid && !isSubmitting
+                ? `bg-gradient-to-r ${PORTAL_META.gradient} cursor-pointer shadow-orange-500/20`
+                : "bg-slate-300 dark:bg-zinc-800 text-slate-500 dark:text-zinc-600 cursor-not-allowed shadow-none"
+            }`}
+          >
+            {isSubmitting ? (
+              <span className="flex items-center gap-2">
+                <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                Saving Number...
+              </span>
+            ) : (
+              <>
+                <span>Save & Continue</span>
+                <FiArrowRight size={16} />
+              </>
+            )}
+          </motion.button>
+        </form>
+
+        <button
+          type="button"
+          onClick={handleSignOut}
+          className="w-full mt-4 py-2 text-xs font-semibold text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200 flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
         >
-          {isSubmitting ? (
-            <svg
-              className="animate-spin h-5 w-5 text-white"
-              xmlns="http://www.w3.org/2000/svg"
-              fill="none"
-              viewBox="0 0 24 24"
-            >
-              <circle
-                className="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                strokeWidth="4"
-              />
-              <path
-                className="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-              />
-            </svg>
-          ) : (
-            "Continue"
-          )}
-        </motion.button>
+          <FiLogOut size={13} />
+          <span>Sign in with a different account</span>
+        </button>
       </motion.div>
     </div>
   );

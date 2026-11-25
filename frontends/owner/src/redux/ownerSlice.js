@@ -73,6 +73,25 @@ const ownerSlice = createSlice({
           : s
       );
     },
+
+    updateShopVerification: (state, action) => {
+      const { shopId, onboardingStatus, verificationNote, isOpen } = action.payload || {};
+      if (state.myShopData && (!shopId || state.myShopData._id?.toString() === shopId?.toString())) {
+        if (onboardingStatus) state.myShopData.onboardingStatus = onboardingStatus;
+        if (verificationNote !== undefined) state.myShopData.verificationNote = verificationNote;
+        if (typeof isOpen === "boolean") state.myShopData.isOpen = isOpen;
+      }
+      state.myShops = state.myShops.map((s) =>
+        !shopId || s._id?.toString() === shopId?.toString()
+          ? {
+              ...s,
+              ...(onboardingStatus ? { onboardingStatus } : {}),
+              ...(verificationNote !== undefined ? { verificationNote } : {}),
+              ...(typeof isOpen === "boolean" ? { isOpen } : {}),
+            }
+          : s
+      );
+    },
   },
 });
 
@@ -83,6 +102,7 @@ export const {
   setLoading,
   updateItemAvailability,
   updateShopStatus,
+  updateShopVerification,
 } = ownerSlice.actions;
 
 export default ownerSlice.reducer;

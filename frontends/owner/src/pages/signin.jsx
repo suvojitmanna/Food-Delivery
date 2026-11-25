@@ -5,22 +5,41 @@ import { FcGoogle } from "react-icons/fc";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { serverUrl } from "../config";
-import { FiLogIn, FiShield, FiArrowLeft, FiRefreshCw } from "react-icons/fi";
+import { FiLogIn, FiShield, FiArrowLeft, FiRefreshCw, FiSun, FiMoon } from "react-icons/fi";
+import { MdOutlineDeliveryDining } from "react-icons/md";
 import toast from "react-hot-toast";
-import { useDispatch } from "react-redux";
-import { setUserData } from "../redux/userSlice";
-import { roles } from "../constants/roles";
+import { useDispatch, useSelector } from "react-redux";
+import { setUserData, toggleTheme } from "../redux/userSlice";
+import {
+  DRAFT_KEYS,
+  clearDraft,
+  readDraft,
+  writeDraft,
+} from "../utils/draftStorage";
 
 const Signin = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
+  const { theme } = useSelector((state) => state.user);
 
-  const currentRole = roles.find((r) => r.key === "owner") || roles[2];
   const [showPassword, setShowPassword] = useState(false);
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(
+    () =>
+      new URLSearchParams(window.location.search).get("email") ||
+      readDraft(DRAFT_KEYS.signin())?.email ||
+      ""
+  );
   const [password, setPassword] = useState("");
   const [otp, setOtp] = useState("");
   const [step, setStep] = useState("credentials");
+
+  useEffect(() => {
+    if (email) {
+      writeDraft(DRAFT_KEYS.signin(), { email });
+    } else {
+      clearDraft(DRAFT_KEYS.signin());
+    }
+  }, [email]);
   const [isLoading, setIsLoading] = useState(false);
   const [resendTimer, setResendTimer] = useState(30);
   const [canResend, setCanResend] = useState(false);
@@ -31,8 +50,11 @@ const Signin = () => {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const authError = params.get("error");
+    const prefilledEmail = params.get("email");
     if (authError) {
       toast.error(authError);
+    }
+    if (authError || prefilledEmail) {
       window.history.replaceState({}, document.title, window.location.pathname);
     }
   }, []);
@@ -61,13 +83,8 @@ const Signin = () => {
     try {
       const result = await axios.post(
         `${serverUrl}/api/auth/signin`,
-        {
-          email,
-          password,
-        },
-        {
-          withCredentials: true,
-        },
+        { email, password },
+        { withCredentials: true }
       );
 
       if (result.data.requiresOtp) {
@@ -101,13 +118,8 @@ const Signin = () => {
     try {
       const result = await axios.post(
         `${serverUrl}/api/auth/signin`,
-        {
-          email,
-          otp: otp.trim(),
-        },
-        {
-          withCredentials: true,
-        },
+        { email, otp: otp.trim() },
+        { withCredentials: true }
       );
 
       completeUserLogin(result.data.user || result.data);
@@ -125,11 +137,8 @@ const Signin = () => {
     try {
       await axios.post(
         `${serverUrl}/api/auth/resend-auth-otp`,
-        {
-          email,
-          type: "signin",
-        },
-        { withCredentials: true },
+        { email, type: "signin" },
+        { withCredentials: true }
       );
       toast.success("New verification code sent to your email! ✉️");
       setResendTimer(30);
@@ -142,9 +151,9 @@ const Signin = () => {
   };
 
   const completeUserLogin = (user) => {
+    clearDraft(DRAFT_KEYS.signin());
     dispatch(setUserData(user));
-
-    toast.success(`🎉 Welcome back, Restaurant Partner! Logged in successfully.`);
+    toast.success("🎉 Welcome back, Restaurant Partner! Logged in successfully.");
     toast("Welcome confirmation email sent to your inbox 📧", { icon: "✉️" });
 
     setTimeout(() => {
@@ -165,56 +174,62 @@ const Signin = () => {
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{ duration: 0.4 }}
-      className="min-h-screen w-full flex items-center justify-center p-4 bg-[#FAF9F6] dark:bg-black text-gray-800 dark:text-zinc-200 transition-colors duration-200"
+      transition={{ duration: 0.35 }}
+      className="min-h-screen w-full flex items-center justify-center p-4 bg-[#F8FAFC] dark:bg-zinc-950 text-slate-800 dark:text-zinc-200 transition-colors duration-200 relative overflow-hidden"
     >
-      <motion.div
-        initial={{ y: 30, opacity: 0, scale: 0.96 }}
-        animate={{ y: 0, opacity: 1, scale: 1 }}
-        transition={{ duration: 0.45 }}
-        className="bg-white dark:bg-zinc-900 rounded-3xl shadow-2xl w-full max-w-lg p-6 sm:px-6 sm:py-4 border border-gray-100 dark:border-zinc-800 transition-colors"
+      <div className="absolute -top-24 -left-24 w-80 h-80 bg-orange-200/30 dark:bg-orange-950/20 blur-3xl rounded-full pointer-events-none" />
+      <div className="absolute -bottom-24 -right-24 w-80 h-80 bg-rose-200/20 dark:bg-rose-950/15 blur-3xl rounded-full pointer-events-none" />
+
+      <button
+        type="button"
+        onClick={() => dispatch(toggleTheme())}
+        className="fixed top-4 right-4 sm:top-6 sm:right-6 z-30 w-10 h-10 rounded-xl bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md shadow-sm border border-slate-200/80 dark:border-zinc-800 flex items-center justify-center text-slate-700 dark:text-amber-400 cursor-pointer"
+        title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
       >
-        <div className="flex items-start justify-center gap-3 mb-4">
-          <div>
-            <motion.h1
-              initial={{ x: -20, opacity: 0 }}
-              animate={{ x: 0, opacity: 1 }}
-              transition={{ delay: 0.15 }}
-              className="text-3xl font-black tracking-tight text-[#F97316] flex items-center gap-2"
-            >
+        {theme === "dark" ? <FiSun size={18} /> : <FiMoon size={18} />}
+      </button>
+
+      <motion.div
+        initial={{ y: 24, opacity: 0, scale: 0.97 }}
+        animate={{ y: 0, opacity: 1, scale: 1 }}
+        transition={{ duration: 0.4 }}
+        className="relative z-10 bg-white dark:bg-zinc-900 rounded-3xl shadow-2xl w-full max-w-md p-6 sm:p-8 border border-slate-200/80 dark:border-zinc-800 transition-colors"
+      >
+        <div className="flex items-center justify-center gap-2.5 mb-6">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#ff4d2d] to-rose-600 flex items-center justify-center shadow-md shadow-orange-500/20">
+            <MdOutlineDeliveryDining className="text-white text-xl" />
+          </div>
+          <div className="flex items-baseline gap-1.5">
+            <span className="text-[#E23744] italic font-black text-3xl tracking-tighter">
               Vingo
-            </motion.h1>
+            </span>
+            <span className="px-2 py-0.5 rounded-md bg-orange-50 dark:bg-orange-950/50 border border-orange-200/70 dark:border-orange-900/50 text-[10px] font-extrabold uppercase tracking-wider text-[#ff4d2d]">
+              Partner
+            </span>
           </div>
         </div>
 
         {step === "credentials" ? (
           <>
-            <motion.div
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.3 }}
-              className="mb-6 p-4 rounded-2xl bg-linear-to-r from-orange-50 to-amber-50 dark:from-orange-950/30 dark:to-amber-950/20 border border-orange-100 dark:border-orange-900/30 flex items-center gap-3.5"
-            >
-              <div className="w-12 h-12 rounded-2xl bg-[#F97316]/10 text-[#F97316] flex items-center justify-center text-2xl shrink-0 shadow-xs">
+            <div className="mb-6 p-4 rounded-2xl bg-gradient-to-r from-orange-50/80 to-amber-50/50 dark:from-orange-950/30 dark:to-amber-950/20 border border-orange-200/60 dark:border-orange-900/30 flex items-center gap-3.5">
+              <div className="w-11 h-11 rounded-xl bg-[#ff4d2d]/10 text-[#ff4d2d] flex items-center justify-center text-xl shrink-0">
                 🍳
               </div>
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-base font-black text-gray-900 dark:text-white tracking-tight">
-                    Welcome back, Restaurant Partner & Owner!
-                  </h2>
-                </div>
-                <p className="text-xs text-gray-600 dark:text-zinc-400 mt-0.5 leading-snug">
-                  Sign in to manage your kitchen orders, update your menu items, and track your daily restaurant revenue.
+                <h2 className="text-sm font-black text-slate-900 dark:text-white tracking-tight">
+                  Welcome back, Restaurant Partner!
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5 leading-snug">
+                  Sign in to manage live kitchen orders, menu items, and daily payouts.
                 </p>
               </div>
-            </motion.div>
+            </div>
 
             <form onSubmit={handleInitiateSignin}>
               <div className="mb-4">
                 <label
                   htmlFor="email"
-                  className="block text-gray-700 dark:text-zinc-300 font-bold text-xs uppercase tracking-wider mb-1.5"
+                  className="block text-slate-600 dark:text-zinc-400 font-bold text-xs uppercase tracking-wider mb-1.5"
                 >
                   Email Address
                 </label>
@@ -222,7 +237,7 @@ const Signin = () => {
                   id="email"
                   type="email"
                   placeholder="Enter your registered email"
-                  className="w-full rounded-xl px-3.5 py-2.5 outline-none border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-zinc-500 focus:ring-2 focus:ring-[#F97316]/20 focus:border-[#F97316] transition-all duration-200 text-sm"
+                  className="w-full h-11 rounded-xl px-3.5 outline-none border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-slate-900 dark:text-white placeholder:text-slate-400 focus:bg-white dark:focus:bg-zinc-800 focus:border-[#ff4d2d] transition-all text-sm"
                   required
                   onChange={(e) => setEmail(e.target.value)}
                   value={email}
@@ -232,7 +247,7 @@ const Signin = () => {
               <div className="mb-2">
                 <label
                   htmlFor="password"
-                  className="block text-gray-700 dark:text-zinc-300 font-bold text-xs uppercase tracking-wider mb-1.5"
+                  className="block text-slate-600 dark:text-zinc-400 font-bold text-xs uppercase tracking-wider mb-1.5"
                 >
                   Password
                 </label>
@@ -243,7 +258,7 @@ const Signin = () => {
                     placeholder="Enter your password"
                     minLength={6}
                     autoComplete="current-password"
-                    className="w-full rounded-xl pl-3.5 pr-10 py-2.5 outline-none border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-zinc-500 focus:ring-2 focus:ring-[#F97316]/20 focus:border-[#F97316] transition-all duration-200 text-sm"
+                    className="w-full h-11 rounded-xl pl-3.5 pr-10 outline-none border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-slate-900 dark:text-white placeholder:text-slate-400 focus:bg-white dark:focus:bg-zinc-800 focus:border-[#ff4d2d] transition-all text-sm"
                     required
                     onChange={(e) => setPassword(e.target.value)}
                     value={password}
@@ -251,18 +266,18 @@ const Signin = () => {
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 dark:text-zinc-500 hover:text-gray-600 dark:hover:text-zinc-300 cursor-pointer"
+                    className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-300 cursor-pointer"
                     aria-label={showPassword ? "Hide password" : "Show password"}
                   >
-                    {showPassword ? <IoEyeOutline size={19} /> : <IoEyeOffOutline size={19} />}
+                    {showPassword ? <IoEyeOutline size={18} /> : <IoEyeOffOutline size={18} />}
                   </button>
                 </div>
               </div>
 
-              <div className="flex justify-end mb-4">
+              <div className="flex justify-end mb-5">
                 <span
                   onClick={() => navigate("/forgot-password")}
-                  className="text-xs font-semibold text-[#F97316] cursor-pointer hover:underline"
+                  className="text-xs font-bold text-[#ff4d2d] cursor-pointer hover:underline"
                 >
                   Forgot Password?
                 </span>
@@ -273,19 +288,11 @@ const Signin = () => {
                 whileTap={isFormValid && !isLoading ? { scale: 0.98 } : {}}
                 type="submit"
                 disabled={!isFormValid || isLoading}
-                className={`
-                  w-full text-white font-bold py-3 rounded-xl shadow-md transition-all flex items-center justify-center gap-2
-                  disabled:bg-gray-300 dark:disabled:bg-zinc-800 disabled:text-gray-400 dark:disabled:text-zinc-600 disabled:cursor-not-allowed disabled:shadow-none
-                  ${isFormValid && !isLoading ? "cursor-pointer" : ""}
-                `}
-                style={
+                className={`w-full h-12 text-white font-extrabold text-sm rounded-xl shadow-md transition-all flex items-center justify-center gap-2 disabled:bg-slate-300 dark:disabled:bg-zinc-800 disabled:text-slate-500 disabled:cursor-not-allowed disabled:shadow-none ${
                   isFormValid && !isLoading
-                    ? {
-                      backgroundColor: "#F97316",
-                      boxShadow: `0 10px 25px -5px #F9731640`,
-                    }
-                    : {}
-                }
+                    ? "bg-gradient-to-r from-[#ff4d2d] to-orange-500 shadow-orange-500/20 cursor-pointer"
+                    : ""
+                }`}
               >
                 {isLoading ? (
                   <span className="flex items-center gap-2">
@@ -294,7 +301,7 @@ const Signin = () => {
                   </span>
                 ) : (
                   <>
-                    <FiLogIn size={18} />
+                    <FiLogIn size={17} />
                     <span>Sign In as Restaurant Owner</span>
                   </>
                 )}
@@ -304,27 +311,27 @@ const Signin = () => {
                 whileHover={{ scale: 1.01 }}
                 whileTap={{ scale: 0.98 }}
                 type="button"
-                className="w-full mt-3 flex items-center justify-center gap-2 border border-gray-200 dark:border-zinc-700/80 rounded-xl px-4 py-2.5 transition-colors duration-200 cursor-pointer bg-white dark:bg-zinc-800/90 text-gray-700 dark:text-zinc-200 hover:bg-gray-50 dark:hover:bg-zinc-700/80 hover:border-gray-300 dark:hover:border-zinc-600 font-medium text-sm shadow-xs"
+                className="w-full h-11 mt-3 flex items-center justify-center gap-2 border border-slate-200 dark:border-zinc-700 rounded-xl px-4 transition-colors cursor-pointer bg-white dark:bg-zinc-800/90 text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-700/80 font-semibold text-sm"
                 onClick={handleGoogleLogin}
               >
-                <FcGoogle size={20} />
+                <FcGoogle size={19} />
                 <span>Sign in with Google</span>
               </motion.button>
 
-              <p className="text-center mt-5 text-xs text-gray-500 dark:text-zinc-400">
+              <p className="text-center mt-5 text-xs text-slate-500 dark:text-zinc-400">
                 Want to partner with Vingo?{" "}
                 <span
-                  className="font-bold text-[#F97316] cursor-pointer hover:underline"
+                  className="font-bold text-[#ff4d2d] cursor-pointer hover:underline"
                   onClick={() => navigate("/signup")}
                 >
                   Register your restaurant
                 </span>
               </p>
 
-              <div className="mt-5 pt-3.5 border-t border-gray-100 dark:border-zinc-800 text-center">
-                <p className="text-[11px] text-gray-400 dark:text-zinc-500">
+              <div className="mt-5 pt-4 border-t border-slate-100 dark:border-zinc-800 text-center">
+                <p className="text-[11px] text-slate-400 dark:text-zinc-500">
                   Looking for another portal? Open{" "}
-                  <a href="http://localhost:5173/signin" className="text-red-500 font-semibold hover:underline">
+                  <a href="http://localhost:5173/signin" className="text-rose-500 font-semibold hover:underline">
                     Customer App
                   </a>{" "}
                   •{" "}
@@ -341,31 +348,28 @@ const Signin = () => {
           </>
         ) : (
           <motion.div
-            initial={{ opacity: 0, x: 20 }}
+            initial={{ opacity: 0, x: 16 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -20 }}
-            transition={{ duration: 0.3 }}
+            transition={{ duration: 0.25 }}
           >
             <div className="text-center mb-6">
-              <div
-                className="w-14 h-14 mx-auto rounded-2xl flex items-center justify-center text-2xl mb-3 shadow-md bg-orange-50 dark:bg-orange-950/40 text-[#F97316]"
-              >
+              <div className="w-14 h-14 mx-auto rounded-2xl flex items-center justify-center text-2xl mb-3 shadow-sm bg-orange-50 dark:bg-orange-950/40 text-[#ff4d2d]">
                 <FiShield />
               </div>
-              <h2 className="text-xl font-black text-gray-900 dark:text-white">
+              <h2 className="text-xl font-black text-slate-900 dark:text-white">
                 Enter Verification Code
               </h2>
-              <p className="text-xs text-gray-500 dark:text-zinc-400 mt-1 max-w-sm mx-auto">
+              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1 max-w-sm mx-auto">
                 We sent a 6-digit OTP code to{" "}
-                <span className="font-semibold text-gray-800 dark:text-zinc-200">{email}</span>.
+                <span className="font-semibold text-slate-800 dark:text-zinc-200">{email}</span>.
                 Enter it below to sign into your{" "}
-                <strong className="text-[#F97316]">Restaurant Partner</strong> account.
+                <strong className="text-[#ff4d2d]">Restaurant Partner</strong> account.
               </p>
             </div>
 
             <form onSubmit={handleVerifyOtp}>
-              <div className="mb-4">
-                <label className="block text-center text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-zinc-400 mb-2">
+              <div className="mb-5">
+                <label className="block text-center text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-2">
                   6-Digit Email OTP
                 </label>
                 <input
@@ -375,7 +379,7 @@ const Signin = () => {
                   value={otp}
                   onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
                   autoFocus
-                  className="w-full text-center tracking-[0.5em] text-2xl font-mono font-bold py-3 px-4 rounded-xl border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-[#F97316]/20 focus:border-[#F97316] transition-all"
+                  className="w-full text-center tracking-[0.5em] text-2xl font-mono font-bold py-3 px-4 rounded-xl border border-slate-300 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-slate-900 dark:text-white outline-none focus:border-[#ff4d2d] transition-all"
                   required
                 />
               </div>
@@ -385,19 +389,11 @@ const Signin = () => {
                 whileTap={isOtpValid && !isLoading ? { scale: 0.98 } : {}}
                 type="submit"
                 disabled={!isOtpValid || isLoading}
-                className={`
-                  w-full text-white font-bold py-3 rounded-xl shadow-md transition-all flex items-center justify-center gap-2
-                  disabled:bg-gray-300 dark:disabled:bg-zinc-800 disabled:text-gray-400 dark:disabled:text-zinc-600 disabled:cursor-not-allowed
-                  ${isOtpValid && !isLoading ? "cursor-pointer bg-[#F97316]" : ""}
-                `}
-                style={
+                className={`w-full h-12 text-white font-extrabold text-sm rounded-xl shadow-md transition-all flex items-center justify-center gap-2 disabled:bg-slate-300 dark:disabled:bg-zinc-800 disabled:text-slate-500 disabled:cursor-not-allowed ${
                   isOtpValid && !isLoading
-                    ? {
-                      backgroundColor: "#F97316",
-                      boxShadow: `0 10px 25px -5px #F9731640`,
-                    }
-                    : {}
-                }
+                    ? "bg-gradient-to-r from-[#ff4d2d] to-orange-500 cursor-pointer shadow-orange-500/20"
+                    : ""
+                }`}
               >
                 {isLoading ? (
                   <span className="flex items-center gap-2">
@@ -406,17 +402,17 @@ const Signin = () => {
                   </span>
                 ) : (
                   <>
-                    <FiLogIn size={18} />
+                    <FiLogIn size={17} />
                     <span>Verify Code & Sign In</span>
                   </>
                 )}
               </motion.button>
 
-              <div className="flex items-center justify-between mt-5 pt-4 border-t border-gray-100 dark:border-zinc-800 text-xs">
+              <div className="flex items-center justify-between mt-5 pt-4 border-t border-slate-100 dark:border-zinc-800 text-xs">
                 <button
                   type="button"
                   onClick={() => setStep("credentials")}
-                  className="flex items-center gap-1.5 text-gray-500 hover:text-gray-800 dark:text-zinc-400 dark:hover:text-zinc-200 font-semibold cursor-pointer"
+                  className="flex items-center gap-1.5 text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-zinc-200 font-semibold cursor-pointer"
                 >
                   <FiArrowLeft size={14} />
                   <span>Change Email</span>
@@ -426,13 +422,11 @@ const Signin = () => {
                   type="button"
                   disabled={!canResend || isLoading}
                   onClick={handleResendOtp}
-                  className={`
-                    flex items-center gap-1 font-bold transition-colors cursor-pointer
-                    ${canResend
-                      ? "text-[#F97316] hover:underline"
-                      : "text-gray-400 dark:text-zinc-600 cursor-not-allowed"
-                    }
-                  `}
+                  className={`flex items-center gap-1 font-bold transition-colors ${
+                    canResend
+                      ? "text-[#ff4d2d] hover:underline cursor-pointer"
+                      : "text-slate-400 dark:text-zinc-600 cursor-not-allowed"
+                  }`}
                 >
                   <FiRefreshCw size={13} className={isLoading ? "animate-spin" : ""} />
                   <span>{canResend ? "Resend Code" : `Resend in ${resendTimer}s`}</span>

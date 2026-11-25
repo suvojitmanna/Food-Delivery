@@ -3,6 +3,9 @@ import { isAuth } from "../middleware/isAuth.js";
 import {
   getAdminOverview,
   getAllShops,
+  getShopFullDetails,
+  getOwnerFullDetails,
+  verifyShop,
   updateShopStatus,
   deleteShop,
   getAllDeliveryBoys,
@@ -32,8 +35,11 @@ adminRouter.get("/earnings", getAdminEarnings);
 adminRouter.post("/payout", processPlatformPayout);
 
 adminRouter.get("/shops", getAllShops);
+adminRouter.get("/shops/:shopId/details", getShopFullDetails);
+adminRouter.put("/shops/:shopId/verify", verifyShop);
 adminRouter.put("/shops/:shopId", updateShopStatus);
 adminRouter.delete("/shops/:shopId", deleteShop);
+adminRouter.get("/owners/:ownerId/details", getOwnerFullDetails);
 
 adminRouter.get("/delivery-boys", getAllDeliveryBoys);
 adminRouter.put("/delivery-boys/:boyId", updateDeliveryBoy);

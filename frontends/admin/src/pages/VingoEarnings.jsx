@@ -18,6 +18,7 @@ import {
   FiMoon,
   FiPieChart,
   FiShield,
+  FiMenu,
 } from "react-icons/fi";
 import {
   MdStorefront,
@@ -29,12 +30,14 @@ import {
 import { FaCrown, FaMoneyBillWave, FaMotorcycle } from "react-icons/fa6";
 import { serverUrl, glassToast } from "../config";
 import { toggleTheme } from "../redux/userSlice";
+import AdminSidebar from "../components/AdminSidebar";
 
 const VingoEarnings = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const { theme } = useSelector((state) => state.user);
 
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [timeframe, setTimeframe] = useState("all");
@@ -301,49 +304,87 @@ const VingoEarnings = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#FAF9F6] dark:bg-[black]">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 border-4 border-[#E23744] border-t-transparent rounded-full animate-spin"></div>
-          <p className="text-xs font-bold text-gray-500 dark:text-zinc-400 uppercase tracking-widest">
-            Loading Platform Treasury...
-          </p>
+      <div className="w-full min-h-screen flex bg-[#FAF9F6] dark:bg-[black] text-gray-900 dark:text-zinc-100">
+        <AdminSidebar
+          activeKey="treasury"
+          mobileOpen={mobileSidebarOpen}
+          onCloseMobile={() => setMobileSidebarOpen(false)}
+        />
+        <div className="flex-1 min-w-0 flex flex-col">
+          <header className="sticky top-0 z-30 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border-b border-gray-200/80 dark:border-zinc-800/80 px-4 sm:px-6 h-[68px] flex items-center gap-3 lg:hidden">
+            <button
+              type="button"
+              onClick={() => setMobileSidebarOpen(true)}
+              aria-label="Open navigation menu"
+              className="p-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-200 cursor-pointer"
+            >
+              <FiMenu size={19} />
+            </button>
+            <span className="font-black text-base text-gray-900 dark:text-white">
+              Vingo Platform Treasury
+            </span>
+          </header>
+          <div className="flex-1 flex items-center justify-center p-6">
+            <div className="flex flex-col items-center gap-3">
+              <div className="w-10 h-10 border-4 border-[#E23744] border-t-transparent rounded-full animate-spin"></div>
+              <p className="text-xs font-bold text-gray-500 dark:text-zinc-400 uppercase tracking-widest">
+                Loading Platform Treasury...
+              </p>
+            </div>
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] dark:bg-[black] text-gray-900 dark:text-zinc-100 transition-colors duration-300 pb-20">
-      <header className="sticky top-0 z-40 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border-b border-gray-200/80 dark:border-zinc-800/80 shadow-xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-18 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => navigate("/vingo-owner")}
-              className="p-2.5 rounded-2xl bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 text-gray-700 dark:text-zinc-300 transition-all cursor-pointer shrink-0"
-              title="Back to Vingo Control Center"
-            >
-              <FiArrowLeft size={18} />
-            </button>
+    <div className="w-full min-h-screen flex bg-[#FAF9F6] dark:bg-[black] text-gray-900 dark:text-zinc-100 transition-colors duration-300">
+      <AdminSidebar
+        activeKey="treasury"
+        mobileOpen={mobileSidebarOpen}
+        onCloseMobile={() => setMobileSidebarOpen(false)}
+      />
 
-            <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-amber-500 via-[#E23744] to-rose-600 flex items-center justify-center text-white shadow-md shadow-rose-500/20 shrink-0">
-                <FaCrown size={22} className="text-amber-200" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h1 className="text-lg sm:text-xl font-black tracking-tight text-gray-900 dark:text-white">
-                    Vingo Platform Treasury
-                  </h1>
-                  <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-rose-50 dark:bg-rose-950/60 text-[#E23744] dark:text-rose-400 border border-rose-200 dark:border-rose-900/40">
-                    <FiShield size={11} /> Super Admin HQ
-                  </span>
+      <div className="flex-1 min-w-0 flex flex-col pb-20">
+        <header className="sticky top-0 z-30 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border-b border-gray-200/80 dark:border-zinc-800/80 shadow-xs">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 h-[68px] flex items-center justify-between gap-4">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => setMobileSidebarOpen(true)}
+                aria-label="Open navigation menu"
+                className="lg:hidden p-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-200 hover:bg-gray-200 dark:hover:bg-zinc-700 transition cursor-pointer shrink-0"
+              >
+                <FiMenu size={19} />
+              </button>
+
+              <button
+                onClick={() => navigate("/vingo-owner")}
+                className="p-2.5 rounded-2xl bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 text-gray-700 dark:text-zinc-300 transition-all cursor-pointer shrink-0"
+                title="Back to Vingo Control Center"
+              >
+                <FiArrowLeft size={18} />
+              </button>
+
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-tr from-amber-500 via-[#E23744] to-rose-600 hidden sm:flex items-center justify-center text-white shadow-md shadow-rose-500/20 shrink-0">
+                  <FaCrown size={20} className="text-amber-200" />
                 </div>
-                <p className="text-xs text-gray-500 dark:text-zinc-400">
-                  Global GMV, Commission Revenue & Multi-Merchant Settlements
-                </p>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <h1 className="text-base sm:text-xl font-black tracking-tight text-gray-900 dark:text-white truncate">
+                      Vingo Platform Treasury
+                    </h1>
+                    <span className="hidden md:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-rose-50 dark:bg-rose-950/60 text-[#E23744] dark:text-rose-400 border border-rose-200 dark:border-rose-900/40 shrink-0">
+                      <FiShield size={11} /> Super Admin HQ
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-500 dark:text-zinc-400 hidden sm:block truncate">
+                    Global GMV, Commission Revenue & Multi-Merchant Settlements
+                  </p>
+                </div>
               </div>
             </div>
-          </div>
 
           <div className="flex items-center gap-2.5">
             <div className="hidden lg:flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/40 text-xs font-semibold">
@@ -987,7 +1028,7 @@ const VingoEarnings = () => {
                     <FiCheckCircle size={13} /> Active Merchant
                   </span>
                   <button
-                    onClick={() => navigate("/vingo-owner")}
+                    onClick={() => navigate("/vingo-owner?tab=shops")}
                     className="text-[#E23744] hover:underline font-bold flex items-center gap-1 cursor-pointer"
                   >
                     <span>Manage Shop</span>
@@ -1048,7 +1089,7 @@ const VingoEarnings = () => {
                     <FiCheckCircle size={13} /> Active Fleet
                   </span>
                   <button
-                    onClick={() => navigate("/vingo-owner")}
+                    onClick={() => navigate("/vingo-owner?tab=delivery")}
                     className="text-[#E23744] hover:underline font-bold flex items-center gap-1 cursor-pointer"
                   >
                     <span>View Partner</span>
@@ -1210,6 +1251,7 @@ const VingoEarnings = () => {
           </div>
         )}
       </AnimatePresence>
+      </div>
     </div>
   );
 };

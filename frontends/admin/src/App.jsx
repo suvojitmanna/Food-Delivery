@@ -7,6 +7,8 @@ import { setTheme } from "./redux/userSlice";
 import Signup from "./pages/signup";
 import Signin from "./pages/signin";
 import ForgotPassword from "./pages/forgotPassword";
+import AuthError from "./pages/AuthError";
+import SelectedRole from "./pages/selectedRole";
 import Home from "./pages/home";
 import VingoOwner from "./pages/VingoOwner";
 import VingoEarnings from "./pages/VingoEarnings";
@@ -86,6 +88,14 @@ const App = () => {
 
   useGetCurrentUser();
 
+  const needsMobileCompletion = Boolean(userData && !userData.mobile);
+
+  const renderProtected = (element) => {
+    if (!userData) return <Navigate to="/signin" />;
+    if (needsMobileCompletion) return <Navigate to="/select-role" />;
+    return element;
+  };
+
   if (userLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-[black] transition-colors">
@@ -103,35 +113,64 @@ const App = () => {
       <Routes>
         <Route
           path="/signup"
-          element={!userData ? <Signup /> : <Navigate to="/" />}
+          element={!userData ? <Signup /> : <Navigate to={needsMobileCompletion ? "/select-role" : "/"} />}
         />
         <Route
           path="/signin"
-          element={!userData ? <Signin /> : <Navigate to="/" />}
+          element={!userData ? <Signin /> : <Navigate to={needsMobileCompletion ? "/select-role" : "/"} />}
         />
         <Route
           path="/forgot-password"
-          element={!userData ? <ForgotPassword /> : <Navigate to="/" />}
+          element={!userData ? <ForgotPassword /> : <Navigate to={needsMobileCompletion ? "/select-role" : "/"} />}
+        />
+        <Route path="/auth-error" element={<AuthError />} />
+        <Route
+          path="/select-role"
+          element={
+            userData ? (
+              needsMobileCompletion ? (
+                <SelectedRole />
+              ) : (
+                <Navigate to="/" />
+              )
+            ) : (
+              <Navigate to="/signin" />
+            )
+          }
+        />
+        <Route
+          path="/complete-profile"
+          element={
+            userData ? (
+              needsMobileCompletion ? (
+                <SelectedRole />
+              ) : (
+                <Navigate to="/" />
+              )
+            ) : (
+              <Navigate to="/signin" />
+            )
+          }
         />
         <Route
           path="/"
-          element={userData ? <Home /> : <Navigate to="/signin" />}
+          element={renderProtected(<Home />)}
         />
         <Route
           path="/admin"
-          element={userData ? <VingoOwner /> : <Navigate to="/signin" />}
+          element={renderProtected(<VingoOwner />)}
         />
         <Route
           path="/vingo-owner"
-          element={userData ? <VingoOwner /> : <Navigate to="/signin" />}
+          element={renderProtected(<VingoOwner />)}
         />
         <Route
           path="/vingo-earnings"
-          element={userData ? <VingoEarnings /> : <Navigate to="/signin" />}
+          element={renderProtected(<VingoEarnings />)}
         />
         <Route
           path="/admin/earnings"
-          element={userData ? <VingoEarnings /> : <Navigate to="/signin" />}
+          element={renderProtected(<VingoEarnings />)}
         />
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>

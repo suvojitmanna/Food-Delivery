@@ -1,15 +1,20 @@
-import { useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FaPlus, FaBowlFood } from "react-icons/fa6";
 import { IoArrowBackOutline } from "react-icons/io5";
 import { MdOutlineImage } from "react-icons/md";
-import { FiSun, FiMoon } from "react-icons/fi";
+import { FiRotateCcw } from "react-icons/fi";
 import { useSelector, useDispatch } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { serverUrl } from "../config";
+import { serverUrl, glassToast } from "../config";
 import axios from "axios";
 import { setMyShopData } from "../redux/ownerSlice";
-import { toggleTheme } from "../redux/userSlice";
+import {
+  DRAFT_KEYS,
+  clearDraft,
+  readDraft,
+  writeDraft,
+} from "../utils/draftStorage";
 
 const CATEGORIES = [
   "Pizza",
@@ -43,27 +48,79 @@ const CATEGORIES = [
 
 const AddItem = () => {
   const { myShopData, myShops } = useSelector((state) => state.owner);
-  const { theme } = useSelector((state) => state.user);
+  const { userData } = useSelector((state) => state.user);
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
-  const [selectedShopId, setSelectedShopId] = useState(myShopData?._id || "");
+  const draftKey = DRAFT_KEYS.addItem(userData?._id);
+  const [initialDraft] = useState(() => readDraft(draftKey));
+  const isSubmittedRef = useRef(false);
+
+  const [selectedShopId, setSelectedShopId] = useState(
+    () => initialDraft?.selectedShopId || myShopData?._id || ""
+  );
+
+  const [name, setName] = useState(() => initialDraft?.name || "");
+  const [price, setPrice] = useState(() => initialDraft?.price ?? "");
+  const [originalPrice, setOriginalPrice] = useState(
+    () => initialDraft?.originalPrice ?? ""
+  );
+  const [gst, setGst] = useState(() => initialDraft?.gst ?? "");
+  const [hasPackingFee, setHasPackingFee] = useState(
+    () => Boolean(initialDraft?.hasPackingFee)
+  );
+  const [category, setCategory] = useState(
+    () => initialDraft?.category || CATEGORIES[0]
+  );
+  const [type, setType] = useState(() => initialDraft?.type || "Veg");
+  const [preparationTime, setPreparationTime] = useState(
+    () => initialDraft?.preparationTime ?? 15
+  );
+  const [description, setDescription] = useState(
+    () => initialDraft?.description || ""
+  );
+
+  const hasDishDraftData =
+    Boolean(initialDraft) ||
+    Boolean(name.trim()) ||
+    price !== "" ||
+    originalPrice !== "" ||
+    gst !== "" ||
+    hasPackingFee ||
+    category !== CATEGORIES[0] ||
+    type !== "Veg" ||
+    Number(preparationTime) !== 15 ||
+    Boolean(description.trim());
 
   useEffect(() => {
-    if (myShopData?._id && !selectedShopId) {
-      setSelectedShopId(myShopData._id);
-    }
-  }, [myShopData?._id, selectedShopId]);
-
-  const [name, setName] = useState("");
-  const [price, setPrice] = useState("");
-  const [originalPrice, setOriginalPrice] = useState("");
-  const [gst, setGst] = useState("");
-  const [hasPackingFee, setHasPackingFee] = useState(false);
-  const [category, setCategory] = useState(CATEGORIES[0]);
-  const [type, setType] = useState("Veg");
-  const [preparationTime, setPreparationTime] = useState(15);
-  const [description, setDescription] = useState("");
+    if (isSubmittedRef.current) return;
+    if (!hasDishDraftData) return;
+    writeDraft(draftKey, {
+      selectedShopId,
+      name,
+      price,
+      originalPrice,
+      gst,
+      hasPackingFee,
+      category,
+      type,
+      preparationTime,
+      description,
+    });
+  }, [
+    draftKey,
+    hasDishDraftData,
+    selectedShopId,
+    name,
+    price,
+    originalPrice,
+    gst,
+    hasPackingFee,
+    category,
+    type,
+    preparationTime,
+    description,
+  ]);
   const [backendImage, setBackendImage] = useState(null);
   const [frontendImage, setFrontendImage] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -80,11 +137,11 @@ const AddItem = () => {
     e.preventDefault();
     const activeShopId = selectedShopId || myShopData?._id;
     if (!activeShopId) {
-      alert("Please set up your shop profile first!");
+      glassToast("Please set up your shop profile first!", "error");
       return;
     }
     if (!backendImage) {
-      alert("Please upload an image for the dish.");
+      glassToast("Please upload an image for the dish.", "error");
       return;
     }
 
@@ -112,13 +169,17 @@ const AddItem = () => {
       const result = await axios.post(
         `${serverUrl}/api/item/add-item`,
         formData,
-        { withCredentials: true },
+        { withCredentials: true }
       );
 
       dispatch(setMyShopData(result.data.shop));
+      isSubmittedRef.current = true;
+      clearDraft(draftKey);
+      glassToast(`"${name}" added to menu! 🎉`, "success");
       navigate("/");
     } catch (error) {
       console.error("Failed to add menu item:", error);
+      glassToast(error.response?.data?.message || "Failed to add menu item", "error");
     } finally {
       setLoading(false);
     }
@@ -127,107 +188,75 @@ const AddItem = () => {
   const isFormValid = name.trim() && price && category && type && backendImage;
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] dark:bg-[black] flex items-center justify-center px-4 py-10 sm:py-16 relative overflow-hidden transition-colors duration-200">
-      <div className="absolute top-0 left-0 w-72 h-72 bg-orange-200/20 dark:bg-orange-950/20 blur-3xl rounded-full" />
-      <div className="absolute bottom-0 right-0 w-72 h-72 bg-orange-300/10 dark:bg-orange-900/10 blur-3xl rounded-full" />
+    <div className="min-h-full bg-[#F8FAFC] dark:bg-zinc-950 flex flex-col items-center px-4 py-6 sm:py-8 relative overflow-hidden transition-colors duration-200">
+      <div className="absolute top-0 left-0 w-72 h-72 bg-orange-200/20 dark:bg-orange-950/20 blur-3xl rounded-full pointer-events-none" />
+      <div className="absolute bottom-0 right-0 w-72 h-72 bg-orange-300/10 dark:bg-orange-900/10 blur-3xl rounded-full pointer-events-none" />
 
       <motion.div
-        whileHover={{ x: -3 }}
-        whileTap={{ scale: 0.92 }}
-        onClick={() => navigate(-1)}
-        className="fixed top-4 left-4 sm:top-6 sm:left-6 z-30 cursor-pointer"
-        title="Back"
-      >
-        <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-white/90 dark:bg-zinc-800/90 backdrop-blur-md shadow-lg border border-orange-100 dark:border-zinc-700 flex items-center justify-center hover:bg-white dark:hover:bg-zinc-800 transition-all">
-          <IoArrowBackOutline
-            size={22}
-            className="sm:w-7 sm:h-7 text-[#ff4d2d] stroke-[2.5]"
-          />
-        </div>
-      </motion.div>
-
-      <motion.div
-        whileHover={{ scale: 1.05 }}
-        whileTap={{ scale: 0.95 }}
-        onClick={() => dispatch(toggleTheme())}
-        className="fixed top-4 right-4 sm:top-6 sm:right-6 z-30 cursor-pointer"
-        title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
-      >
-        <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-white/90 dark:bg-zinc-800/90 backdrop-blur-md shadow-lg border border-orange-100 dark:border-zinc-700 flex items-center justify-center hover:bg-white dark:hover:bg-zinc-800 transition-all text-gray-700 dark:text-amber-400">
-          {theme === "dark" ? <FiSun size={20} /> : <FiMoon size={20} />}
-        </div>
-      </motion.div>
-
-      <motion.div
-        initial={{ opacity: 0, y: 35 }}
+        initial={{ opacity: 0, y: 24 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4 }}
+        transition={{ duration: 0.35 }}
         className="relative z-10 w-full max-w-2xl"
       >
-        <div className="bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xl border border-orange-100/60 dark:border-zinc-800 shadow-2xl rounded-[32px] overflow-hidden">
+        <div className="mb-4 flex items-center justify-between">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 text-xs font-bold text-slate-700 dark:text-zinc-200 hover:border-[#ff4d2d] hover:text-[#ff4d2d] shadow-2xs transition cursor-pointer"
+          >
+            <IoArrowBackOutline size={16} className="text-[#ff4d2d]" />
+            <span>Back</span>
+          </button>
+        </div>
+
+        <div className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-2xl rounded-3xl overflow-hidden">
           <div
-            className="relative px-8 py-16 overflow-hidden rounded-[34px] border border-white/10 shadow-[0_20px_80px_rgba(0,0,0,0.12)] group"
+            className="relative px-8 py-12 overflow-hidden border-b border-slate-100 dark:border-zinc-800"
             style={{
               background: myShopData?.image
-                ? `linear-gradient(135deg,rgba(10,10,10,0.82),rgba(24,24,27,0.75),rgba(255,77,45,0.18)),url(${myShopData.image})`
-                : `radial-gradient(circle at top right, rgba(255,77,45,0.22), transparent 35%),radial-gradient(circle at bottom left, rgba(249,115,22,0.15), transparent 30%),linear-gradient(135deg, #18181b 0%, #09090b 100%)`,
+                ? `linear-gradient(135deg,rgba(9,9,11,0.88),rgba(24,24,27,0.82),rgba(255,77,45,0.22)),url(${myShopData.image})`
+                : `linear-gradient(135deg, #18181b 0%, #09090b 100%)`,
               backgroundSize: "cover",
               backgroundPosition: "center",
             }}
           >
-            <div className="absolute inset-0 backdrop-blur-[2px]" />
-            <div className="absolute -top-28 -right-20 w-72 h-72 bg-[#ff4d2d]/20 blur-[120px] rounded-full" />
-            <div className="absolute -bottom-28 -left-20 w-72 h-72 bg-orange-500/10 blur-[120px] rounded-full" />
-            <div className="absolute inset-0 opacity-[0.04] bg-[linear-gradient(to_right,#fff_1px,transparent_1px),linear-gradient(to_bottom,#fff_1px,transparent_1px)] bg-[size:28px_28px]" />
-            <div className="absolute inset-0 overflow-hidden">
-              <div className="absolute top-0 -left-[120%] h-full w-[60%] rotate-12 bg-gradient-to-r from-transparent via-white/10 to-transparent blur-2xl group-hover:left-[140%] transition-all duration-[2500ms]" />
-            </div>
-            <div className="relative z-10 flex flex-col items-center">
-
-              <div className="relative w-28 h-28 rounded-[28px] p-[1.5px] bg-gradient-to-br from-white/40 via-white/10 to-transparent shadow-[0_10px_40px_rgba(0,0,0,0.25)] mb-6 group-hover:scale-105 transition-all duration-500">
-                <div className="absolute inset-0 rounded-[28px] bg-gradient-to-tr from-[#ff4d2d]/30 to-orange-500/20 opacity-0 group-hover:opacity-100 blur-xl transition-all duration-500" />
-
-                <div className="relative w-full h-full rounded-[26px] overflow-hidden bg-white/10 backdrop-blur-xl border border-white/10 flex items-center justify-center">
-                  {myShopData?.image ? (
-                    <img
-                      src={myShopData.image}
-                      alt="Shop Avatar"
-                      className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
-                    />
-                  ) : (
-                    <div className="p-4 rounded-2xl bg-white/10 backdrop-blur-md">
-                      <FaBowlFood className="w-10 h-10 text-white" />
-                    </div>
-                  )}
-                </div>
+            <div className="relative z-10 flex flex-col items-center text-center">
+              <div className="w-16 h-16 rounded-2xl overflow-hidden bg-white/10 backdrop-blur-xl border border-white/20 flex items-center justify-center mb-4 shadow-lg">
+                {myShopData?.image ? (
+                  <img
+                    src={myShopData.image}
+                    alt="Shop Avatar"
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <FaBowlFood className="w-8 h-8 text-white" />
+                )}
               </div>
 
-              <div className="mb-4 px-4 py-1.5 rounded-full border border-white/10 bg-white/5 backdrop-blur-md text-xs uppercase tracking-[0.25em] text-orange-200 font-semibold">
-                Premium Dashboard
-              </div>
+              <span className="mb-2 px-3 py-1 rounded-full border border-white/15 bg-white/10 backdrop-blur-md text-[10px] uppercase tracking-[0.2em] text-orange-200 font-bold">
+                Menu Studio
+              </span>
 
-              <h1 className="text-4xl sm:text-5xl font-black tracking-tight text-white text-center leading-tight">
-                Add New Item
+              <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white">
+                Add New Dish
               </h1>
 
-              <p className="mt-4 text-sm sm:text-base text-zinc-300 text-center max-w-lg leading-relaxed font-medium">
+              <p className="mt-2 text-xs sm:text-sm text-zinc-300 max-w-md">
                 {myShopData?.name ? (
                   <>
-                    Adding luxury dishes to{" "}
-                    <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#ff4d2d] via-orange-400 to-yellow-300 font-bold">
-                      {myShopData.name}
-                    </span>
+                    Publishing to{" "}
+                    <span className="text-orange-300 font-bold">{myShopData.name}</span>
                   </>
                 ) : (
-                  "Craft beautiful culinary experiences for your digital restaurant storefront."
+                  "Craft beautiful culinary listings for your restaurant storefront."
                 )}
               </p>
             </div>
           </div>
 
           {myShops && myShops.length > 1 && (
-            <div className="bg-orange-50/80 dark:bg-zinc-800/80 border-b border-orange-100 dark:border-zinc-800 px-8 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-              <span className="font-bold text-gray-700 dark:text-zinc-300">
+            <div className="bg-orange-50/70 dark:bg-zinc-800/70 border-b border-orange-100 dark:border-zinc-800 px-6 sm:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <span className="font-bold text-slate-700 dark:text-zinc-300">
                 Adding dish to Outlet:
               </span>
               <div className="flex flex-wrap gap-2">
@@ -239,7 +268,7 @@ const AddItem = () => {
                     className={`px-3 py-1.5 rounded-xl font-bold transition flex items-center gap-1.5 cursor-pointer ${
                       (selectedShopId || myShopData?._id) === s._id
                         ? "bg-[#ff4d2d] text-white shadow-xs"
-                        : "bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-gray-600 dark:text-zinc-300 hover:border-orange-300"
+                        : "bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 hover:border-orange-300"
                     }`}
                   >
                     <span>{s.name}</span>
@@ -250,10 +279,36 @@ const AddItem = () => {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="p-8 md:p-10 space-y-6">
-
+          <form onSubmit={handleSubmit} className="p-6 sm:p-8 space-y-5">
+            {hasDishDraftData && (
+              <div className="flex items-center justify-between gap-3 rounded-2xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 px-4 py-2.5 text-xs">
+                <span className="font-semibold text-amber-800 dark:text-amber-200">
+                  Dish draft auto-saved on this browser
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearDraft(draftKey);
+                    setSelectedShopId(myShopData?._id || "");
+                    setName("");
+                    setPrice("");
+                    setOriginalPrice("");
+                    setGst("");
+                    setHasPackingFee(false);
+                    setCategory(CATEGORIES[0]);
+                    setType("Veg");
+                    setPreparationTime(15);
+                    setDescription("");
+                    glassToast("Dish draft cleared", "success");
+                  }}
+                  className="inline-flex items-center gap-1.5 font-bold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer shrink-0"
+                >
+                  <FiRotateCcw size={13} /> Clear Draft
+                </button>
+              </div>
+            )}
             <div>
-              <label className="text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-2 block">
+              <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1.5 block">
                 Dish Name *
               </label>
               <input
@@ -262,14 +317,14 @@ const AddItem = () => {
                 placeholder="e.g., Butter Chicken"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full h-14 px-5 rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500 focus:bg-white dark:focus:bg-zinc-800 focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 dark:focus:ring-orange-950/40 outline-none transition-all"
+                className="w-full h-12 px-4 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 focus:bg-white dark:focus:bg-zinc-800 focus:border-[#ff4d2d] focus:ring-2 focus:ring-[#ff4d2d]/15 outline-none transition-all text-sm font-medium"
               />
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-2 block">
-                  Selling Price *
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1.5 block">
+                  Selling Price (₹) *
                 </label>
                 <input
                   type="number"
@@ -279,14 +334,14 @@ const AddItem = () => {
                   placeholder="0.00"
                   value={price}
                   onChange={(e) => setPrice(e.target.value)}
-                  className="w-full h-14 px-5 rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500 focus:bg-white dark:focus:bg-zinc-800 focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 dark:focus:ring-orange-950/40 outline-none transition-all"
+                  className="w-full h-12 px-4 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 focus:bg-white dark:focus:bg-zinc-800 focus:border-[#ff4d2d] focus:ring-2 focus:ring-[#ff4d2d]/15 outline-none transition-all text-sm font-medium"
                 />
               </div>
 
               <div>
-                <label className="text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-2 block">
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1.5 block">
                   Original Price{" "}
-                  <span className="text-xs font-normal text-gray-400 dark:text-zinc-500">
+                  <span className="text-[11px] font-normal normal-case text-slate-400">
                     (Optional strikeout)
                   </span>
                 </label>
@@ -297,15 +352,14 @@ const AddItem = () => {
                   placeholder="0.00"
                   value={originalPrice}
                   onChange={(e) => setOriginalPrice(e.target.value)}
-                  className="w-full h-14 px-5 rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500 focus:bg-white dark:focus:bg-zinc-800 focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 dark:focus:ring-orange-950/40 outline-none transition-all"
+                  className="w-full h-12 px-4 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 focus:bg-white dark:focus:bg-zinc-800 focus:border-[#ff4d2d] focus:ring-2 focus:ring-[#ff4d2d]/15 outline-none transition-all text-sm font-medium"
                 />
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 p-5 bg-gray-50/50 dark:bg-zinc-800/40 rounded-3xl border border-gray-100 dark:border-zinc-800">
-
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-slate-50/80 dark:bg-zinc-800/40 rounded-2xl border border-slate-200/70 dark:border-zinc-800">
               <div>
-                <label className="text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-2 block">
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1.5 block">
                   GST Percentage (%)
                 </label>
                 <div className="relative">
@@ -317,41 +371,36 @@ const AddItem = () => {
                     placeholder="e.g., 5"
                     value={gst}
                     onChange={(e) => setGst(e.target.value)}
-                    className="w-full h-14 pl-5 pr-10 rounded-2xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500 focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 dark:focus:ring-orange-950/40 outline-none transition-all"
+                    className="w-full h-12 pl-4 pr-10 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 focus:border-[#ff4d2d] outline-none transition-all text-sm font-medium"
                   />
-                  <span className="absolute right-5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-zinc-500 font-medium">
+                  <span className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-xs">
                     %
                   </span>
                 </div>
               </div>
 
               <div>
-                <label className="text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-2 block">
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1.5 block">
                   Extra Charges
                 </label>
                 <button
                   type="button"
                   onClick={() => setHasPackingFee(!hasPackingFee)}
-                  className={`w-full h-14 px-5 rounded-2xl border transition-all flex items-center justify-between group cursor-pointer ${
+                  className={`w-full h-12 px-4 rounded-xl border transition-all flex items-center justify-between cursor-pointer ${
                     hasPackingFee
-                      ? "bg-orange-50 dark:bg-orange-950/40 border-orange-500 text-orange-700 dark:text-orange-400 shadow-sm"
-                      : "bg-white dark:bg-zinc-800 border-gray-200 dark:border-zinc-700 text-gray-600 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-700/60"
+                      ? "bg-orange-50 dark:bg-orange-950/40 border-[#ff4d2d] text-[#ff4d2d]"
+                      : "bg-white dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300"
                   }`}
                 >
-                  <span className="font-medium text-sm">
-                    Apply ₹10 Packing Fee
-                  </span>
-
+                  <span className="font-semibold text-xs">Apply ₹10 Packing Fee</span>
                   <div
-                    className={`w-12 h-6 rounded-full p-1 transition-colors duration-300 ease-in-out flex items-center ${
-                      hasPackingFee
-                        ? "bg-orange-500"
-                        : "bg-gray-200 dark:bg-zinc-700 group-hover:bg-gray-300 dark:group-hover:bg-zinc-600"
+                    className={`w-10 h-5 rounded-full p-0.5 transition-colors flex items-center ${
+                      hasPackingFee ? "bg-[#ff4d2d]" : "bg-slate-200 dark:bg-zinc-700"
                     }`}
                   >
                     <div
-                      className={`w-4 h-4 bg-white rounded-full shadow-sm transform transition-transform duration-300 ease-in-out ${
-                        hasPackingFee ? "translate-x-6" : "translate-x-0"
+                      className={`w-4 h-4 bg-white rounded-full shadow-xs transform transition-transform ${
+                        hasPackingFee ? "translate-x-5" : "translate-x-0"
                       }`}
                     />
                   </div>
@@ -359,62 +408,65 @@ const AddItem = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-2 block">
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1.5 block">
                   Category *
                 </label>
-                <div className="relative">
-                  <select
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                    className="w-full h-14 px-5 rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 focus:bg-white dark:focus:bg-zinc-800 focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 dark:focus:ring-orange-950/40 outline-none transition-all cursor-pointer appearance-none"
-                  >
-                    {CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat} className="bg-white dark:bg-zinc-900 text-gray-800 dark:text-zinc-100">
-                        {cat}
-                      </option>
-                    ))}
-                  </select>
-                  <div className="absolute right-5 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400 dark:text-zinc-500">
-                    ▼
-                  </div>
-                </div>
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  className="w-full h-12 px-4 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-slate-900 dark:text-zinc-100 focus:border-[#ff4d2d] outline-none transition-all cursor-pointer text-sm font-medium"
+                >
+                  {CATEGORIES.map((cat) => (
+                    <option key={cat} value={cat} className="bg-white dark:bg-zinc-900">
+                      {cat}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div>
-                <label className="text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-2 block">
-                  Preparation Time{" "}
-                  <span className="text-xs font-normal text-gray-400 dark:text-zinc-500">
-                    (Minutes)
-                  </span>
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1.5 block">
+                  Preparation Time (Mins)
                 </label>
                 <input
                   type="number"
                   min="1"
                   value={preparationTime}
                   onChange={(e) => setPreparationTime(e.target.value)}
-                  className="w-full h-14 px-5 rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500 focus:bg-white dark:focus:bg-zinc-800 focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 dark:focus:ring-orange-950/40 outline-none transition-all"
+                  className="w-full h-12 px-4 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-slate-900 dark:text-zinc-100 focus:border-[#ff4d2d] outline-none transition-all text-sm font-medium"
                 />
               </div>
             </div>
 
             <div>
-              <label className="text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-2 block">
+              <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1.5 block">
                 Food Type
               </label>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-3">
                 {["Veg", "Non-Veg"].map((foodType) => (
                   <button
                     key={foodType}
                     type="button"
                     onClick={() => setType(foodType)}
-                    className={`h-12 rounded-xl font-medium text-sm transition-all border ${
+                    className={`h-11 rounded-xl font-bold text-xs transition-all border flex items-center justify-center gap-2 cursor-pointer ${
                       type === foodType
-                        ? "bg-orange-500 text-white border-orange-500 shadow-md shadow-orange-100 dark:shadow-none"
-                        : "bg-gray-50 dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 border-gray-200 dark:border-zinc-700 hover:bg-gray-100 dark:hover:bg-zinc-700/60 cursor-pointer"
+                        ? foodType === "Veg"
+                          ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
+                          : "bg-rose-600 text-white border-rose-600 shadow-sm"
+                        : "bg-slate-50 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-zinc-700"
                     }`}
                   >
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        type === foodType
+                          ? "bg-white"
+                          : foodType === "Veg"
+                          ? "bg-emerald-600"
+                          : "bg-rose-600"
+                      }`}
+                    />
                     {foodType}
                   </button>
                 ))}
@@ -422,25 +474,25 @@ const AddItem = () => {
             </div>
 
             <div>
-              <label className="text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-2 block">
+              <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1.5 block">
                 Dish Image *
               </label>
-              <label className="border-2 border-dashed border-orange-200 dark:border-zinc-700 bg-orange-50/60 dark:bg-zinc-800/40 hover:bg-orange-50 dark:hover:bg-zinc-800/70 rounded-3xl p-6 flex flex-col items-center justify-center cursor-pointer transition-all overflow-hidden min-h-[160px]">
+              <label className="border-2 border-dashed border-slate-300 dark:border-zinc-700 hover:border-[#ff4d2d] bg-slate-50 dark:bg-zinc-800/40 hover:bg-orange-50/40 dark:hover:bg-zinc-800/70 rounded-2xl p-5 flex flex-col items-center justify-center cursor-pointer transition-all overflow-hidden min-h-[150px]">
                 {frontendImage ? (
                   <img
                     src={frontendImage}
                     alt="dish preview"
-                    className="w-full h-44 object-cover rounded-2xl"
+                    className="w-full h-44 object-cover rounded-xl"
                   />
                 ) : (
                   <>
-                    <div className="w-12 h-12 rounded-full bg-white dark:bg-zinc-700 shadow-sm flex items-center justify-center mb-3">
-                      <MdOutlineImage className="text-[#ff4d2d] w-6 h-6" />
+                    <div className="w-12 h-12 rounded-2xl bg-orange-50 dark:bg-zinc-700 flex items-center justify-center mb-2.5 text-[#ff4d2d]">
+                      <MdOutlineImage className="w-6 h-6" />
                     </div>
-                    <p className="font-semibold text-gray-700 dark:text-zinc-200 text-sm">
+                    <p className="font-bold text-slate-700 dark:text-zinc-200 text-xs sm:text-sm">
                       Upload high-res menu photo
                     </p>
-                    <p className="text-xs text-gray-500 dark:text-zinc-400 mt-0.5">
+                    <p className="text-[11px] text-slate-400 mt-0.5">
                       PNG, JPG or WEBP (Required)
                     </p>
                   </>
@@ -455,53 +507,31 @@ const AddItem = () => {
             </div>
 
             <div>
-              <label className="text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-2 block">
+              <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1.5 block">
                 Description
               </label>
               <textarea
                 rows={3}
-                placeholder="List key ingredients, portions sizes, or heat ratings..."
+                placeholder="List key ingredients, portion sizes, or spice levels..."
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                className="w-full px-5 py-4 rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500 resize-none focus:bg-white dark:focus:bg-zinc-800 focus:border-[#ff4d2d] focus:ring-4 focus:ring-orange-100 dark:focus:ring-orange-950/40 outline-none transition-all"
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 resize-none focus:bg-white dark:focus:bg-zinc-800 focus:border-[#ff4d2d] outline-none transition-all text-sm"
               />
             </div>
 
             <motion.button
-              whileHover={
-                !loading && isFormValid
-                  ? {
-                      scale: 1.01,
-                      boxShadow: "0px 20px 40px rgba(255, 77, 45, 0.25)",
-                    }
-                  : {}
-              }
+              whileHover={!loading && isFormValid ? { scale: 1.01 } : {}}
               whileTap={!loading && isFormValid ? { scale: 0.98 } : {}}
               disabled={loading || !isFormValid}
               type="submit"
-              className={`relative overflow-hidden w-full h-14 rounded-2xl text-white font-bold text-lg transition-all flex items-center justify-center gap-3 
-                ${
-                  loading || !isFormValid
-                    ? "bg-gray-300 dark:bg-zinc-800 text-gray-500 dark:text-zinc-500 cursor-not-allowed"
-                    : "bg-gradient-to-r from-[#ff4d2d] to-orange-500 shadow-lg shadow-orange-200 dark:shadow-none hover:shadow-orange-300 cursor-pointer"
-                }`}
+              className={`w-full h-13 rounded-2xl text-white font-extrabold text-sm transition-all flex items-center justify-center gap-2.5 ${
+                loading || !isFormValid
+                  ? "bg-slate-300 dark:bg-zinc-800 text-slate-500 cursor-not-allowed"
+                  : "bg-gradient-to-r from-[#ff4d2d] to-orange-500 shadow-lg shadow-orange-500/20 cursor-pointer"
+              }`}
             >
-
-              {!loading && isFormValid && (
-                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full animate-[shimmer_2s_infinite]" />
-              )}
-
-              {loading ? (
-                <>
-                  <FaPlus className="text-sm animate-spin" />
-                  <span>Publishing Item...</span>
-                </>
-              ) : (
-                <>
-                  <FaPlus className="text-sm" />
-                  <span>Publish Item to Menu</span>
-                </>
-              )}
+              <FaPlus className={loading ? "animate-spin" : ""} size={14} />
+              <span>{loading ? "Publishing Dish..." : "Publish Item to Menu"}</span>
             </motion.button>
           </form>
         </div>

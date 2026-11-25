@@ -3,20 +3,26 @@ import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import { useDispatch, useSelector } from "react-redux";
 import { addMyOrder, setTheme, updateRealtimeOrderStatus } from "./redux/userSlice";
-import { updateShopStatus, updateItemAvailability } from "./redux/ownerSlice";
+import { updateShopStatus, updateItemAvailability, updateShopVerification } from "./redux/ownerSlice";
 import { glassToast, playNotificationSound } from "./config";
 
 import Signup from "./pages/signup";
 import Signin from "./pages/signin";
 import ForgotPassword from "./pages/forgotPassword";
+import AuthError from "./pages/AuthError";
+import SelectedRole from "./pages/selectedRole";
 import Home from "./pages/home";
 import CreateEditShop from "./pages/createEditShop";
 import AddItem from "./pages/addItem";
 import EditItem from "./pages/editItem";
 import ShopEarnings from "./pages/ShopEarnings";
+import MyOrdersPage from "./pages/myOrders";
+import OrderDetails from "./components/OrderDetails";
+import OwnerLayout from "./components/OwnerLayout";
 
 import useGetCurrentUser from "./hooks/useGetCurrentUser";
 import useGetMyShop from "./hooks/useGetMyShop";
+import useGetMyOrders from "./hooks/useGetMyOrders";
 import socket from "./socket";
 
 const App = () => {
@@ -111,10 +117,22 @@ const App = () => {
     };
 
     const handleShopStatusUpdated = (data) => {
-      const { shopId, isOpen, rushMode, name } = data || {};
+      const { shopId, isOpen, rushMode } = data || {};
       dispatch(updateShopStatus({ shopId, isOpen, rushMode }));
       if (typeof isOpen === "boolean") {
         glassToast(`Restaurant is now ${isOpen ? "ONLINE" : "OFFLINE"}`, isOpen ? "success" : "error");
+      }
+    };
+
+    const handleShopVerificationUpdated = (data) => {
+      const { shopId, onboardingStatus, verificationNote, isOpen, name } = data || {};
+      dispatch(updateShopVerification({ shopId, onboardingStatus, verificationNote, isOpen }));
+      if (onboardingStatus === "verified") {
+        glassToast(`${name || "Your restaurant"} has been VERIFIED by Vingo Admin and is now LIVE!`, "success");
+      } else if (onboardingStatus === "rejected") {
+        glassToast(`${name || "Your restaurant"} verification was rejected. Check notes on dashboard.`, "error");
+      } else if (onboardingStatus === "under_review") {
+        glassToast(`${name || "Your restaurant"} is under Admin verification review.`, "error");
       }
     };
 
@@ -130,6 +148,7 @@ const App = () => {
     socket.on("update-status", handleUpdateStatus);
     socket.on("order-cancelled", handleOrderCancelled);
     socket.on("shop-status-updated", handleShopStatusUpdated);
+    socket.on("shop-verification-updated", handleShopVerificationUpdated);
     socket.on("item-availability-updated", handleItemAvailabilityUpdated);
 
     if (!socket.connected) {
@@ -145,22 +164,36 @@ const App = () => {
       socket.off("update-status", handleUpdateStatus);
       socket.off("order-cancelled", handleOrderCancelled);
       socket.off("shop-status-updated", handleShopStatusUpdated);
+      socket.off("shop-verification-updated", handleShopVerificationUpdated);
       socket.off("item-availability-updated", handleItemAvailabilityUpdated);
     };
   }, [userData?._id, dispatch]);
 
   useGetCurrentUser();
   useGetMyShop();
+  useGetMyOrders();
 
   const loading = userLoading || shopLoading;
+  const needsMobileCompletion = Boolean(userData && !userData.mobile);
+
+  const renderProtected = (element) => {
+    if (!userData) return <Navigate to="/signin" />;
+    if (needsMobileCompletion) return <Navigate to="/select-role" />;
+    return <OwnerLayout>{element}</OwnerLayout>;
+  };
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-[black] transition-colors">
-        <div className="flex space-x-2">
-          <div className="h-3 w-3 animate-bounce rounded-full bg-[#E23744] [animation-delay:-0.3s]" />
-          <div className="h-3 w-3 animate-bounce rounded-full bg-[#E23744]/70 [animation-delay:-0.15s]" />
-          <div className="h-3 w-3 animate-bounce rounded-full bg-[#E23744]/40" />
+      <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] dark:bg-zinc-950 transition-colors">
+        <div className="flex flex-col items-center gap-4">
+          <div className="flex space-x-2">
+            <div className="h-3 w-3 animate-bounce rounded-full bg-[#ff4d2d] [animation-delay:-0.3s]" />
+            <div className="h-3 w-3 animate-bounce rounded-full bg-[#ff4d2d]/70 [animation-delay:-0.15s]" />
+            <div className="h-3 w-3 animate-bounce rounded-full bg-[#ff4d2d]/40" />
+          </div>
+          <p className="text-xs font-bold uppercase tracking-widest text-slate-400 dark:text-zinc-500">
+            Loading Partner Studio...
+          </p>
         </div>
       </div>
     );
@@ -171,35 +204,76 @@ const App = () => {
       <Routes>
         <Route
           path="/signup"
-          element={!userData ? <Signup /> : <Navigate to="/" />}
+          element={!userData ? <Signup /> : <Navigate to={needsMobileCompletion ? "/select-role" : "/"} />}
         />
         <Route
           path="/signin"
-          element={!userData ? <Signin /> : <Navigate to="/" />}
+          element={!userData ? <Signin /> : <Navigate to={needsMobileCompletion ? "/select-role" : "/"} />}
         />
         <Route
           path="/forgot-password"
-          element={!userData ? <ForgotPassword /> : <Navigate to="/" />}
+          element={!userData ? <ForgotPassword /> : <Navigate to={needsMobileCompletion ? "/select-role" : "/"} />}
+        />
+        <Route path="/auth-error" element={<AuthError />} />
+        <Route
+          path="/select-role"
+          element={
+            userData ? (
+              needsMobileCompletion ? (
+                <SelectedRole />
+              ) : (
+                <Navigate to="/" />
+              )
+            ) : (
+              <Navigate to="/signin" />
+            )
+          }
+        />
+        <Route
+          path="/complete-profile"
+          element={
+            userData ? (
+              needsMobileCompletion ? (
+                <SelectedRole />
+              ) : (
+                <Navigate to="/" />
+              )
+            ) : (
+              <Navigate to="/signin" />
+            )
+          }
         />
         <Route
           path="/"
-          element={userData ? <Home /> : <Navigate to="/signin" />}
+          element={renderProtected(<Home />)}
         />
         <Route
           path="/create-edit-shop"
-          element={userData ? <CreateEditShop /> : <Navigate to="/signin" />}
+          element={renderProtected(<CreateEditShop />)}
         />
         <Route
           path="/add-item"
-          element={userData ? <AddItem /> : <Navigate to="/signin" />}
+          element={renderProtected(<AddItem />)}
         />
         <Route
           path="/edit-item/:itemId"
-          element={userData ? <EditItem /> : <Navigate to="/signin" />}
+          element={renderProtected(<EditItem />)}
         />
         <Route
           path="/shop-earnings"
-          element={userData ? <ShopEarnings /> : <Navigate to="/signin" />}
+          element={renderProtected(<ShopEarnings />)}
+        />
+        <Route
+          path="/my-order"
+          element={renderProtected(<MyOrdersPage />)}
+        />
+        <Route
+          path="/my-orders"
+          element={renderProtected(<MyOrdersPage />)}
+        />
+        <Route
+          path="/track-order/:orderId"
+          element={renderProtected(<OrderDetails />)}
         />
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>

@@ -199,16 +199,15 @@ const ShopEarnings = () => {
 
   const maxDailyEarnings = useMemo(() => {
     if (!dailyBreakdown || dailyBreakdown.length === 0) return 100;
-    const max = Math.max(...dailyBreakdown.map((d) => d.earnings || 0), 100);
-    return max;
+    return Math.max(...dailyBreakdown.map((d) => d.earnings || 0), 100);
   }, [dailyBreakdown]);
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#FAF9F6] dark:bg-[black]">
+      <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] dark:bg-zinc-950">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 border-4 border-[#ff4d2d] border-t-transparent rounded-full animate-spin"></div>
-          <p className="text-xs font-bold text-gray-500 dark:text-zinc-400 uppercase tracking-widest">
+          <div className="w-10 h-10 border-4 border-[#ff4d2d] border-t-transparent rounded-full animate-spin" />
+          <p className="text-xs font-bold text-slate-500 dark:text-zinc-400 uppercase tracking-widest">
             Loading Merchant Financials...
           </p>
         </div>
@@ -217,45 +216,46 @@ const ShopEarnings = () => {
   }
 
   return (
-    <div className="w-full min-h-screen bg-[#FAF9F6] dark:bg-[black] text-slate-800 dark:text-zinc-100 transition-colors duration-200 font-sans pb-16">
-      <header className="sticky top-0 z-40 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md border-b border-gray-100 dark:border-zinc-800 px-4 sm:px-8 py-3.5 flex items-center justify-between shadow-sm">
-        <div className="flex items-center gap-3">
+    <div className="w-full min-h-full bg-[#F8FAFC] dark:bg-zinc-950 text-slate-800 dark:text-zinc-100 transition-colors duration-200 font-sans pb-16">
+      <div className="bg-white/90 dark:bg-zinc-900/90 border-b border-slate-200/80 dark:border-zinc-800/80 px-4 sm:px-8 py-4 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           <button
+            type="button"
             onClick={() => navigate("/")}
-            className="p-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700 transition cursor-pointer"
+            className="p-2.5 rounded-xl bg-slate-100 dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 text-slate-600 dark:text-zinc-300 hover:bg-slate-200 dark:hover:bg-zinc-800 transition cursor-pointer shrink-0"
             title="Go to Restaurant Dashboard"
           >
-            <FiArrowLeft size={18} />
+            <FiArrowLeft size={17} />
           </button>
 
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-md shadow-emerald-500/20">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-sm shadow-emerald-500/20 shrink-0">
               <FiDollarSign size={20} />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-black text-lg tracking-tight text-gray-900 dark:text-white">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-black text-base sm:text-lg tracking-tight text-slate-900 dark:text-white truncate">
                   {shopInfo?.name || "Restaurant"}
                 </span>
-                <span className="text-[10px] uppercase font-black px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/40">
+                <span className="text-[10px] uppercase font-extrabold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/40">
                   Merchant Payouts
                 </span>
               </div>
-              <p className="text-[11px] text-gray-500 dark:text-zinc-400 hidden sm:block">
+              <p className="text-[11px] text-slate-500 dark:text-zinc-400 hidden sm:block">
                 Vingo Partner Financial Ledger & Earnings Settlement
               </p>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
           {myShops && myShops.length > 1 && (
-            <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 bg-gray-100/90 dark:bg-zinc-800/90 rounded-xl border border-gray-200/60 dark:border-zinc-700/60">
+            <div className="hidden md:flex items-center gap-1.5 px-3 h-10 bg-slate-100/80 dark:bg-zinc-900 rounded-xl border border-slate-200/80 dark:border-zinc-800">
               <MdStorefront size={15} className="text-[#ff4d2d]" />
               <select
                 value={activeShopId || ""}
                 onChange={(e) => setSearchParams({ shopId: e.target.value })}
-                className="bg-transparent text-xs font-bold text-gray-800 dark:text-zinc-200 focus:outline-none cursor-pointer"
+                className="bg-transparent text-xs font-bold text-slate-800 dark:text-zinc-200 focus:outline-none cursor-pointer"
               >
                 {myShops.map((s) => (
                   <option key={s._id} value={s._id} className="dark:bg-zinc-900">
@@ -267,55 +267,59 @@ const ShopEarnings = () => {
           )}
 
           <button
+            type="button"
             onClick={() => dispatch(toggleTheme())}
-            className="p-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700 transition cursor-pointer"
+            className="w-10 h-10 rounded-xl flex items-center justify-center bg-slate-100/80 dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 text-slate-700 dark:text-amber-400 hover:bg-slate-200 dark:hover:bg-zinc-800 transition cursor-pointer"
             title="Toggle Theme"
           >
-            {theme === "dark" ? <FiSun size={18} /> : <FiMoon size={18} />}
+            {theme === "dark" ? <FiSun size={17} /> : <FiMoon size={17} />}
           </button>
 
           <button
+            type="button"
             onClick={() => fetchEarnings(true)}
             disabled={refreshing}
-            className="p-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700 transition cursor-pointer"
+            className="w-10 h-10 rounded-xl flex items-center justify-center bg-slate-100/80 dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 text-slate-700 dark:text-zinc-300 hover:bg-slate-200 dark:hover:bg-zinc-800 transition cursor-pointer"
             title="Refresh Financials"
           >
-            <FiRefreshCw size={18} className={refreshing ? "animate-spin" : ""} />
+            <FiRefreshCw size={16} className={refreshing ? "animate-spin" : ""} />
           </button>
 
           <button
+            type="button"
             onClick={() => setShowPayoutModal(true)}
-            className="px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-bold text-xs rounded-xl shadow-md shadow-emerald-500/20 hover:from-emerald-700 hover:to-teal-700 transition active:scale-95 cursor-pointer flex items-center gap-1.5"
+            className="h-10 px-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-extrabold text-xs rounded-xl shadow-sm shadow-emerald-500/20 hover:from-emerald-700 hover:to-teal-700 transition active:scale-95 cursor-pointer flex items-center gap-1.5"
           >
             <MdOutlineAccountBalance size={16} />
-            <span>Bank Settlement</span>
+            <span className="hidden sm:inline">Bank Settlement</span>
+            <span className="sm:hidden">Settle</span>
           </button>
         </div>
-      </header>
+      </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
-        <div className="p-6 rounded-3xl bg-gradient-to-br from-white to-orange-50/40 dark:from-zinc-900 dark:to-zinc-900/60 border border-orange-100/60 dark:border-zinc-800 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
+        <div className="p-6 sm:p-7 rounded-3xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/40 text-xs font-bold mb-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/40 text-xs font-bold mb-2.5">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               Live Settlement Active
             </div>
-            <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">
+            <p className="text-xs font-extrabold text-slate-400 dark:text-zinc-500 uppercase tracking-widest">
               {displayEarnings.label}
             </p>
-            <h1 className="text-3xl sm:text-4xl font-black text-gray-900 dark:text-white tracking-tight mt-1">
+            <h1 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight mt-1 tabular-nums">
               ₹{(displayEarnings.amount ?? 0).toLocaleString()}
             </h1>
-            <p className="text-xs text-gray-500 dark:text-zinc-400 mt-1">
+            <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1.5">
               Generated from{" "}
-              <span className="font-bold text-emerald-600">
+              <span className="font-extrabold text-emerald-600 dark:text-emerald-400">
                 {displayEarnings.orders}
               </span>{" "}
               fulfilled orders
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 p-1.5 bg-gray-100/80 dark:bg-zinc-800/80 rounded-2xl border border-gray-200/60 dark:border-zinc-700/60">
+          <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-slate-100/80 dark:bg-zinc-800/80 rounded-2xl border border-slate-200/70 dark:border-zinc-700/60">
             {[
               { id: "today", label: "Today" },
               { id: "week", label: "Last 7 Days" },
@@ -324,11 +328,13 @@ const ShopEarnings = () => {
             ].map((tf) => (
               <button
                 key={tf.id}
+                type="button"
                 onClick={() => setTimeframe(tf.id)}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${timeframe === tf.id
-                    ? "bg-[#ff4d2d] text-white shadow-sm"
-                    : "text-gray-600 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white"
-                  }`}
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  timeframe === tf.id
+                    ? "bg-[#ff4d2d] text-white shadow-xs"
+                    : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white"
+                }`}
               >
                 {tf.label}
               </button>
@@ -337,36 +343,36 @@ const ShopEarnings = () => {
         </div>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-col justify-between">
+          <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-xs flex flex-col justify-between">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-gray-500 dark:text-zinc-400">
+              <span className="text-xs font-bold text-slate-500 dark:text-zinc-400">
                 Gross Item Sales
               </span>
               <div className="p-2 rounded-xl bg-orange-50 dark:bg-orange-950/40 text-[#ff4d2d]">
-                <FiShoppingBag size={18} />
+                <FiShoppingBag size={17} />
               </div>
             </div>
             <div className="mt-3">
-              <h3 className="text-2xl font-black text-gray-900 dark:text-white">
+              <h3 className="text-2xl font-black text-slate-900 dark:text-white tabular-nums">
                 ₹{(earningsData?.grossRevenue ?? 0).toLocaleString()}
               </h3>
-              <p className="text-[11px] text-gray-400 mt-0.5">
+              <p className="text-[11px] text-slate-400 mt-0.5">
                 Before platform fee deductions
               </p>
             </div>
           </div>
 
-          <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-col justify-between">
+          <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-xs flex flex-col justify-between">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-gray-500 dark:text-zinc-400">
+              <span className="text-xs font-bold text-slate-500 dark:text-zinc-400">
                 Net Take-Home (90%)
               </span>
               <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600">
-                <FaMoneyBillWave size={18} />
+                <FaMoneyBillWave size={17} />
               </div>
             </div>
             <div className="mt-3">
-              <h3 className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
+              <h3 className="text-2xl font-black text-emerald-600 dark:text-emerald-400 tabular-nums">
                 ₹{(earningsData?.netEarnings ?? 0).toLocaleString()}
               </h3>
               <p className="text-[11px] text-emerald-600/80 dark:text-emerald-400/80 font-semibold mt-0.5">
@@ -375,36 +381,36 @@ const ShopEarnings = () => {
             </div>
           </div>
 
-          <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-col justify-between">
+          <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-xs flex flex-col justify-between">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-gray-500 dark:text-zinc-400">
+              <span className="text-xs font-bold text-slate-500 dark:text-zinc-400">
                 Platform Cut (10%)
               </span>
               <div className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-500">
-                <FiAlertCircle size={18} />
+                <FiAlertCircle size={17} />
               </div>
             </div>
             <div className="mt-3">
-              <h3 className="text-2xl font-black text-rose-500">
+              <h3 className="text-2xl font-black text-rose-500 tabular-nums">
                 -₹{(earningsData?.totalCommission ?? 0).toLocaleString()}
               </h3>
-              <p className="text-[11px] text-gray-400 mt-0.5">
+              <p className="text-[11px] text-slate-400 mt-0.5">
                 Gateway & Vingo Service Fee
               </p>
             </div>
           </div>
 
-          <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-col justify-between">
+          <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-xs flex flex-col justify-between">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-gray-500 dark:text-zinc-400">
+              <span className="text-xs font-bold text-slate-500 dark:text-zinc-400">
                 Average Basket Size
               </span>
               <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600">
-                <FiTrendingUp size={18} />
+                <FiTrendingUp size={17} />
               </div>
             </div>
             <div className="mt-3">
-              <h3 className="text-2xl font-black text-gray-900 dark:text-white">
+              <h3 className="text-2xl font-black text-slate-900 dark:text-white tabular-nums">
                 ₹{earningsData?.aov ?? 0}
               </h3>
               <p className="text-[11px] text-blue-600 dark:text-blue-400 font-semibold mt-0.5">
@@ -415,36 +421,36 @@ const ShopEarnings = () => {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 p-6 rounded-3xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-zinc-800">
+          <div className="lg:col-span-2 p-6 rounded-3xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-xs space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-zinc-800">
               <div>
-                <h3 className="font-bold text-sm text-gray-900 dark:text-white flex items-center gap-2">
+                <h3 className="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-2">
                   <FiTrendingUp className="text-[#ff4d2d]" />
                   Last 7 Days Revenue Trend
                 </h3>
-                <p className="text-xs text-gray-400 mt-0.5">
+                <p className="text-xs text-slate-400 mt-0.5">
                   Daily net merchant payout & order volume
                 </p>
               </div>
-              <span className="text-xs font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 rounded-lg">
+              <span className="text-xs font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1 rounded-xl tabular-nums">
                 This Week: ₹{(earningsData?.weekEarnings ?? 0).toLocaleString()}
               </span>
             </div>
 
             <div className="pt-6 pb-2">
-              <div className="grid grid-cols-7 gap-2 sm:gap-4 items-end h-48">
+              <div className="grid grid-cols-7 gap-2 sm:gap-4 items-end h-52">
                 {(dailyBreakdown || []).map((d, index) => {
                   const barHeightPct =
                     maxDailyEarnings > 0
                       ? Math.min(
-                        100,
-                        Math.max(
-                          12,
-                          Math.round(
-                            ((d.earnings || 0) / maxDailyEarnings) * 100
+                          100,
+                          Math.max(
+                            12,
+                            Math.round(
+                              ((d.earnings || 0) / maxDailyEarnings) * 100
+                            )
                           )
                         )
-                      )
                       : 12;
 
                   return (
@@ -452,31 +458,28 @@ const ShopEarnings = () => {
                       key={d.date || index}
                       className="flex flex-col items-center justify-end h-full group relative"
                     >
-                      <div className="absolute -top-12 opacity-0 group-hover:opacity-100 transition-opacity duration-200 bg-gray-900 text-white text-[10px] font-bold py-1 px-2 rounded-lg pointer-events-none whitespace-nowrap z-20 shadow-lg">
-                        ₹{(d.earnings || 0).toLocaleString()} ({d.orders || 0}{" "}
-                        orders)
+                      <div className="absolute -top-11 opacity-0 group-hover:opacity-100 transition-opacity duration-200 bg-slate-900 text-white text-[10px] font-bold py-1 px-2.5 rounded-lg pointer-events-none whitespace-nowrap z-20 shadow-lg">
+                        ₹{(d.earnings || 0).toLocaleString()} ({d.orders || 0} orders)
                       </div>
 
-                      <div className="w-full max-w-[42px] bg-gray-100 dark:bg-zinc-800 rounded-xl overflow-hidden flex flex-col justify-end p-1 h-full">
+                      <div className="w-full max-w-[44px] bg-slate-100 dark:bg-zinc-800 rounded-xl overflow-hidden flex flex-col justify-end p-1 h-full">
                         <motion.div
                           initial={{ height: 0 }}
                           animate={{ height: `${barHeightPct}%` }}
                           transition={{ duration: 0.5, delay: index * 0.05 }}
-                          className={`w-full rounded-lg transition-all ${d.earnings > 0
+                          className={`w-full rounded-lg transition-all ${
+                            d.earnings > 0
                               ? "bg-gradient-to-t from-[#ff4d2d] to-orange-400 group-hover:from-emerald-500 group-hover:to-teal-400 shadow-sm"
-                              : "bg-gray-200 dark:bg-zinc-700"
-                            }`}
+                              : "bg-slate-200 dark:bg-zinc-700"
+                          }`}
                         />
                       </div>
 
-                      <span className="text-[11px] font-bold text-gray-500 dark:text-zinc-400 mt-2">
+                      <span className="text-[11px] font-bold text-slate-500 dark:text-zinc-400 mt-2">
                         {d.day}
                       </span>
-                      <span className="text-[9px] font-semibold text-gray-400">
-                        ₹
-                        {d.earnings > 0
-                          ? `${(d.earnings / 1000).toFixed(1)}k`
-                          : "0"}
+                      <span className="text-[10px] font-semibold text-slate-400 tabular-nums">
+                        ₹{d.earnings > 0 ? `${(d.earnings / 1000).toFixed(1)}k` : "0"}
                       </span>
                     </div>
                   );
@@ -486,76 +489,76 @@ const ShopEarnings = () => {
           </div>
 
           <div className="space-y-6">
-            <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm space-y-4">
-              <h3 className="font-bold text-sm text-gray-900 dark:text-white flex items-center gap-2">
+            <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-xs space-y-4">
+              <h3 className="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-2">
                 <FiCreditCard className="text-indigo-500" />
                 Payment Channels
               </h3>
 
               <div className="space-y-3">
-                <div className="p-3.5 rounded-2xl bg-indigo-50/60 dark:bg-indigo-950/20 border border-indigo-100 dark:border-indigo-900/30 flex items-center justify-between">
+                <div className="p-3.5 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/20 border border-indigo-100 dark:border-indigo-900/30 flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-bold text-indigo-900 dark:text-indigo-200">
+                    <p className="text-xs font-bold text-indigo-950 dark:text-indigo-200">
                       Online (UPI / Razorpay)
                     </p>
                     <p className="text-[10px] text-indigo-600 dark:text-indigo-400">
                       Direct digital settlements
                     </p>
                   </div>
-                  <span className="text-base font-black text-indigo-600 dark:text-indigo-400">
+                  <span className="text-base font-black text-indigo-600 dark:text-indigo-400 tabular-nums">
                     ₹{(earningsData?.onlineEarnings ?? 0).toLocaleString()}
                   </span>
                 </div>
 
-                <div className="p-3.5 rounded-2xl bg-amber-50/60 dark:bg-amber-950/20 border border-amber-100 dark:border-amber-900/30 flex items-center justify-between">
+                <div className="p-3.5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-100 dark:border-amber-900/30 flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-bold text-amber-900 dark:text-amber-200">
+                    <p className="text-xs font-bold text-amber-950 dark:text-amber-200">
                       Cash on Delivery (COD)
                     </p>
                     <p className="text-[10px] text-amber-600 dark:text-amber-400">
                       Collected by delivery partner
                     </p>
                   </div>
-                  <span className="text-base font-black text-amber-600 dark:text-amber-400">
+                  <span className="text-base font-black text-amber-600 dark:text-amber-400 tabular-nums">
                     ₹{(earningsData?.codEarnings ?? 0).toLocaleString()}
                   </span>
                 </div>
               </div>
             </div>
 
-            <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm space-y-3">
-              <h3 className="font-bold text-sm text-gray-900 dark:text-white flex items-center gap-2">
+            <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-xs space-y-3">
+              <h3 className="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-2">
                 <FaUtensils className="text-[#ff4d2d]" size={14} />
                 Top Revenue Dishes
               </h3>
 
-              <div className="space-y-2.5">
+              <div className="space-y-2">
                 {(topDishes || []).length > 0 ? (
                   topDishes.map((dish, i) => (
                     <div
                       key={dish.name || i}
-                      className="flex items-center justify-between p-2 rounded-xl hover:bg-gray-50 dark:hover:bg-zinc-800/40 transition"
+                      className="flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-zinc-800/40 transition"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="text-xs font-black text-gray-400 w-4">
+                        <span className="text-xs font-black text-slate-400 w-5">
                           #{i + 1}
                         </span>
                         <div className="truncate">
-                          <p className="text-xs font-bold text-gray-900 dark:text-white truncate max-w-[130px]">
+                          <p className="text-xs font-bold text-slate-900 dark:text-white truncate max-w-[140px]">
                             {dish.name}
                           </p>
-                          <p className="text-[10px] text-gray-400">
+                          <p className="text-[10px] text-slate-400">
                             {dish.quantity || 0} units sold
                           </p>
                         </div>
                       </div>
-                      <span className="text-xs font-black text-gray-800 dark:text-zinc-200">
+                      <span className="text-xs font-black text-slate-800 dark:text-zinc-200 tabular-nums">
                         ₹{(dish.totalRevenue || 0).toLocaleString()}
                       </span>
                     </div>
                   ))
                 ) : (
-                  <p className="text-xs text-gray-400 text-center py-4">
+                  <p className="text-xs text-slate-400 text-center py-4">
                     Fulfilled orders will rank top dishes here
                   </p>
                 )}
@@ -564,34 +567,34 @@ const ShopEarnings = () => {
           </div>
         </div>
 
-        <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm space-y-4">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-3 border-b border-gray-100 dark:border-zinc-800">
+        <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-xs space-y-4">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-3 border-b border-slate-100 dark:border-zinc-800">
             <div>
-              <h3 className="font-bold text-base text-gray-900 dark:text-white flex items-center gap-2">
+              <h3 className="font-extrabold text-base text-slate-900 dark:text-white flex items-center gap-2">
                 <FiClock className="text-[#ff4d2d]" />
                 Fulfilled Order Financial Ledger
               </h3>
-              <p className="text-xs text-gray-400">
+              <p className="text-xs text-slate-400">
                 Item subtotal, platform commission, and net payout per order
               </p>
             </div>
 
             <div className="flex items-center gap-2 w-full sm:w-auto">
               <div className="relative flex-1 sm:w-64">
-                <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
                   placeholder="Search order ID or customer..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-9 pr-3 py-1.5 bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-xl text-xs text-gray-800 dark:text-zinc-100 focus:outline-none focus:border-[#ff4d2d]"
+                  className="w-full h-9 pl-9 pr-3 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs text-slate-800 dark:text-zinc-100 focus:outline-none focus:border-[#ff4d2d]"
                 />
               </div>
 
               <select
                 value={paymentFilter}
                 onChange={(e) => setPaymentFilter(e.target.value)}
-                className="px-3 py-1.5 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs font-bold text-gray-700 dark:text-zinc-300"
+                className="h-9 px-3 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs font-bold text-slate-700 dark:text-zinc-300"
               >
                 <option value="all">All Channels</option>
                 <option value="online">Online / UPI</option>
@@ -602,7 +605,7 @@ const ShopEarnings = () => {
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs sm:text-sm">
-              <thead className="bg-gray-50 dark:bg-zinc-800/60 text-gray-500 dark:text-zinc-400 uppercase text-[10px] font-black border-b border-gray-100 dark:border-zinc-800">
+              <thead className="bg-slate-50 dark:bg-zinc-800/60 text-slate-500 dark:text-zinc-400 uppercase text-[10px] font-black border-b border-slate-100 dark:border-zinc-800">
                 <tr>
                   <th className="px-4 py-3">Order ID</th>
                   <th className="px-4 py-3">Date & Time</th>
@@ -617,58 +620,59 @@ const ShopEarnings = () => {
                   <th className="px-4 py-3 text-right">Track</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100 dark:divide-zinc-800">
+              <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
                 {(filteredOrders || []).length > 0 ? (
                   filteredOrders.map((ord) => (
                     <tr
                       key={ord.orderId}
-                      className="hover:bg-gray-50/80 dark:hover:bg-zinc-800/40 transition"
+                      className="hover:bg-slate-50/80 dark:hover:bg-zinc-800/40 transition"
                     >
-                      <td className="px-4 py-3.5 font-mono font-bold text-gray-900 dark:text-white">
+                      <td className="px-4 py-3.5 font-mono font-bold text-slate-900 dark:text-white">
                         #{ord.orderId?.slice(-6).toUpperCase()}
                       </td>
 
-                      <td className="px-4 py-3.5 text-gray-500 dark:text-zinc-400">
+                      <td className="px-4 py-3.5 text-slate-500 dark:text-zinc-400">
                         {ord.deliveredAt
                           ? new Date(ord.deliveredAt).toLocaleDateString([], {
-                            month: "short",
-                            day: "numeric",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })
+                              month: "short",
+                              day: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })
                           : ord.createdAt
-                            ? new Date(ord.createdAt).toLocaleDateString()
-                            : "Recently"}
+                          ? new Date(ord.createdAt).toLocaleDateString()
+                          : "Recently"}
                       </td>
 
-                      <td className="px-4 py-3.5 font-semibold text-gray-800 dark:text-zinc-200">
+                      <td className="px-4 py-3.5 font-semibold text-slate-800 dark:text-zinc-200">
                         {ord.customerName}
                       </td>
 
                       <td className="px-4 py-3.5">
-                        <span className="font-bold text-gray-700 dark:text-zinc-300">
+                        <span className="font-bold text-slate-700 dark:text-zinc-300">
                           {ord.itemsCount ?? ord.itemCount ?? 0} items
                         </span>
                       </td>
 
-                      <td className="px-4 py-3.5 font-bold text-gray-900 dark:text-white">
+                      <td className="px-4 py-3.5 font-bold text-slate-900 dark:text-white tabular-nums">
                         ₹{ord.subtotal ?? ord.grossAmount ?? 0}
                       </td>
 
-                      <td className="px-4 py-3.5 text-rose-500 font-semibold">
+                      <td className="px-4 py-3.5 text-rose-500 font-semibold tabular-nums">
                         -₹{ord.commission ?? ord.platformFee ?? 0}
                       </td>
 
-                      <td className="px-4 py-3.5 font-black text-emerald-600 dark:text-emerald-400 text-sm">
+                      <td className="px-4 py-3.5 font-black text-emerald-600 dark:text-emerald-400 text-sm tabular-nums">
                         ₹{ord.netEarnings ?? ord.netAmount ?? 0}
                       </td>
 
                       <td className="px-4 py-3.5">
                         <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${ord.paymentMethod?.toLowerCase() === "cod"
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${
+                            ord.paymentMethod?.toLowerCase() === "cod"
                               ? "bg-amber-50 dark:bg-amber-950/40 text-amber-600 border border-amber-200 dark:border-amber-800/40"
                               : "bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 border border-indigo-200 dark:border-indigo-800/40"
-                            }`}
+                          }`}
                         >
                           {ord.paymentMethod || "COD"}
                         </span>
@@ -676,8 +680,9 @@ const ShopEarnings = () => {
 
                       <td className="px-4 py-3.5 text-right">
                         <button
+                          type="button"
                           onClick={() => navigate(`/track-order/${ord.orderId}`)}
-                          className="p-1.5 rounded-lg bg-gray-100 dark:bg-zinc-800 hover:bg-[#ff4d2d] hover:text-white text-gray-500 dark:text-zinc-400 transition cursor-pointer"
+                          className="p-1.5 rounded-lg bg-slate-100 dark:bg-zinc-800 hover:bg-[#ff4d2d] hover:text-white text-slate-500 dark:text-zinc-400 transition cursor-pointer"
                           title="View Order"
                         >
                           <FiChevronRight size={14} />
@@ -687,7 +692,7 @@ const ShopEarnings = () => {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={9} className="py-12 text-center text-gray-400">
+                    <td colSpan={9} className="py-12 text-center text-slate-400">
                       No fulfilled orders matching search criteria
                     </td>
                   </tr>
@@ -699,27 +704,34 @@ const ShopEarnings = () => {
       </div>
 
       {showPayoutModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md bg-white dark:bg-zinc-900 rounded-3xl p-6 shadow-2xl border border-gray-100 dark:border-zinc-800 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-zinc-800">
-              <h3 className="font-bold text-base text-gray-900 dark:text-white flex items-center gap-2">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+          onClick={() => setShowPayoutModal(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-white dark:bg-zinc-900 rounded-3xl p-6 shadow-2xl border border-slate-200/80 dark:border-zinc-800 space-y-4"
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-zinc-800">
+              <h3 className="font-bold text-base text-slate-900 dark:text-white flex items-center gap-2">
                 <MdOutlineAccountBalance className="text-emerald-600" size={20} />
                 Instant Merchant Settlement
               </h3>
               <button
+                type="button"
                 onClick={() => setShowPayoutModal(false)}
-                className="p-1 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200 cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 cursor-pointer"
               >
                 ✕
               </button>
             </div>
 
             <form onSubmit={handleRequestPayout} className="space-y-4 text-xs sm:text-sm">
-              <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900/40">
+              <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-900/40">
                 <span className="text-xs font-bold text-emerald-800 dark:text-emerald-300">
                   Available for Instant Payout:
                 </span>
-                <h4 className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">
+                <h4 className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
                   ₹{(earningsData?.netEarnings ?? 0).toLocaleString()}
                 </h4>
                 <p className="text-[11px] text-emerald-700 dark:text-emerald-400/80 mt-1">
@@ -728,7 +740,7 @@ const ShopEarnings = () => {
               </div>
 
               <div>
-                <label className="block font-bold text-gray-700 dark:text-zinc-300 mb-1">
+                <label className="block font-bold text-slate-700 dark:text-zinc-300 mb-1">
                   Merchant UPI ID / Bank VPA *
                 </label>
                 <input
@@ -737,7 +749,7 @@ const ShopEarnings = () => {
                   placeholder="e.g. restaurantname@okaxis"
                   value={upiId}
                   onChange={(e) => setUpiId(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 focus:outline-none focus:border-emerald-500 font-mono text-sm"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-800 dark:text-zinc-100 focus:outline-none focus:border-emerald-500 font-mono text-sm"
                 />
               </div>
 
@@ -745,14 +757,14 @@ const ShopEarnings = () => {
                 <button
                   type="button"
                   onClick={() => setShowPayoutModal(false)}
-                  className="px-4 py-2.5 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 font-bold text-xs cursor-pointer hover:bg-gray-200"
+                  className="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 font-bold text-xs cursor-pointer hover:bg-slate-200"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isProcessingPayout || (earningsData?.netEarnings ?? 0) <= 0}
-                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-bold text-xs shadow hover:from-emerald-700 hover:to-teal-700 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-bold text-xs shadow-sm hover:from-emerald-700 hover:to-teal-700 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {isProcessingPayout ? "Processing Transfer..." : "Transfer to Bank Now"}
                 </button>
