@@ -202,7 +202,7 @@ const AllRestaurantCard = () => {
 
     switch (activeFilter) {
       case "Top Rated":
-        return data.sort((a, b) => (b.rating || 4.5) - (a.rating || 4.5));
+        return data.sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0));
       case "Fast Delivery":
         return data.sort(
           (a, b) => (a.deliveryTime || 30) - (b.deliveryTime || 30),
@@ -210,7 +210,7 @@ const AllRestaurantCard = () => {
       case "Trending":
         return [...data].reverse();
       case "Luxury Dining":
-        return data.filter((shop) => (shop.rating || 4.5) >= 4.5);
+        return data.filter((shop) => (Number(shop.rating) || 0) >= 4.5);
       case "Budget Friendly":
         return data.filter(
           (shop) =>
@@ -482,17 +482,20 @@ const RestaurantCard = ({
         className="relative h-52 overflow-hidden bg-zinc-100 dark:bg-zinc-800 shrink-0 cursor-pointer"
         onClick={() => navigate(`/menu/${shop._id}`)}
       >
-        <img
-          src={
-            shop.image ||
-            "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=500&auto=format&fit=crop&q=60"
-          }
-          alt={shop.name}
-          loading="lazy"
-          className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out ${
-            isOffline ? "grayscale contrast-75 brightness-75" : ""
-          }`}
-        />
+        {shop.image ? (
+          <img
+            src={shop.image}
+            alt={shop.name}
+            loading="lazy"
+            className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out ${
+              isOffline ? "grayscale contrast-75 brightness-75" : ""
+            }`}
+          />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-zinc-800 to-zinc-900 text-zinc-400 text-3xl font-black">
+            {(shop.name?.[0] || "R").toUpperCase()}
+          </div>
+        )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
 
         {isOffline && (
@@ -526,13 +529,15 @@ const RestaurantCard = ({
         <div className="absolute top-4 left-4 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md px-2.5 py-1.5 rounded-xl flex items-center gap-1.5 shadow-sm border border-black/5 dark:border-white/10 z-20">
           <FaStar className="text-amber-500 text-xs" />
           <span className="font-bold text-xs text-zinc-800 dark:text-zinc-100">
-            {shop.rating || "4.5"}
+            {shop.rating ? Number(shop.rating).toFixed(1) : "New"}
           </span>
-          <span className="text-[10px] text-zinc-500 dark:text-zinc-400 font-medium border-l border-zinc-300 dark:border-zinc-700 pl-1.5">
-            {shop.totalReviews >= 1000
-              ? `${(shop.totalReviews / 1000).toFixed(1).replace(/\.0$/, "")}k`
-              : shop.totalReviews}
-          </span>
+          {shop.totalReviews > 0 && (
+            <span className="text-[10px] text-zinc-500 dark:text-zinc-400 font-medium border-l border-zinc-300 dark:border-zinc-700 pl-1.5">
+              {shop.totalReviews >= 1000
+                ? `${(shop.totalReviews / 1000).toFixed(1).replace(/\.0$/, "")}k`
+                : shop.totalReviews}
+            </span>
+          )}
         </div>
 
         <div className="absolute bottom-4 left-4 right-4 text-white z-10">
@@ -577,10 +582,9 @@ const RestaurantCard = ({
 
       <div className="p-4 flex flex-col flex-grow justify-between gap-3">
         <div className="flex flex-col gap-2.5 border-b border-zinc-100 dark:border-zinc-800 pb-3">
-          <div className="flex flex-wrap gap-1.5">
-            {(shop.categories || ["Chinese", "Biryani", "Burgers"])
-              .slice(0, 3)
-              .map((cat, i) => (
+          {Array.isArray(shop.categories) && shop.categories.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {shop.categories.slice(0, 3).map((cat, i) => (
                 <span
                   key={i}
                   className="px-2.5 py-0.5 rounded-lg bg-zinc-50 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 text-[11px] font-medium border border-zinc-100 dark:border-zinc-700"
@@ -588,12 +592,11 @@ const RestaurantCard = ({
                   {cat}
                 </span>
               ))}
-          </div>
+            </div>
+          )}
 
           <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed line-clamp-1 font-medium">
-            {shop.address ||
-              [shop.city, shop.state].filter(Boolean).join(", ") ||
-              "Signature dishes & fresh meals"}
+            {shop.address || [shop.city, shop.state].filter(Boolean).join(", ")}
           </p>
         </div>
 

@@ -122,15 +122,14 @@ const EditItem = () => {
         { withCredentials: true }
       );
 
-      // Refresh shop data cleanly in Redux
       try {
         const shopRes = await axios.get(`${serverUrl}/api/shop/get-my`, {
           withCredentials: true,
         });
         if (shopRes.data?.shop) dispatch(setMyShopData(shopRes.data.shop));
         if (shopRes.data?.shops) dispatch(setMyShops(shopRes.data.shops));
-      } catch {
-        // Fallback still navigates cleanly
+      } catch (e){
+        console.log(e);
       }
 
       glassToast(`"${name}" updated successfully!`, "success");

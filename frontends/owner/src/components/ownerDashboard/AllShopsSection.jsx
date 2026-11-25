@@ -337,7 +337,7 @@ const AllShopsSection = ({
                             </span>
                             <span className="text-slate-300 dark:text-zinc-700">•</span>
                             <span className="text-amber-600 dark:text-amber-400 tabular-nums">
-                              ⭐ {shop.rating || "4.8"}
+                              ⭐ {shop.rating || 0}
                             </span>
                             {activeOrdersCount > 0 && (
                               <>

@@ -202,7 +202,7 @@ const Dashboard = ({ shopData, onNavigate }) => {
     },
     {
       label: "AVG RATING",
-      value: shopData.rating ? `${shopData.rating} ★` : "4.8 ★",
+      value: shopData.rating ? `${shopData.rating} ★` : "0 ★",
       sub: "Customer satisfaction",
       icon: FiStar,
     },

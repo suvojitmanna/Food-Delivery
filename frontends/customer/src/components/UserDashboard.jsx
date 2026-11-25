@@ -139,7 +139,7 @@ const UserDashboard = () => {
     }
     if (selectedRating) {
       result = result.filter((shop) => {
-        const rating = shop.rating || 4.2;
+        const rating = Number(shop.rating) || 0;
         if (selectedRating === "4.5+") {
           return rating >= 4.5;
         }
