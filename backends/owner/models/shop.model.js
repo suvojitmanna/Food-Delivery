@@ -147,6 +147,126 @@ const shopSchema = new mongoose.Schema(
             type: [String],
             default: [],
         },
+
+        serviceType: {
+            type: String,
+            enum: ["delivery", "dining", "both"],
+            default: "both",
+        },
+
+        cuisines: {
+            type: [String],
+            default: [],
+        },
+
+        openDays: {
+            type: [String],
+            default: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+        },
+
+        pincode: {
+            type: String,
+            default: "",
+            trim: true,
+        },
+
+        ownerContact: {
+            name: { type: String, default: "", trim: true },
+            phone: { type: String, default: "", trim: true },
+            email: { type: String, default: "", trim: true },
+            emailVerified: { type: Boolean, default: true },
+            extraEmails: [
+                {
+                    email: { type: String, trim: true, lowercase: true },
+                    verified: { type: Boolean, default: true },
+                    addedAt: { type: Date, default: Date.now },
+                },
+            ],
+        },
+
+        fssaiExpiry: {
+            type: String,
+            default: "",
+            trim: true,
+        },
+
+        panNumber: {
+            type: String,
+            default: "",
+            trim: true,
+            uppercase: true,
+        },
+
+        panName: {
+            type: String,
+            default: "",
+            trim: true,
+        },
+
+        entityType: {
+            type: String,
+            default: "Proprietorship / Individual",
+            trim: true,
+        },
+
+        isGstRegistered: {
+            type: Boolean,
+            default: false,
+        },
+
+        bankDetails: {
+            accountHolderName: { type: String, default: "", trim: true },
+            accountNumber: { type: String, default: "", trim: true },
+            ifscCode: { type: String, default: "", trim: true, uppercase: true },
+            bankName: { type: String, default: "", trim: true },
+        },
+
+        documents: {
+            menuImage: { type: String, default: "" },
+            fssaiDoc: { type: String, default: "" },
+            panDoc: { type: String, default: "" },
+            gstDoc: { type: String, default: "" },
+            bankDoc: { type: String, default: "" },
+        },
+
+        contractAccepted: {
+            type: Boolean,
+            default: false,
+        },
+
+        contractAcceptedAt: {
+            type: Date,
+            default: null,
+        },
+
+        contractSignedBy: {
+            type: String,
+            default: "",
+            trim: true,
+        },
+
+        onboardingStatus: {
+            type: String,
+            enum: ["draft", "under_review", "verified", "rejected"],
+            default: "verified",
+        },
+
+        verificationNote: {
+            type: String,
+            default: "",
+            trim: true,
+        },
+
+        verifiedAt: {
+            type: Date,
+            default: null,
+        },
+
+        verifiedBy: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+            default: null,
+        },
     },
     { timestamps: true }
 );

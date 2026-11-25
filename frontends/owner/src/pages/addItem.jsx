@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FaPlus, FaBowlFood } from "react-icons/fa6";
 import { IoArrowBackOutline } from "react-icons/io5";
 import { MdOutlineImage } from "react-icons/md";
-import { FiSun, FiMoon } from "react-icons/fi";
+import { FiRotateCcw, FiSun, FiMoon } from "react-icons/fi";
 import { useSelector, useDispatch } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -10,6 +10,12 @@ import { serverUrl, glassToast } from "../config";
 import axios from "axios";
 import { setMyShopData } from "../redux/ownerSlice";
 import { toggleTheme } from "../redux/userSlice";
+import {
+  DRAFT_KEYS,
+  clearDraft,
+  readDraft,
+  writeDraft,
+} from "../utils/draftStorage";
 
 const CATEGORIES = [
   "Pizza",
@@ -43,21 +49,79 @@ const CATEGORIES = [
 
 const AddItem = () => {
   const { myShopData, myShops } = useSelector((state) => state.owner);
-  const { theme } = useSelector((state) => state.user);
+  const { userData, theme } = useSelector((state) => state.user);
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
-  const [selectedShopId, setSelectedShopId] = useState(myShopData?._id || "");
+  const draftKey = DRAFT_KEYS.addItem(userData?._id);
+  const [initialDraft] = useState(() => readDraft(draftKey));
+  const isSubmittedRef = useRef(false);
 
-  const [name, setName] = useState("");
-  const [price, setPrice] = useState("");
-  const [originalPrice, setOriginalPrice] = useState("");
-  const [gst, setGst] = useState("");
-  const [hasPackingFee, setHasPackingFee] = useState(false);
-  const [category, setCategory] = useState(CATEGORIES[0]);
-  const [type, setType] = useState("Veg");
-  const [preparationTime, setPreparationTime] = useState(15);
-  const [description, setDescription] = useState("");
+  const [selectedShopId, setSelectedShopId] = useState(
+    () => initialDraft?.selectedShopId || myShopData?._id || ""
+  );
+
+  const [name, setName] = useState(() => initialDraft?.name || "");
+  const [price, setPrice] = useState(() => initialDraft?.price ?? "");
+  const [originalPrice, setOriginalPrice] = useState(
+    () => initialDraft?.originalPrice ?? ""
+  );
+  const [gst, setGst] = useState(() => initialDraft?.gst ?? "");
+  const [hasPackingFee, setHasPackingFee] = useState(
+    () => Boolean(initialDraft?.hasPackingFee)
+  );
+  const [category, setCategory] = useState(
+    () => initialDraft?.category || CATEGORIES[0]
+  );
+  const [type, setType] = useState(() => initialDraft?.type || "Veg");
+  const [preparationTime, setPreparationTime] = useState(
+    () => initialDraft?.preparationTime ?? 15
+  );
+  const [description, setDescription] = useState(
+    () => initialDraft?.description || ""
+  );
+
+  const hasDishDraftData =
+    Boolean(initialDraft) ||
+    Boolean(name.trim()) ||
+    price !== "" ||
+    originalPrice !== "" ||
+    gst !== "" ||
+    hasPackingFee ||
+    category !== CATEGORIES[0] ||
+    type !== "Veg" ||
+    Number(preparationTime) !== 15 ||
+    Boolean(description.trim());
+
+  useEffect(() => {
+    if (isSubmittedRef.current) return;
+    if (!hasDishDraftData) return;
+    writeDraft(draftKey, {
+      selectedShopId,
+      name,
+      price,
+      originalPrice,
+      gst,
+      hasPackingFee,
+      category,
+      type,
+      preparationTime,
+      description,
+    });
+  }, [
+    draftKey,
+    hasDishDraftData,
+    selectedShopId,
+    name,
+    price,
+    originalPrice,
+    gst,
+    hasPackingFee,
+    category,
+    type,
+    preparationTime,
+    description,
+  ]);
   const [backendImage, setBackendImage] = useState(null);
   const [frontendImage, setFrontendImage] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -110,6 +174,8 @@ const AddItem = () => {
       );
 
       dispatch(setMyShopData(result.data.shop));
+      isSubmittedRef.current = true;
+      clearDraft(draftKey);
       glassToast(`"${name}" added to menu! 🎉`, "success");
       navigate("/");
     } catch (error) {
@@ -226,6 +292,33 @@ const AddItem = () => {
           )}
 
           <form onSubmit={handleSubmit} className="p-6 sm:p-8 space-y-5">
+            {hasDishDraftData && (
+              <div className="flex items-center justify-between gap-3 rounded-2xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 px-4 py-2.5 text-xs">
+                <span className="font-semibold text-amber-800 dark:text-amber-200">
+                  Dish draft auto-saved on this browser
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearDraft(draftKey);
+                    setSelectedShopId(myShopData?._id || "");
+                    setName("");
+                    setPrice("");
+                    setOriginalPrice("");
+                    setGst("");
+                    setHasPackingFee(false);
+                    setCategory(CATEGORIES[0]);
+                    setType("Veg");
+                    setPreparationTime(15);
+                    setDescription("");
+                    glassToast("Dish draft cleared", "success");
+                  }}
+                  className="inline-flex items-center gap-1.5 font-bold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer shrink-0"
+                >
+                  <FiRotateCcw size={13} /> Clear Draft
+                </button>
+              </div>
+            )}
             <div>
               <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1.5 block">
                 Dish Name *

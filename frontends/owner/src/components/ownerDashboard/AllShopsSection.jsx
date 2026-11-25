@@ -83,8 +83,22 @@ const AllShopsSection = ({
 
   const handleToggleOnlineStatus = async (shop) => {
     if (!shop?._id) return;
-    const currentIsOpen = shop.isOpen !== false;
+    const isVerified = !["draft", "under_review", "rejected"].includes(
+      shop.onboardingStatus
+    );
+    const currentIsOpen = isVerified && shop.isOpen !== false;
     const nextIsOpen = !currentIsOpen;
+
+    if (!isVerified && nextIsOpen) {
+      glassToast(
+        shop.onboardingStatus === "rejected"
+          ? "Verification rejected. Please edit & resubmit your outlet details."
+          : "Pending Vingo Admin verification — outlet cannot go live yet.",
+        "error"
+      );
+      setStatusModalShop(null);
+      return;
+    }
 
     try {
       setTogglingShopId(shop._id);
@@ -269,7 +283,10 @@ const AllShopsSection = ({
           >
             {shopsList.map((shop) => {
               const isActive = shop._id?.toString() === activeShop?._id?.toString();
-              const isOpen = shop.isOpen !== false;
+              const isVerified = !["draft", "under_review", "rejected"].includes(
+                shop.onboardingStatus
+              );
+              const isOpen = isVerified && shop.isOpen !== false;
               const isRushMode = shop.rushMode === true;
               const activeOrdersCount = getActiveOrdersCountForShop(shop._id);
               const totalItemsCount = shop.items?.length || 0;
@@ -313,12 +330,20 @@ const AllShopsSection = ({
                             <h3 className="font-extrabold text-base text-slate-900 dark:text-white tracking-tight truncate">
                               {shop.name}
                             </h3>
-                            <span
-                              className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-emerald-500 text-white text-[9px] font-black shrink-0"
-                              title="Verified Outlet"
-                            >
-                              ✓
-                            </span>
+                            {isVerified ? (
+                              <span
+                                className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-emerald-500 text-white text-[9px] font-black shrink-0"
+                                title="Verified Outlet"
+                              >
+                                ✓
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 shrink-0">
+                                {shop.onboardingStatus === "rejected"
+                                  ? "Rejected"
+                                  : "Pending Verify"}
+                              </span>
+                            )}
                             <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase bg-orange-50 dark:bg-orange-950/60 text-[#ff4d2d] shrink-0 border border-orange-200/70 dark:border-orange-900/40">
                               {shop.outletName || shop.city || "Branch"}
                             </span>
@@ -379,21 +404,42 @@ const AllShopsSection = ({
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                       <button
                         type="button"
-                        onClick={() => setStatusModalShop(shop)}
+                        onClick={() => {
+                          if (!isVerified) {
+                            glassToast(
+                              "Pending Vingo Admin verification — outlet cannot go live yet.",
+                              "error"
+                            );
+                            return;
+                          }
+                          setStatusModalShop(shop);
+                        }}
                         disabled={togglingShopId === shop._id}
                         className={`px-2.5 py-2 rounded-xl text-xs font-extrabold transition-all border flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 ${
-                          isOpen
-                            ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-100"
-                            : "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/60 hover:bg-rose-100"
+                          !isVerified
+                            ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60"
+                            : isOpen
+                              ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-100"
+                              : "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/60 hover:bg-rose-100"
                         }`}
-                        title="Toggle outlet accepting incoming orders"
+                        title={
+                          isVerified
+                            ? "Toggle outlet accepting incoming orders"
+                            : "Locked until Vingo Admin verifies your outlet"
+                        }
                       >
                         <span
                           className={`w-2 h-2 rounded-full shrink-0 ${
-                            isOpen ? "bg-emerald-500 animate-ping" : "bg-rose-500"
+                            !isVerified
+                              ? "bg-amber-500"
+                              : isOpen
+                                ? "bg-emerald-500 animate-ping"
+                                : "bg-rose-500"
                           }`}
                         />
-                        <span className="truncate">{isOpen ? "ONLINE" : "OFFLINE"}</span>
+                        <span className="truncate">
+                          {!isVerified ? "PENDING" : isOpen ? "ONLINE" : "OFFLINE"}
+                        </span>
                       </button>
 
                       <button

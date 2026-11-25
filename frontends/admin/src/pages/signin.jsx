@@ -17,7 +17,9 @@ const Signin = () => {
 
   const currentRole = roles.find((r) => r.key === "admin") || roles[3];
   const [showPassword, setShowPassword] = useState(false);
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(
+    () => new URLSearchParams(window.location.search).get("email") || ""
+  );
   const [password, setPassword] = useState("");
   const [otp, setOtp] = useState("");
   const [step, setStep] = useState("credentials");
@@ -31,8 +33,11 @@ const Signin = () => {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const authError = params.get("error");
+    const prefilledEmail = params.get("email");
     if (authError) {
       toast.error(authError);
+    }
+    if (authError || prefilledEmail) {
       window.history.replaceState({}, document.title, window.location.pathname);
     }
   }, []);

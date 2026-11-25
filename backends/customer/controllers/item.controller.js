@@ -235,7 +235,12 @@ export const deleteItem = async (req, res) => {
 
 export const getItemByCity = async (req, res) => {
   try {
-    const items = await Item.find().populate("shop");
+    const allItems = await Item.find().populate("shop");
+    const items = allItems.filter(
+      (item) =>
+        item.shop &&
+        !["draft", "under_review", "rejected"].includes(item.shop.onboardingStatus)
+    );
 
     return res.status(200).json({
       success: true,
@@ -315,6 +320,7 @@ export const globalSearch = async (req, res) => {
       return R * c;
     };
     const restaurantMatches = await Shop.find({
+      onboardingStatus: { $nin: ["draft", "under_review", "rejected"] },
       ...(city?.trim()
         ? {
             city: {
@@ -361,13 +367,16 @@ export const globalSearch = async (req, res) => {
     const itemMatches = await Item.find({
       $or: [{ name: regex }, { description: regex }, { category: regex }],
     })
-      .populate("shop", "name image description location city isOpen openTime closeTime")
+      .populate("shop", "name image description location city isOpen openTime closeTime onboardingStatus")
       .lean();
 
     const items = itemMatches
       .map((item) => {
         const shop = item.shop;
         if (!shop) return null;
+        if (["draft", "under_review", "rejected"].includes(shop.onboardingStatus)) {
+          return null;
+        }
         if (!isShopCurrentlyOpen(shop)) {
           return null;
         }

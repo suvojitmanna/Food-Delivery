@@ -125,7 +125,7 @@ const ShopDetailsFormStep = ({
   const filteredAvailableShops = useMemo(() => {
     const list = Array.isArray(availableShops) ? availableShops : [];
     const query = (name || "").trim().toLowerCase();
-    if (!query) return list;
+    if (query.length < 2) return [];
     return list.filter((shopItem) => {
       const shopName = (shopItem.name || "").toLowerCase();
       const branch = (shopItem.outletName || "").toLowerCase();
@@ -361,7 +361,7 @@ const ShopDetailsFormStep = ({
     setSelectedFranchiseShopId?.("");
     setBackendImage(null);
     setFrontendImage(null);
-    setShowShopSuggestions(true);
+    setShowShopSuggestions(false);
   };
 
   const handleImage = (e) => {
@@ -550,7 +550,7 @@ const ShopDetailsFormStep = ({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-0 gap-4">
         <div ref={franchiseSearchWrapRef} className="relative z-20">
           <div className="flex items-center justify-between mb-1.5">
             <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400">
@@ -558,14 +558,14 @@ const ShopDetailsFormStep = ({
             </label>
             {isFranchiseMode && (
               <span
-                className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-md flex items-center gap-1 ${
+                className={`text-[10px] font-black uppercase px-2 py-1 rounded-xl flex items-center gap-1 ${
                   selectedFranchiseShopId
                     ? "text-emerald-700 bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300"
                     : "text-amber-700 bg-amber-100 dark:bg-amber-950/60"
                 }`}
               >
                 <FaCrown size={10} />
-                {selectedFranchiseShopId ? "Matched Shop" : "Select Available Shop"}
+                {selectedFranchiseShopId ? "Matched Shop" : "Select Partnership Shop"}
               </span>
             )}
             {isNewMode && registrationType === "existing-brand" && (
@@ -582,21 +582,28 @@ const ShopDetailsFormStep = ({
               type="text"
               placeholder={
                 isFranchiseMode
-                  ? "Search available shop or brand name..."
+                  ? "Search Partnership Shop Name"
                   : "Enter restaurant or brand name"
               }
               value={name}
               onChange={(e) => {
-                setName(e.target.value);
+                const nextValue = e.target.value;
+                setName(nextValue);
                 if (isFranchiseMode) {
                   if (selectedFranchiseShopId) {
                     setSelectedFranchiseShopId?.("");
                   }
-                  setShowShopSuggestions(true);
+                  setShowShopSuggestions(nextValue.trim().length >= 2);
                 }
               }}
               onFocus={() => {
-                if (isFranchiseMode) setShowShopSuggestions(true);
+                if (
+                  isFranchiseMode &&
+                  !selectedFranchiseShopId &&
+                  name.trim().length >= 2
+                ) {
+                  setShowShopSuggestions(true);
+                }
               }}
               required
               readOnly={isNewMode && registrationType === "existing-brand"}
@@ -621,7 +628,9 @@ const ShopDetailsFormStep = ({
           </div>
 
           <AnimatePresence>
-            {isFranchiseMode && showShopSuggestions && (
+            {isFranchiseMode &&
+              showShopSuggestions &&
+              name.trim().length >= 2 && (
               <motion.div
                 initial={{ opacity: 0, y: -8 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -669,7 +678,7 @@ const ShopDetailsFormStep = ({
                 ) : (
                   <div className="px-4 py-3 text-xs text-slate-500 dark:text-zinc-400">
                     {availableShops.length === 0
-                      ? "No created shops found yet. Enter a name and upload your shop image."
+                      ? "No other brand shops available to select yet. Enter your brand name and upload an image."
                       : `No available shop matching "${name}". You can keep this name or pick another shop.`}
                   </div>
                 )}

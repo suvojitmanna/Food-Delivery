@@ -30,19 +30,22 @@ if (googleClientId && googleClientSecret) {
 
       async (accessToken, refreshToken, profile, done) => {
         try {
-          const existingUser = await User.findOne({
-            email: profile.emails[0].value,
-          });
+          const email = profile.emails?.[0]?.value?.trim().toLowerCase();
+          if (!email) {
+            return done(new Error("Google account email not available"), null);
+          }
+
+          const existingUser = await User.findOne({ email });
 
           if (existingUser) {
             return done(null, existingUser);
           }
 
           const newUser = await User.create({
-            fullName: profile.displayName,
-            email: profile.emails[0].value,
+            fullName: profile.displayName || email.split("@")[0],
+            email,
             googleId: profile.id,
-            profilePic: profile.photos[0].value,
+            profilePic: profile.photos?.[0]?.value || "",
             authType: "google",
             role: "owner",
             isEmailVerified: true,

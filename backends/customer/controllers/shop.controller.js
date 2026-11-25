@@ -17,15 +17,32 @@ export const getBrands = async (req, res) => {
 export const getAvailableShops = async (req, res) => {
   try {
     const search = (req.query.q || "").trim();
-    const query = search
-      ? {
-          $or: [
-            { name: { $regex: search, $options: "i" } },
-            { outletName: { $regex: search, $options: "i" } },
-            { city: { $regex: search, $options: "i" } },
-          ],
-        }
-      : {};
+    const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const conditions = [];
+
+    if (req.user?._id) {
+      conditions.push({ owner: { $ne: req.user._id } });
+    }
+    conditions.push({
+      onboardingStatus: { $nin: ["draft", "under_review", "rejected"] },
+    });
+
+    if (escapedSearch) {
+      conditions.push({
+        $or: [
+          { name: { $regex: escapedSearch, $options: "i" } },
+          { outletName: { $regex: escapedSearch, $options: "i" } },
+          { city: { $regex: escapedSearch, $options: "i" } },
+        ],
+      });
+    }
+
+    const query =
+      conditions.length > 1
+        ? { $and: conditions }
+        : conditions.length === 1
+          ? conditions[0]
+          : {};
 
     const shops = await Shop.find(query)
       .select("_id name outletName city state image description categories brand isFranchise")
@@ -419,6 +436,7 @@ export const getShopByCity = async (req, res) => {
 
     const shops = await Shop.find({
       city: { $regex: new RegExp(`^${city}$`, "i") },
+      onboardingStatus: { $nin: ["draft", "under_review", "rejected"] },
     })
       .populate("owner")
       .populate("brand")

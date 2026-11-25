@@ -8,6 +8,8 @@ import { glassToast, playNotificationSound } from "./config";
 import Signup from "./pages/signup";
 import Signin from "./pages/signin";
 import ForgotPassword from "./pages/forgotPassword";
+import AuthError from "./pages/AuthError";
+import SelectedRole from "./pages/selectedRole";
 import Home from "./pages/home";
 import DeliveryEarnings from "./pages/DeliveryEarnings";
 import TrackOrder from "./components/trackOrder";
@@ -97,6 +99,14 @@ const App = () => {
   useGetCurrentUser();
   UseUpdateLocation();
 
+  const needsMobileCompletion = Boolean(userData && !userData.mobile);
+
+  const renderProtected = (element) => {
+    if (!userData) return <Navigate to="/signin" />;
+    if (needsMobileCompletion) return <Navigate to="/select-role" />;
+    return element;
+  };
+
   if (userLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-[black] transition-colors">
@@ -114,27 +124,56 @@ const App = () => {
       <Routes>
         <Route
           path="/signup"
-          element={!userData ? <Signup /> : <Navigate to="/" />}
+          element={!userData ? <Signup /> : <Navigate to={needsMobileCompletion ? "/select-role" : "/"} />}
         />
         <Route
           path="/signin"
-          element={!userData ? <Signin /> : <Navigate to="/" />}
+          element={!userData ? <Signin /> : <Navigate to={needsMobileCompletion ? "/select-role" : "/"} />}
         />
         <Route
           path="/forgot-password"
-          element={!userData ? <ForgotPassword /> : <Navigate to="/" />}
+          element={!userData ? <ForgotPassword /> : <Navigate to={needsMobileCompletion ? "/select-role" : "/"} />}
+        />
+        <Route path="/auth-error" element={<AuthError />} />
+        <Route
+          path="/select-role"
+          element={
+            userData ? (
+              needsMobileCompletion ? (
+                <SelectedRole />
+              ) : (
+                <Navigate to="/" />
+              )
+            ) : (
+              <Navigate to="/signin" />
+            )
+          }
+        />
+        <Route
+          path="/complete-profile"
+          element={
+            userData ? (
+              needsMobileCompletion ? (
+                <SelectedRole />
+              ) : (
+                <Navigate to="/" />
+              )
+            ) : (
+              <Navigate to="/signin" />
+            )
+          }
         />
         <Route
           path="/"
-          element={userData ? <Home /> : <Navigate to="/signin" />}
+          element={renderProtected(<Home />)}
         />
         <Route
           path="/delivery-earnings"
-          element={userData ? <DeliveryEarnings /> : <Navigate to="/signin" />}
+          element={renderProtected(<DeliveryEarnings />)}
         />
-        <Route path="/track-order/:orderId" element={<TrackOrder />} />
-        <Route path="/orders/details/:orderId" element={<OrderDetails />} />
-        <Route path="/order-details/:orderId" element={<OrderDetails />} />
+        <Route path="/track-order/:orderId" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <TrackOrder />} />
+        <Route path="/orders/details/:orderId" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <OrderDetails />} />
+        <Route path="/order-details/:orderId" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <OrderDetails />} />
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>
       <Toaster />

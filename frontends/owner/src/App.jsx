@@ -3,12 +3,14 @@ import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import { useDispatch, useSelector } from "react-redux";
 import { addMyOrder, setTheme, updateRealtimeOrderStatus } from "./redux/userSlice";
-import { updateShopStatus, updateItemAvailability } from "./redux/ownerSlice";
+import { updateShopStatus, updateItemAvailability, updateShopVerification } from "./redux/ownerSlice";
 import { glassToast, playNotificationSound } from "./config";
 
 import Signup from "./pages/signup";
 import Signin from "./pages/signin";
 import ForgotPassword from "./pages/forgotPassword";
+import AuthError from "./pages/AuthError";
+import SelectedRole from "./pages/selectedRole";
 import Home from "./pages/home";
 import CreateEditShop from "./pages/createEditShop";
 import AddItem from "./pages/addItem";
@@ -121,6 +123,18 @@ const App = () => {
       }
     };
 
+    const handleShopVerificationUpdated = (data) => {
+      const { shopId, onboardingStatus, verificationNote, isOpen, name } = data || {};
+      dispatch(updateShopVerification({ shopId, onboardingStatus, verificationNote, isOpen }));
+      if (onboardingStatus === "verified") {
+        glassToast(`${name || "Your restaurant"} has been VERIFIED by Vingo Admin and is now LIVE!`, "success");
+      } else if (onboardingStatus === "rejected") {
+        glassToast(`${name || "Your restaurant"} verification was rejected. Check notes on dashboard.`, "error");
+      } else if (onboardingStatus === "under_review") {
+        glassToast(`${name || "Your restaurant"} is under Admin verification review.`, "error");
+      }
+    };
+
     const handleItemAvailabilityUpdated = (data) => {
       const { itemId, isAvailable, name } = data || {};
       dispatch(updateItemAvailability({ itemId, isAvailable }));
@@ -133,6 +147,7 @@ const App = () => {
     socket.on("update-status", handleUpdateStatus);
     socket.on("order-cancelled", handleOrderCancelled);
     socket.on("shop-status-updated", handleShopStatusUpdated);
+    socket.on("shop-verification-updated", handleShopVerificationUpdated);
     socket.on("item-availability-updated", handleItemAvailabilityUpdated);
 
     if (!socket.connected) {
@@ -148,6 +163,7 @@ const App = () => {
       socket.off("update-status", handleUpdateStatus);
       socket.off("order-cancelled", handleOrderCancelled);
       socket.off("shop-status-updated", handleShopStatusUpdated);
+      socket.off("shop-verification-updated", handleShopVerificationUpdated);
       socket.off("item-availability-updated", handleItemAvailabilityUpdated);
     };
   }, [userData?._id, dispatch]);
@@ -157,6 +173,13 @@ const App = () => {
   useGetMyOrders();
 
   const loading = userLoading || shopLoading;
+  const needsMobileCompletion = Boolean(userData && !userData.mobile);
+
+  const renderProtected = (element) => {
+    if (!userData) return <Navigate to="/signin" />;
+    if (needsMobileCompletion) return <Navigate to="/select-role" />;
+    return element;
+  };
 
   if (loading) {
     return (
@@ -180,47 +203,76 @@ const App = () => {
       <Routes>
         <Route
           path="/signup"
-          element={!userData ? <Signup /> : <Navigate to="/" />}
+          element={!userData ? <Signup /> : <Navigate to={needsMobileCompletion ? "/select-role" : "/"} />}
         />
         <Route
           path="/signin"
-          element={!userData ? <Signin /> : <Navigate to="/" />}
+          element={!userData ? <Signin /> : <Navigate to={needsMobileCompletion ? "/select-role" : "/"} />}
         />
         <Route
           path="/forgot-password"
-          element={!userData ? <ForgotPassword /> : <Navigate to="/" />}
+          element={!userData ? <ForgotPassword /> : <Navigate to={needsMobileCompletion ? "/select-role" : "/"} />}
+        />
+        <Route path="/auth-error" element={<AuthError />} />
+        <Route
+          path="/select-role"
+          element={
+            userData ? (
+              needsMobileCompletion ? (
+                <SelectedRole />
+              ) : (
+                <Navigate to="/" />
+              )
+            ) : (
+              <Navigate to="/signin" />
+            )
+          }
+        />
+        <Route
+          path="/complete-profile"
+          element={
+            userData ? (
+              needsMobileCompletion ? (
+                <SelectedRole />
+              ) : (
+                <Navigate to="/" />
+              )
+            ) : (
+              <Navigate to="/signin" />
+            )
+          }
         />
         <Route
           path="/"
-          element={userData ? <Home /> : <Navigate to="/signin" />}
+          element={renderProtected(<Home />)}
         />
         <Route
           path="/create-edit-shop"
-          element={userData ? <CreateEditShop /> : <Navigate to="/signin" />}
+          element={renderProtected(<CreateEditShop />)}
         />
         <Route
           path="/add-item"
-          element={userData ? <AddItem /> : <Navigate to="/signin" />}
+          element={renderProtected(<AddItem />)}
         />
         <Route
           path="/edit-item/:itemId"
-          element={userData ? <EditItem /> : <Navigate to="/signin" />}
+          element={renderProtected(<EditItem />)}
         />
         <Route
           path="/shop-earnings"
-          element={userData ? <ShopEarnings /> : <Navigate to="/signin" />}
+          element={renderProtected(<ShopEarnings />)}
         />
         <Route
           path="/my-order"
-          element={userData ? <MyOrdersPage /> : <Navigate to="/signin" />}
+          element={renderProtected(<MyOrdersPage />)}
         />
         <Route
           path="/my-orders"
-          element={userData ? <MyOrdersPage /> : <Navigate to="/signin" />}
+          element={renderProtected(<MyOrdersPage />)}
         />
         <Route
           path="/track-order/:orderId"
-          element={userData ? <OrderDetails /> : <Navigate to="/signin" />}
+          element={renderProtected(<OrderDetails />)}
         />
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>

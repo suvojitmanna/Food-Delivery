@@ -6,5 +6,5 @@ export { default as AllShopsSection } from "./AllShopsSection";
 export { default as RestaurantBanner } from "./RestaurantBanner";
 export { default as MenuCategoryFilter } from "./MenuCategoryFilter";
 export { default as OwnerMenuItemsGrid } from "./OwnerMenuItemsGrid";
-export { default as ZomatoLiveOrdersKDS } from "./ZomatoLiveOrdersKDS";
+export { default as VingoLiveOrdersKDS } from "./VingoLiveOrdersKDS";
 export { default as AllOutletsMenuOverview } from "./AllOutletsMenuOverview";

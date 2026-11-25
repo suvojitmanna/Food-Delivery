@@ -21,9 +21,13 @@ const userSchema = new mongoose.Schema(
     mobile: {
       type: String,
       trim: true,
-      default: "",
       unique: true,
       sparse: true,
+      set: (value) => {
+        if (typeof value !== "string") return value;
+        const trimmed = value.trim();
+        return trimmed === "" ? undefined : trimmed;
+      },
     },
     role: {
       type: String,
@@ -86,6 +90,20 @@ const userSchema = new mongoose.Schema(
       type: String,
       enum: ["local", "google"],
       default: "local",
+    },
+    verifiedBusinessEmails: {
+      type: [String],
+      default: [],
+    },
+    businessEmailOtp: {
+      email: { type: String, lowercase: true, trim: true, default: "" },
+      otp: { type: String, default: "" },
+      purpose: {
+        type: String,
+        enum: ["primary", "extra", "account"],
+        default: "primary",
+      },
+      expiresAt: { type: Date, default: null },
     },
     location: {
       type: {

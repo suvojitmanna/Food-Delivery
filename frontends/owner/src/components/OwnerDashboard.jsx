@@ -12,7 +12,7 @@ import {
   RestaurantBanner,
   MenuCategoryFilter,
   OwnerMenuItemsGrid,
-  ZomatoLiveOrdersKDS,
+  VingoLiveOrdersKDS,
   AllOutletsMenuOverview,
 } from "./ownerDashboard/index.js";
 import {
@@ -77,6 +77,9 @@ const Dashboard = ({ shopData, onNavigate }) => {
   }, [shopData.items]);
 
   const shopId = shopData?._id;
+  const isShopVerified = !["draft", "under_review", "rejected"].includes(
+    shopData?.onboardingStatus
+  );
 
   const pendingIncomingCount = useMemo(() => {
     if (!Array.isArray(myOrders) || !shopId) return 0;
@@ -231,6 +234,51 @@ const Dashboard = ({ shopData, onNavigate }) => {
           setShowCouponModal(true);
         }}
       />
+
+      {!isShopVerified && (
+        <motion.div
+          variants={itemVariants}
+          className={`rounded-2xl p-4 sm:p-5 border flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs ${
+            shopData.onboardingStatus === "rejected"
+              ? "bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/50 text-rose-900 dark:text-rose-200"
+              : "bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900/50 text-amber-900 dark:text-amber-200"
+          }`}
+        >
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <span
+                className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                  shopData.onboardingStatus === "rejected"
+                    ? "bg-rose-600 text-white"
+                    : "bg-amber-500 text-white"
+                }`}
+              >
+                {shopData.onboardingStatus === "rejected"
+                  ? "Verification Rejected"
+                  : "Pending Vingo Admin Verification"}
+              </span>
+              <span className="text-xs font-extrabold">Not Live for Customers</span>
+            </div>
+            <p className="text-xs font-medium opacity-90">
+              {shopData.onboardingStatus === "rejected"
+                ? shopData.verificationNote ||
+                  "Admin rejected verification. Update your KYC, bank, or restaurant details and resubmit."
+                : "Your restaurant profile, menu, and KYC/bank details are under Vingo Admin review. Customers can order once Admin verifies this outlet."}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              onNavigate(`/create-edit-shop?mode=edit&shopId=${shopData._id}`)
+            }
+            className="px-4 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-current/20 text-xs font-extrabold cursor-pointer hover:opacity-90 shrink-0"
+          >
+            {shopData.onboardingStatus === "rejected"
+              ? "Edit & Resubmit KYC"
+              : "Review Submitted Details"}
+          </button>
+        </motion.div>
+      )}
 
       <motion.div
         variants={itemVariants}
@@ -410,7 +458,7 @@ const Dashboard = ({ shopData, onNavigate }) => {
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.18 }}
           >
-            <ZomatoLiveOrdersKDS shopData={shopData} onNavigate={onNavigate} />
+            <VingoLiveOrdersKDS shopData={shopData} onNavigate={onNavigate} />
           </motion.div>
         )}
 

@@ -11,11 +11,27 @@ import { serverUrl } from "../config";
 import axios from "axios";
 import { useDispatch, useSelector } from "react-redux";
 import { toggleTheme } from "../redux/userSlice";
+import {
+  DRAFT_KEYS,
+  clearDraft,
+  readDraft,
+  writeDraft,
+} from "../utils/draftStorage";
 
 const ForgotPassword = () => {
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(
+    () => readDraft(DRAFT_KEYS.forgotPassword())?.email || ""
+  );
   const [step, setStep] = useState(1);
   const [otp, setOtp] = useState("");
+
+  useEffect(() => {
+    if (email) {
+      writeDraft(DRAFT_KEYS.forgotPassword(), { email });
+    } else {
+      clearDraft(DRAFT_KEYS.forgotPassword());
+    }
+  }, [email]);
   const [timer, setTimer] = useState(30);
   const canResend = timer === 0;
   const [newPassword, setNewPassword] = useState("");
@@ -112,6 +128,7 @@ const ForgotPassword = () => {
       );
 
       if (data.success) {
+        clearDraft(DRAFT_KEYS.forgotPassword());
         toast.success("Password Reset Successfully 🎉");
         navigate("/");
       }

@@ -10,6 +10,12 @@ import { MdOutlineDeliveryDining } from "react-icons/md";
 import toast from "react-hot-toast";
 import { useDispatch, useSelector } from "react-redux";
 import { setUserData, toggleTheme } from "../redux/userSlice";
+import {
+  DRAFT_KEYS,
+  clearDraft,
+  readDraft,
+  writeDraft,
+} from "../utils/draftStorage";
 
 const Signup = () => {
   const navigate = useNavigate();
@@ -17,12 +23,26 @@ const Signup = () => {
   const { theme } = useSelector((state) => state.user);
 
   const [showPassword, setShowPassword] = useState(false);
-  const [fullName, setFullname] = useState("");
-  const [email, setEmail] = useState("");
+  const [fullName, setFullname] = useState(
+    () => readDraft(DRAFT_KEYS.signup())?.fullName || ""
+  );
+  const [email, setEmail] = useState(
+    () => readDraft(DRAFT_KEYS.signup())?.email || ""
+  );
   const [password, setPassword] = useState("");
-  const [mobile, setMobile] = useState("");
+  const [mobile, setMobile] = useState(
+    () => readDraft(DRAFT_KEYS.signup())?.mobile || ""
+  );
   const [otp, setOtp] = useState("");
   const [step, setStep] = useState("form");
+
+  useEffect(() => {
+    if (fullName || email || mobile) {
+      writeDraft(DRAFT_KEYS.signup(), { fullName, email, mobile });
+    } else {
+      clearDraft(DRAFT_KEYS.signup());
+    }
+  }, [fullName, email, mobile]);
   const [isLoading, setIsLoading] = useState(false);
   const [resendTimer, setResendTimer] = useState(30);
   const [canResend, setCanResend] = useState(false);
@@ -135,6 +155,7 @@ const Signup = () => {
   };
 
   const completeSignupSuccess = (user) => {
+    clearDraft(DRAFT_KEYS.signup());
     dispatch(setUserData(user));
     toast.success("🎉 Welcome to Vingo! Restaurant Owner account created successfully.");
     toast("Welcome confirmation email sent to your inbox! 📧", { icon: "✉️" });

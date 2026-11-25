@@ -28,6 +28,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { RiEBikeLine } from "react-icons/ri";
 import { detectCurrentGPSLocation } from "../utils/location";
 import { getShopTimingInfo } from "../utils/scheduleHelper";
+import EmailOtpVerifier from "./common/EmailOtpVerifier";
 
 const LocationMenu = ({
   menuRef,
@@ -113,6 +114,10 @@ const Nav = () => {
 
   const [showInfo, setShowInfo] = useState(false);
   const [showAccountModal, setShowAccountModal] = useState(false);
+  const [showChangeEmailBox, setShowChangeEmailBox] = useState(false);
+  const [newAccountEmail, setNewAccountEmail] = useState("");
+  const [showExtraEmailBox, setShowExtraEmailBox] = useState(false);
+  const [newExtraAccountEmail, setNewExtraAccountEmail] = useState("");
   const [showOutletDropdown, setShowOutletDropdown] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
   const [showResponsiveSearch, setShowResponsiveSearch] = useState(true);
@@ -1304,14 +1309,149 @@ const Nav = () => {
 
               <div className="p-5 space-y-4">
                 <div className="space-y-2.5 text-xs">
-                  <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-200/60 dark:border-zinc-800">
-                    <span className="flex items-center gap-2 text-slate-500 dark:text-zinc-400 font-semibold">
-                      <FiMail size={14} className="text-[#ff4d2d]" /> Email
-                    </span>
-                    <span className="font-bold text-slate-800 dark:text-zinc-100 truncate max-w-[220px]">
-                      {userData?.email || "Not set"}
-                    </span>
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-200/60 dark:border-zinc-800 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-2 text-slate-500 dark:text-zinc-400 font-semibold">
+                        <FiMail size={14} className="text-[#ff4d2d]" /> Primary Email
+                      </span>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="font-bold text-slate-800 dark:text-zinc-100 truncate max-w-[175px]">
+                          {userData?.email || "Not set"}
+                        </span>
+                        {userData?.authType !== "google" && !userData?.googleId && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowChangeEmailBox((prev) => !prev);
+                              setNewAccountEmail("");
+                            }}
+                            className="text-[11px] font-extrabold text-[#ff4d2d] hover:underline cursor-pointer shrink-0"
+                          >
+                            {showChangeEmailBox ? "Cancel" : "Change"}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {showChangeEmailBox && (
+                      <div className="pt-2 border-t border-slate-200/70 dark:border-zinc-700/70 space-y-2">
+                        <input
+                          type="email"
+                          placeholder="Enter new primary business email"
+                          value={newAccountEmail}
+                          onChange={(e) => setNewAccountEmail(e.target.value)}
+                          className="w-full h-9 px-3 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-medium text-slate-800 dark:text-zinc-100 outline-none focus:border-[#E23744]"
+                        />
+                        {newAccountEmail.trim() && (
+                          <EmailOtpVerifier
+                            email={newAccountEmail}
+                            purpose="account"
+                            buttonLabel="Send OTP & Update Email"
+                            compact
+                            onVerified={() => {
+                              setShowChangeEmailBox(false);
+                              setNewAccountEmail("");
+                            }}
+                          />
+                        )}
+                      </div>
+                    )}
                   </div>
+
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-200/60 dark:border-zinc-800 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-2 text-slate-500 dark:text-zinc-400 font-semibold">
+                        <FiCheck size={14} className="text-emerald-500" /> Extra Verified Emails
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowExtraEmailBox((prev) => !prev);
+                          setNewExtraAccountEmail("");
+                        }}
+                        className="text-[11px] font-extrabold text-[#ff4d2d] hover:underline cursor-pointer"
+                      >
+                        {showExtraEmailBox ? "Close" : "+ Add Extra"}
+                      </button>
+                    </div>
+
+                    {(userData?.verifiedBusinessEmails || []).filter(
+                      (e) => e?.toLowerCase() !== userData?.email?.toLowerCase()
+                    ).length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {(userData?.verifiedBusinessEmails || [])
+                          .filter(
+                            (e) =>
+                              e?.toLowerCase() !== userData?.email?.toLowerCase()
+                          )
+                          .map((extraEmail) => (
+                            <span
+                              key={extraEmail}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/40 text-[11px] font-bold"
+                            >
+                              <span>✓ {extraEmail}</span>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  try {
+                                    const { data } = await axios.delete(
+                                      `${serverUrl}/api/shop/extra-business-email`,
+                                      {
+                                        data: {
+                                          email: extraEmail,
+                                          fromAccount: true,
+                                        },
+                                        withCredentials: true,
+                                      }
+                                    );
+                                    if (data?.user) {
+                                      dispatch(setUserData(data.user));
+                                    }
+                                    glassToast(`Removed ${extraEmail}`, "success");
+                                  } catch {
+                                    glassToast("Failed to remove email", "error");
+                                  }
+                                }}
+                                className="hover:text-rose-600 cursor-pointer ml-0.5"
+                                aria-label={`Remove ${extraEmail}`}
+                              >
+                                <FiX size={11} />
+                              </button>
+                            </span>
+                          ))}
+                      </div>
+                    ) : (
+                      <p className="text-[11px] text-slate-400 dark:text-zinc-500">
+                        No extra business emails added yet.
+                      </p>
+                    )}
+
+                    {showExtraEmailBox && (
+                      <div className="pt-2 border-t border-slate-200/70 dark:border-zinc-700/70 space-y-2">
+                        <input
+                          type="email"
+                          placeholder="Enter extra business / billing email"
+                          value={newExtraAccountEmail}
+                          onChange={(e) => setNewExtraAccountEmail(e.target.value)}
+                          className="w-full h-9 px-3 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-medium text-slate-800 dark:text-zinc-100 outline-none focus:border-[#E23744]"
+                        />
+                        {newExtraAccountEmail.trim() && (
+                          <EmailOtpVerifier
+                            email={newExtraAccountEmail}
+                            purpose="extra"
+                            shopId={myShopData?._id}
+                            buttonLabel="Send OTP & Verify"
+                            compact
+                            onVerified={() => {
+                              setShowExtraEmailBox(false);
+                              setNewExtraAccountEmail("");
+                            }}
+                          />
+                        )}
+                      </div>
+                    )}
+                  </div>
+
                   <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-200/60 dark:border-zinc-800">
                     <span className="flex items-center gap-2 text-slate-500 dark:text-zinc-400 font-semibold">
                       <FiPhone size={14} className="text-[#ff4d2d]" /> Mobile

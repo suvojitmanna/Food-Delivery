@@ -423,3 +423,82 @@ export const sendDeliveryOtpMail = async (user, otp) => {
         return false;
     }
 };
+
+export const sendBusinessEmailOtp = async ({
+    email,
+    otp,
+    fullName = "Partner",
+    purpose = "primary",
+}) => {
+    try {
+        const titleMap = {
+            account: "Verify Your New Account Email",
+            extra: "Verify Extra Business Email",
+            primary: "Verify Restaurant Business Email",
+        };
+        const title = titleMap[purpose] || titleMap.primary;
+        const subject = `🔐 ${title} — Vingo Partner`;
+
+        await transporter.sendMail({
+            from: `"Vingo Partner Security" <${process.env.SMTP_USER}>`,
+            to: email,
+            subject,
+            html: `
+                <!DOCTYPE html>
+                <html>
+                    <head>
+                        <meta charset="utf-8">
+                        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                        <title>${subject}</title>
+                    </head>
+                    <body style="margin: 0; padding: 0; background-color: #09090b; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+                    <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #09090b; padding: 40px 20px;">
+                        <tr>
+                            <td align="center">
+                                <table width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 480px; background-color: #18181b; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 20px; padding: 36px 28px;">
+                                    <tr>
+                                        <td align="center" style="padding-bottom: 18px;">
+                                            <h1 style="margin: 0; font-size: 30px; font-weight: 900; color: #E23744;">Vingo</h1>
+                                            <p style="margin: 6px 0 0 0; font-size: 11px; font-weight: 800; color: #fb923c; text-transform: uppercase; letter-spacing: 1px;">
+                                                Restaurant Partner Verification
+                                            </p>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td align="center" style="padding-bottom: 16px;">
+                                            <h2 style="margin: 0; font-size: 19px; font-weight: 700; color: #ffffff;">${title}</h2>
+                                            <p style="margin: 8px 0 0 0; font-size: 14px; color: #a1a1aa; line-height: 1.5;">
+                                                Hello <strong style="color: #ffffff;">${fullName}</strong>, use this 6-digit OTP to verify <strong style="color: #ffffff;">${email}</strong> for your Vingo Partner account.
+                                            </p>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td align="center" style="padding: 18px 0;">
+                                            <div style="background: rgba(226, 55, 68, 0.1); border: 2px dashed rgba(226, 55, 68, 0.45); display: inline-block; padding: 14px 34px; border-radius: 14px;">
+                                                <span style="font-family: 'Courier New', Courier, monospace; font-size: 34px; font-weight: 800; color: #ff4d2d; letter-spacing: 8px; padding-left: 8px;">
+                                                    ${otp}
+                                                </span>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td align="center" style="padding-top: 12px;">
+                                            <span style="font-size: 12px; color: #f87171; font-weight: 600;">
+                                                ⏱️ Code expires in 10 minutes
+                                            </span>
+                                        </td>
+                                    </tr>
+                                </table>
+                            </td>
+                        </tr>
+                    </table>
+                    </body>
+                </html>
+            `,
+        });
+        return true;
+    } catch (error) {
+        console.error("sendBusinessEmailOtp Error:", error.message);
+        return false;
+    }
+};

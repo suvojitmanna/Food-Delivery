@@ -18,11 +18,14 @@ import {
   FiSun,
   FiMoon,
   FiTag,
+  FiCheckCircle,
+  FiXCircle,
 } from "react-icons/fi";
 import { MdStorefront, MdOutlineDeliveryDining } from "react-icons/md";
 import { FaCrown, FaUtensils, FaMotorcycle } from "react-icons/fa6";
 import { serverUrl, glassToast, playNotificationSound } from "../config";
 import AdminCouponsTab from "../components/AdminCouponsTab";
+import AdminShopInspectorModal from "../components/AdminShopInspectorModal";
 import { setUserData, toggleTheme } from "../redux/userSlice";
 import socket from "../socket";
 
@@ -41,6 +44,8 @@ const VingoOwner = () => {
     onlineDeliveryBoys: 0,
     totalShops: 0,
     openShops: 0,
+    pendingVerificationShops: 0,
+    rejectedShops: 0,
     totalMenuItems: 0,
     totalOrders: 0,
     activeOrders: 0,
@@ -62,6 +67,12 @@ const VingoOwner = () => {
   const [orderStatusFilter, setOrderStatusFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [userRoleFilter, setUserRoleFilter] = useState("all");
+  const [shopVerificationFilter, setShopVerificationFilter] = useState("all");
+
+  const [inspectorOpen, setInspectorOpen] = useState(false);
+  const [inspectorLoading, setInspectorLoading] = useState(false);
+  const [inspectorDetails, setInspectorDetails] = useState(null);
+  const [verifyActionLoading, setVerifyActionLoading] = useState(false);
 
   const [showAddItemModal, setShowAddItemModal] = useState(false);
   const [newItemData, setNewItemData] = useState({
@@ -247,12 +258,41 @@ const VingoOwner = () => {
       );
     };
 
+    const handleShopVerificationUpdated = (data) => {
+      if (!data?.shopId) return;
+      setShops((prev) =>
+        prev.map((s) =>
+          s._id === data.shopId
+            ? {
+                ...s,
+                onboardingStatus: data.onboardingStatus,
+                verificationNote: data.verificationNote,
+                isOpen: data.isOpen,
+              }
+            : s
+        )
+      );
+      setRecentShops((prev) =>
+        prev.map((s) =>
+          s._id === data.shopId
+            ? {
+                ...s,
+                onboardingStatus: data.onboardingStatus,
+                isOpen: data.isOpen,
+              }
+            : s
+        )
+      );
+    };
+
     socket.on("newOrder", handleNewOrder);
     socket.on("update-status", handleUpdateStatus);
+    socket.on("shop-verification-updated", handleShopVerificationUpdated);
 
     return () => {
       socket.off("newOrder", handleNewOrder);
       socket.off("update-status", handleUpdateStatus);
+      socket.off("shop-verification-updated", handleShopVerificationUpdated);
     };
   }, []);
 
@@ -273,7 +313,103 @@ const VingoOwner = () => {
     }
   };
 
+  const openShopInspector = async (shopId) => {
+    if (!shopId) return;
+    setInspectorOpen(true);
+    setInspectorLoading(true);
+    try {
+      const { data } = await axios.get(
+        `${serverUrl}/api/admin/shops/${shopId}/details`,
+        { withCredentials: true }
+      );
+      if (data.success) {
+        setInspectorDetails(data);
+      }
+    } catch (error) {
+      glassToast(
+        error.response?.data?.message || "Failed to load restaurant details",
+        "error"
+      );
+      setInspectorOpen(false);
+    } finally {
+      setInspectorLoading(false);
+    }
+  };
+
+  const openOwnerInspector = async (ownerId) => {
+    if (!ownerId) return;
+    setInspectorOpen(true);
+    setInspectorLoading(true);
+    try {
+      const { data } = await axios.get(
+        `${serverUrl}/api/admin/owners/${ownerId}/details`,
+        { withCredentials: true }
+      );
+      if (data.success) {
+        setInspectorDetails(data);
+      }
+    } catch (error) {
+      glassToast(
+        error.response?.data?.message || "Failed to load owner details",
+        "error"
+      );
+      setInspectorOpen(false);
+    } finally {
+      setInspectorLoading(false);
+    }
+  };
+
+  const handleVerifyShop = async (shopId, action, note = "") => {
+    setVerifyActionLoading(true);
+    try {
+      const { data } = await axios.put(
+        `${serverUrl}/api/admin/shops/${shopId}/verify`,
+        { action, note },
+        { withCredentials: true }
+      );
+      if (data.success) {
+        glassToast(data.message, action === "verify" ? "success" : "error");
+        setShops((prev) =>
+          prev.map((s) =>
+            s._id === shopId ? { ...s, ...data.shop, orderStats: s.orderStats } : s
+          )
+        );
+        setRecentShops((prev) =>
+          prev.map((s) => (s._id === shopId ? { ...s, ...data.shop } : s))
+        );
+        setInspectorDetails((prev) =>
+          prev && prev.shop?._id === shopId
+            ? {
+                ...prev,
+                shop: { ...prev.shop, ...data.shop, orderStats: prev.shop.orderStats },
+                ownerShops: prev.ownerShops.map((os) =>
+                  os._id === shopId
+                    ? { ...os, ...data.shop, orderStats: os.orderStats }
+                    : os
+                ),
+              }
+            : prev
+        );
+        fetchOverview();
+      }
+    } catch (error) {
+      glassToast(
+        error.response?.data?.message || "Failed to update verification status",
+        "error"
+      );
+    } finally {
+      setVerifyActionLoading(false);
+    }
+  };
+
   const handleToggleShopStatus = async (shop) => {
+    if (
+      !shop.isOpen &&
+      ["draft", "under_review", "rejected"].includes(shop.onboardingStatus)
+    ) {
+      glassToast("Verify this restaurant first before making it live.", "error");
+      return;
+    }
     try {
       const updatedStatus = !shop.isOpen;
       const { data } = await axios.put(
@@ -287,8 +423,11 @@ const VingoOwner = () => {
         );
         glassToast(`${shop.name} is now ${updatedStatus ? "OPEN" : "CLOSED"}`);
       }
-    } catch {
-      glassToast("Failed to update shop status", "error");
+    } catch (error) {
+      glassToast(
+        error.response?.data?.message || "Failed to update shop status",
+        "error"
+      );
     }
   };
 
@@ -455,13 +594,24 @@ const VingoOwner = () => {
   const filteredShops = useMemo(() => {
     return shops.filter((s) => {
       const q = searchQuery.toLowerCase();
-      return (
+      const matchesSearch =
         s.name?.toLowerCase().includes(q) ||
         s.city?.toLowerCase().includes(q) ||
-        s.owner?.fullName?.toLowerCase().includes(q)
+        s.owner?.fullName?.toLowerCase().includes(q) ||
+        s.owner?.email?.toLowerCase().includes(q) ||
+        s.fssaiNumber?.toLowerCase().includes(q) ||
+        s.panNumber?.toLowerCase().includes(q);
+      const isVerified = !["draft", "under_review", "rejected"].includes(
+        s.onboardingStatus
       );
+      const matchesVerification =
+        shopVerificationFilter === "all" ||
+        (shopVerificationFilter === "verified" && isVerified) ||
+        (shopVerificationFilter !== "verified" &&
+          s.onboardingStatus === shopVerificationFilter);
+      return matchesSearch && matchesVerification;
     });
-  }, [shops, searchQuery]);
+  }, [shops, searchQuery, shopVerificationFilter]);
 
   const filteredDeliveryBoys = useMemo(() => {
     return deliveryBoys.filter((b) => {
@@ -609,7 +759,13 @@ const VingoOwner = () => {
           {[
             { id: "overview", label: "Executive Overview", icon: FiTrendingUp },
             { id: "orders", label: "All Platform Orders", icon: FiShoppingBag, count: stats.activeOrders },
-            { id: "shops", label: "Restaurants & Shops", icon: MdStorefront, count: stats.totalShops },
+            {
+              id: "shops",
+              label: "Restaurants & Shops",
+              icon: MdStorefront,
+              count: stats.totalShops,
+              pendingCount: stats.pendingVerificationShops,
+            },
             { id: "delivery", label: "Delivery Partners", icon: MdOutlineDeliveryDining, count: stats.totalDeliveryBoys },
             { id: "menu", label: "Food Dishes & Menus", icon: FaUtensils, count: stats.totalMenuItems },
             { id: "users", label: "Registered Customers", icon: FiUsers, count: stats.totalUsers },
@@ -641,6 +797,11 @@ const VingoOwner = () => {
                     }`}
                   >
                     {tab.count}
+                  </span>
+                )}
+                {tab.pendingCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-md text-[10px] font-black bg-amber-400 text-amber-950">
+                    {tab.pendingCount} pending
                   </span>
                 )}
               </button>
@@ -709,7 +870,7 @@ const VingoOwner = () => {
                     {stats.totalShops}
                   </h3>
                   <p className="text-[11px] text-orange-600 dark:text-orange-400 font-semibold mt-1">
-                    {stats.openShops} Shops currently Open
+                    {stats.openShops} Open • {stats.pendingVerificationShops || 0} Pending Review
                   </p>
                 </div>
               </div>
@@ -856,37 +1017,52 @@ const VingoOwner = () => {
 
                 <div className="space-y-3">
                   {recentShops.length > 0 ? (
-                    recentShops.map((shop) => (
-                      <div
-                        key={shop._id}
-                        className="flex items-center justify-between p-2.5 rounded-xl border border-gray-100 dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800/40 transition"
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <img
-                            src={shop.image}
-                            alt={shop.name}
-                            className="w-10 h-10 rounded-xl object-cover bg-gray-100 dark:bg-zinc-800"
-                          />
-                          <div>
-                            <p className="text-xs font-bold text-gray-900 dark:text-white truncate max-w-[130px]">
-                              {shop.name}
-                            </p>
-                            <p className="text-[10px] text-gray-400 truncate max-w-[130px]">
-                              {shop.city} • Owner: {shop.owner?.fullName || "N/A"}
-                            </p>
-                          </div>
-                        </div>
-                        <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                            shop.isOpen
-                              ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600"
-                              : "bg-gray-100 dark:bg-zinc-800 text-gray-400"
-                          }`}
+                    recentShops.map((shop) => {
+                      const isPending = shop.onboardingStatus === "under_review";
+                      const isRejected = shop.onboardingStatus === "rejected";
+                      return (
+                        <div
+                          key={shop._id}
+                          onClick={() => openShopInspector(shop._id)}
+                          className="flex items-center justify-between p-2.5 rounded-xl border border-gray-100 dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800/40 transition cursor-pointer"
                         >
-                          {shop.isOpen ? "Open" : "Closed"}
-                        </span>
-                      </div>
-                    ))
+                          <div className="flex items-center gap-2.5">
+                            <img
+                              src={shop.image}
+                              alt={shop.name}
+                              className="w-10 h-10 rounded-xl object-cover bg-gray-100 dark:bg-zinc-800"
+                            />
+                            <div>
+                              <p className="text-xs font-bold text-gray-900 dark:text-white truncate max-w-[130px]">
+                                {shop.name}
+                              </p>
+                              <p className="text-[10px] text-gray-400 truncate max-w-[130px]">
+                                {shop.city} • Owner: {shop.owner?.fullName || "N/A"}
+                              </p>
+                            </div>
+                          </div>
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                              isPending
+                                ? "bg-amber-50 dark:bg-amber-950/40 text-amber-600"
+                                : isRejected
+                                  ? "bg-rose-50 dark:bg-rose-950/40 text-rose-600"
+                                  : shop.isOpen
+                                    ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600"
+                                    : "bg-gray-100 dark:bg-zinc-800 text-gray-400"
+                            }`}
+                          >
+                            {isPending
+                              ? "Pending"
+                              : isRejected
+                                ? "Rejected"
+                                : shop.isOpen
+                                  ? "Open"
+                                  : "Closed"}
+                          </span>
+                        </div>
+                      );
+                    })
                   ) : (
                     <p className="text-center py-8 text-xs text-gray-400">No restaurants onboarded</p>
                   )}
@@ -1063,103 +1239,221 @@ const VingoOwner = () => {
 
                 {activeTab === "shops" && (
           <div className="space-y-4 animate-in fade-in duration-300">
-                        <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex items-center justify-between gap-4">
-              <div className="relative w-full md:w-80">
+            <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
+              <div className="relative w-full lg:w-80">
                 <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
                 <input
                   type="text"
-                  placeholder="Search restaurants by name, city, owner..."
+                  placeholder="Search by restaurant, city, owner, FSSAI, PAN..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="w-full pl-10 pr-4 py-2 bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-xl text-xs sm:text-sm text-gray-800 dark:text-zinc-100 focus:outline-none focus:border-[#E23744]"
                 />
               </div>
 
-              <div className="text-xs font-bold text-gray-500 dark:text-zinc-400">
-                Total: {filteredShops.length} Restaurants
+              <div className="flex flex-wrap items-center gap-2 justify-between">
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { id: "all", label: `All (${shops.length})` },
+                    {
+                      id: "under_review",
+                      label: `Pending (${shops.filter((s) => s.onboardingStatus === "under_review").length})`,
+                    },
+                    {
+                      id: "verified",
+                      label: `Verified (${shops.filter((s) => !["draft", "under_review", "rejected"].includes(s.onboardingStatus)).length})`,
+                    },
+                    {
+                      id: "rejected",
+                      label: `Rejected (${shops.filter((s) => s.onboardingStatus === "rejected").length})`,
+                    },
+                  ].map((pill) => (
+                    <button
+                      key={pill.id}
+                      type="button"
+                      onClick={() => setShopVerificationFilter(pill.id)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition ${
+                        shopVerificationFilter === pill.id
+                          ? "bg-[#E23744] text-white shadow-xs"
+                          : "bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700"
+                      }`}
+                    >
+                      {pill.label}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredShops.length > 0 ? (
-                filteredShops.map((shop) => (
-                  <div
-                    key={shop._id}
-                    className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-col justify-between space-y-4"
-                  >
-                    <div className="flex items-start gap-3.5">
-                      <img
-                        src={shop.image}
-                        alt={shop.name}
-                        className="w-16 h-16 rounded-2xl object-cover bg-gray-100 dark:bg-zinc-800 shrink-0"
-                      />
-                      <div className="flex-1 truncate">
-                        <div className="flex items-center justify-between">
-                          <h4 className="font-bold text-sm text-gray-900 dark:text-white truncate">
-                            {shop.name}
-                          </h4>
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                              shop.isOpen
-                                ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600"
-                                : "bg-gray-100 dark:bg-zinc-800 text-gray-400"
-                            }`}
-                          >
-                            {shop.isOpen ? "Open" : "Closed"}
+                filteredShops.map((shop) => {
+                  const isVerified = !["draft", "under_review", "rejected"].includes(
+                    shop.onboardingStatus
+                  );
+                  const isPending = shop.onboardingStatus === "under_review";
+                  const isRejected = shop.onboardingStatus === "rejected";
+                  return (
+                    <div
+                      key={shop._id}
+                      className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-col justify-between space-y-4"
+                    >
+                      <div className="flex items-start gap-3.5">
+                        <img
+                          src={shop.image}
+                          alt={shop.name}
+                          className="w-16 h-16 rounded-2xl object-cover bg-gray-100 dark:bg-zinc-800 shrink-0"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-2">
+                            <h4 className="font-bold text-sm text-gray-900 dark:text-white truncate">
+                              {shop.name}
+                            </h4>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                                isPending
+                                  ? "bg-amber-50 dark:bg-amber-950/40 text-amber-600"
+                                  : isRejected
+                                    ? "bg-rose-50 dark:bg-rose-950/40 text-rose-600"
+                                    : shop.isOpen
+                                      ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600"
+                                      : "bg-gray-100 dark:bg-zinc-800 text-gray-400"
+                              }`}
+                            >
+                              {isPending
+                                ? "Pending Verify"
+                                : isRejected
+                                  ? "Rejected"
+                                  : shop.isOpen
+                                    ? "Verified • Open"
+                                    : "Verified • Closed"}
+                            </span>
+                          </div>
+                          <p className="text-xs text-gray-500 dark:text-zinc-400 mt-0.5 truncate">
+                            {[shop.outletName, shop.city, shop.state]
+                              .filter(Boolean)
+                              .join(", ")}
+                          </p>
+                          <p className="text-[11px] text-gray-400 truncate mt-0.5">
+                            {shop.address}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 text-center text-[11px] bg-gray-50 dark:bg-zinc-800/50 rounded-xl p-2 border border-gray-100 dark:border-zinc-800">
+                        <div>
+                          <span className="text-gray-400 block text-[10px]">Menu</span>
+                          <span className="font-black text-gray-900 dark:text-white">
+                            {shop.items?.length || 0}
                           </span>
                         </div>
-                        <p className="text-xs text-gray-500 dark:text-zinc-400 mt-0.5">
-                          {shop.city}, {shop.state || ""}
+                        <div>
+                          <span className="text-gray-400 block text-[10px]">Orders</span>
+                          <span className="font-black text-gray-900 dark:text-white">
+                            {shop.orderStats?.totalOrders || 0}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-gray-400 block text-[10px]">Payout</span>
+                          <span className="font-black text-emerald-600 dark:text-emerald-400">
+                            ₹{(shop.orderStats?.netPayout || 0).toLocaleString()}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="p-3 rounded-xl bg-gray-50 dark:bg-zinc-800/40 text-xs space-y-1">
+                        <p className="text-gray-500 dark:text-zinc-400 font-medium">
+                          Owner:{" "}
+                          <span className="font-bold text-gray-800 dark:text-zinc-200">
+                            {shop.owner?.fullName || "N/A"}
+                          </span>
                         </p>
-                        <p className="text-[11px] text-gray-400 truncate mt-0.5">
-                          {shop.address}
+                        <p className="text-gray-500 dark:text-zinc-400 truncate">
+                          FSSAI:{" "}
+                          <span className="font-semibold text-gray-800 dark:text-zinc-200 tabular-nums">
+                            {shop.fssaiNumber || "—"}
+                          </span>{" "}
+                          • PAN:{" "}
+                          <span className="font-semibold text-gray-800 dark:text-zinc-200 tabular-nums">
+                            {shop.panNumber || "—"}
+                          </span>
+                        </p>
+                        <p className="text-gray-500 dark:text-zinc-400 truncate">
+                          Bank:{" "}
+                          <span className="font-semibold text-gray-800 dark:text-zinc-200 tabular-nums">
+                            {shop.bankDetails?.accountNumber
+                              ? `${shop.bankDetails.ifscCode || ""} (••${shop.bankDetails.accountNumber.slice(-4)})`
+                              : "Not provided"}
+                          </span>
                         </p>
                       </div>
-                    </div>
 
-                                        <div className="p-3 rounded-xl bg-gray-50 dark:bg-zinc-800/40 text-xs space-y-1">
-                      <p className="text-gray-500 dark:text-zinc-400 font-medium">
-                        Owner: <span className="font-bold text-gray-800 dark:text-zinc-200">{shop.owner?.fullName || "N/A"}</span>
-                      </p>
-                      <p className="text-gray-500 dark:text-zinc-400">
-                        Phone: <span className="text-gray-800 dark:text-zinc-200">+91 {shop.owner?.mobile || "N/A"}</span>
-                      </p>
-                      <p className="text-gray-500 dark:text-zinc-400 truncate">
-                        Email: <span className="text-gray-800 dark:text-zinc-200">{shop.owner?.email || "N/A"}</span>
-                      </p>
-                    </div>
+                      <div className="pt-2 border-t border-gray-100 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => openShopInspector(shop._id)}
+                            className="px-3 py-1.5 rounded-xl bg-gray-900 dark:bg-zinc-800 text-white text-xs font-bold flex items-center gap-1.5 hover:opacity-90 cursor-pointer"
+                          >
+                            <FiEye size={13} />
+                            <span>Inspect A–Z</span>
+                          </button>
+                          {!isVerified && (
+                            <button
+                              type="button"
+                              onClick={() => handleVerifyShop(shop._id, "verify")}
+                              className="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+                              title="Verify & Go Live"
+                            >
+                              <FiCheckCircle size={13} />
+                              <span>Verify</span>
+                            </button>
+                          )}
+                          {!isVerified && !isRejected && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleVerifyShop(
+                                  shop._id,
+                                  "reject",
+                                  "Verification rejected by Admin."
+                                )
+                              }
+                              className="p-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 hover:bg-rose-100 cursor-pointer"
+                              title="Reject Verification"
+                            >
+                              <FiXCircle size={14} />
+                            </button>
+                          )}
+                        </div>
 
-                                        <div className="pt-2 border-t border-gray-100 dark:border-zinc-800 flex items-center justify-between gap-2">
-                      <button
-                        onClick={() => handleToggleShopStatus(shop)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                          shop.isOpen
-                            ? "bg-amber-50 dark:bg-amber-950/40 text-amber-600 hover:bg-amber-100"
-                            : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 hover:bg-emerald-100"
-                        }`}
-                      >
-                        {shop.isOpen ? "Force Close" : "Mark Open"}
-                      </button>
-
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          onClick={() => navigate(`/menu/${shop._id}`)}
-                          className="p-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700 transition cursor-pointer"
-                          title="View Customer Menu"
-                        >
-                          <FiEye size={15} />
-                        </button>
-                        <button
-                          onClick={() => handleDeleteShop(shop._id)}
-                          className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-[#E23744] hover:bg-rose-100 dark:hover:bg-rose-900/40 transition cursor-pointer"
-                          title="Delete Restaurant"
-                        >
-                          <FiTrash2 size={15} />
-                        </button>
+                        <div className="flex items-center gap-1.5">
+                          {isVerified && (
+                            <button
+                              type="button"
+                              onClick={() => handleToggleShopStatus(shop)}
+                              className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                                shop.isOpen
+                                  ? "bg-amber-50 dark:bg-amber-950/40 text-amber-600 hover:bg-amber-100"
+                                  : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 hover:bg-emerald-100"
+                              }`}
+                            >
+                              {shop.isOpen ? "Force Close" : "Mark Open"}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteShop(shop._id)}
+                            className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-[#E23744] hover:bg-rose-100 dark:hover:bg-rose-900/40 transition cursor-pointer"
+                            title="Delete Restaurant"
+                          >
+                            <FiTrash2 size={15} />
+                          </button>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))
+                  );
+                })
               ) : (
                 <p className="col-span-full py-16 text-center text-gray-400">
                   No restaurants found
@@ -1495,13 +1789,26 @@ const VingoOwner = () => {
                           </td>
 
                           <td className="px-5 py-4 text-right">
-                            <button
-                              onClick={() => handleDeleteUser(u._id)}
-                              className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-[#E23744] hover:bg-rose-100 dark:hover:bg-rose-900/40 transition cursor-pointer"
-                              title="Delete User"
-                            >
-                              <FiTrash2 size={15} />
-                            </button>
+                            <div className="inline-flex items-center gap-1.5">
+                              {u.role === "owner" && (
+                                <button
+                                  type="button"
+                                  onClick={() => openOwnerInspector(u._id)}
+                                  className="px-2.5 py-1.5 rounded-xl bg-gray-900 dark:bg-zinc-800 text-white text-[11px] font-bold hover:opacity-90 transition cursor-pointer inline-flex items-center gap-1"
+                                  title="Inspect Owner Shops, Menu, Bank & Orders"
+                                >
+                                  <FiEye size={13} />
+                                  <span>Inspect</span>
+                                </button>
+                              )}
+                              <button
+                                onClick={() => handleDeleteUser(u._id)}
+                                className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-[#E23744] hover:bg-rose-100 dark:hover:bg-rose-900/40 transition cursor-pointer"
+                                title="Delete User"
+                              >
+                                <FiTrash2 size={15} />
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       ))
@@ -1677,6 +1984,19 @@ const VingoOwner = () => {
           </div>
         </div>
       )}
+
+      <AdminShopInspectorModal
+        isOpen={inspectorOpen}
+        loading={inspectorLoading}
+        details={inspectorDetails}
+        onClose={() => {
+          setInspectorOpen(false);
+          setInspectorDetails(null);
+        }}
+        onVerifyAction={handleVerifyShop}
+        onSelectShopId={openShopInspector}
+        actionLoading={verifyActionLoading}
+      />
     </div>
   );
 };

@@ -10,6 +10,12 @@ import { MdOutlineDeliveryDining } from "react-icons/md";
 import toast from "react-hot-toast";
 import { useDispatch, useSelector } from "react-redux";
 import { setUserData, toggleTheme } from "../redux/userSlice";
+import {
+  DRAFT_KEYS,
+  clearDraft,
+  readDraft,
+  writeDraft,
+} from "../utils/draftStorage";
 
 const Signin = () => {
   const navigate = useNavigate();
@@ -17,10 +23,23 @@ const Signin = () => {
   const { theme } = useSelector((state) => state.user);
 
   const [showPassword, setShowPassword] = useState(false);
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(
+    () =>
+      new URLSearchParams(window.location.search).get("email") ||
+      readDraft(DRAFT_KEYS.signin())?.email ||
+      ""
+  );
   const [password, setPassword] = useState("");
   const [otp, setOtp] = useState("");
   const [step, setStep] = useState("credentials");
+
+  useEffect(() => {
+    if (email) {
+      writeDraft(DRAFT_KEYS.signin(), { email });
+    } else {
+      clearDraft(DRAFT_KEYS.signin());
+    }
+  }, [email]);
   const [isLoading, setIsLoading] = useState(false);
   const [resendTimer, setResendTimer] = useState(30);
   const [canResend, setCanResend] = useState(false);
@@ -31,8 +50,11 @@ const Signin = () => {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const authError = params.get("error");
+    const prefilledEmail = params.get("email");
     if (authError) {
       toast.error(authError);
+    }
+    if (authError || prefilledEmail) {
       window.history.replaceState({}, document.title, window.location.pathname);
     }
   }, []);
@@ -129,6 +151,7 @@ const Signin = () => {
   };
 
   const completeUserLogin = (user) => {
+    clearDraft(DRAFT_KEYS.signin());
     dispatch(setUserData(user));
     toast.success("🎉 Welcome back, Restaurant Partner! Logged in successfully.");
     toast("Welcome confirmation email sent to your inbox 📧", { icon: "✉️" });

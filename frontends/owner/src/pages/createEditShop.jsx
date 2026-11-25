@@ -1,22 +1,39 @@
 import { useEffect, useState, useMemo } from "react";
 import { FaUtensils, FaCrown } from "react-icons/fa6";
 import { IoArrowBackOutline } from "react-icons/io5";
-import { FiCheck, FiSun, FiMoon } from "react-icons/fi";
+import { FiCheck, FiSun, FiMoon, FiCheckCircle, FiPlus, FiArrowRight } from "react-icons/fi";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
-import { glassToast, serverUrl } from "../config";
 import axios from "axios";
+import { glassToast, serverUrl } from "../config";
 import { setMyShopData, setMyShops } from "../redux/ownerSlice";
 import { toggleTheme } from "../redux/userSlice";
-import ShopPartnershipStep from "../components/shop/ShopPartnershipStep";
-import ShopDetailsFormStep from "../components/shop/ShopDetailsFormStep";
+import VingoOnboardingStepper from "../components/shop/VingoOnboardingStepper";
+import ShopInfoStep from "../components/shop/ShopInfoStep";
+import ShopMenuOpsStep from "../components/shop/ShopMenuOpsStep";
+import ShopDocumentsStep from "../components/shop/ShopDocumentsStep";
+import ShopContractStep from "../components/shop/ShopContractStep";
+import {
+  OPERATING_DAYS,
+  SERVICE_TYPES,
+  isValidFssai,
+  isValidPan,
+  isValidGst,
+  isValidIfsc,
+  isValidPhone,
+} from "../components/shop/vingoOnboardingConstants";
 
-const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }) => {
+const ShopForm = ({
+  isNewMode,
+  currentEditShop,
+  city,
+  userData,
+  myShops,
+  setSearchParams,
+}) => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
-
-  const [showDetailsStep, setShowDetailsStep] = useState(!isNewMode);
 
   const hasExistingShops = Array.isArray(myShops) && myShops.length > 0;
   const [registrationType, setRegistrationType] = useState(
@@ -33,22 +50,34 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
     );
   }, [myShops, selectedBrandId]);
 
+  const [currentStep, setCurrentStep] = useState(1);
+  const [completedSteps, setCompletedSteps] = useState(isNewMode ? [] : [1, 2, 3, 4]);
+  const [registeredShop, setRegisteredShop] = useState(null);
+
   const [availableShops, setAvailableShops] = useState([]);
   const [selectedFranchiseShopId, setSelectedFranchiseShopId] = useState("");
-  const [fssaiNumber, setFssaiNumber] = useState(
-    isNewMode ? "" : currentEditShop?.fssaiNumber || ""
-  );
-  const [gstNumber, setGstNumber] = useState(
-    isNewMode ? "" : currentEditShop?.gstNumber || ""
-  );
+
+  const myShopIdSet = useMemo(() => {
+    return new Set(
+      (Array.isArray(myShops) ? myShops : [])
+        .map((s) => s?._id?.toString())
+        .filter(Boolean)
+    );
+  }, [myShops]);
+
+  const franchiseAvailableShops = useMemo(() => {
+    return availableShops.filter(
+      (shopItem) => !myShopIdSet.has(shopItem?._id?.toString())
+    );
+  }, [availableShops, myShopIdSet]);
 
   const selectedFranchiseShop = useMemo(() => {
     return (
-      availableShops.find(
+      franchiseAvailableShops.find(
         (s) => s._id?.toString() === selectedFranchiseShopId?.toString()
       ) || null
     );
-  }, [availableShops, selectedFranchiseShopId]);
+  }, [franchiseAvailableShops, selectedFranchiseShopId]);
 
   const [name, setName] = useState(
     isNewMode
@@ -57,31 +86,7 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
         : ""
       : currentEditShop?.name || ""
   );
-  const [outletName, setOutletName] = useState(
-    isNewMode ? "" : currentEditShop?.outletName || ""
-  );
-  const replicateMenu = true;
-
-  const [address, setAdress] = useState(
-    isNewMode
-      ? [
-          city?.address_line1,
-          city?.street || city?.road,
-          city?.suburb,
-          city?.city,
-          city?.state,
-          city?.country,
-        ]
-          .filter(Boolean)
-          .join(", ")
-      : currentEditShop?.address || ""
-  );
-  const [citys, setCitys] = useState(
-    isNewMode ? city?.city || "" : currentEditShop?.city || ""
-  );
-  const [state, setState] = useState(
-    isNewMode ? city?.state || "" : currentEditShop?.state || ""
-  );
+  const [outletName, setOutletName] = useState(isNewMode ? "" : currentEditShop?.outletName || "");
   const [description, setDescription] = useState(
     isNewMode
       ? hasExistingShops
@@ -89,15 +94,144 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
         : ""
       : currentEditShop?.description || ""
   );
-  const [openTime, setOpenTime] = useState(
-    isNewMode ? "09:00" : currentEditShop?.openTime || "09:00"
+
+  const [address, setAdress] = useState(
+    isNewMode
+      ? [
+        city?.address_line1,
+        city?.street || city?.road,
+        city?.suburb,
+        city?.city,
+        city?.state,
+        city?.country,
+      ]
+        .filter(Boolean)
+        .join(", ")
+      : currentEditShop?.address || ""
   );
-  const [closeTime, setCloseTime] = useState(
-    isNewMode ? "22:00" : currentEditShop?.closeTime || "22:00"
+  const [citys, setCitys] = useState(isNewMode ? city?.city || "" : currentEditShop?.city || "");
+  const [state, setState] = useState(isNewMode ? city?.state || "" : currentEditShop?.state || "");
+  const [pincode, setPincode] = useState(isNewMode ? "" : currentEditShop?.pincode || "");
+  const [position, setPosition] = useState([
+    isNewMode
+      ? Number(city?.lat || city?.latitude || 22.5726)
+      : Number(currentEditShop?.location?.latitude) || 22.5726,
+    isNewMode
+      ? Number(city?.lon || city?.longitude || 88.3639)
+      : Number(currentEditShop?.location?.longitude) || 88.3639,
+  ]);
+  const lat = position[0];
+  const lon = position[1];
+
+  const [ownerContact, setOwnerContact] = useState({
+    name: isNewMode
+      ? userData?.fullName || ""
+      : currentEditShop?.ownerContact?.name || userData?.fullName || "",
+    phone: isNewMode
+      ? userData?.mobile || ""
+      : currentEditShop?.ownerContact?.phone || userData?.mobile || "",
+    email: isNewMode
+      ? userData?.email || ""
+      : currentEditShop?.ownerContact?.email || userData?.email || "",
+    extraEmails: isNewMode
+      ? []
+      : Array.isArray(currentEditShop?.ownerContact?.extraEmails)
+        ? currentEditShop.ownerContact.extraEmails
+        : [],
+  });
+  const [localVerifiedEmails, setLocalVerifiedEmails] = useState([]);
+
+  const isEmailVerifiedForOwner = (emailStr) => {
+    const clean = (emailStr || "").trim().toLowerCase();
+    if (!clean) return false;
+    if (
+      userData?.email?.trim().toLowerCase() === clean &&
+      userData?.isEmailVerified !== false
+    ) {
+      return true;
+    }
+    if (
+      (userData?.verifiedBusinessEmails || []).some(
+        (e) => String(e).trim().toLowerCase() === clean
+      )
+    ) {
+      return true;
+    }
+    if (
+      currentEditShop?.ownerContact?.email?.trim().toLowerCase() === clean &&
+      currentEditShop?.ownerContact?.emailVerified !== false
+    ) {
+      return true;
+    }
+    return localVerifiedEmails.includes(clean);
+  };
+
+  const isPrimaryEmailVerified = isEmailVerifiedForOwner(ownerContact.email);
+
+  const handleEmailOtpVerified = (verifiedEmail, purpose) => {
+    const clean = (verifiedEmail || "").trim().toLowerCase();
+    if (!clean) return;
+    setLocalVerifiedEmails((prev) =>
+      prev.includes(clean) ? prev : [...prev, clean]
+    );
+    if (purpose === "extra") {
+      setOwnerContact((prev) => {
+        const currentExtras = Array.isArray(prev.extraEmails)
+          ? prev.extraEmails
+          : [];
+        const exists = currentExtras.some(
+          (item) =>
+            (typeof item === "string" ? item : item?.email)?.toLowerCase() ===
+            clean
+        );
+        if (exists || prev.email?.trim().toLowerCase() === clean) return prev;
+        return {
+          ...prev,
+          extraEmails: [...currentExtras, { email: clean, verified: true }],
+        };
+      });
+    } else {
+      setOwnerContact((prev) => ({ ...prev, email: clean }));
+    }
+  };
+
+  const handleRemoveExtraEmail = async (targetEmail) => {
+    const clean = (targetEmail || "").trim().toLowerCase();
+    setOwnerContact((prev) => ({
+      ...prev,
+      extraEmails: (prev.extraEmails || []).filter(
+        (item) =>
+          (typeof item === "string" ? item : item?.email)?.toLowerCase() !==
+          clean
+      ),
+    }));
+    if (currentEditShop?._id) {
+      try {
+        await axios.delete(`${serverUrl}/api/shop/extra-business-email`, {
+          data: { email: clean, shopId: currentEditShop._id },
+          withCredentials: true,
+        });
+      } catch (err) {
+        console.error("Failed to remove extra email from shop:", err);
+      }
+    }
+  };
+
+  const [serviceType, setServiceType] = useState(
+    isNewMode ? "both" : currentEditShop?.serviceType || "both"
   );
-  const [scheduleForLater, setScheduleForLater] = useState(
-    isNewMode ? false : Boolean(currentEditShop?.scheduleForLater)
+  const [cuisines, setCuisines] = useState(
+    isNewMode
+      ? hasExistingShops
+        ? myShops[0]?.cuisines?.length
+          ? myShops[0].cuisines
+          : myShops[0]?.categories || []
+        : []
+      : currentEditShop?.cuisines?.length
+        ? currentEditShop.cuisines
+        : currentEditShop?.categories || []
   );
+
   const [backendImage, setBackendImage] = useState(null);
   const [frontendImage, setFrontendImage] = useState(
     isNewMode
@@ -106,6 +240,86 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
         : null
       : currentEditShop?.image || null
   );
+  const [menuImageFile, setMenuImageFile] = useState(null);
+  const [menuImagePreview, setMenuImagePreview] = useState(
+    isNewMode ? null : currentEditShop?.documents?.menuImage || null
+  );
+  const [starterItems, setStarterItems] = useState([]);
+
+  const [openTime, setOpenTime] = useState(
+    isNewMode ? "09:00" : currentEditShop?.openTime || "09:00"
+  );
+  const [closeTime, setCloseTime] = useState(
+    isNewMode ? "22:00" : currentEditShop?.closeTime || "22:00"
+  );
+  const [deliveryTime, setDeliveryTime] = useState(
+    isNewMode ? 30 : currentEditShop?.deliveryTime || 30
+  );
+  const [openDays, setOpenDays] = useState(
+    isNewMode
+      ? [...OPERATING_DAYS]
+      : currentEditShop?.openDays?.length
+        ? currentEditShop.openDays
+        : [...OPERATING_DAYS]
+  );
+  const [scheduleForLater, setScheduleForLater] = useState(
+    isNewMode ? false : Boolean(currentEditShop?.scheduleForLater)
+  );
+
+  const [fssaiNumber, setFssaiNumber] = useState(
+    isNewMode ? "" : currentEditShop?.fssaiNumber || ""
+  );
+  const [fssaiExpiry, setFssaiExpiry] = useState(
+    isNewMode ? "" : currentEditShop?.fssaiExpiry || ""
+  );
+  const [fssaiDoc, setFssaiDoc] = useState(null);
+
+  const [entityType, setEntityType] = useState(
+    isNewMode
+      ? "Proprietorship / Individual"
+      : currentEditShop?.entityType || "Proprietorship / Individual"
+  );
+  const [panNumber, setPanNumber] = useState(
+    isNewMode ? "" : currentEditShop?.panNumber || ""
+  );
+  const [panName, setPanName] = useState(
+    isNewMode
+      ? userData?.fullName || ""
+      : currentEditShop?.panName || userData?.fullName || ""
+  );
+  const [panDoc, setPanDoc] = useState(null);
+
+  const [isGstRegistered, setIsGstRegistered] = useState(
+    isNewMode
+      ? false
+      : Boolean(currentEditShop?.isGstRegistered || currentEditShop?.gstNumber)
+  );
+  const [gstNumber, setGstNumber] = useState(
+    isNewMode ? "" : currentEditShop?.gstNumber || ""
+  );
+  const [gstDoc, setGstDoc] = useState(null);
+
+  const [bankDetails, setBankDetails] = useState({
+    accountHolderName: isNewMode
+      ? userData?.fullName || ""
+      : currentEditShop?.bankDetails?.accountHolderName || userData?.fullName || "",
+    accountNumber: isNewMode
+      ? ""
+      : currentEditShop?.bankDetails?.accountNumber || "",
+    ifscCode: isNewMode ? "" : currentEditShop?.bankDetails?.ifscCode || "",
+    bankName: isNewMode ? "" : currentEditShop?.bankDetails?.bankName || "",
+  });
+  const [bankDoc, setBankDoc] = useState(null);
+
+  const [contractAccepted, setContractAccepted] = useState(
+    isNewMode ? false : Boolean(currentEditShop?.contractAccepted)
+  );
+  const [contractSignedBy, setContractSignedBy] = useState(
+    isNewMode
+      ? userData?.fullName || ""
+      : currentEditShop?.contractSignedBy || userData?.fullName || ""
+  );
+
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
@@ -114,9 +328,7 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
       try {
         const { data } = await axios.get(
           `${serverUrl}/api/shop/available-shops`,
-          {
-            withCredentials: true,
-          }
+          { withCredentials: true }
         );
         if (data.success && Array.isArray(data.shops)) {
           setAvailableShops(data.shops);
@@ -131,23 +343,228 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
     fetchAvailableShops();
   }, [isNewMode]);
 
-  const [position, setPosition] = useState([
-    isNewMode
-      ? Number(city?.lat || city?.latitude || 22.5726)
-      : Number(currentEditShop?.location?.latitude) || 22.5726,
-    isNewMode
-      ? Number(city?.lon || city?.longitude || 88.3639)
-      : Number(currentEditShop?.location?.longitude) || 88.3639,
-  ]);
-  const lat = position[0];
-  const lon = position[1];
+  const restaurantTypes = [
+    {
+      id: "independent",
+      badge: "Independent",
+      badgeClass: "text-slate-700 dark:text-zinc-300 bg-slate-100 dark:bg-zinc-700",
+      title: "Independent Restaurant",
+      onSelect: () => {
+        setRegistrationType("independent");
+        setSelectedFranchiseShopId("");
+        setName("");
+        setBackendImage(null);
+        setFrontendImage(null);
+        setDescription("");
+      },
+    },
+    {
+      id: "franchise",
+      badge: "Franchise",
+      badgeIcon: <FaCrown size={9} />,
+      badgeClass: "text-[#E23744] bg-rose-100 dark:bg-rose-950/60",
+      title: "Authorized Franchise",
+      onSelect: () => {
+        setRegistrationType("franchise");
+        setSelectedFranchiseShopId("");
+        setName("");
+        setBackendImage(null);
+        setFrontendImage(null);
+        setDescription("");
+      },
+    },
+    ...(hasExistingShops
+      ? [
+        {
+          id: "existing-brand",
+          badge: "My Brand",
+          badgeClass:
+            "text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/60",
+          title: "Expand My Brand",
+          onSelect: () => {
+            setRegistrationType("existing-brand");
+            setSelectedFranchiseShopId("");
+            if (selectedBrand) {
+              setName(selectedBrand.name);
+              if (!backendImage) setFrontendImage(selectedBrand.image || null);
+              setDescription(selectedBrand.description || "");
+              setCuisines(
+                selectedBrand.cuisines?.length
+                  ? selectedBrand.cuisines
+                  : selectedBrand.categories || []
+              );
+            }
+          },
+        },
+      ]
+      : []),
+  ];
+
+  const handleSelectExistingBrand = (id) => {
+    setSelectedBrandId(id);
+    setSelectedFranchiseShopId("");
+    const matched = myShops.find((s) => s._id?.toString() === id?.toString());
+    if (matched) {
+      setName(matched.name || "");
+      if (!backendImage) setFrontendImage(matched.image || null);
+      if (matched.description) setDescription(matched.description);
+      setCuisines(
+        matched.cuisines?.length ? matched.cuisines : matched.categories || []
+      );
+    }
+  };
+
+  const scrollToTop = () => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const markCompleted = (stepId) => {
+    setCompletedSteps((prev) =>
+      prev.includes(stepId) ? prev : [...prev, stepId]
+    );
+  };
+
+  const validateStep = (stepId) => {
+    const resolvedName =
+      isNewMode && registrationType === "existing-brand" && selectedBrand?.name
+        ? selectedBrand.name
+        : name.trim();
+
+    if (stepId === 1) {
+      if (!resolvedName) {
+        glassToast("Please enter your restaurant name.", "error");
+        return false;
+      }
+      if (!citys.trim() || !state.trim() || !address.trim()) {
+        glassToast("Please complete street address, city, and state.", "error");
+        return false;
+      }
+      if (ownerContact.email.trim() && !isPrimaryEmailVerified) {
+        glassToast(
+          "Please verify your changed Business Email via OTP before continuing.",
+          "error"
+        );
+        return false;
+      }
+      if (isNewMode) {
+        if (!ownerContact.name.trim()) {
+          glassToast("Please enter the owner / manager contact name.", "error");
+          return false;
+        }
+        if (!isValidPhone(ownerContact.phone)) {
+          glassToast("Please enter a valid 10-digit contact mobile number.", "error");
+          return false;
+        }
+        if (!ownerContact.email.trim()) {
+          glassToast("Please enter your official business email.", "error");
+          return false;
+        }
+      }
+      return true;
+    }
+
+    if (stepId === 2) {
+      if (isNewMode && cuisines.length === 0) {
+        glassToast("Select at least one cuisine offered by your restaurant.", "error");
+        return false;
+      }
+      if (!backendImage && !frontendImage) {
+        glassToast("Please upload a storefront or hero food photo.", "error");
+        return false;
+      }
+      if (!openTime || !closeTime) {
+        glassToast("Please set daily opening and closing timings.", "error");
+        return false;
+      }
+      return true;
+    }
+
+    if (stepId === 3) {
+      if (isNewMode || fssaiNumber.trim()) {
+        if (!isValidFssai(fssaiNumber)) {
+          glassToast("Please enter a valid 14-digit FSSAI license number.", "error");
+          return false;
+        }
+      }
+      if (isNewMode || panNumber.trim()) {
+        if (!isValidPan(panNumber)) {
+          glassToast("Please enter a valid 10-character PAN (e.g. ABCDE1234F).", "error");
+          return false;
+        }
+      }
+      if (isNewMode && !panName.trim()) {
+        glassToast("Please enter the full legal name as per PAN.", "error");
+        return false;
+      }
+      if (isGstRegistered && (!gstNumber.trim() || !isValidGst(gstNumber))) {
+        glassToast("Please enter a valid 15-character GSTIN.", "error");
+        return false;
+      }
+      if (isNewMode) {
+        if (!bankDetails.accountHolderName.trim()) {
+          glassToast("Please enter bank account holder name.", "error");
+          return false;
+        }
+        if (bankDetails.accountNumber.trim().length < 9) {
+          glassToast("Please enter a valid bank account number.", "error");
+          return false;
+        }
+        if (!isValidIfsc(bankDetails.ifscCode)) {
+          glassToast("Please enter a valid 11-character IFSC code (e.g. HDFC0001234).", "error");
+          return false;
+        }
+      } else if (bankDetails.ifscCode.trim() && !isValidIfsc(bankDetails.ifscCode)) {
+        glassToast("Please enter a valid 11-character IFSC code.", "error");
+        return false;
+      }
+      return true;
+    }
+
+    if (stepId === 4) {
+      if (isNewMode) {
+        if (!contractSignedBy.trim()) {
+          glassToast("Please enter the authorized signatory name.", "error");
+          return false;
+        }
+        if (!contractAccepted) {
+          glassToast("Please accept the Vingo Partner Contract to proceed.", "error");
+          return false;
+        }
+      }
+      return true;
+    }
+
+    return true;
+  };
+
+  const handleNextStep = (fromStep) => {
+    if (!validateStep(fromStep)) return;
+    markCompleted(fromStep);
+    setCurrentStep(fromStep + 1);
+    scrollToTop();
+  };
+
+  const handleStepSelect = (targetStep) => {
+    if (isNewMode && targetStep > currentStep) {
+      for (let s = currentStep; s < targetStep; s++) {
+        if (!validateStep(s)) return;
+        markCompleted(s);
+      }
+    }
+    setCurrentStep(targetStep);
+    scrollToTop();
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (isNewMode && !showDetailsStep) {
-      setShowDetailsStep(true);
-      return;
+    for (let s = 1; s <= 4; s++) {
+      if (!validateStep(s)) {
+        setCurrentStep(s);
+        scrollToTop();
+        return;
+      }
     }
+
     setIsLoading(true);
     try {
       const formData = new FormData();
@@ -155,27 +572,46 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
       const finalName =
         isNewMode && registrationType === "existing-brand" && selectedBrand?.name
           ? selectedBrand.name
-          : name;
+          : name.trim();
 
       formData.append("name", finalName);
       formData.append("outletName", outletName || "");
       formData.append("address", address);
       formData.append("city", citys);
       formData.append("state", state);
+      formData.append("pincode", pincode || "");
       formData.append(
         "description",
         description ||
-          (registrationType === "franchise"
-            ? selectedFranchiseShop?.description || ""
-            : selectedBrand?.description || "")
+        (registrationType === "franchise"
+          ? selectedFranchiseShop?.description || ""
+          : selectedBrand?.description || "")
       );
       formData.append("latitude", lat);
       formData.append("longitude", lon);
       formData.append("openTime", openTime);
       formData.append("closeTime", closeTime);
-      formData.append("scheduleForLater", scheduleForLater);
+      formData.append("deliveryTime", String(Number(deliveryTime) || 30));
+      formData.append("scheduleForLater", String(scheduleForLater));
+      formData.append("serviceType", serviceType);
+      formData.append("cuisines", JSON.stringify(cuisines));
+      formData.append("openDays", JSON.stringify(openDays));
+      formData.append("ownerContact", JSON.stringify(ownerContact));
+
       formData.append("fssaiNumber", fssaiNumber || "");
-      formData.append("gstNumber", gstNumber || "");
+      formData.append("fssaiExpiry", fssaiExpiry || "");
+      formData.append("entityType", entityType);
+      formData.append("panNumber", panNumber || "");
+      formData.append("panName", panName || "");
+      formData.append("isGstRegistered", String(isGstRegistered));
+      formData.append("gstNumber", isGstRegistered ? gstNumber || "" : "");
+      formData.append("bankDetails", JSON.stringify(bankDetails));
+      formData.append("contractAccepted", String(contractAccepted));
+      formData.append("contractSignedBy", contractSignedBy || ownerContact.name || "");
+
+      if (starterItems.length > 0 && isNewMode) {
+        formData.append("starterItems", JSON.stringify(starterItems));
+      }
 
       if (isNewMode) {
         formData.append("isNewShop", "true");
@@ -186,8 +622,7 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
           }
         } else if (
           registrationType === "existing-brand" &&
-          selectedBrand?._id &&
-          replicateMenu
+          selectedBrand?._id
         ) {
           formData.append("copyMenuFromShopId", selectedBrand._id);
         }
@@ -195,9 +630,12 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
         formData.append("shopId", currentEditShop._id);
       }
 
-      if (backendImage instanceof File) {
-        formData.append("image", backendImage);
-      }
+      if (backendImage instanceof File) formData.append("image", backendImage);
+      if (menuImageFile instanceof File) formData.append("menuImage", menuImageFile);
+      if (fssaiDoc instanceof File) formData.append("fssaiDoc", fssaiDoc);
+      if (panDoc instanceof File) formData.append("panDoc", panDoc);
+      if (gstDoc instanceof File) formData.append("gstDoc", gstDoc);
+      if (bankDoc instanceof File) formData.append("bankDoc", bankDoc);
 
       const result = await axios.post(
         `${serverUrl}/api/shop/create-edit`,
@@ -209,141 +647,141 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
       if (result.data.shops) {
         dispatch(setMyShops(result.data.shops));
       }
+
       setIsLoading(false);
-      glassToast(
-        isNewMode
-          ? registrationType === "franchise"
-            ? `Authorized Franchise "${finalName} (${outletName || citys})" created successfully! 🎉`
-            : `New outlet "${finalName}${outletName ? ` (${outletName})` : ""}" registered in ${citys} 🎉`
-          : "Shop details updated successfully!",
-        "success"
-      );
-      navigate("/");
+      markCompleted(4);
+
+      if (isNewMode) {
+        glassToast(
+          `"${finalName}" submitted! Pending Vingo Admin verification before going live.`,
+          "success"
+        );
+        setRegisteredShop(result.data.shop);
+        scrollToTop();
+      } else {
+        glassToast("Restaurant partner details updated successfully!", "success");
+        navigate("/");
+      }
     } catch (error) {
       console.error("Save shop error:", error);
       setIsLoading(false);
-      glassToast(error.response?.data?.message || "Failed to save shop", "error");
+      glassToast(error.response?.data?.message || "Failed to save restaurant", "error");
     }
   };
 
-  const restaurantTypes = [
-    {
-      id: "franchise",
-      badge: "Brand Franchise",
-      badgeIcon: <FaCrown size={10} />,
-      badgeClass: "text-[#ff4d2d] bg-orange-100 dark:bg-orange-950/60",
-      title: "Authorized Franchise",
-      description:
-        "Search and select from any available restaurant or shop already created on the platform to automatically carry over its brand name and storefront image while all orders and payouts go directly to your account.",
-      highlights: [
-        "Pick from available shops",
-        "Auto-fills name & image",
-        "Direct outlet payouts",
-      ],
-      onSelect: () => {
-        setRegistrationType("franchise");
-        setSelectedFranchiseShopId("");
-        setName("");
-        setBackendImage(null);
-        setFrontendImage(null);
-        setDescription("");
-      },
-    },
-    {
-      id: "independent",
-      badge: "Independent",
-      badgeClass:
-        "text-slate-600 dark:text-zinc-400 bg-slate-100 dark:bg-zinc-700",
-      title: "Independent Restaurant",
-      description:
-        "Launch your own standalone restaurant, cafe, or cloud kitchen from scratch. Best suited when you want complete control over your restaurant name, storefront image, food categories, pricing, and custom menu with no franchise affiliation.",
-      highlights: [
-        "Custom brand & logo",
-        "Build menu from scratch",
-        "Full pricing control",
-      ],
-      onSelect: () => {
-        setRegistrationType("independent");
-        setSelectedFranchiseShopId("");
-        setName("");
-        setBackendImage(null);
-        setFrontendImage(null);
-        setDescription("");
-      },
-    },
-    ...(hasExistingShops
-      ? [
-          {
-            id: "existing-brand",
-            badge: "My Brand Outlet",
-            badgeClass:
-              "text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/60",
-            title: "Add Branch to My Brand",
-            description: (
-              <>
-                Open a new location for{" "}
-                <strong>{selectedBrand?.name || "your brand"}</strong> in
-                another area or city. Automatically carries over your brand
-                identity, categories, and existing menu items so your new branch
-                can go live faster.
-              </>
-            ),
-            highlights: [
-              "Shares brand identity",
-              "Copies menu & categories",
-              "Separate branch location",
-            ],
-            onSelect: () => {
-              setRegistrationType("existing-brand");
-              setSelectedFranchiseShopId("");
-              if (selectedBrand) {
-                setName(selectedBrand.name);
-                if (!backendImage) setFrontendImage(selectedBrand.image || null);
-              }
-            },
-          },
-        ]
-      : []),
-  ];
+  if (registeredShop) {
+    const serviceLabel =
+      SERVICE_TYPES.find((s) => s.id === registeredShop.serviceType)?.title ||
+      "Delivery & Dining";
 
-  const activeTypeInfo = restaurantTypes.find((t) => t.id === registrationType);
+    return (
+      <div className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-3xl p-6 sm:p-10 shadow-xl max-w-2xl mx-auto text-center space-y-6">
+        <div className="w-16 h-16 rounded-2xl bg-emerald-100 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
+          <FiCheckCircle size={34} />
+        </div>
 
-  const handleSelectExistingBrand = (id) => {
-    setSelectedBrandId(id);
-    setSelectedFranchiseShopId("");
-    const matched = myShops.find((s) => s._id?.toString() === id?.toString());
-    if (matched) {
-      setName(matched.name || "");
-      if (!backendImage) setFrontendImage(matched.image || null);
-      if (matched.description) setDescription(matched.description);
-    }
-  };
+        <div>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 dark:bg-amber-950/50 border border-amber-200/70 dark:border-amber-900/50 text-[11px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-300">
+            Pending Vingo Admin Verification
+          </span>
+          <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mt-3">
+            {registeredShop.name} Submitted for Review!
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400 mt-1.5 max-w-md mx-auto">
+            Your restaurant details, KYC/bank documents, and partner contract are saved. Your outlet will stay offline and hidden from customers until Vingo Admin verifies and approves it.
+          </p>
+        </div>
+
+        <div className="bg-slate-50 dark:bg-zinc-800/60 rounded-2xl p-4 border border-slate-200/70 dark:border-zinc-700/70 text-left grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div>
+            <span className="text-[10px] font-bold uppercase text-slate-400 block">
+              Outlet Location
+            </span>
+            <p className="font-bold text-slate-800 dark:text-zinc-100 mt-0.5">
+              {[registeredShop.outletName, registeredShop.city, registeredShop.state]
+                .filter(Boolean)
+                .join(", ")}
+            </p>
+          </div>
+          <div>
+            <span className="text-[10px] font-bold uppercase text-slate-400 block">
+              Service Mode
+            </span>
+            <p className="font-bold text-slate-800 dark:text-zinc-100 mt-0.5">
+              {serviceLabel}
+            </p>
+          </div>
+          <div>
+            <span className="text-[10px] font-bold uppercase text-slate-400 block">
+              FSSAI License
+            </span>
+            <p className="font-bold text-emerald-700 dark:text-emerald-400 mt-0.5 tabular-nums">
+              {registeredShop.fssaiNumber || "Submitted"}
+            </p>
+          </div>
+          <div>
+            <span className="text-[10px] font-bold uppercase text-slate-400 block">
+              Menu Dishes Loaded
+            </span>
+            <p className="font-bold text-slate-800 dark:text-zinc-100 mt-0.5">
+              {registeredShop.items?.length || 0} dishes
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-col sm:flex-row gap-3 justify-center pt-1">
+          <button
+            type="button"
+            onClick={() => navigate("/add-item")}
+            className="px-6 h-12 rounded-2xl border border-slate-200 dark:border-zinc-700 text-slate-800 dark:text-zinc-100 font-extrabold text-sm flex items-center justify-center gap-2 hover:bg-slate-50 dark:hover:bg-zinc-800 transition cursor-pointer"
+          >
+            <FiPlus size={16} />
+            <span>Add More Menu Dishes</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate("/")}
+            className="px-7 h-12 rounded-2xl bg-[#E23744] hover:bg-[#cc2c39] text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg shadow-rose-500/20 transition cursor-pointer"
+          >
+            <span>Open Partner Dashboard</span>
+            <FiArrowRight size={16} />
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <>
-      <div className="bg-gradient-to-r from-[#ff4d2d] via-orange-500 to-amber-500 px-5 sm:px-8 py-5 sm:py-6 text-white relative overflow-hidden">
-        <div className="absolute -top-12 -right-12 w-40 h-40 bg-white/10 rounded-full blur-2xl" />
-        <div className="relative z-10 flex flex-col items-center text-center">
-          <div className="w-13 h-13 rounded-2xl bg-white/20 backdrop-blur-md border border-white/20 flex items-center justify-center shadow-lg mb-2.5">
-            <FaUtensils className="w-6 h-6 text-white" />
+    <div className="space-y-6">
+      <div className="bg-gradient-to-r from-[#E23744] via-[#ef4f5f] to-[#ff4d2d] rounded-3xl px-5 sm:px-8 py-5 sm:py-6 text-white shadow-lg shadow-rose-500/15 relative overflow-hidden">
+        <div className="absolute -top-10 -right-10 w-44 h-44 bg-white/10 rounded-full blur-2xl" />
+        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-md border border-white/25 flex items-center justify-center shrink-0">
+              <FaUtensils className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-rose-100 block">
+                {isNewMode ? "Vingo Restaurant Onboarding" : "Partner Outlet Settings"}
+              </span>
+              <h1 className="text-xl sm:text-2xl font-black tracking-tight">
+                {isNewMode
+                  ? "Partner with Vingo — Register Your Restaurant"
+                  : `Edit Outlet: ${currentEditShop?.name || "Restaurant"}`}
+              </h1>
+            </div>
           </div>
 
-          <h1 className="text-xl sm:text-2xl font-black tracking-tight">
+          <div className="text-xs font-bold bg-white/15 backdrop-blur-md border border-white/20 rounded-xl px-3.5 py-2 self-start sm:self-auto">
             {isNewMode
-              ? "Register New Outlet"
-              : `Edit Shop: ${currentEditShop?.name || "Restaurant"}`}
-          </h1>
-
-          <p className="text-orange-50 text-xs sm:text-sm mt-1 max-w-md font-medium">
-            {isNewMode
-              ? "Expand your business by registering another shop or kitchen in a different city or location."
-              : "Update your store information, operating hours, and schedule settings."}
-          </p>
+              ? "Go live in 4 simple steps"
+              : "Update info, menu, KYC & bank details"}
+          </div>
         </div>
       </div>
 
       {!isNewMode && myShops && myShops.length > 1 && (
-        <div className="bg-orange-50/70 dark:bg-zinc-800/60 border-b border-orange-100 dark:border-zinc-800 px-5 sm:px-8 py-3 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+        <div className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 text-xs shadow-2xs">
           <span className="font-bold text-slate-700 dark:text-zinc-300">
             Select Outlet to Edit:
           </span>
@@ -355,11 +793,10 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
                 onClick={() =>
                   setSearchParams({ mode: "edit", shopId: shopItem._id })
                 }
-                className={`px-3 py-1.5 rounded-xl font-bold transition cursor-pointer flex items-center gap-1.5 ${
-                  currentEditShop?._id === shopItem._id
-                    ? "bg-[#ff4d2d] text-white shadow-xs"
-                    : "bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 hover:border-orange-300"
-                }`}
+                className={`px-3 py-1.5 rounded-xl font-bold transition cursor-pointer flex items-center gap-1.5 ${currentEditShop?._id === shopItem._id
+                  ? "bg-[#E23744] text-white shadow-xs"
+                  : "bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 hover:bg-rose-50"
+                  }`}
               >
                 <span>{shopItem.name}</span>
                 <span className="text-[10px] opacity-80">({shopItem.city})</span>
@@ -370,62 +807,175 @@ const ShopForm = ({ isNewMode, currentEditShop, city, myShops, setSearchParams }
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="p-5 sm:p-7 space-y-5">
-        {isNewMode && !showDetailsStep ? (
-          <ShopPartnershipStep
-            registrationType={registrationType}
-            restaurantTypes={restaurantTypes}
-            myShops={myShops}
-            selectedBrandId={selectedBrandId}
-            onSelectExistingBrand={handleSelectExistingBrand}
-            onContinue={() => {
-              setShowDetailsStep(true);
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }}
-          />
-        ) : (
-          <ShopDetailsFormStep
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="lg:col-span-4 lg:sticky lg:top-6">
+          <VingoOnboardingStepper
+            currentStep={currentStep}
+            completedSteps={completedSteps}
+            onStepSelect={handleStepSelect}
             isNewMode={isNewMode}
-            registrationType={registrationType}
-            activeTypeTitle={activeTypeInfo?.title}
-            onChangeType={() => setShowDetailsStep(false)}
-            fssaiNumber={fssaiNumber}
-            setFssaiNumber={setFssaiNumber}
-            gstNumber={gstNumber}
-            setGstNumber={setGstNumber}
-            position={position}
-            setPosition={setPosition}
-            lat={lat}
-            lon={lon}
-            name={name}
-            setName={setName}
-            outletName={outletName}
-            setOutletName={setOutletName}
-            frontendImage={frontendImage}
-            setFrontendImage={setFrontendImage}
-            setBackendImage={setBackendImage}
-            citys={citys}
-            setCitys={setCitys}
-            state={state}
-            setState={setState}
-            address={address}
-            setAdress={setAdress}
-            openTime={openTime}
-            setOpenTime={setOpenTime}
-            closeTime={closeTime}
-            setCloseTime={setCloseTime}
-            scheduleForLater={scheduleForLater}
-            setScheduleForLater={setScheduleForLater}
-            description={description}
-            setDescription={setDescription}
-            availableShops={availableShops}
-            selectedFranchiseShopId={selectedFranchiseShopId}
-            setSelectedFranchiseShopId={setSelectedFranchiseShopId}
-            isLoading={isLoading}
           />
-        )}
-      </form>
-    </>
+        </div>
+
+        <form onSubmit={handleSubmit} className="lg:col-span-8">
+          {currentStep === 1 && (
+            <ShopInfoStep
+              isNewMode={isNewMode}
+              registrationType={registrationType}
+              restaurantTypes={restaurantTypes}
+              myShops={myShops}
+              selectedBrandId={selectedBrandId}
+              onSelectExistingBrand={handleSelectExistingBrand}
+              name={name}
+              setName={setName}
+              outletName={outletName}
+              setOutletName={setOutletName}
+              description={description}
+              setDescription={setDescription}
+              position={position}
+              setPosition={setPosition}
+              lat={lat}
+              lon={lon}
+              citys={citys}
+              setCitys={setCitys}
+              state={state}
+              setState={setState}
+              pincode={pincode}
+              setPincode={setPincode}
+              address={address}
+              setAdress={setAdress}
+              ownerContact={ownerContact}
+              setOwnerContact={setOwnerContact}
+              currentShopId={currentEditShop?._id}
+              isPrimaryEmailVerified={isPrimaryEmailVerified}
+              onEmailOtpVerified={handleEmailOtpVerified}
+              onRemoveExtraEmail={handleRemoveExtraEmail}
+              availableShops={franchiseAvailableShops}
+              selectedFranchiseShopId={selectedFranchiseShopId}
+              setSelectedFranchiseShopId={setSelectedFranchiseShopId}
+              setFrontendImage={setFrontendImage}
+              setBackendImage={setBackendImage}
+              setCuisines={setCuisines}
+              setServiceType={setServiceType}
+              onNext={() => handleNextStep(1)}
+            />
+          )}
+
+          {currentStep === 2 && (
+            <ShopMenuOpsStep
+              isNewMode={isNewMode}
+              registrationType={registrationType}
+              serviceType={serviceType}
+              setServiceType={setServiceType}
+              cuisines={cuisines}
+              setCuisines={setCuisines}
+              frontendImage={frontendImage}
+              setFrontendImage={setFrontendImage}
+              setBackendImage={setBackendImage}
+              menuImagePreview={menuImagePreview}
+              setMenuImagePreview={setMenuImagePreview}
+              setMenuImageFile={setMenuImageFile}
+              starterItems={starterItems}
+              setStarterItems={setStarterItems}
+              openTime={openTime}
+              setOpenTime={setOpenTime}
+              closeTime={closeTime}
+              setCloseTime={setCloseTime}
+              deliveryTime={deliveryTime}
+              setDeliveryTime={setDeliveryTime}
+              openDays={openDays}
+              setOpenDays={setOpenDays}
+              scheduleForLater={scheduleForLater}
+              setScheduleForLater={setScheduleForLater}
+              onBack={() => {
+                setCurrentStep(1);
+                scrollToTop();
+              }}
+              onNext={() => handleNextStep(2)}
+            />
+          )}
+
+          {currentStep === 3 && (
+            <ShopDocumentsStep
+              fssaiNumber={fssaiNumber}
+              setFssaiNumber={setFssaiNumber}
+              fssaiExpiry={fssaiExpiry}
+              setFssaiExpiry={setFssaiExpiry}
+              fssaiDoc={fssaiDoc}
+              setFssaiDoc={setFssaiDoc}
+              entityType={entityType}
+              setEntityType={setEntityType}
+              panNumber={panNumber}
+              setPanNumber={setPanNumber}
+              panName={panName}
+              setPanName={setPanName}
+              panDoc={panDoc}
+              setPanDoc={setPanDoc}
+              isGstRegistered={isGstRegistered}
+              setIsGstRegistered={setIsGstRegistered}
+              gstNumber={gstNumber}
+              setGstNumber={setGstNumber}
+              gstDoc={gstDoc}
+              setGstDoc={setGstDoc}
+              bankDetails={bankDetails}
+              setBankDetails={setBankDetails}
+              bankDoc={bankDoc}
+              setBankDoc={setBankDoc}
+              existingDocs={currentEditShop?.documents}
+              onBack={() => {
+                setCurrentStep(2);
+                scrollToTop();
+              }}
+              onNext={() => handleNextStep(3)}
+            />
+          )}
+
+          {currentStep === 4 && (
+            <ShopContractStep
+              isNewMode={isNewMode}
+              isLoading={isLoading}
+              name={
+                isNewMode &&
+                  registrationType === "existing-brand" &&
+                  selectedBrand?.name
+                  ? selectedBrand.name
+                  : name
+              }
+              outletName={outletName}
+              address={address}
+              citys={citys}
+              state={state}
+              pincode={pincode}
+              ownerContact={ownerContact}
+              serviceType={serviceType}
+              cuisines={cuisines}
+              openTime={openTime}
+              closeTime={closeTime}
+              openDays={openDays}
+              starterItems={starterItems}
+              frontendImage={frontendImage}
+              fssaiNumber={fssaiNumber}
+              panNumber={panNumber}
+              isGstRegistered={isGstRegistered}
+              gstNumber={gstNumber}
+              bankDetails={bankDetails}
+              contractAccepted={contractAccepted}
+              setContractAccepted={setContractAccepted}
+              contractSignedBy={contractSignedBy}
+              setContractSignedBy={setContractSignedBy}
+              onJumpToStep={(step) => {
+                setCurrentStep(step);
+                scrollToTop();
+              }}
+              onBack={() => {
+                setCurrentStep(3);
+                scrollToTop();
+              }}
+            />
+          )}
+        </form>
+      </div>
+    </div>
   );
 };
 
@@ -435,7 +985,7 @@ const CreateEditShop = () => {
   const shopIdParam = searchParams.get("shopId");
 
   const { myShopData, myShops } = useSelector((state) => state.owner);
-  const { city, theme } = useSelector((state) => state.user);
+  const { userData, city, theme } = useSelector((state) => state.user);
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
@@ -454,16 +1004,16 @@ const CreateEditShop = () => {
   const formKey = isNewMode ? "new" : currentEditShop?._id || "edit";
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] dark:bg-zinc-950 flex items-center justify-center px-4 pt-16 pb-8 sm:py-6 relative overflow-hidden font-sans transition-colors duration-200">
+    <div className="min-h-screen bg-[#F8FAFC] dark:bg-zinc-950 px-3 sm:px-6 pt-18 pb-12 relative font-sans transition-colors duration-200">
       <motion.button
         type="button"
         whileHover={{ x: -2 }}
         whileTap={{ scale: 0.94 }}
         onClick={() => navigate("/")}
-        className="fixed top-4 left-4 sm:top-6 sm:left-6 z-30 w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md shadow-md border border-slate-200/80 dark:border-zinc-800 flex items-center justify-center hover:border-[#ff4d2d] transition cursor-pointer"
+        className="fixed top-4 left-4 sm:top-6 sm:left-6 z-30 w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md shadow-md border border-slate-200/80 dark:border-zinc-800 flex items-center justify-center hover:border-[#E23744] transition cursor-pointer"
         title="Back to Dashboard"
       >
-        <IoArrowBackOutline size={20} className="text-[#ff4d2d]" />
+        <IoArrowBackOutline size={20} className="text-[#E23744]" />
       </motion.button>
 
       <motion.button
@@ -478,21 +1028,20 @@ const CreateEditShop = () => {
       </motion.button>
 
       <motion.div
-        initial={{ opacity: 0, y: 24 }}
+        initial={{ opacity: 0, y: 18 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35 }}
-        className="relative z-10 w-full max-w-2xl"
+        transition={{ duration: 0.3 }}
+        className="relative z-10 w-full max-w-6xl mx-auto"
       >
-        <div className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-2xl rounded-3xl overflow-hidden">
-          <ShopForm
-            key={formKey}
-            isNewMode={isNewMode}
-            currentEditShop={currentEditShop}
-            city={city}
-            myShops={myShops}
-            setSearchParams={setSearchParams}
-          />
-        </div>
+        <ShopForm
+          key={formKey}
+          isNewMode={isNewMode}
+          currentEditShop={currentEditShop}
+          city={city}
+          userData={userData}
+          myShops={myShops}
+          setSearchParams={setSearchParams}
+        />
       </motion.div>
     </div>
   );

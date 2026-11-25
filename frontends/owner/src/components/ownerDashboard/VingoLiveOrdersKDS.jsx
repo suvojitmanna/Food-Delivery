@@ -23,7 +23,7 @@ import { MdSoupKitchen } from "react-icons/md";
 import { serverUrl, glassToast, playNotificationSound } from "../../config";
 import { updateRealtimeOrderStatus, setMyOrders } from "../../redux/userSlice";
 
-const ZomatoLiveOrdersKDS = ({ shopData }) => {
+const VingoLiveOrdersKDS = ({ shopData }) => {
   const dispatch = useDispatch();
   const { myOrders } = useSelector((state) => state.user);
   const [activeKdsTab, setActiveKdsTab] = useState("incoming");
@@ -742,4 +742,4 @@ const ZomatoLiveOrdersKDS = ({ shopData }) => {
   );
 };
 
-export default ZomatoLiveOrdersKDS;
+export default VingoLiveOrdersKDS;

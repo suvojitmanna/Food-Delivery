@@ -24,10 +24,23 @@ const OwnerHeader = ({ shopData, onNavigate, onOpenCouponModal }) => {
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [showStatusModal, setShowStatusModal] = useState(false);
 
-  const isOpen = shopData?.isOpen !== false;
+  const isVerified = !["draft", "under_review", "rejected"].includes(
+    shopData?.onboardingStatus
+  );
+  const isOpen = isVerified && shopData?.isOpen !== false;
   const isRushMode = shopData?.rushMode === true;
 
   const handleToggleOnlineStatus = async () => {
+    if (!isVerified) {
+      glassToast(
+        shopData?.onboardingStatus === "rejected"
+          ? "Verification rejected. Update & resubmit your details first."
+          : "Pending Vingo Admin verification — outlet cannot go live yet.",
+        "error"
+      );
+      setShowStatusModal(false);
+      return;
+    }
     try {
       setIsTogglingStatus(true);
       const nextIsOpen = !isOpen;
@@ -126,7 +139,7 @@ const OwnerHeader = ({ shopData, onNavigate, onOpenCouponModal }) => {
               <FaCrown className="text-amber-500" />
               {shopData?.isFranchise
                 ? `OFFICIAL ${shopData.name?.toUpperCase()} FRANCHISE PARTNER`
-                : "ZOMATO RESTAURANT PARTNER"}
+                : "VINGO RESTAURANT PARTNER"}
             </span>
             <span className="w-1 h-1 rounded-full bg-gray-300 dark:bg-zinc-700" />
             <span className="text-[10px] font-bold text-gray-500 dark:text-zinc-400">
@@ -141,32 +154,65 @@ const OwnerHeader = ({ shopData, onNavigate, onOpenCouponModal }) => {
                 {shopData.outletName}
               </span>
             )}
-            <span
-              className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-emerald-500 text-white text-[10px] font-black"
-              title="Verified Merchant Partner"
-            >
-              ✓
-            </span>
+            {isVerified ? (
+              <span
+                className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-emerald-500 text-white text-[10px] font-black"
+                title="Verified Merchant Partner"
+              >
+                ✓
+              </span>
+            ) : (
+              <span className="text-[10px] font-sans font-black uppercase px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800/50">
+                {shopData?.onboardingStatus === "rejected"
+                  ? "Rejected"
+                  : "Pending Admin Verify"}
+              </span>
+            )}
           </h1>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 self-start md:self-center">
 
           <button
-            onClick={() => setShowStatusModal(true)}
+            onClick={() => {
+              if (!isVerified) {
+                glassToast(
+                  "Pending Vingo Admin verification — your outlet cannot go live yet.",
+                  "error"
+                );
+                return;
+              }
+              setShowStatusModal(true);
+            }}
             className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-black transition-all shadow-sm cursor-pointer border ${
-              isOpen
-                ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-100"
-                : "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800/60 hover:bg-rose-100"
+              !isVerified
+                ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60"
+                : isOpen
+                  ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-100"
+                  : "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800/60 hover:bg-rose-100"
             }`}
-            title="Click to toggle restaurant accepting orders"
+            title={
+              isVerified
+                ? "Click to toggle restaurant accepting orders"
+                : "Locked until Vingo Admin verifies your outlet"
+            }
           >
             <span
               className={`w-2 h-2 rounded-full ${
-                isOpen ? "bg-emerald-500 animate-ping" : "bg-rose-500"
+                !isVerified
+                  ? "bg-amber-500"
+                  : isOpen
+                    ? "bg-emerald-500 animate-ping"
+                    : "bg-rose-500"
               }`}
             />
-            <span>{isOpen ? "ONLINE (Accepting Orders)" : "OFFLINE (Paused)"}</span>
+            <span>
+              {!isVerified
+                ? "NOT LIVE (Awaiting Verification)"
+                : isOpen
+                  ? "ONLINE (Accepting Orders)"
+                  : "OFFLINE (Paused)"}
+            </span>
           </button>
 
           <button
