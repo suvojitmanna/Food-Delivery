@@ -3,6 +3,8 @@ import {
   FiShoppingBag,
   FiUsers,
   FiTag,
+  FiShield,
+  FiLayers,
 } from "react-icons/fi";
 import {
   MdStorefront,
@@ -100,4 +102,72 @@ export const getAdminNavItemById = (id) => {
     if (found) return found;
   }
   return ADMIN_NAV_SECTIONS[0].items[0];
+};
+
+export const SHOP_INSPECT_NAV_SECTIONS = [
+  {
+    group: "Inspect A–Z",
+    items: [
+      {
+        id: "overview",
+        label: "Overview & Contact",
+        shortLabel: "Overview",
+        description: "KPIs, outlet profile & owner contact",
+        icon: MdStorefront,
+      },
+      {
+        id: "menu",
+        label: "All Menu",
+        shortLabel: "All Menu",
+        description: "Dishes, pricing & stock controls",
+        icon: FaUtensils,
+        countKey: "menuCount",
+      },
+      {
+        id: "kyc",
+        label: "Bank & KYC Docs",
+        shortLabel: "Bank & KYC",
+        description: "Payout account, FSSAI, PAN & GST",
+        icon: FiShield,
+      },
+      {
+        id: "orders",
+        label: "Orders",
+        shortLabel: "Orders",
+        description: "Outlet order history & status overrides",
+        icon: FiShoppingBag,
+        countKey: "ordersCount",
+        countTone: "rose",
+      },
+    ],
+  },
+  {
+    group: "Owner Portfolio",
+    items: [
+      {
+        id: "shops",
+        label: "Owner Shops",
+        shortLabel: "Owner Shops",
+        description: "All outlets owned by this partner",
+        icon: FiLayers,
+        countKey: "ownerShopsCount",
+      },
+    ],
+  },
+];
+
+export const VALID_INSPECT_TABS = new Set([
+  "overview",
+  "menu",
+  "kyc",
+  "orders",
+  "shops",
+]);
+
+export const getShopInspectNavItemById = (id) => {
+  for (const section of SHOP_INSPECT_NAV_SECTIONS) {
+    const found = section.items.find((item) => item.id === id);
+    if (found) return found;
+  }
+  return SHOP_INSPECT_NAV_SECTIONS[0].items[0];
 };

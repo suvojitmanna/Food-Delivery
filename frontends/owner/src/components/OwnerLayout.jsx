@@ -28,8 +28,8 @@ const OwnerLayout = ({ children }) => {
       const next = !prev;
       try {
         localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next));
-      } catch {
-        // Ignore storage write errors
+      } catch (e){
+        console.log(e);
       }
       return next;
     });

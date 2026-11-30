@@ -318,7 +318,6 @@ const SidebarNavBody = ({
 
   return (
     <div className="flex flex-col h-full w-full">
-      {/* Top Brand Header */}
       <div
         className={`h-16 shrink-0 flex items-center border-b border-slate-200/70 dark:border-zinc-800/80 ${isCompact ? "justify-center px-2" : "justify-between px-4"
           }`}
@@ -381,7 +380,6 @@ const SidebarNavBody = ({
         )}
       </div>
 
-      {/* Expand button when desktop sidebar is collapsed */}
       {isCompact && (
         <div className="px-3 pt-2.5 flex justify-center">
           <motion.button
@@ -398,7 +396,6 @@ const SidebarNavBody = ({
         </div>
       )}
 
-      {/* Active Kitchen Switcher Card */}
       <div className="px-3 pt-3 pb-1 relative shrink-0" ref={outletMenuRef}>
         {myShopData ? (
           <>
@@ -429,10 +426,10 @@ const SidebarNavBody = ({
                   )}
                   <span
                     className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white dark:border-zinc-900 ${!isActiveShopVerified
-                        ? "bg-amber-500"
-                        : isActiveShopOpen
-                          ? "bg-emerald-500"
-                          : "bg-rose-500"
+                      ? "bg-amber-500"
+                      : isActiveShopOpen
+                        ? "bg-emerald-500"
+                        : "bg-rose-500"
                       }`}
                   />
                 </div>
@@ -525,8 +522,8 @@ const SidebarNavBody = ({
                             );
                           }}
                           className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-xl text-left transition cursor-pointer ${isCurrent
-                              ? "bg-orange-50 dark:bg-orange-950/40 text-[#ff4d2d] border border-orange-200/70 dark:border-orange-900/50"
-                              : "hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200"
+                            ? "bg-orange-50 dark:bg-orange-950/40 text-[#ff4d2d] border border-orange-200/70 dark:border-orange-900/50"
+                            : "hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200"
                             }`}
                         >
                           <div className="flex items-center gap-2 min-w-0">
@@ -578,7 +575,6 @@ const SidebarNavBody = ({
         )}
       </div>
 
-      {/* Navigation Sections */}
       <nav
         aria-label="Restaurant owner navigation"
         className="flex-1 overflow-y-auto px-3 py-3 space-y-5"
@@ -614,8 +610,8 @@ const SidebarNavBody = ({
                     title={isCompact ? item.label : undefined}
                     aria-current={item.isActive ? "page" : undefined}
                     className={`relative w-full flex items-center rounded-xl transition-colors duration-150 cursor-pointer group ${isCompact
-                        ? "justify-center h-11 px-2"
-                        : "justify-between gap-2.5 px-3 py-2.5"
+                      ? "justify-center h-11 px-2"
+                      : "justify-between gap-2.5 px-3 py-2.5"
                       } ${item.isActive ? "text-white" : inactiveClass}`}
                   >
                     {item.isActive && (
@@ -645,10 +641,10 @@ const SidebarNavBody = ({
                       <Icon
                         size={18}
                         className={`shrink-0 transition-transform duration-150 group-hover:scale-110 ${item.isActive
-                            ? "text-white"
-                            : isEmerald
-                              ? "text-emerald-600 dark:text-emerald-400"
-                              : "text-slate-400 dark:text-zinc-400 group-hover:text-[#ff4d2d]"
+                          ? "text-white"
+                          : isEmerald
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-slate-400 dark:text-zinc-400 group-hover:text-[#ff4d2d]"
                           }`}
                       />
                       {!isCompact && (
@@ -678,10 +674,10 @@ const SidebarNavBody = ({
                       item.badge !== undefined && (
                         <span
                           className={`absolute z-10 top-1.5 right-1.5 w-2 h-2 rounded-full ring-2 ring-white dark:ring-zinc-950 ${item.badgeTone === "urgent"
-                              ? "bg-[#ff4d2d] animate-ping"
-                              : item.badgeTone === "danger"
-                                ? "bg-rose-500"
-                                : "bg-orange-400"
+                            ? "bg-[#ff4d2d] animate-ping"
+                            : item.badgeTone === "danger"
+                              ? "bg-rose-500"
+                              : "bg-orange-400"
                             }`}
                         />
                       )}
@@ -693,7 +689,6 @@ const SidebarNavBody = ({
         ))}
       </nav>
 
-      {/* Bottom Utility & Partner Account Footer */}
       <div className="shrink-0 border-t border-slate-200/80 dark:border-zinc-800/80 p-3 space-y-1.5 bg-slate-50/50 dark:bg-zinc-950/60">
         <motion.button
           type="button"
@@ -826,7 +821,6 @@ const OwnerSidebar = ({
 
   return (
     <>
-      {/* Desktop Fixed Left Sidebar */}
       <aside
         className={`hidden lg:flex flex-col fixed top-0 left-0 bottom-0 z-40 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-xl border-r border-slate-200/80 dark:border-zinc-800/80 shadow-[4px_0_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-none transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] select-none ${collapsed ? "w-[78px]" : "w-[264px]"
           }`}
@@ -841,7 +835,6 @@ const OwnerSidebar = ({
         />
       </aside>
 
-      {/* Mobile / Tablet Slide-over Drawer */}
       <AnimatePresence>
         {mobileOpen && (
           <>

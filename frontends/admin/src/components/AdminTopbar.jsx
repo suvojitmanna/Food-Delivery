@@ -75,7 +75,6 @@ const AdminTopbar = ({
   return (
     <header className="sticky top-0 z-30 h-[68px] w-full bg-white/80 dark:bg-zinc-950/80 backdrop-blur-xl border-b border-slate-200/80 dark:border-zinc-800/80 shadow-[0_4px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-none transition-colors duration-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex items-center justify-between gap-3">
-        {/* Left: Mobile Trigger + Optional Extra + Animated Page Title */}
         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
           {onOpenMobileSidebar && (
             <motion.button
@@ -127,7 +126,6 @@ const AdminTopbar = ({
           </AnimatePresence>
         </div>
 
-        {/* Right: Live Pill + Page Actions + Theme + Refresh + Profile */}
         <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
           {liveLabel && (
             <div className="hidden xl:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-900/40 text-xs font-bold">
@@ -137,33 +135,6 @@ const AdminTopbar = ({
           )}
 
           {rightActions}
-
-          <motion.button
-            type="button"
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.94 }}
-            onClick={() => dispatch(toggleTheme())}
-            aria-label="Toggle dark mode"
-            title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
-            className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-100/90 dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 text-slate-700 dark:text-amber-400 hover:bg-rose-50 dark:hover:bg-zinc-800 hover:border-rose-200 dark:hover:border-zinc-700 flex items-center justify-center transition cursor-pointer overflow-hidden"
-          >
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.span
-                key={theme === "dark" ? "sun" : "moon"}
-                initial={{ rotate: -40, scale: 0.65, opacity: 0 }}
-                animate={{ rotate: 0, scale: 1, opacity: 1 }}
-                exit={{ rotate: 40, scale: 0.65, opacity: 0 }}
-                transition={{ duration: 0.16 }}
-                className="flex items-center justify-center"
-              >
-                {theme === "dark" ? (
-                  <FiSun size={17} className="text-amber-400" />
-                ) : (
-                  <FiMoon size={17} className="text-slate-700" />
-                )}
-              </motion.span>
-            </AnimatePresence>
-          </motion.button>
 
           {onRefresh && (
             <motion.button
@@ -183,7 +154,6 @@ const AdminTopbar = ({
             </motion.button>
           )}
 
-          {/* Profile Menu */}
           <div className="relative pl-1 border-l border-slate-200/80 dark:border-zinc-800" ref={profileRef}>
             <motion.button
               type="button"
