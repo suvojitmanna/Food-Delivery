@@ -6,6 +6,48 @@ import DeliverAssignment from "../models/deliveryAssignment.model.js";
 import "../models/brand.model.js";
 import "../models/address.model.js";
 
+const parseTimeToMinutes = (timeStr = "09:00") => {
+  if (!timeStr) return 540;
+  const isPM = /pm/i.test(timeStr);
+  const isAM = /am/i.test(timeStr);
+  const clean = String(timeStr).replace(/(am|pm)/i, "").trim();
+  const parts = clean.split(":").map(Number);
+  let h = parts[0] || 0;
+  const m = parts[1] || 0;
+  if (isPM && h < 12) h += 12;
+  if (isAM && h === 12) h = 0;
+  return h * 60 + m;
+};
+
+const isShopCurrentlyOpenNow = (shop, now = new Date()) => {
+  if (!shop) return false;
+  if (["draft", "under_review", "rejected"].includes(shop.onboardingStatus)) {
+    return false;
+  }
+  if (shop.isOpen === false) return false;
+
+  const weekdayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const todayShort = weekdayNames[now.getDay()];
+  if (
+    Array.isArray(shop.openDays) &&
+    shop.openDays.length > 0 &&
+    !shop.openDays.some(
+      (d) => String(d).trim().slice(0, 3).toLowerCase() === todayShort.toLowerCase()
+    )
+  ) {
+    return false;
+  }
+
+  const openMins = parseTimeToMinutes(shop.openTime || "09:00");
+  const closeMins = parseTimeToMinutes(shop.closeTime || "22:00");
+  const currentMins = now.getHours() * 60 + now.getMinutes();
+
+  if (openMins < closeMins) {
+    return currentMins >= openMins && currentMins < closeMins;
+  }
+  return currentMins >= openMins || currentMins < closeMins;
+};
+
 export const getAdminOverview = async (req, res) => {
   try {
     const [
@@ -14,7 +56,7 @@ export const getAdminOverview = async (req, res) => {
       totalDeliveryBoys,
       onlineDeliveryBoys,
       totalShops,
-      openShops,
+      candidateOpenShops,
       pendingVerificationShops,
       rejectedShops,
       totalMenuItems,
@@ -29,7 +71,10 @@ export const getAdminOverview = async (req, res) => {
       User.countDocuments({ role: "deliveryBoy" }),
       User.countDocuments({ role: "deliveryBoy", isOnline: true }),
       Shop.countDocuments(),
-      Shop.countDocuments({ isOpen: true }),
+      Shop.find({
+        isOpen: { $ne: false },
+        onboardingStatus: { $nin: ["draft", "under_review", "rejected"] },
+      }).select("isOpen onboardingStatus openTime closeTime openDays"),
       Shop.countDocuments({ onboardingStatus: "under_review" }),
       Shop.countDocuments({ onboardingStatus: "rejected" }),
       Item.countDocuments(),
@@ -55,6 +100,11 @@ export const getAdminOverview = async (req, res) => {
         },
       ]),
     ]);
+
+    const now = new Date();
+    const openShops = candidateOpenShops.filter((s) =>
+      isShopCurrentlyOpenNow(s, now)
+    ).length;
 
     const totalRevenue = revenueResult[0]?.total || 0;
     const platformCommission = Math.round(totalRevenue * 0.15);

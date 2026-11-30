@@ -1,8 +1,3 @@
-/**
- * Shared localStorage draft helpers for Vingo owner forms.
- * Never store passwords, OTPs, or secrets in drafts.
- */
-
 const DRAFT_PREFIX = "vingo_owner_draft:";
 
 const cleanPart = (value, fallback = "anon") => {
@@ -18,8 +13,7 @@ export const DRAFT_KEYS = {
   addItem: (userId) => `${DRAFT_PREFIX}add_item:${cleanPart(userId)}`,
   editItem: (itemId) =>
     `${DRAFT_PREFIX}edit_item:${cleanPart(itemId, "unknown")}`,
-  coupon: (shopId) =>
-    `${DRAFT_PREFIX}coupon:${cleanPart(shopId, "default")}`,
+  coupon: (shopId) => `${DRAFT_PREFIX}coupon:${cleanPart(shopId, "default")}`,
   signin: () => `${DRAFT_PREFIX}signin`,
   signup: () => `${DRAFT_PREFIX}signup`,
   forgotPassword: () => `${DRAFT_PREFIX}forgot_password`,
@@ -48,7 +42,7 @@ export const writeDraft = (key, data) => {
       JSON.stringify({
         ...data,
         _updatedAt: Date.now(),
-      })
+      }),
     );
     return true;
   } catch {
@@ -60,8 +54,8 @@ export const clearDraft = (key) => {
   if (!key || typeof window === "undefined") return;
   try {
     window.localStorage.removeItem(key);
-  } catch {
-    // Ignore storage access errors
+  } catch (error) {
+    console.log(error);
   }
 };
 
@@ -73,8 +67,8 @@ const hasMeaningfulSubValues = (obj) =>
     if (val && typeof val === "object") {
       return Boolean(
         String(val.name || "").trim() ||
-          String(val.price || "").trim() ||
-          String(val.description || "").trim()
+        String(val.price || "").trim() ||
+        String(val.description || "").trim(),
       );
     }
     return Boolean(val);

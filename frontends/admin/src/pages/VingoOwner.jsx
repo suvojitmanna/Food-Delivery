@@ -14,6 +14,8 @@ import {
   FiAlertCircle,
   FiCheckCircle,
   FiXCircle,
+  FiArrowLeft,
+  FiClock,
 } from "react-icons/fi";
 import {
   MdStorefront,
@@ -23,10 +25,15 @@ import {
 import { FaMotorcycle } from "react-icons/fa6";
 import { serverUrl, glassToast, playNotificationSound } from "../config";
 import AdminCouponsTab from "../components/AdminCouponsTab";
-import AdminShopInspectorModal from "../components/AdminShopInspectorModal";
+import AdminShopInspector from "../components/AdminShopInspector";
 import AdminSidebar from "../components/AdminSidebar";
 import AdminTopbar from "../components/AdminTopbar";
-import { getAdminNavItemById } from "../constants/adminNav";
+import {
+  getAdminNavItemById,
+  getShopInspectNavItemById,
+  VALID_INSPECT_TABS,
+} from "../constants/adminNav";
+import { getAdminShopStatusMeta } from "../utils/scheduleHelper";
 import { setUserData } from "../redux/userSlice";
 import socket from "../socket";
 
@@ -48,7 +55,27 @@ const VingoOwner = () => {
 
   const tabParam = searchParams.get("tab");
   const activeTab = VALID_TABS.has(tabParam) ? tabParam : "overview";
+  const inspectShopId = searchParams.get("inspectShop") || "";
+  const inspectOwnerId = searchParams.get("inspectOwner") || "";
+  const isInspectMode = Boolean(inspectShopId || inspectOwnerId);
+  const inspectTabParam = searchParams.get("inspectTab");
+  const inspectActiveTab = VALID_INSPECT_TABS.has(inspectTabParam)
+    ? inspectTabParam
+    : "overview";
+  const currentInspectKey = inspectShopId
+    ? `shop:${inspectShopId}`
+    : inspectOwnerId
+      ? `owner:${inspectOwnerId}`
+      : "";
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [, setScheduleTick] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setScheduleTick((t) => t + 1);
+    }, 60000);
+    return () => clearInterval(timer);
+  }, []);
 
   const setActiveTab = useCallback(
     (nextTab) => {
@@ -60,6 +87,28 @@ const VingoOwner = () => {
             next.delete("tab");
           } else {
             next.set("tab", nextTab);
+          }
+          next.delete("inspectShop");
+          next.delete("inspectOwner");
+          next.delete("inspectTab");
+          return next;
+        },
+        { replace: true }
+      );
+    },
+    [setSearchParams]
+  );
+
+  const setInspectActiveTab = useCallback(
+    (nextTab) => {
+      if (!VALID_INSPECT_TABS.has(nextTab)) return;
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (nextTab === "overview") {
+            next.delete("inspectTab");
+          } else {
+            next.set("inspectTab", nextTab);
           }
           return next;
         },
@@ -103,10 +152,16 @@ const VingoOwner = () => {
   const [userRoleFilter, setUserRoleFilter] = useState("all");
   const [shopVerificationFilter, setShopVerificationFilter] = useState("all");
 
-  const [inspectorOpen, setInspectorOpen] = useState(false);
-  const [inspectorLoading, setInspectorLoading] = useState(false);
+  const [loadedInspectKey, setLoadedInspectKey] = useState("");
   const [inspectorDetails, setInspectorDetails] = useState(null);
   const [verifyActionLoading, setVerifyActionLoading] = useState(false);
+  const inspectorLoading = Boolean(
+    currentInspectKey && loadedInspectKey !== currentInspectKey
+  );
+  const visibleInspectorDetails =
+    currentInspectKey && loadedInspectKey === currentInspectKey
+      ? inspectorDetails
+      : null;
 
   const [showAddItemModal, setShowAddItemModal] = useState(false);
   const [newItemData, setNewItemData] = useState({
@@ -317,6 +372,34 @@ const VingoOwner = () => {
             : s
         )
       );
+      setInspectorDetails((prev) =>
+        prev
+          ? {
+              ...prev,
+              shop:
+                prev.shop?._id === data.shopId
+                  ? {
+                      ...prev.shop,
+                      onboardingStatus: data.onboardingStatus,
+                      verificationNote: data.verificationNote,
+                      isOpen: data.isOpen,
+                    }
+                  : prev.shop,
+              ownerShops: Array.isArray(prev.ownerShops)
+                ? prev.ownerShops.map((os) =>
+                    os._id === data.shopId
+                      ? {
+                          ...os,
+                          onboardingStatus: data.onboardingStatus,
+                          verificationNote: data.verificationNote,
+                          isOpen: data.isOpen,
+                        }
+                      : os
+                  )
+                : prev.ownerShops,
+            }
+          : prev
+      );
     };
 
     socket.on("newOrder", handleNewOrder);
@@ -347,51 +430,113 @@ const VingoOwner = () => {
     }
   };
 
-  const openShopInspector = async (shopId) => {
-    if (!shopId) return;
-    setInspectorOpen(true);
-    setInspectorLoading(true);
-    try {
-      const { data } = await axios.get(
-        `${serverUrl}/api/admin/shops/${shopId}/details`,
-        { withCredentials: true }
-      );
-      if (data.success) {
-        setInspectorDetails(data);
+  const exitInspector = useCallback(
+    (targetTab) => {
+      setInspectorDetails(null);
+      setLoadedInspectKey("");
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("inspectShop");
+        next.delete("inspectOwner");
+        next.delete("inspectTab");
+        if (targetTab) {
+          if (targetTab === "overview") {
+            next.delete("tab");
+          } else if (VALID_TABS.has(targetTab)) {
+            next.set("tab", targetTab);
+          }
+        } else if (!next.get("tab")) {
+          next.set("tab", "shops");
+        }
+        return next;
+      });
+      if (!targetTab || targetTab === "shops") {
+        setShopVerificationFilter("all");
       }
-    } catch (error) {
-      glassToast(
-        error.response?.data?.message || "Failed to load restaurant details",
-        "error"
-      );
-      setInspectorOpen(false);
-    } finally {
-      setInspectorLoading(false);
-    }
-  };
+    },
+    [setSearchParams, setShopVerificationFilter]
+  );
 
-  const openOwnerInspector = async (ownerId) => {
-    if (!ownerId) return;
-    setInspectorOpen(true);
-    setInspectorLoading(true);
+  const openShopInspector = useCallback(
+    (shopId) => {
+      if (!shopId) return;
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        if (!next.get("tab")) {
+          next.set("tab", "shops");
+        }
+        next.set("inspectShop", shopId);
+        next.delete("inspectOwner");
+        next.delete("inspectTab");
+        return next;
+      });
+    },
+    [setSearchParams]
+  );
+
+  const openOwnerInspector = useCallback(
+    (ownerId) => {
+      if (!ownerId) return;
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.set("inspectOwner", ownerId);
+        next.delete("inspectShop");
+        next.delete("inspectTab");
+        return next;
+      });
+    },
+    [setSearchParams]
+  );
+
+  const reloadInspector = useCallback(async () => {
+    if (!currentInspectKey) return;
+    const endpoint = inspectShopId
+      ? `${serverUrl}/api/admin/shops/${inspectShopId}/details`
+      : `${serverUrl}/api/admin/owners/${inspectOwnerId}/details`;
     try {
-      const { data } = await axios.get(
-        `${serverUrl}/api/admin/owners/${ownerId}/details`,
-        { withCredentials: true }
-      );
+      const { data } = await axios.get(endpoint, { withCredentials: true });
       if (data.success) {
         setInspectorDetails(data);
+        setLoadedInspectKey(currentInspectKey);
       }
     } catch (error) {
       glassToast(
-        error.response?.data?.message || "Failed to load owner details",
+        error.response?.data?.message || "Failed to refresh restaurant details",
         "error"
       );
-      setInspectorOpen(false);
-    } finally {
-      setInspectorLoading(false);
     }
-  };
+  }, [currentInspectKey, inspectShopId, inspectOwnerId]);
+
+  useEffect(() => {
+    if (!currentInspectKey) return;
+    let ignore = false;
+    const endpoint = inspectShopId
+      ? `${serverUrl}/api/admin/shops/${inspectShopId}/details`
+      : `${serverUrl}/api/admin/owners/${inspectOwnerId}/details`;
+
+    const loadInspector = async () => {
+      try {
+        const { data } = await axios.get(endpoint, { withCredentials: true });
+        if (!ignore && data.success) {
+          setInspectorDetails(data);
+          setLoadedInspectKey(currentInspectKey);
+        }
+      } catch (error) {
+        if (!ignore) {
+          glassToast(
+            error.response?.data?.message || "Failed to load restaurant details",
+            "error"
+          );
+          exitInspector();
+        }
+      }
+    };
+
+    loadInspector();
+    return () => {
+      ignore = true;
+    };
+  }, [currentInspectKey, inspectShopId, inspectOwnerId, exitInspector]);
 
   const handleVerifyShop = async (shopId, action, note = "") => {
     setVerifyActionLoading(true);
@@ -455,6 +600,22 @@ const VingoOwner = () => {
         setShops((prev) =>
           prev.map((s) => (s._id === shop._id ? { ...s, isOpen: updatedStatus } : s))
         );
+        setInspectorDetails((prev) =>
+          prev
+            ? {
+                ...prev,
+                shop:
+                  prev.shop?._id === shop._id
+                    ? { ...prev.shop, isOpen: updatedStatus }
+                    : prev.shop,
+                ownerShops: Array.isArray(prev.ownerShops)
+                  ? prev.ownerShops.map((os) =>
+                      os._id === shop._id ? { ...os, isOpen: updatedStatus } : os
+                    )
+                  : prev.ownerShops,
+              }
+            : prev
+        );
         glassToast(`${shop.name} is now ${updatedStatus ? "OPEN" : "CLOSED"}`);
       }
     } catch (error) {
@@ -473,6 +634,9 @@ const VingoOwner = () => {
       });
       if (data.success) {
         setShops((prev) => prev.filter((s) => s._id !== shopId));
+        if (inspectShopId === shopId) {
+          exitInspector("shops");
+        }
         glassToast("Restaurant deleted successfully", "success");
       }
     } catch {
@@ -514,16 +678,26 @@ const VingoOwner = () => {
     }
   };
 
-  const handleUpdateOrderStatus = async (orderId, newStatus) => {
+  const handleUpdateOrderStatus = async (orderId, newStatus, shopId) => {
     try {
       const { data } = await axios.put(
         `${serverUrl}/api/admin/orders/${orderId}/status`,
-        { status: newStatus },
+        { status: newStatus, ...(shopId ? { shopId } : {}) },
         { withCredentials: true }
       );
       if (data.success) {
         setAllOrders((prev) =>
           prev.map((o) => (o._id === orderId ? { ...o, orderStatus: newStatus } : o))
+        );
+        setInspectorDetails((prev) =>
+          prev && Array.isArray(prev.orders)
+            ? {
+                ...prev,
+                orders: prev.orders.map((ord) =>
+                  ord._id === orderId ? { ...ord, status: newStatus } : ord
+                ),
+              }
+            : prev
         );
         glassToast(`Order status updated to ${newStatus}`, "success");
       }
@@ -544,6 +718,19 @@ const VingoOwner = () => {
         setMenuItems((prev) =>
           prev.map((i) => (i._id === item._id ? { ...i, isAvailable: updated } : i))
         );
+        setInspectorDetails((prev) =>
+          prev && prev.shop
+            ? {
+                ...prev,
+                shop: {
+                  ...prev.shop,
+                  items: (prev.shop.items || []).map((i) =>
+                    i._id === item._id ? { ...i, isAvailable: updated } : i
+                  ),
+                },
+              }
+            : prev
+        );
         glassToast(`${item.name} is now ${updated ? "IN STOCK" : "OUT OF STOCK"}`);
       }
     } catch {
@@ -559,6 +746,17 @@ const VingoOwner = () => {
       });
       if (data.success) {
         setMenuItems((prev) => prev.filter((i) => i._id !== itemId));
+        setInspectorDetails((prev) =>
+          prev && prev.shop
+            ? {
+                ...prev,
+                shop: {
+                  ...prev.shop,
+                  items: (prev.shop.items || []).filter((i) => i._id !== itemId),
+                },
+              }
+            : prev
+        );
         glassToast("Dish removed from menu", "success");
       }
     } catch {
@@ -684,7 +882,41 @@ const VingoOwner = () => {
   }, [usersList, searchQuery, userRoleFilter]);
 
   const activeSection = getAdminNavItemById(activeTab);
-  const ActiveSectionIcon = activeSection.icon;
+  const activeInspectSection = getShopInspectNavItemById(inspectActiveTab);
+  const ActiveSectionIcon = isInspectMode
+    ? activeInspectSection.icon
+    : activeSection.icon;
+  const inspectBackLabel =
+    activeTab === "users"
+      ? "Back to Users & Roles"
+      : "Back to All Shops";
+  const inspectContext = isInspectMode
+    ? {
+        active: true,
+        shop: visibleInspectorDetails?.shop || null,
+        owner:
+          visibleInspectorDetails?.owner ||
+          visibleInspectorDetails?.shop?.owner ||
+          null,
+        ownerShops: visibleInspectorDetails?.ownerShops || [],
+        loading: inspectorLoading,
+        activeTab: inspectActiveTab,
+        onSelectTab: setInspectActiveTab,
+        onExit: exitInspector,
+        backLabel: inspectBackLabel,
+      }
+    : null;
+
+  const topbarTitle = isInspectMode
+    ? activeInspectSection.label
+    : activeSection.label;
+  const topbarSubtitle = isInspectMode
+    ? `${
+        visibleInspectorDetails?.shop?.name ||
+        visibleInspectorDetails?.owner?.fullName ||
+        "Restaurant"
+      } • ${activeInspectSection.description}`
+    : `${activeSection.description} • Vingo Master Control Center`;
 
   return (
     <div className="w-full min-h-screen flex bg-[#f8fafc] dark:bg-[black] text-slate-800 dark:text-zinc-100 transition-colors duration-200 font-sans">
@@ -693,8 +925,12 @@ const VingoOwner = () => {
         onSelectTab={(tabId) => {
           setActiveTab(tabId);
           setSearchQuery("");
+          if (tabId === "shops") {
+            setShopVerificationFilter("all");
+          }
         }}
         stats={stats}
+        inspectContext={inspectContext}
         mobileOpen={mobileSidebarOpen}
         onCloseMobile={() => setMobileSidebarOpen(false)}
       />
@@ -703,17 +939,36 @@ const VingoOwner = () => {
         <AdminTopbar
           onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
           icon={ActiveSectionIcon}
-          title={activeSection.label}
-          subtitle={`${activeSection.description} • Vingo Master Control Center`}
-          badgeText="HQ Owner"
+          title={topbarTitle}
+          subtitle={topbarSubtitle}
+          badgeText={isInspectMode ? "Inspect A–Z" : "HQ Owner"}
           liveLabel="Live Real-time"
+          leftExtra={
+            isInspectMode ? (
+              <motion.button
+                type="button"
+                whileHover={{ x: -2 }}
+                whileTap={{ scale: 0.94 }}
+                onClick={() => exitInspector()}
+                className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-100/90 dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 hover:border-[#E23744]/50 text-slate-700 dark:text-zinc-300 flex items-center justify-center transition cursor-pointer shrink-0"
+                title={inspectBackLabel}
+                aria-label={inspectBackLabel}
+              >
+                <FiArrowLeft size={17} />
+              </motion.button>
+            ) : null
+          }
           onRefresh={() => {
             fetchOverview();
-            if (activeTab === "shops") fetchShops();
-            if (activeTab === "delivery") fetchDeliveryBoys();
-            if (activeTab === "orders") fetchOrders();
-            if (activeTab === "menu") fetchMenuItems();
-            if (activeTab === "users") fetchUsers();
+            if (isInspectMode) {
+              reloadInspector();
+            } else {
+              if (activeTab === "shops") fetchShops();
+              if (activeTab === "delivery") fetchDeliveryBoys();
+              if (activeTab === "orders") fetchOrders();
+              if (activeTab === "menu") fetchMenuItems();
+              if (activeTab === "users") fetchUsers();
+            }
             glassToast("Dashboard data refreshed", "success");
           }}
           refreshing={refreshing}
@@ -759,6 +1014,25 @@ const VingoOwner = () => {
 
         <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
 
+        {isInspectMode ? (
+          <AdminShopInspector
+            key={currentInspectKey || "inspector"}
+            loading={inspectorLoading}
+            details={visibleInspectorDetails}
+            activeTab={inspectActiveTab}
+            onSelectTab={setInspectActiveTab}
+            onBack={() => exitInspector()}
+            backLabel={inspectBackLabel}
+            onVerifyAction={handleVerifyShop}
+            onToggleShopStatus={handleToggleShopStatus}
+            onSelectShopId={openShopInspector}
+            onToggleItemAvailability={handleToggleItemAvailability}
+            onDeleteItem={handleDeleteItem}
+            onUpdateOrderStatus={handleUpdateOrderStatus}
+            actionLoading={verifyActionLoading}
+          />
+        ) : (
+          <>
                 {activeTab === "overview" && (
           <motion.div
             initial={{ opacity: 0, y: 8 }}
@@ -825,7 +1099,11 @@ const VingoOwner = () => {
                     {stats.totalShops}
                   </h3>
                   <p className="text-[11px] text-orange-600 dark:text-orange-400 font-semibold mt-1">
-                    {stats.openShops} Open • {stats.pendingVerificationShops || 0} Pending Review
+                    {shops.length > 0
+                      ? shops.filter((s) => getAdminShopStatusMeta(s).isCurrentlyOpen)
+                          .length
+                      : stats.openShops}{" "}
+                    Open • {stats.pendingVerificationShops || 0} Pending Review
                   </p>
                 </div>
               </div>
@@ -876,10 +1154,13 @@ const VingoOwner = () => {
                   <FiShoppingBag size={15} /> Inspect Live Orders
                 </button>
                 <button
-                  onClick={() => setActiveTab("shops")}
+                  onClick={() => {
+                    setShopVerificationFilter("all");
+                    setActiveTab("shops");
+                  }}
                   className="px-4 py-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 text-xs font-bold flex items-center gap-1.5 hover:bg-gray-200 dark:hover:bg-zinc-700 transition cursor-pointer"
                 >
-                  <MdStorefront size={15} /> Manage All Shops
+                  <MdStorefront size={15} /> Show All Shops
                 </button>
               </div>
             </div>
@@ -963,7 +1244,10 @@ const VingoOwner = () => {
                     Active Restaurants
                   </h4>
                   <button
-                    onClick={() => setActiveTab("shops")}
+                    onClick={() => {
+                      setShopVerificationFilter("all");
+                      setActiveTab("shops");
+                    }}
                     className="text-xs font-bold text-[#E23744] hover:underline cursor-pointer"
                   >
                     View All
@@ -973,47 +1257,33 @@ const VingoOwner = () => {
                 <div className="space-y-3">
                   {recentShops.length > 0 ? (
                     recentShops.map((shop) => {
-                      const isPending = shop.onboardingStatus === "under_review";
-                      const isRejected = shop.onboardingStatus === "rejected";
+                      const statusMeta = getAdminShopStatusMeta(shop);
                       return (
                         <div
                           key={shop._id}
                           onClick={() => openShopInspector(shop._id)}
-                          className="flex items-center justify-between p-2.5 rounded-xl border border-gray-100 dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800/40 transition cursor-pointer"
+                          className="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-gray-100 dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800/40 transition cursor-pointer"
                         >
-                          <div className="flex items-center gap-2.5">
+                          <div className="flex items-center gap-2.5 min-w-0">
                             <img
                               src={shop.image}
                               alt={shop.name}
-                              className="w-10 h-10 rounded-xl object-cover bg-gray-100 dark:bg-zinc-800"
+                              className="w-10 h-10 rounded-xl object-cover bg-gray-100 dark:bg-zinc-800 shrink-0"
                             />
-                            <div>
-                              <p className="text-xs font-bold text-gray-900 dark:text-white truncate max-w-[130px]">
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-gray-900 dark:text-white truncate max-w-[140px]">
                                 {shop.name}
                               </p>
-                              <p className="text-[10px] text-gray-400 truncate max-w-[130px]">
-                                {shop.city} • Owner: {shop.owner?.fullName || "N/A"}
+                              <p className="text-[10px] text-gray-400 truncate max-w-[165px]">
+                                {shop.city} • {statusMeta.timing.formattedOpen} –{" "}
+                                {statusMeta.timing.formattedClose}
                               </p>
                             </div>
                           </div>
                           <span
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                              isPending
-                                ? "bg-amber-50 dark:bg-amber-950/40 text-amber-600"
-                                : isRejected
-                                  ? "bg-rose-50 dark:bg-rose-950/40 text-rose-600"
-                                  : shop.isOpen
-                                    ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600"
-                                    : "bg-gray-100 dark:bg-zinc-800 text-gray-400"
-                            }`}
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${statusMeta.badgeClass}`}
                           >
-                            {isPending
-                              ? "Pending"
-                              : isRejected
-                                ? "Rejected"
-                                : shop.isOpen
-                                  ? "Open"
-                                  : "Closed"}
+                            {statusMeta.shortLabel}
                           </span>
                         </div>
                       );
@@ -1219,7 +1489,7 @@ const VingoOwner = () => {
               <div className="flex flex-wrap items-center gap-2 justify-between">
                 <div className="flex flex-wrap gap-1.5">
                   {[
-                    { id: "all", label: `All (${shops.length})` },
+                    { id: "all", label: `Show All Shops (${shops.length})` },
                     {
                       id: "under_review",
                       label: `Pending (${shops.filter((s) => s.onboardingStatus === "under_review").length})`,
@@ -1256,8 +1526,8 @@ const VingoOwner = () => {
                   const isVerified = !["draft", "under_review", "rejected"].includes(
                     shop.onboardingStatus
                   );
-                  const isPending = shop.onboardingStatus === "under_review";
                   const isRejected = shop.onboardingStatus === "rejected";
+                  const statusMeta = getAdminShopStatusMeta(shop);
                   return (
                     <div
                       key={shop._id}
@@ -1275,23 +1545,9 @@ const VingoOwner = () => {
                               {shop.name}
                             </h4>
                             <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
-                                isPending
-                                  ? "bg-amber-50 dark:bg-amber-950/40 text-amber-600"
-                                  : isRejected
-                                    ? "bg-rose-50 dark:bg-rose-950/40 text-rose-600"
-                                    : shop.isOpen
-                                      ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600"
-                                      : "bg-gray-100 dark:bg-zinc-800 text-gray-400"
-                              }`}
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${statusMeta.badgeClass}`}
                             >
-                              {isPending
-                                ? "Pending Verify"
-                                : isRejected
-                                  ? "Rejected"
-                                  : shop.isOpen
-                                    ? "Verified • Open"
-                                    : "Verified • Closed"}
+                              {statusMeta.verifiedLabel}
                             </span>
                           </div>
                           <p className="text-xs text-gray-500 dark:text-zinc-400 mt-0.5 truncate">
@@ -1301,6 +1557,19 @@ const VingoOwner = () => {
                           </p>
                           <p className="text-[11px] text-gray-400 truncate mt-0.5">
                             {shop.address}
+                          </p>
+                          <p className="text-[11px] font-semibold text-gray-500 dark:text-zinc-400 truncate mt-1 flex items-center gap-1 tabular-nums">
+                            <FiClock
+                              size={11}
+                              className={
+                                statusMeta.isCurrentlyOpen
+                                  ? "text-emerald-500 shrink-0"
+                                  : "text-rose-500 shrink-0"
+                              }
+                            />
+                            <span className="truncate">
+                              {statusMeta.timingLabel}
+                            </span>
                           </p>
                         </div>
                       </div>
@@ -1809,6 +2078,8 @@ const VingoOwner = () => {
         {activeTab === "coupons" && (
           <AdminCouponsTab shops={shops} />
         )}
+          </>
+        )}
       </div>
 
       {showAddItemModal && (
@@ -1964,19 +2235,6 @@ const VingoOwner = () => {
           </div>
         </div>
       )}
-
-      <AdminShopInspectorModal
-        isOpen={inspectorOpen}
-        loading={inspectorLoading}
-        details={inspectorDetails}
-        onClose={() => {
-          setInspectorOpen(false);
-          setInspectorDetails(null);
-        }}
-        onVerifyAction={handleVerifyShop}
-        onSelectShopId={openShopInspector}
-        actionLoading={verifyActionLoading}
-      />
       </div>
     </div>
   );

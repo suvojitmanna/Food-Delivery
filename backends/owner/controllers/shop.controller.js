@@ -108,8 +108,8 @@ const parseListField = (value, fallback = []) => {
       if (Array.isArray(parsed)) {
         return parsed.map((v) => String(v).trim()).filter(Boolean);
       }
-    } catch {
-      // Fallback to comma-separated list
+    } catch (e){
+      console.log(e);
     }
     return trimmed
       .split(",")

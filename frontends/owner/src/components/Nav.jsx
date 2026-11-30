@@ -33,7 +33,9 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { RiEBikeLine } from "react-icons/ri";
 import { detectCurrentGPSLocation } from "../utils/location";
 import { getShopTimingInfo } from "../utils/scheduleHelper";
+import { isShopVerifiedStatus, isShopOpenStatus } from "../utils/shopStatus";
 import EmailOtpVerifier from "./common/EmailOtpVerifier";
+import ShopOpenCloseToggle from "./common/ShopOpenCloseToggle";
 
 const LocationMenu = ({
   menuRef,
@@ -701,10 +703,6 @@ const Nav = ({
   }, [location.pathname, location.search, myShopData]);
 
   const LayoutPageIcon = layoutPageMeta.icon;
-  const isOwnerShopVerified = !["draft", "under_review", "rejected"].includes(
-    myShopData?.onboardingStatus
-  );
-  const isOwnerShopOpen = isOwnerShopVerified && myShopData?.isOpen !== false;
 
   return (
     <>
@@ -859,10 +857,22 @@ const Nav = ({
                                     <p className="text-xs font-bold truncate">{s.name}</p>
                                     <p className="text-[10px] text-slate-500 dark:text-zinc-400 truncate flex items-center gap-1">
                                       <span
-                                        className={`w-1.5 h-1.5 rounded-full ${s.isOpen !== false ? "bg-emerald-500" : "bg-rose-500"
-                                          }`}
+                                        className={`w-1.5 h-1.5 rounded-full ${
+                                          !isShopVerifiedStatus(s)
+                                            ? "bg-amber-500"
+                                            : isShopOpenStatus(s)
+                                              ? "bg-emerald-500"
+                                              : "bg-rose-500"
+                                        }`}
                                       />
-                                      {s.outletName || s.city || "Branch"}
+                                      <span className="truncate">
+                                        {s.outletName || s.city || "Branch"} ·{" "}
+                                        {!isShopVerifiedStatus(s)
+                                          ? "Pending"
+                                          : isShopOpenStatus(s)
+                                            ? "Open"
+                                            : "Closed"}
+                                      </span>
                                     </p>
                                   </div>
                                 </div>
@@ -1036,39 +1046,13 @@ const Nav = ({
               )}
 
               {insideOwnerLayout && myShopData && (
-                <motion.button
-                  type="button"
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.97 }}
-                  onClick={() => navigate("/?tab=outlets")}
-                  className={`hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[11px] font-extrabold cursor-pointer transition ${
-                    !isOwnerShopVerified
-                      ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200/80 dark:border-amber-900/40"
-                      : isOwnerShopOpen
-                        ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200/80 dark:border-emerald-900/40"
-                        : "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-rose-200/80 dark:border-rose-900/40"
-                  }`}
-                  title="Manage outlet availability"
-                >
-                  <span
-                    className={`w-2 h-2 rounded-full ${
-                      !isOwnerShopVerified
-                        ? "bg-amber-500"
-                        : isOwnerShopOpen
-                          ? "bg-emerald-500 animate-pulse"
-                          : "bg-rose-500"
-                    }`}
-                  />
-                  <span>
-                    {!isOwnerShopVerified
-                      ? myShopData.onboardingStatus === "rejected"
-                        ? "Rejected"
-                        : "Pending Verify"
-                      : isOwnerShopOpen
-                        ? "Kitchen Live"
-                        : "Kitchen Paused"}
-                  </span>
-                </motion.button>
+                <ShopOpenCloseToggle
+                  shop={myShopData}
+                  variant="nav"
+                  onUnverifiedClick={() =>
+                    navigate(`/create-edit-shop?mode=edit&shopId=${myShopData._id}`)
+                  }
+                />
               )}
 
               <div className="relative" ref={dropdownRef}>
