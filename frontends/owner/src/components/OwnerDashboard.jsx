@@ -18,8 +18,12 @@ import {
   FiDollarSign,
   FiStar,
   FiShoppingBag,
+  FiClock,
 } from "react-icons/fi";
+import { FaStore } from "react-icons/fa6";
 import { playNotificationSound } from "../config";
+import ShopOpenCloseToggle from "./common/ShopOpenCloseToggle";
+import { getOwnerShopStatusMeta } from "../utils/shopStatus";
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -78,6 +82,14 @@ const Dashboard = ({ shopData, onNavigate }) => {
   const [isAscending, setIsAscending] = useState(false);
   const [showCouponModal, setShowCouponModal] = useState(false);
   const [selectedCouponShop, setSelectedCouponShop] = useState(null);
+  const [, setScheduleTick] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setScheduleTick((t) => t + 1);
+    }, 60000);
+    return () => clearInterval(timer);
+  }, []);
 
   const availabilityCounts = useMemo(() => {
     const items = shopData.items || [];
@@ -87,9 +99,9 @@ const Dashboard = ({ shopData, onNavigate }) => {
   }, [shopData.items]);
 
   const shopId = shopData?._id;
-  const isShopVerified = !["draft", "under_review", "rejected"].includes(
-    shopData?.onboardingStatus
-  );
+  const statusMeta = getOwnerShopStatusMeta(shopData);
+  const isShopVerified = statusMeta.isVerified;
+  const isShopOpen = statusMeta.isCurrentlyOpen;
 
   const pendingIncomingCount = useMemo(() => {
     if (!Array.isArray(myOrders) || !shopId) return 0;
@@ -277,6 +289,92 @@ const Dashboard = ({ shopData, onNavigate }) => {
           </button>
         </motion.div>
       )}
+
+      <motion.div
+        variants={itemVariants}
+        className="bg-white dark:bg-zinc-900 rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 dark:border-zinc-800 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="relative w-11 h-11 rounded-xl overflow-hidden bg-slate-100 dark:bg-zinc-800 border border-slate-200/70 dark:border-zinc-700 shrink-0 flex items-center justify-center">
+            {shopData.image ? (
+              <img
+                src={shopData.image}
+                alt={shopData.name}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <FaStore size={16} className="text-[#ff4d2d]" />
+            )}
+            <span
+              className={`absolute bottom-0.5 right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white dark:border-zinc-900 ${
+                !isShopVerified
+                  ? "bg-amber-500"
+                  : isShopOpen
+                    ? "bg-emerald-500"
+                    : "bg-rose-500"
+              }`}
+            />
+          </div>
+
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="text-sm sm:text-base font-black text-slate-900 dark:text-white truncate">
+                {shopData.name}
+              </h2>
+              <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase bg-orange-50 dark:bg-orange-950/60 text-[#ff4d2d] border border-orange-200/70 dark:border-orange-900/40 shrink-0">
+                {shopData.outletName || shopData.city || "Main Outlet"}
+              </span>
+              <span
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                  !isShopVerified
+                    ? "bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300"
+                    : isShopOpen
+                      ? "bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300"
+                      : "bg-rose-100 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300"
+                }`}
+              >
+                {!isShopVerified
+                  ? shopData.onboardingStatus === "rejected"
+                    ? "Rejected"
+                    : "Pending Verification"
+                  : isShopOpen
+                    ? "Shop is Open"
+                    : "Shop is Closed"}
+              </span>
+            </div>
+
+            <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5 flex items-center gap-1.5 flex-wrap">
+              <FiClock size={11} className="text-[#ff4d2d] shrink-0" />
+              <span className="tabular-nums font-semibold">
+                {statusMeta.hoursRange}
+              </span>
+              <span>•</span>
+              <span>{statusMeta.detailLabel}</span>
+              {statusMeta.isClosedBySchedule && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onNavigate(`/create-edit-shop?mode=edit&shopId=${shopData._id}`)
+                  }
+                  className="text-[#ff4d2d] font-extrabold hover:underline cursor-pointer"
+                >
+                  Edit Hours →
+                </button>
+              )}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
+          <ShopOpenCloseToggle
+            shop={shopData}
+            variant="segmented"
+            onUnverifiedClick={() =>
+              onNavigate(`/create-edit-shop?mode=edit&shopId=${shopData._id}`)
+            }
+          />
+        </div>
+      </motion.div>
 
       {pendingIncomingCount > 0 && hubTab !== "orders" && (
         <motion.div

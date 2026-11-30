@@ -58,9 +58,9 @@ export const getShopTimingInfo = (shop) => {
     };
   }
 
-  let isCurrentlyOpen = false;
-  let timeText = "";
-  let nextOpenText = "";
+  let isCurrentlyOpen;
+  let timeText;
+  let nextOpenText;
 
   if (openMins < closeMins) {
     if (currentMins >= openMins && currentMins < closeMins) {

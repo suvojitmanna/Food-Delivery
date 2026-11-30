@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
 import { FiClock, FiEdit2, FiMapPin } from "react-icons/fi";
+import { getOwnerShopStatusMeta } from "../../utils/shopStatus";
 
 const itemVariants = {
   hidden: { opacity: 0, y: 12 },
@@ -11,6 +12,10 @@ const itemVariants = {
 };
 
 const RestaurantBanner = ({ shopData, onNavigate }) => {
+  const statusMeta = getOwnerShopStatusMeta(shopData);
+  const isVerified = statusMeta.isVerified;
+  const isOpen = statusMeta.isCurrentlyOpen;
+
   return (
     <motion.div
       variants={itemVariants}
@@ -33,6 +38,21 @@ const RestaurantBanner = ({ shopData, onNavigate }) => {
             <div className="flex items-center gap-2 mb-1.5 flex-wrap">
               <span className="px-2.5 py-0.5 rounded-full bg-[#ff4d2d]/90 text-white text-[10px] tracking-wider font-extrabold uppercase">
                 {shopData.city ? shopData.city.toUpperCase() : "ACTIVE"} · PARTNER
+              </span>
+              <span
+                className={`px-2.5 py-0.5 rounded-full text-[10px] tracking-wider font-extrabold uppercase ${
+                  !isVerified
+                    ? "bg-amber-500/90 text-white"
+                    : isOpen
+                      ? "bg-emerald-500/90 text-white"
+                      : "bg-rose-600/90 text-white"
+                }`}
+              >
+                {!isVerified
+                  ? "Pending Verify"
+                  : isOpen
+                    ? "Shop Open"
+                    : "Shop Closed"}
               </span>
               {shopData.fssaiNumber && (
                 <span className="px-2.5 py-0.5 rounded-full bg-white/15 backdrop-blur-md text-zinc-100 text-[10px] font-bold">
@@ -78,7 +98,7 @@ const RestaurantBanner = ({ shopData, onNavigate }) => {
             <FiClock className="text-[#ff4d2d]" />
             <span>Operating Hours:</span>
             <span className="text-slate-900 dark:text-white font-extrabold tabular-nums">
-              {shopData.openTime || "09:00"} – {shopData.closeTime || "22:00"}
+              {statusMeta.hoursRange} ({statusMeta.timing.timeText})
             </span>
           </span>
           <span

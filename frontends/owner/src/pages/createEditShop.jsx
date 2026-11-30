@@ -30,6 +30,7 @@ import {
   isValidIfsc,
   isValidPhone,
 } from "../components/shop/vingoOnboardingConstants";
+import { isShopVerifiedStatus } from "../utils/shopStatus";
 
 const ShopForm = ({
   formKey,
@@ -135,6 +136,7 @@ const ShopForm = ({
     scheduleForLater: isNewMode
       ? false
       : Boolean(currentEditShop?.scheduleForLater),
+    isOpen: isNewMode ? false : currentEditShop?.isOpen !== false,
     fssaiNumber: isNewMode ? "" : currentEditShop?.fssaiNumber || "",
     fssaiExpiry: isNewMode ? "" : currentEditShop?.fssaiExpiry || "",
     entityType: isNewMode
@@ -389,6 +391,13 @@ const ShopForm = ({
       ? initialDraft.scheduleForLater
       : defaultValues.scheduleForLater
   );
+  const [isOpen, setIsOpen] = useState(() =>
+    typeof initialDraft?.isOpen === "boolean"
+      ? initialDraft.isOpen
+      : defaultValues.isOpen
+  );
+  const canToggleShopOpen =
+    !isNewMode && isShopVerifiedStatus(currentEditShop);
 
   const [fssaiNumber, setFssaiNumber] = useState(
     () => initialDraft?.fssaiNumber ?? defaultValues.fssaiNumber
@@ -462,6 +471,7 @@ const ShopForm = ({
       deliveryTime,
       openDays,
       scheduleForLater,
+      isOpen,
       fssaiNumber,
       fssaiExpiry,
       entityType,
@@ -497,6 +507,7 @@ const ShopForm = ({
       deliveryTime,
       openDays,
       scheduleForLater,
+      isOpen,
       fssaiNumber,
       fssaiExpiry,
       entityType,
@@ -814,6 +825,9 @@ const ShopForm = ({
       formData.append("closeTime", closeTime);
       formData.append("deliveryTime", String(Number(deliveryTime) || 30));
       formData.append("scheduleForLater", String(scheduleForLater));
+      if (canToggleShopOpen) {
+        formData.append("isOpen", String(isOpen));
+      }
       formData.append("serviceType", serviceType);
       formData.append("cuisines", JSON.stringify(cuisines));
       formData.append("openDays", JSON.stringify(openDays));
@@ -1137,6 +1151,9 @@ const ShopForm = ({
               setOpenDays={setOpenDays}
               scheduleForLater={scheduleForLater}
               setScheduleForLater={setScheduleForLater}
+              canToggleShopOpen={canToggleShopOpen}
+              isOpen={isOpen}
+              setIsOpen={setIsOpen}
               draftScopeKey={draftKey}
               onBack={() => {
                 setCurrentStep(1);

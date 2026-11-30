@@ -15,6 +15,7 @@ import {
   FiCheckCircle,
   FiXCircle,
   FiArrowLeft,
+  FiClock,
 } from "react-icons/fi";
 import {
   MdStorefront,
@@ -32,6 +33,7 @@ import {
   getShopInspectNavItemById,
   VALID_INSPECT_TABS,
 } from "../constants/adminNav";
+import { getAdminShopStatusMeta } from "../utils/scheduleHelper";
 import { setUserData } from "../redux/userSlice";
 import socket from "../socket";
 
@@ -66,6 +68,14 @@ const VingoOwner = () => {
       ? `owner:${inspectOwnerId}`
       : "";
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [, setScheduleTick] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setScheduleTick((t) => t + 1);
+    }, 60000);
+    return () => clearInterval(timer);
+  }, []);
 
   const setActiveTab = useCallback(
     (nextTab) => {
@@ -1089,7 +1099,11 @@ const VingoOwner = () => {
                     {stats.totalShops}
                   </h3>
                   <p className="text-[11px] text-orange-600 dark:text-orange-400 font-semibold mt-1">
-                    {stats.openShops} Open • {stats.pendingVerificationShops || 0} Pending Review
+                    {shops.length > 0
+                      ? shops.filter((s) => getAdminShopStatusMeta(s).isCurrentlyOpen)
+                          .length
+                      : stats.openShops}{" "}
+                    Open • {stats.pendingVerificationShops || 0} Pending Review
                   </p>
                 </div>
               </div>
@@ -1243,47 +1257,33 @@ const VingoOwner = () => {
                 <div className="space-y-3">
                   {recentShops.length > 0 ? (
                     recentShops.map((shop) => {
-                      const isPending = shop.onboardingStatus === "under_review";
-                      const isRejected = shop.onboardingStatus === "rejected";
+                      const statusMeta = getAdminShopStatusMeta(shop);
                       return (
                         <div
                           key={shop._id}
                           onClick={() => openShopInspector(shop._id)}
-                          className="flex items-center justify-between p-2.5 rounded-xl border border-gray-100 dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800/40 transition cursor-pointer"
+                          className="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-gray-100 dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800/40 transition cursor-pointer"
                         >
-                          <div className="flex items-center gap-2.5">
+                          <div className="flex items-center gap-2.5 min-w-0">
                             <img
                               src={shop.image}
                               alt={shop.name}
-                              className="w-10 h-10 rounded-xl object-cover bg-gray-100 dark:bg-zinc-800"
+                              className="w-10 h-10 rounded-xl object-cover bg-gray-100 dark:bg-zinc-800 shrink-0"
                             />
-                            <div>
-                              <p className="text-xs font-bold text-gray-900 dark:text-white truncate max-w-[130px]">
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-gray-900 dark:text-white truncate max-w-[140px]">
                                 {shop.name}
                               </p>
-                              <p className="text-[10px] text-gray-400 truncate max-w-[130px]">
-                                {shop.city} • Owner: {shop.owner?.fullName || "N/A"}
+                              <p className="text-[10px] text-gray-400 truncate max-w-[165px]">
+                                {shop.city} • {statusMeta.timing.formattedOpen} –{" "}
+                                {statusMeta.timing.formattedClose}
                               </p>
                             </div>
                           </div>
                           <span
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                              isPending
-                                ? "bg-amber-50 dark:bg-amber-950/40 text-amber-600"
-                                : isRejected
-                                  ? "bg-rose-50 dark:bg-rose-950/40 text-rose-600"
-                                  : shop.isOpen
-                                    ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600"
-                                    : "bg-gray-100 dark:bg-zinc-800 text-gray-400"
-                            }`}
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${statusMeta.badgeClass}`}
                           >
-                            {isPending
-                              ? "Pending"
-                              : isRejected
-                                ? "Rejected"
-                                : shop.isOpen
-                                  ? "Open"
-                                  : "Closed"}
+                            {statusMeta.shortLabel}
                           </span>
                         </div>
                       );
@@ -1526,8 +1526,8 @@ const VingoOwner = () => {
                   const isVerified = !["draft", "under_review", "rejected"].includes(
                     shop.onboardingStatus
                   );
-                  const isPending = shop.onboardingStatus === "under_review";
                   const isRejected = shop.onboardingStatus === "rejected";
+                  const statusMeta = getAdminShopStatusMeta(shop);
                   return (
                     <div
                       key={shop._id}
@@ -1545,23 +1545,9 @@ const VingoOwner = () => {
                               {shop.name}
                             </h4>
                             <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
-                                isPending
-                                  ? "bg-amber-50 dark:bg-amber-950/40 text-amber-600"
-                                  : isRejected
-                                    ? "bg-rose-50 dark:bg-rose-950/40 text-rose-600"
-                                    : shop.isOpen
-                                      ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600"
-                                      : "bg-gray-100 dark:bg-zinc-800 text-gray-400"
-                              }`}
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${statusMeta.badgeClass}`}
                             >
-                              {isPending
-                                ? "Pending Verify"
-                                : isRejected
-                                  ? "Rejected"
-                                  : shop.isOpen
-                                    ? "Verified • Open"
-                                    : "Verified • Closed"}
+                              {statusMeta.verifiedLabel}
                             </span>
                           </div>
                           <p className="text-xs text-gray-500 dark:text-zinc-400 mt-0.5 truncate">
@@ -1571,6 +1557,19 @@ const VingoOwner = () => {
                           </p>
                           <p className="text-[11px] text-gray-400 truncate mt-0.5">
                             {shop.address}
+                          </p>
+                          <p className="text-[11px] font-semibold text-gray-500 dark:text-zinc-400 truncate mt-1 flex items-center gap-1 tabular-nums">
+                            <FiClock
+                              size={11}
+                              className={
+                                statusMeta.isCurrentlyOpen
+                                  ? "text-emerald-500 shrink-0"
+                                  : "text-rose-500 shrink-0"
+                              }
+                            />
+                            <span className="truncate">
+                              {statusMeta.timingLabel}
+                            </span>
                           </p>
                         </div>
                       </div>

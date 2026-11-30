@@ -15,7 +15,6 @@ import {
   FiCheckCircle,
   FiSun,
   FiMoon,
-  FiShoppingBag,
 } from "react-icons/fi";
 import { useNavigate, useParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
@@ -23,8 +22,6 @@ import { addToCart, removeFromCart, setShopSchedule, clearShopSchedule } from ".
 import { toggleTheme } from "../redux/userSlice";
 import { calculateShopsDeliveryMetrics } from "../utils/location";
 import {
-  parseTimeToMinutes,
-  formatMinutesTo12h,
   getAvailableDates,
   getScheduleSlotsForShop,
   isScheduleSlotAvailable,
@@ -52,7 +49,7 @@ const MenuCard = () => {
 
   useEffect(() => {
     const handleScroll = () => {
-      if (Boolean(searchQuery.trim())) {
+      if (searchQuery.trim()) {
         setShowStickySearch(true);
         return;
       }
@@ -73,6 +70,7 @@ const MenuCard = () => {
   const [showSchedule, setShowSchedule] = useState(false);
   const [showDeliveryPicker, setShowDeliveryPicker] = useState(false);
   const [showFullPickerModal, setShowFullPickerModal] = useState(false);
+  const [showOtherBranches, setShowOtherBranches] = useState(false);
   const scheduleRef = useRef(null);
 
   const availableDates = useMemo(() => getAvailableDates(), []);
@@ -134,8 +132,8 @@ const MenuCard = () => {
     const currentOwner = (shop.owner?._id || shop.owner)?.toString();
     return shopInMyCity.filter((s) => {
       if (s._id === shop._id) return false;
-      const sameOwner = currentOwner && (s.owner?._id || s.owner)?.toString() === currentOwner;
-      const sameName = s.name?.toLowerCase().trim() === currentName;
+      const sameOwner = Boolean(currentOwner) && (s.owner?._id || s.owner)?.toString() === currentOwner;
+      const sameName = Boolean(currentName) && s.name?.toLowerCase().trim() === currentName;
       return sameOwner || sameName;
     });
   }, [shop, shopInMyCity]);
@@ -156,9 +154,12 @@ const MenuCard = () => {
           const parsed = JSON.parse(saved);
           setSelectedSchedule(parsed);
           dispatch(setShopSchedule({ shopId: targetShopId, schedule: parsed }));
+        } else {
+          setSelectedSchedule(null);
         }
       } catch (e) {
         console.error("Menu schedule parse error:", e);
+        setSelectedSchedule(null);
       }
     }, 0);
 
@@ -174,8 +175,12 @@ const MenuCard = () => {
       minLeadMinutes: 60,
     });
   }, [selectedSchedule, shop?.openTime, shop?.closeTime]);
-  const rawFilteredItems = itemsInMyCity?.filter(
-    (item) => item.shop && item.shop._id.toString() === shop?._id?.toString(),
+  const rawFilteredItems = useMemo(
+    () =>
+      itemsInMyCity?.filter(
+        (item) => (item.shop?._id || item.shop)?.toString() === shop?._id?.toString(),
+      ),
+    [itemsInMyCity, shop?._id],
   );
   const calculatedDistanceInfo = useMemo(() => {
     if (!shop) return { distance: "2.5 km", time: "30-40 mins" };
@@ -287,8 +292,10 @@ const MenuCard = () => {
   }, [rawFilteredItems, searchQuery]);
 
   const targetShopId = shop?._id || id || shopId;
-  const currentShopCart = carts[targetShopId] || { items: {} };
-  const cartCount = currentShopCart.items || {};
+  const cartCount = useMemo(
+    () => carts[targetShopId]?.items || {},
+    [carts, targetShopId],
+  );
   const previousCartList = useMemo(() => Object.values(cartCount).filter(Boolean), [cartCount]);
   const totalItems = previousCartList.reduce((sum, item) => sum + (item.quantity || 0), 0);
   const totalPrice = previousCartList.reduce((sum, item) => sum + (item.price || 0) * (item.quantity || 0), 0);
@@ -571,33 +578,6 @@ const MenuCard = () => {
                       <span>Get Directions</span>
                     </a>
                   </div>
-
-                  {siblingOutlets.length > 0 && (
-                    <div className="mt-2.5 pt-2 border-t border-gray-100 dark:border-zinc-800 flex items-center gap-1.5 flex-wrap">
-                      <span className="text-[11px] font-bold text-gray-500 dark:text-zinc-400">
-                        Other Branches:
-                      </span>
-                      {siblingOutlets.map((outlet) => (
-                        <button
-                          key={outlet._id}
-                          type="button"
-                          onClick={() => navigate(`/menu/${outlet._id}`)}
-                          className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-orange-50 hover:bg-[#ff4d2d] hover:text-white dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 transition-colors flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <FiMapPin className="text-[10px] text-[#ff4d2d]" />
-                          <span>
-                            {outlet.outletName
-                              ? `${outlet.city} - ${outlet.outletName}`
-                              : outlet.city || outlet.name}
-                          </span>
-                          <span
-                            className={`w-1.5 h-1.5 rounded-full ${outlet.isOpen !== false ? "bg-emerald-500" : "bg-rose-500"
-                              }`}
-                          />
-                        </button>
-                      ))}
-                    </div>
-                  )}
                 </div>
 
                 <div className="flex flex-col items-center bg-[#24963F] text-white rounded-xl shadow-xs overflow-hidden shrink-0">
@@ -610,6 +590,131 @@ const MenuCard = () => {
                   </div>
                 </div>
               </div>
+
+              {siblingOutlets.length > 0 && (
+                <div className="mt-3 pt-3 border-t border-gray-100 dark:border-zinc-800">
+                  <button
+                    type="button"
+                    onClick={() => setShowOtherBranches((prev) => !prev)}
+                    aria-expanded={showOtherBranches}
+                    className="group w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl border border-orange-200/80 dark:border-zinc-700/80 bg-orange-50/70 hover:bg-orange-100/70 dark:bg-zinc-800/70 dark:hover:bg-zinc-800 transition-all cursor-pointer shadow-xs text-left"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-7 h-7 rounded-lg bg-orange-100 dark:bg-orange-500/15 text-[#ff4d2d] border border-orange-200/70 dark:border-orange-500/20 flex items-center justify-center shrink-0">
+                        <FiMapPin className="text-xs" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-xs font-extrabold text-gray-800 dark:text-zinc-100 leading-tight">
+                            Other Branches
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-[#ff4d2d]/10 text-[#ff4d2d] dark:bg-orange-500/20 dark:text-orange-300 tabular-nums">
+                            {siblingOutlets.length}
+                          </span>
+                        </div>
+                        <p className="text-[11px] font-medium text-gray-500 dark:text-zinc-400 truncate mt-0.5">
+                          {shop?.name}
+                          {shop?.outletName ? ` (${shop.outletName})` : ""}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="text-[11px] font-bold text-[#ff4d2d] hidden sm:inline">
+                        {showOtherBranches ? "Hide" : "Switch"}
+                      </span>
+                      <FiChevronDown
+                        className={`text-sm text-gray-500 dark:text-zinc-400 group-hover:text-[#ff4d2d] transition-transform duration-300 ${
+                          showOtherBranches
+                            ? "rotate-180 text-[#ff4d2d]"
+                            : ""
+                        }`}
+                      />
+                    </div>
+                  </button>
+
+                  <AnimatePresence initial={false}>
+                    {showOtherBranches && (
+                      <motion.div
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: "auto" }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.2, ease: "easeInOut" }}
+                        className="overflow-hidden"
+                      >
+                        <div className="mt-2 p-2 rounded-xl bg-slate-50/90 dark:bg-zinc-950/60 border border-slate-200/70 dark:border-zinc-800 flex flex-col gap-1.5 max-h-56 overflow-y-auto">
+                          {siblingOutlets.map((outlet) => {
+                            const isBranchOpen = isShopCurrentlyOpen(outlet);
+                            const hasDifferentBrand = Boolean(
+                              outlet.name &&
+                                shop?.name &&
+                                outlet.name.toLowerCase().trim() !==
+                                  shop.name.toLowerCase().trim()
+                            );
+                            const branchTitle = hasDifferentBrand
+                              ? outlet.outletName
+                                ? `${outlet.name} (${outlet.outletName})`
+                                : outlet.name
+                              : outlet.outletName
+                                ? `${outlet.city ? `${outlet.city} - ` : ""}${outlet.outletName}`
+                                : outlet.city || outlet.name;
+
+                            return (
+                              <button
+                                key={outlet._id}
+                                type="button"
+                                onClick={() => {
+                                  setShowOtherBranches(false);
+                                  setShowSchedule(false);
+                                  setShowDeliveryPicker(false);
+                                  setActiveCategory("All");
+                                  setSearchQuery("");
+                                  navigate(`/menu/${outlet._id}`);
+                                }}
+                                className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200/70 dark:border-zinc-800 hover:border-[#ff4d2d]/60 dark:hover:border-[#ff4d2d]/60 hover:bg-orange-50/70 dark:hover:bg-orange-950/20 transition-all cursor-pointer group/branch text-left"
+                              >
+                                <div className="flex items-center gap-2 min-w-0 flex-1">
+                                  <FiMapPin className="text-xs text-[#ff4d2d] shrink-0" />
+                                  <div className="min-w-0">
+                                    <p className="text-xs font-bold text-gray-800 dark:text-zinc-100 group-hover/branch:text-[#ff4d2d] truncate transition-colors">
+                                      {branchTitle}
+                                    </p>
+                                    {outlet.address && (
+                                      <p className="text-[10px] text-gray-500 dark:text-zinc-400 truncate">
+                                        {outlet.address}
+                                      </p>
+                                    )}
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  <span
+                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                                      isBranchOpen
+                                        ? "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200/80 dark:border-emerald-800/60"
+                                        : "bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border-rose-200/80 dark:border-rose-800/60"
+                                    }`}
+                                  >
+                                    <span
+                                      className={`w-1.5 h-1.5 rounded-full ${
+                                        isBranchOpen
+                                          ? "bg-emerald-500"
+                                          : "bg-rose-500"
+                                      }`}
+                                    />
+                                    <span>{isBranchOpen ? "Open" : "Closed"}</span>
+                                  </span>
+                                  <FiChevronRight className="text-xs text-gray-400 dark:text-zinc-500 group-hover/branch:text-[#ff4d2d] group-hover/branch:translate-x-0.5 transition-all" />
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              )}
 
               <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-gray-100 dark:border-zinc-800">
                 <span className="inline-flex items-center gap-1.5 bg-gray-50 dark:bg-zinc-800/80 px-2.5 py-1 rounded-lg text-gray-500 dark:text-zinc-400 text-xs font-semibold">

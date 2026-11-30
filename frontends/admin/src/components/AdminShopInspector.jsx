@@ -22,6 +22,7 @@ import {
 import { MdStorefront, MdOutlineDeliveryDining } from "react-icons/md";
 import { FaUtensils } from "react-icons/fa6";
 import { SHOP_INSPECT_NAV_SECTIONS } from "../constants/adminNav";
+import { getAdminShopStatusMeta } from "../utils/scheduleHelper";
 
 const getVerificationMeta = (status) => {
   if (status === "under_review") {
@@ -121,6 +122,7 @@ const AdminShopInspector = ({
   };
 
   const verificationMeta = getVerificationMeta(shop?.onboardingStatus);
+  const shopStatusMeta = getAdminShopStatusMeta(shop);
   const isVerified = !["draft", "under_review", "rejected"].includes(
     shop?.onboardingStatus
   );
@@ -244,12 +246,9 @@ const AdminShopInspector = ({
                 )}
                 {shop && isVerified && (
                   <span
-                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-black ${shop.isOpen
-                        ? "bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300"
-                        : "bg-gray-100 dark:bg-zinc-800 text-gray-500 dark:text-zinc-400"
-                      }`}
+                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-black border ${shopStatusMeta.pillClass}`}
                   >
-                    {shop.isOpen ? "Currently Open" : "Currently Closed"}
+                    {shopStatusMeta.inspectorLabel}
                   </span>
                 )}
               </div>
@@ -261,7 +260,12 @@ const AdminShopInspector = ({
 
               {shop && (
                 <p className="text-[11px] text-gray-400 dark:text-zinc-500 truncate">
-                  {[shop.outletName || "Main Branch", shop.city, shop.state]
+                  {[
+                    [shop.outletName || "Main Branch", shop.city, shop.state]
+                      .filter(Boolean)
+                      .join(" • "),
+                    shopStatusMeta.timingLabel,
+                  ]
                     .filter(Boolean)
                     .join(" • ")}
                 </p>
@@ -946,6 +950,7 @@ const AdminShopInspector = ({
           >
             {ownerShops.map((owned) => {
               const meta = getVerificationMeta(owned.onboardingStatus);
+              const ownedStatusMeta = getAdminShopStatusMeta(owned);
               const isCurrent = owned._id === shop?._id;
               return (
                 <div
@@ -971,11 +976,23 @@ const AdminShopInspector = ({
                             .filter(Boolean)
                             .join(" • ")}
                         </p>
-                        <span
-                          className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${meta.badgeClass}`}
-                        >
-                          {meta.label}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                          <span
+                            className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold border ${meta.badgeClass}`}
+                          >
+                            {meta.label}
+                          </span>
+                          {ownedStatusMeta.isVerified && (
+                            <span
+                              className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold border ${ownedStatusMeta.pillClass}`}
+                            >
+                              {ownedStatusMeta.shortLabel}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[10px] text-gray-400 dark:text-zinc-500 mt-1 truncate tabular-nums">
+                          {ownedStatusMeta.timingLabel}
+                        </p>
                       </div>
                     </div>
 

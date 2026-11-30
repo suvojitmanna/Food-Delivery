@@ -120,7 +120,10 @@ const App = () => {
       const { shopId, isOpen, rushMode } = data || {};
       dispatch(updateShopStatus({ shopId, isOpen, rushMode }));
       if (typeof isOpen === "boolean") {
-        glassToast(`Restaurant is now ${isOpen ? "ONLINE" : "OFFLINE"}`, isOpen ? "success" : "error");
+        glassToast(
+          `Shop is now ${isOpen ? "OPEN" : "CLOSED"}`,
+          isOpen ? "success" : "error"
+        );
       }
     };
 

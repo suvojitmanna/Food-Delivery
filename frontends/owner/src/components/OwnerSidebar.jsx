@@ -32,6 +32,7 @@ import { TbReceipt2 } from "react-icons/tb";
 import { serverUrl, glassToast } from "../config";
 import { setUserData, toggleTheme } from "../redux/userSlice";
 import { switchActiveShop } from "../redux/ownerSlice";
+import { isShopVerifiedStatus, isShopOpenStatus } from "../utils/shopStatus";
 
 const getInitials = (name) => {
   if (!name) return "VP";
@@ -106,10 +107,8 @@ const SidebarNavBody = ({
 
   const totalItemsCount = myShopData?.items?.length || 0;
 
-  const isActiveShopVerified = !["draft", "under_review", "rejected"].includes(
-    myShopData?.onboardingStatus
-  );
-  const isActiveShopOpen = isActiveShopVerified && myShopData?.isOpen !== false;
+  const isActiveShopVerified = isShopVerifiedStatus(myShopData);
+  const isActiveShopOpen = isShopOpenStatus(myShopData);
 
   useEffect(() => {
     if (!outletMenuOpen) return;
@@ -454,8 +453,8 @@ const SidebarNavBody = ({
                             ? "Rejected"
                             : "Pending"
                           : isActiveShopOpen
-                            ? "Online"
-                            : "Paused"}
+                            ? "Shop Open"
+                            : "Shop Closed"}
                       </span>
                       <span>·</span>
                       <span className="truncate">
@@ -508,7 +507,8 @@ const SidebarNavBody = ({
                   <div className="max-h-52 overflow-y-auto space-y-1 mt-1">
                     {shopsList.map((shop) => {
                       const isCurrent = shop._id?.toString() === activeShopId;
-                      const shopOpen = shop.isOpen !== false;
+                      const shopVerified = isShopVerifiedStatus(shop);
+                      const shopOpen = isShopOpenStatus(shop);
                       return (
                         <button
                           key={shop._id}
@@ -528,15 +528,25 @@ const SidebarNavBody = ({
                         >
                           <div className="flex items-center gap-2 min-w-0">
                             <span
-                              className={`w-2 h-2 rounded-full shrink-0 ${shopOpen ? "bg-emerald-500" : "bg-rose-500"
-                                }`}
+                              className={`w-2 h-2 rounded-full shrink-0 ${
+                                !shopVerified
+                                  ? "bg-amber-500"
+                                  : shopOpen
+                                    ? "bg-emerald-500"
+                                    : "bg-rose-500"
+                              }`}
                             />
                             <div className="min-w-0">
                               <p className="text-xs font-bold truncate">
                                 {shop.name}
                               </p>
                               <p className="text-[10px] text-slate-500 dark:text-zinc-400 truncate">
-                                {shop.outletName || shop.city || "Branch"}
+                                {shop.outletName || shop.city || "Branch"} ·{" "}
+                                {!shopVerified
+                                  ? "Pending"
+                                  : shopOpen
+                                    ? "Open"
+                                    : "Closed"}
                               </p>
                             </div>
                           </div>

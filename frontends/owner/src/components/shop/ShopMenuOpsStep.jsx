@@ -43,6 +43,9 @@ const ShopMenuOpsStep = ({
   setOpenDays,
   scheduleForLater,
   setScheduleForLater,
+  canToggleShopOpen = false,
+  isOpen = true,
+  setIsOpen,
   draftScopeKey,
   onBack,
   onNext,
@@ -638,6 +641,57 @@ const ShopMenuOpsStep = ({
             />
           </button>
         </div>
+
+        {canToggleShopOpen && setIsOpen && (
+          <div className="pt-3 border-t border-slate-100 dark:border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-extrabold text-xs sm:text-sm text-slate-900 dark:text-white">
+                  Shop Status (Open / Close)
+                </span>
+                <span
+                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                    isOpen
+                      ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400"
+                      : "bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-400"
+                  }`}
+                >
+                  {isOpen ? "Shop Open" : "Shop Closed"}
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+                {isOpen
+                  ? "Shop is currently open and accepting customer orders"
+                  : "Shop is currently closed and paused for incoming orders"}
+              </p>
+            </div>
+
+            <div className="inline-flex items-center rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-100 dark:bg-zinc-800 p-0.5 shrink-0 self-start sm:self-auto">
+              <button
+                type="button"
+                onClick={() => setIsOpen(true)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer ${
+                  isOpen
+                    ? "bg-emerald-600 text-white shadow-xs"
+                    : "text-slate-600 dark:text-zinc-400 hover:text-emerald-700"
+                }`}
+              >
+                Shop Open
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer ${
+                  !isOpen
+                    ? "bg-rose-600 text-white shadow-xs"
+                    : "text-slate-600 dark:text-zinc-400 hover:text-rose-700"
+                }`}
+              >
+                Shop Closed
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="flex flex-col-reverse sm:flex-row items-center justify-between gap-3">

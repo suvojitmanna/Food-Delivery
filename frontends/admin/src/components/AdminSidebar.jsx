@@ -20,47 +20,16 @@ import {
   ADMIN_NAV_SECTIONS,
   SHOP_INSPECT_NAV_SECTIONS,
 } from "../constants/adminNav";
+import { getAdminShopStatusMeta } from "../utils/scheduleHelper";
 
 const SIDEBAR_STORAGE_KEY = "vingo_admin_sidebar_collapsed";
 
 const getInspectStatusBadge = (shop) => {
-  if (!shop) {
-    return {
-      label: "No Shop",
-      dotClass: "bg-slate-400",
-      pillClass:
-        "bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-zinc-700",
-    };
-  }
-  if (shop.onboardingStatus === "under_review") {
-    return {
-      label: "Pending Review",
-      dotClass: "bg-amber-500",
-      pillClass:
-        "bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60",
-    };
-  }
-  if (shop.onboardingStatus === "rejected") {
-    return {
-      label: "Rejected",
-      dotClass: "bg-rose-500",
-      pillClass:
-        "bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/60",
-    };
-  }
-  if (shop.onboardingStatus === "draft") {
-    return {
-      label: "Draft",
-      dotClass: "bg-slate-400",
-      pillClass:
-        "bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-zinc-700",
-    };
-  }
+  const meta = getAdminShopStatusMeta(shop);
   return {
-    label: shop.isOpen !== false ? "Verified • Open" : "Verified • Closed",
-    dotClass: shop.isOpen !== false ? "bg-emerald-500" : "bg-slate-400",
-    pillClass:
-      "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60",
+    label: meta.isVerified ? meta.verifiedLabel : meta.inspectorLabel,
+    dotClass: meta.dotClass,
+    pillClass: meta.pillClass,
   };
 };
 

@@ -44,13 +44,15 @@ export const getShopTimingInfo = (shop) => {
 
   const now = new Date();
   const currentMins = now.getHours() * 60 + now.getMinutes();
+  const weekdayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const todayShort = weekdayNames[now.getDay()];
 
   if (shop.isOpen === false) {
     return {
       isOpen: false,
       isCurrentlyOpen: false,
       statusText: "Closed",
-      timeText: `Opens tomorrow at ${formattedOpen}`,
+      timeText: `Manually closed • ${formattedOpen} – ${formattedClose}`,
       nextOpenText: `Opens next day at ${formattedOpen}`,
       formattedOpen,
       formattedClose,
@@ -58,9 +60,28 @@ export const getShopTimingInfo = (shop) => {
     };
   }
 
-  let isCurrentlyOpen = false;
-  let timeText = "";
-  let nextOpenText = "";
+  if (
+    Array.isArray(shop.openDays) &&
+    shop.openDays.length > 0 &&
+    !shop.openDays.some(
+      (d) => String(d).trim().slice(0, 3).toLowerCase() === todayShort.toLowerCase()
+    )
+  ) {
+    return {
+      isOpen: false,
+      isCurrentlyOpen: false,
+      statusText: "Closed",
+      timeText: `Closed on ${todayShort} • ${formattedOpen} – ${formattedClose}`,
+      nextOpenText: `Opens next open day at ${formattedOpen}`,
+      formattedOpen,
+      formattedClose,
+      isManualClose: false,
+    };
+  }
+
+  let isCurrentlyOpen;
+  let timeText;
+  let nextOpenText;
 
   if (openMins < closeMins) {
     if (currentMins >= openMins && currentMins < closeMins) {

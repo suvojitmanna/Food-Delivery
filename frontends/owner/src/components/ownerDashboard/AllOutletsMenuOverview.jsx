@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   FiMapPin,
@@ -13,12 +13,14 @@ import {
   FiTag,
   FiDollarSign,
 } from "react-icons/fi";
-import { MdStorefront, MdOutlineFastfood } from "react-icons/md";
+import { MdOutlineFastfood } from "react-icons/md";
 import { useDispatch } from "react-redux";
 import axios from "axios";
 import { serverUrl, glassToast } from "../../config";
 import { updateItemAvailability, updateItemStock, updateShopStatus } from "../../redux/ownerSlice";
 import socket from "../../socket";
+import ShopOpenCloseToggle from "../common/ShopOpenCloseToggle";
+import { getOwnerShopStatusMeta } from "../../utils/shopStatus";
 
 const AllOutletsMenuOverview = ({
   myShops,
@@ -31,64 +33,15 @@ const AllOutletsMenuOverview = ({
   const [expandedOutlets, setExpandedOutlets] = useState({});
   const [filterByStock, setFilterByStock] = useState({});
   const [togglingItemId, setTogglingItemId] = useState(null);
-  const [togglingShopId, setTogglingShopId] = useState(null);
   const [togglingRushId, setTogglingRushId] = useState(null);
+  const [, setScheduleTick] = useState(0);
 
-  const handleToggleOnlineStatus = async (shop) => {
-    if (!shop?._id) return;
-    const isVerified = !["draft", "under_review", "rejected"].includes(
-      shop.onboardingStatus
-    );
-    const currentIsOpen = isVerified && shop.isOpen !== false;
-    const nextIsOpen = !currentIsOpen;
-
-    if (!isVerified && nextIsOpen) {
-      glassToast(
-        "Pending Vingo Admin verification — outlet cannot go live yet.",
-        "error"
-      );
-      return;
-    }
-
-    try {
-      setTogglingShopId(shop._id);
-      dispatch(updateShopStatus({ shopId: shop._id, isOpen: nextIsOpen }));
-
-      socket.emit("update-shop-status", {
-        shopId: shop._id,
-        isOpen: nextIsOpen,
-        rushMode: shop.rushMode,
-        name: shop.name,
-      });
-
-      const res = await axios.post(
-        `${serverUrl}/api/shop/toggle-status`,
-        { shopId: shop._id, isOpen: nextIsOpen },
-        { withCredentials: true }
-      );
-
-      if (res.data?.success) {
-        glassToast(
-          nextIsOpen
-            ? `🟢 ${shop.name} is ONLINE`
-            : `🔴 ${shop.name} is PAUSED`,
-          nextIsOpen ? "success" : "error"
-        );
-      }
-    } catch (error) {
-      dispatch(updateShopStatus({ shopId: shop._id, isOpen: currentIsOpen }));
-      socket.emit("update-shop-status", {
-        shopId: shop._id,
-        isOpen: currentIsOpen,
-        rushMode: shop.rushMode,
-        name: shop.name,
-      });
-      console.error("Status toggle error:", error);
-      glassToast(`Failed to update status for ${shop.name}`, "error");
-    } finally {
-      setTogglingShopId(null);
-    }
-  };
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setScheduleTick((t) => t + 1);
+    }, 60000);
+    return () => clearInterval(timer);
+  }, []);
 
   const handleToggleRushMode = async (shop) => {
     if (!shop?._id) return;
@@ -193,10 +146,9 @@ const AllOutletsMenuOverview = ({
       <div className="flex flex-col gap-5">
         {shopsList.map((shop) => {
           const isActive = shop._id === activeShopId;
-          const isVerified = !["draft", "under_review", "rejected"].includes(
-            shop.onboardingStatus
-          );
-          const isShopOnline = isVerified && shop.isOpen !== false;
+          const statusMeta = getOwnerShopStatusMeta(shop);
+          const isVerified = statusMeta.isVerified;
+          const isShopOnline = statusMeta.isCurrentlyOpen;
           const isExpanded = expandedOutlets[shop._id] !== false;
           const items = shop.items || [];
           const availableItems = items.filter((i) => i.isAvailable !== false);
@@ -252,6 +204,23 @@ const AllOutletsMenuOverview = ({
                       <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-orange-100 dark:bg-zinc-800 text-[#ff4d2d]">
                         {shop.outletName || shop.city || "Branch"}
                       </span>
+                      <span
+                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase border ${
+                          !isVerified
+                            ? "bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60"
+                            : isShopOnline
+                              ? "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/60"
+                              : "bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800/60"
+                        }`}
+                      >
+                        {!isVerified
+                          ? shop.onboardingStatus === "rejected"
+                            ? "Rejected"
+                            : "Pending Verify"
+                          : isShopOnline
+                            ? "Shop Open"
+                            : "Shop Closed"}
+                      </span>
                       {isActive && (
                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
                           <FiCheck size={11} /> Active View
@@ -274,9 +243,9 @@ const AllOutletsMenuOverview = ({
                       <span className="px-2.5 py-1 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border border-rose-200/60 dark:border-rose-800/40">
                         🔴 {outOfStockItems.length} Out of Stock
                       </span>
-                      <span className="text-slate-400 text-[11px] font-medium hidden sm:inline tabular-nums">
+                      <span className="text-slate-500 dark:text-zinc-400 text-[11px] font-medium hidden sm:inline tabular-nums">
                         <FiClock className="inline mr-1 text-[#ff4d2d]" />
-                        {shop.openTime || "09:00"} – {shop.closeTime || "22:00"}
+                        {statusMeta.hoursRange} · {statusMeta.timing.timeText}
                       </span>
                     </div>
                   </div>
@@ -327,33 +296,13 @@ const AllOutletsMenuOverview = ({
                     Outlet Controls:
                   </span>
 
-                  <button
-                    type="button"
-                    onClick={() => handleToggleOnlineStatus(shop)}
-                    disabled={togglingShopId === shop._id}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 border cursor-pointer active:scale-95 ${!isVerified
-                      ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60"
-                      : isShopOnline
-                        ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-100"
-                        : "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800/60 hover:bg-rose-100"
-                      }`}
-                  >
-                    <span
-                      className={`w-2 h-2 rounded-full ${!isVerified
-                        ? "bg-amber-500"
-                        : isShopOnline
-                          ? "bg-emerald-500 animate-pulse"
-                          : "bg-rose-500"
-                        }`}
-                    />
-                    <span>
-                      {!isVerified
-                        ? "PENDING VERIFY"
-                        : isShopOnline
-                          ? "ONLINE (Accepting)"
-                          : "OFFLINE (Paused)"}
-                    </span>
-                  </button>
+                  <ShopOpenCloseToggle
+                    shop={shop}
+                    variant="segmented"
+                    onUnverifiedClick={() =>
+                      onNavigate(`/create-edit-shop?mode=edit&shopId=${shop._id}`)
+                    }
+                  />
 
                   <button
                     type="button"
