@@ -179,6 +179,7 @@ export const editItem = async (req, res) => {
       preparationTime,
       dailyQuantity,
       remainingQuantity,
+      gst,
     } = req.body;
 
     const item = await Item.findById(itemId);

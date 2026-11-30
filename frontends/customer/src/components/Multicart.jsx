@@ -34,7 +34,7 @@ import {
   getMostValuableCoupon,
   getNearUnlockCoupon,
 } from "../utils/dummyCoupons";
-import { isScheduleSlotAvailable, getShopTimingInfo, isShopCurrentlyOpen } from "../utils/scheduleHelper";
+import { isScheduleSlotAvailable, getShopTimingInfo } from "../utils/scheduleHelper";
 
 const VegIcon = () => (
   <div className="w-3.5 h-3.5 border border-[#24963F] flex items-center justify-center rounded-[2px] shrink-0 mt-0.5">

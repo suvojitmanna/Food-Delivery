@@ -31,7 +31,7 @@ import {
   getMostValuableCoupon,
   getNearUnlockCoupon,
 } from "../utils/dummyCoupons";
-import { isScheduleSlotAvailable, getShopTimingInfo, isShopCurrentlyOpen } from "../utils/scheduleHelper";
+import { isScheduleSlotAvailable, getShopTimingInfo } from "../utils/scheduleHelper";
 import { calculateShopsDeliveryMetrics } from "../utils/location";
 import { VegIcon, CartEmptyState, CartHeader } from "./cart/index.js";
 
