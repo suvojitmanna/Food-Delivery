@@ -148,6 +148,16 @@ const OwnerItemCard = ({ data }) => {
                   ⏱️ {data.preparationTime}m prep
                 </span>
               )}
+              {data.hasPackingFee && (
+                <span className="px-2 py-0.5 rounded-md font-bold text-[11px] bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 tabular-nums">
+                  📦 Packing ₹{Number(data.packingFee) > 0 ? data.packingFee : 10}
+                </span>
+              )}
+              {Number(data.gst) > 0 && (
+                <span className="px-2 py-0.5 rounded-md font-bold text-[11px] bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 border border-slate-200 dark:border-zinc-700 tabular-nums">
+                  GST {data.gst}%
+                </span>
+              )}
               {hasDailyLimit && (
                 <span
                   className={`px-2 py-0.5 rounded-md font-bold text-[11px] border tabular-nums ${remainingQty <= 0

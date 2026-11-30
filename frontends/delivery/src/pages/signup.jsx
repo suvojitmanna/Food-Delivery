@@ -141,7 +141,7 @@ const Signup = () => {
     toast("Welcome confirmation email sent to your inbox! 📧", { icon: "✉️" });
 
     setTimeout(() => {
-      navigate("/");
+      navigate("/partner-registration");
     }, 700);
   };
 

@@ -48,8 +48,8 @@ export default function RoleSelection() {
       );
 
       dispatch(setUserData(data.user));
-      toast.success("Mobile number saved! Welcome to Vingo Delivery.");
-      navigate("/", { replace: true });
+      toast.success("Mobile saved! Complete your Delivery Partner KYC to start riding.");
+      navigate("/partner-registration", { replace: true });
     } catch (error) {
       const message =
         error.response?.data?.message || "Failed to save mobile number";

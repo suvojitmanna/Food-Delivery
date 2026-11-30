@@ -1,10 +1,18 @@
 import { useState, useEffect, useCallback } from "react";
-import { useSelector } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import Nav from "./Nav";
 import { serverUrl } from "../config";
-import { FiClock } from "react-icons/fi";
+import { setUserData } from "../redux/userSlice";
+import {
+  FiAlertTriangle,
+  FiCheckCircle,
+  FiClock,
+  FiPower,
+  FiShield,
+  FiXCircle,
+} from "react-icons/fi";
 import DeliveryBoyTrackOrder from "./deliveryBoyTrackOrder";
 import toast from "react-hot-toast";
 import socket from "../socket";
@@ -34,8 +42,13 @@ const calculateDistance = (lat1, lon1, lat2, lon2) => {
 
 const DeliveryBoyDashboard = () => {
   useUpdateLocation();
+  const dispatch = useDispatch();
   const navigate = useNavigate();
   const { userData } = useSelector((state) => state.user);
+  const onboardingStatus = userData?.deliveryOnboardingStatus || "not_submitted";
+  const isVerified = onboardingStatus === "verified";
+  const isDutyOnline = isVerified && userData?.isDutyOnline !== false;
+  const [togglingDuty, setTogglingDuty] = useState(false);
   const [locationName, setLocationName] = useState("Locating...");
   const [currentOrder, setCurrentOrder] = useState(null);
   const lon = userData?.location?.coordinates?.[0];
@@ -135,6 +148,42 @@ const DeliveryBoyDashboard = () => {
     }
   }, []);
 
+  const handleToggleDuty = async () => {
+    if (!isVerified) {
+      toast.error("Complete Admin KYC verification before going On Duty");
+      navigate("/partner-registration");
+      return;
+    }
+    setTogglingDuty(true);
+    try {
+      const nextDuty = !isDutyOnline;
+      const { data } = await axios.post(
+        `${serverUrl}/api/user/toggle-duty`,
+        { isDutyOnline: nextDuty },
+        { withCredentials: true },
+      );
+      if (data?.success && data.user) {
+        dispatch(setUserData(data.user));
+        toast.success(
+          data.isDutyOnline
+            ? "You are now On Duty! Live delivery requests enabled."
+            : "You are now Off Duty. New broadcasts paused.",
+        );
+        if (data.isDutyOnline) {
+          getAssignments();
+        } else {
+          setAvailableAssignments([]);
+        }
+      }
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message || "Failed to toggle duty status",
+      );
+    } finally {
+      setTogglingDuty(false);
+    }
+  };
+
   const handleAcceptOrder = async (assignmentId) => {
     try {
       setAcceptingId(assignmentId);
@@ -143,6 +192,9 @@ const DeliveryBoyDashboard = () => {
       });
       await getCurrentOrder();
     } catch (error) {
+      toast.error(
+        error.response?.data?.message || "Failed to accept order",
+      );
       console.error(
         "Failed to accept order:",
         error.response?.data || error.message,
@@ -155,24 +207,32 @@ const DeliveryBoyDashboard = () => {
   useEffect(() => {
     let ignore = false;
     const fetchInitialData = async () => {
-      try {
-        const result = await axios.get(`${serverUrl}/api/order/get-assignment`, {
-          withCredentials: true,
-        });
-        const assignments = result.data.assignments || result.data || [];
-        const activeAssignments = assignments.filter((assignment) => {
-          const status = assignment.status?.toLowerCase();
-          return (
-            status !== "delivered" &&
-            status !== "completed" &&
-            status !== "cancelled"
-          );
-        });
-        if (!ignore) setAvailableAssignments(activeAssignments);
-      } catch (error) {
-        if (!ignore) console.error("Failed to fetch assignments:", error);
-      } finally {
-        if (!ignore) setLoadingAssignments(false);
+      if (isVerified && isDutyOnline) {
+        try {
+          const result = await axios.get(`${serverUrl}/api/order/get-assignment`, {
+            withCredentials: true,
+          });
+          const assignments = result.data.assignments || result.data || [];
+          const activeAssignments = assignments.filter((assignment) => {
+            const status = assignment.status?.toLowerCase();
+            return (
+              status !== "delivered" &&
+              status !== "completed" &&
+              status !== "cancelled"
+            );
+          });
+          if (!ignore) setAvailableAssignments(activeAssignments);
+        } catch (error) {
+          if (!ignore) console.error("Failed to fetch assignments:", error);
+        } finally {
+          if (!ignore) setLoadingAssignments(false);
+        }
+      } else {
+        await Promise.resolve();
+        if (!ignore) {
+          setAvailableAssignments([]);
+          setLoadingAssignments(false);
+        }
       }
 
       try {
@@ -196,7 +256,7 @@ const DeliveryBoyDashboard = () => {
     return () => {
       ignore = true;
     };
-  }, []);
+  }, [isVerified, isDutyOnline]);
 
   useEffect(() => {
     if (!userData?._id) return;
@@ -338,14 +398,147 @@ const DeliveryBoyDashboard = () => {
             <DeliveryStatusHeader
               locationName={locationName}
               requestsCount={availableAssignments.length}
+              deliveryOnboardingStatus={onboardingStatus}
+              isDutyOnline={isDutyOnline}
+              togglingDuty={togglingDuty}
+              onToggleDuty={handleToggleDuty}
+              onOpenRegistration={() => navigate("/partner-registration")}
             />
+
+            {!isVerified && (
+              <div
+                className={`rounded-2xl p-5 border shadow-sm space-y-4 ${
+                  onboardingStatus === "under_review"
+                    ? "bg-amber-50/80 dark:bg-amber-950/25 border-amber-200 dark:border-amber-900/50"
+                    : onboardingStatus === "rejected" ||
+                        onboardingStatus === "suspended"
+                      ? "bg-rose-50/80 dark:bg-rose-950/25 border-rose-200 dark:border-rose-900/50"
+                      : "bg-white dark:bg-zinc-900 border-rose-200/80 dark:border-zinc-800"
+                }`}
+              >
+                <div className="flex items-start gap-3">
+                  <div
+                    className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${
+                      onboardingStatus === "under_review"
+                        ? "bg-amber-500 text-white"
+                        : onboardingStatus === "rejected" ||
+                            onboardingStatus === "suspended"
+                          ? "bg-rose-600 text-white"
+                          : "bg-[#E23744] text-white"
+                    }`}
+                  >
+                    {onboardingStatus === "under_review" ? (
+                      <FiClock size={22} />
+                    ) : onboardingStatus === "rejected" ? (
+                      <FiXCircle size={22} />
+                    ) : onboardingStatus === "suspended" ? (
+                      <FiAlertTriangle size={22} />
+                    ) : (
+                      <FiShield size={22} />
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <span className="text-[10px] font-black uppercase tracking-widest text-[#E23744] dark:text-rose-400">
+                      Vingo Partner KYC Gate
+                    </span>
+                    <h2 className="text-base font-black text-gray-900 dark:text-white mt-0.5">
+                      {onboardingStatus === "under_review"
+                        ? "KYC Under Admin Review"
+                        : onboardingStatus === "rejected"
+                          ? "KYC Verification Rejected"
+                          : onboardingStatus === "suspended"
+                            ? "Partner Account Suspended"
+                            : "Complete Partner Registration to Start Earning"}
+                    </h2>
+                    <p className="text-xs text-gray-600 dark:text-zinc-300 mt-1 leading-relaxed">
+                      {onboardingStatus === "under_review"
+                        ? "Our fleet operations team is reviewing your Aadhaar, PAN, vehicle, and bank details. Live customer orders will unlock as soon as you are verified."
+                        : onboardingStatus === "rejected" ||
+                            onboardingStatus === "suspended"
+                          ? userData?.deliveryVerificationNote ||
+                            "Please review and update your KYC documents and resubmit for Admin verification."
+                          : "Submit your personal details, GPS work zone, vehicle & Driving License, Aadhaar/PAN KYC, and Bank payout account in 4 quick steps."}
+                    </p>
+                  </div>
+                </div>
+
+                {onboardingStatus === "not_submitted" && (
+                  <div className="grid grid-cols-2 gap-2 text-[11px] font-bold text-gray-700 dark:text-zinc-300">
+                    {[
+                      "1. Personal & GPS Zone",
+                      "2. Vehicle, DL & Shift",
+                      "3. Aadhaar, PAN & Bank",
+                      "4. Partner Contract",
+                    ].map((stepText) => (
+                      <div
+                        key={stepText}
+                        className="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-gray-50 dark:bg-zinc-800/70 border border-gray-100 dark:border-zinc-800"
+                      >
+                        <FiCheckCircle
+                          size={13}
+                          className="text-emerald-600 shrink-0"
+                        />
+                        <span className="truncate">{stepText}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => navigate("/partner-registration")}
+                    className="w-full py-2.5 px-4 rounded-xl bg-[#E23744] hover:bg-rose-600 text-white text-xs font-extrabold shadow-sm cursor-pointer transition"
+                  >
+                    {onboardingStatus === "under_review"
+                      ? "View / Edit Submitted Application"
+                      : onboardingStatus === "not_submitted"
+                        ? "Complete Delivery Partner KYC ->"
+                        : "Fix Details & Resubmit KYC"}
+                  </button>
+                </div>
+              </div>
+            )}
 
             <EarningsSummaryCard
               onNavigate={() => navigate("/delivery-earnings")}
             />
 
             <div className="flex flex-col gap-4 w-full mt-2">
-              {loadingAssignments ? (
+              {!isVerified ? (
+                <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-gray-100 dark:border-zinc-800 p-8 text-center space-y-2">
+                  <FiShield
+                    size={28}
+                    className="mx-auto text-gray-300 dark:text-zinc-600"
+                  />
+                  <p className="text-sm font-black text-gray-900 dark:text-white">
+                    Live Order Requests Locked
+                  </p>
+                  <p className="text-xs text-gray-500 dark:text-zinc-400">
+                    Orders broadcast automatically here once your partner profile is Verified by Vingo Admin.
+                  </p>
+                </div>
+              ) : !isDutyOnline ? (
+                <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-gray-100 dark:border-zinc-800 p-8 text-center space-y-3">
+                  <div className="w-12 h-12 rounded-2xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 flex items-center justify-center mx-auto">
+                    <FiPower size={24} />
+                  </div>
+                  <p className="text-base font-black text-gray-900 dark:text-white">
+                    You Are Currently Off Duty
+                  </p>
+                  <p className="text-xs text-gray-500 dark:text-zinc-400 max-w-xs mx-auto">
+                    Switch back On Duty whenever you are ready to receive nearby restaurant delivery requests.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={togglingDuty}
+                    onClick={handleToggleDuty}
+                    className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer transition disabled:opacity-60"
+                  >
+                    {togglingDuty ? "Switching..." : "Go On Duty Now"}
+                  </button>
+                </div>
+              ) : loadingAssignments ? (
                 <AssignmentSkeleton />
               ) : availableAssignments.length > 0 ? (
                 availableAssignments.map((assignment, index) => (

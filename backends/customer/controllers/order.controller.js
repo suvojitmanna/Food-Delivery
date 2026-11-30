@@ -4,6 +4,7 @@ import Item from "../models/item.model.js";
 import User from "../models/user.model.js";
 import DeliverAssignment from "../models/deliveryAssignment.model.js";
 import Coupon from "../models/coupon.model.js";
+import DeliveryAddress from "../models/address.model.js";
 import mongoose from "mongoose";
 import { sendDeliveryOtpMail } from "../utils/mail.js";
 import {
@@ -11,6 +12,13 @@ import {
   reserveOrderItemsStock,
   restoreOrderItemsStock,
 } from "../../../shared/utils/itemStock.js";
+import {
+  DEFAULT_PLATFORM_FEE,
+  calculateDistanceFromOrderDocs,
+  calculateOrderSettlement,
+  resolveItemPackingFeePerUnit,
+  roundCurrency,
+} from "../../../shared/utils/moneyDistribution.js";
 import dotenv from "dotenv";
 import Razorpay from "razorpay";
 import crypto from "crypto";
@@ -209,6 +217,21 @@ export const placeOrder = async (req, res) => {
       }
     }
 
+    const allCartItemIds = [
+      ...new Set(
+        cartItems
+          .map((it) => (it.item || it._id)?.toString())
+          .filter((id) => Boolean(id) && mongoose.Types.ObjectId.isValid(id))
+      ),
+    ];
+    const [dbItems, deliveryAddressDoc] = await Promise.all([
+      allCartItemIds.length > 0 ? Item.find({ _id: { $in: allCartItemIds } }) : [],
+      mongoose.Types.ObjectId.isValid(deliveryAddress)
+        ? DeliveryAddress.findById(deliveryAddress)
+        : null,
+    ]);
+    const dbItemMap = new Map(dbItems.map((it) => [it._id.toString(), it]));
+
     const shopOrders = await Promise.all(
       Object.keys(groupedItems).map(async (shopId) => {
         const shop = await Shop.findById(shopId).populate("owner");
@@ -222,27 +245,57 @@ export const placeOrder = async (req, res) => {
           throw new Error(`"${shop.name}" is currently closed and not accepting instant orders. (Operating hours: ${shop.openTime || "09:00"} – ${shop.closeTime || "22:00"}).`);
         }
         const items = groupedItems[shopId];
-        const subtotal = items.reduce(
-          (sum, item) => sum + Number(item.price) * Number(item.quantity),
-          0,
-        );
+        let subtotal = 0;
+        let shopPackingFee = 0;
+        let shopGstRaw = 0;
+
+        const mappedItems = items.map((item) => {
+          const itemIdStr = (item.item || item._id)?.toString();
+          const dbItem = itemIdStr ? dbItemMap.get(itemIdStr) : null;
+          const unitPrice = dbItem ? Number(dbItem.price) : Number(item.price);
+          const qty = Math.max(1, Number(item.quantity) || 1);
+          const gstRate = dbItem
+            ? Math.max(0, Number(dbItem.gst) || 0)
+            : Math.max(0, Number(item.gst) || 0);
+          const packingFeePerUnit = resolveItemPackingFeePerUnit(dbItem || item);
+          const packingFeeTotal = roundCurrency(packingFeePerUnit * qty);
+
+          subtotal += unitPrice * qty;
+          shopPackingFee += packingFeeTotal;
+          shopGstRaw += (unitPrice * qty * gstRate) / 100;
+
+          return {
+            item: item.item || item._id,
+            name: dbItem?.name || item.name,
+            image: dbItem?.image || item.image,
+            price: unitPrice,
+            quantity: qty,
+            gstRate,
+            packingFeePerUnit,
+            packingFeeTotal,
+          };
+        });
+
+        const distanceKm = calculateDistanceFromOrderDocs(shop, deliveryAddressDoc);
+
         return {
           shop: shop._id,
           owner: shop.owner._id,
           subtotal,
+          packingFee: shopPackingFee,
+          gst: roundCurrency(shopGstRaw),
           deliveryFee: Number(shop.deliveryFee || 0),
+          distanceKm,
           isScheduled: Boolean(isScheduled),
           scheduledDate: scheduledDate || null,
           scheduledTimeSlot: scheduledTimeSlot || null,
           scheduledDeliveryTime: scheduledDeliveryTime ? new Date(scheduledDeliveryTime) : null,
           cookingInstruction: (cookingInstruction || "").trim(),
-          items: items.map((item) => ({
-            item: item.item || item._id,
-            name: item.name,
-            image: item.image,
-            price: Number(item.price),
-            quantity: Number(item.quantity),
-          })),
+          items: mappedItems,
+          _shopCommissionRate:
+            shop.commissionRate !== undefined && shop.commissionRate !== null
+              ? Number(shop.commissionRate)
+              : undefined,
         };
       }),
     );
@@ -250,15 +303,71 @@ export const placeOrder = async (req, res) => {
       (sum, shopOrder) => sum + Number(shopOrder.subtotal),
       0,
     );
+    const packingFee = shopOrders.reduce(
+      (sum, shopOrder) => sum + Number(shopOrder.packingFee || 0),
+      0,
+    );
+    const gst = shopOrders.reduce(
+      (sum, shopOrder) => sum + Number(shopOrder.gst || 0),
+      0,
+    );
     const deliveryFee = shopOrders.reduce(
       (sum, shopOrder) => sum + Number(shopOrder.deliveryFee || 0),
       0,
     );
-    const platformFee = 8;
-    const gst = Math.round(itemTotal * 0.06);
-    const tip = Number(tipAmount || 0);
+    const platformFee = DEFAULT_PLATFORM_FEE * Math.max(1, shopOrders.length);
+    const tip = Math.max(0, Number(tipAmount || 0));
     const discount = Math.max(0, Number(couponDiscount || 0));
-    const calculatedTotal = Math.max(0, itemTotal + deliveryFee + platformFee + gst + tip - discount);
+
+    let couponFundedBy = "none";
+    if (discount > 0) {
+      if (couponCode) {
+        const couponDoc = await Coupon.findOne({
+          code: couponCode.trim().toUpperCase(),
+        }).select("creatorRole scope");
+        if (
+          couponDoc &&
+          (couponDoc.creatorRole === "owner" || couponDoc.scope === "shop")
+        ) {
+          couponFundedBy = "owner";
+        } else {
+          couponFundedBy = "admin";
+        }
+      } else {
+        couponFundedBy = "admin";
+      }
+    }
+
+    const calculatedTotal = Math.max(
+      0,
+      roundCurrency(itemTotal + packingFee + gst + deliveryFee + platformFee + tip - discount),
+    );
+
+    const settlementInput = {
+      paymentMethod: paymentMethod || "cod",
+      itemTotal,
+      packingFee,
+      gst,
+      deliveryFee,
+      platformFee,
+      tipAmount: tip,
+      couponDiscount: discount,
+      couponFundedBy,
+      totalAmount: calculatedTotal,
+      deliveryAddress: deliveryAddressDoc,
+      shopOrders: shopOrders.map((so) => ({
+        ...so,
+        shop: { commissionRate: so._shopCommissionRate },
+      })),
+    };
+    const { orderBreakdown, shopBreakdowns } = calculateOrderSettlement(settlementInput);
+    const finalizedShopOrders = shopOrders.map((so, idx) => {
+      const clean = { ...so };
+      delete clean._shopCommissionRate;
+      clean.settlementBreakdown = shopBreakdowns[idx] || null;
+      return clean;
+    });
+
     const orderData = {
       user: req.userId,
       deliveryAddress,
@@ -266,9 +375,11 @@ export const placeOrder = async (req, res) => {
       deliveryFee,
       platformFee,
       gst,
+      packingFee,
       tipAmount: tip,
       couponDiscount: discount,
       couponCode: couponCode || "",
+      couponFundedBy,
       cookingInstruction: cookingInstruction || "",
       isScheduled: Boolean(isScheduled),
       scheduledDate: scheduledDate || null,
@@ -276,7 +387,8 @@ export const placeOrder = async (req, res) => {
       scheduledDeliveryTime: scheduledDeliveryTime ? new Date(scheduledDeliveryTime) : null,
       scheduleNotes: scheduleNotes || "",
       totalAmount: calculatedTotal,
-      shopOrders,
+      settlementBreakdown: orderBreakdown,
+      shopOrders: finalizedShopOrders,
     };
     if (paymentMethod === "cod") {
       const stockResult = await reserveOrderItemsStock(Item, shopOrders, {
@@ -1310,6 +1422,8 @@ export const updateOrderStatus = async (req, res) => {
           try {
             nearbyDeliveryBoys = await User.find({
               role: "deliveryBoy",
+              deliveryOnboardingStatus: "verified",
+              isDutyOnline: { $ne: false },
               location: {
                 $near: {
                   $geometry: {
@@ -1326,7 +1440,11 @@ export const updateOrderStatus = async (req, res) => {
         }
 
         if (!nearbyDeliveryBoys || nearbyDeliveryBoys.length === 0) {
-          nearbyDeliveryBoys = await User.find({ role: "deliveryBoy" });
+          nearbyDeliveryBoys = await User.find({
+            role: "deliveryBoy",
+            deliveryOnboardingStatus: "verified",
+            isDutyOnline: { $ne: false },
+          });
         }
 
         const nearbyIds = nearbyDeliveryBoys.map((boy) => boy._id);

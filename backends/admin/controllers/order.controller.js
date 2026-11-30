@@ -1212,6 +1212,8 @@ export const updateOrderStatus = async (req, res) => {
           try {
             nearbyDeliveryBoys = await User.find({
               role: "deliveryBoy",
+              deliveryOnboardingStatus: "verified",
+              isDutyOnline: { $ne: false },
               location: {
                 $near: {
                   $geometry: {
@@ -1228,7 +1230,11 @@ export const updateOrderStatus = async (req, res) => {
         }
 
         if (!nearbyDeliveryBoys || nearbyDeliveryBoys.length === 0) {
-          nearbyDeliveryBoys = await User.find({ role: "deliveryBoy" });
+          nearbyDeliveryBoys = await User.find({
+            role: "deliveryBoy",
+            deliveryOnboardingStatus: "verified",
+            isDutyOnline: { $ne: false },
+          });
         }
 
         const nearbyIds = nearbyDeliveryBoys.map((boy) => boy._id);

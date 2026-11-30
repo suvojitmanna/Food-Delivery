@@ -32,6 +32,8 @@ const DeliveryEarnings = () => {
   const [earningsData, setEarningsData] = useState({
     summary: {
       totalEarnings: 0,
+      totalBasePay: 0,
+      totalDistancePay: 0,
       todayEarnings: 0,
       weekEarnings: 0,
       monthEarnings: 0,
@@ -43,17 +45,54 @@ const DeliveryEarnings = () => {
       totalDistanceKm: 0,
       avgPerOrder: 0,
       inProgressCount: 0,
+      codCashCollected: 0,
+      codCashDeposited: 0,
+      codCashInHand: 0,
+      totalWithdrawn: 0,
+      netWalletBalance: 0,
+      availableForCashout: 0,
+      codSettlementDue: 0,
     },
     last7Days: [],
     completedDeliveries: [],
     inProgressDeliveries: [],
+    payoutHistory: [],
   });
 
   const [searchQuery, setSearchQuery] = useState("");
   const [deliveryFilter, setDeliveryFilter] = useState("all");
   const [showPayoutModal, setShowPayoutModal] = useState(false);
   const [payoutProcessing, setPayoutProcessing] = useState(false);
-  const [selectedUpi, setSelectedUpi] = useState("partner@okhdfcbank");
+  const [selectedUpi, setSelectedUpi] = useState("");
+
+  const savedBank =
+    earningsData.partner?.bankDetails || earningsData.deliveryPartner?.bankDetails || userData?.bankDetails || {};
+  const payoutDestinations = [];
+  if (savedBank?.upiId) {
+    payoutDestinations.push({
+      id: savedBank.upiId,
+      label: "Saved UPI ID",
+      sub: savedBank.upiId,
+    });
+  }
+  if (savedBank?.accountNumber) {
+    payoutDestinations.push({
+      id: "bank_transfer",
+      label: `${savedBank.bankName || "Bank"} Account`,
+      sub: `A/C: ••••${savedBank.accountNumber.slice(-4)} (${savedBank.ifscCode || "IFSC"})`,
+    });
+  }
+  if (payoutDestinations.length === 0) {
+    payoutDestinations.push({
+      id: "setup_required",
+      label: "Bank / UPI Not Linked Yet",
+      sub: "Add payout account in Rider Onboarding & KYC",
+    });
+  }
+
+  const activePayoutId = payoutDestinations.some((d) => d.id === selectedUpi)
+    ? selectedUpi
+    : payoutDestinations[0]?.id || "";
 
   useEffect(() => {
     let ignore = false;
@@ -165,13 +204,66 @@ const DeliveryEarnings = () => {
     );
   }, [completedDeliveries, inProgressDeliveries, deliveryFilter, searchQuery]);
 
-  const handleTriggerPayout = () => {
-    setPayoutProcessing(true);
-    setTimeout(() => {
-      setPayoutProcessing(false);
+  const handleTriggerPayout = async () => {
+    const codDue = summary.codSettlementDue || 0;
+    const available = summary.availableForCashout || 0;
+
+    if (codDue > 0) {
+      try {
+        setPayoutProcessing(true);
+        const { data } = await axios.post(
+          `${serverUrl}/api/order/delivery-cod-settle`,
+          {
+            amount: codDue,
+            accountDetails: "vingo.cod@icici",
+          },
+          { withCredentials: true }
+        );
+        if (data.success) {
+          toast.success(data.message || `Deposited ₹${codDue} COD cash to Vingo!`);
+          setShowPayoutModal(false);
+          await handleRefresh();
+        }
+      } catch (error) {
+        toast.error(error.response?.data?.message || "COD settlement failed");
+      } finally {
+        setPayoutProcessing(false);
+      }
+      return;
+    }
+
+    if (activePayoutId === "setup_required") {
       setShowPayoutModal(false);
-      toast.success("Payout request submitted! ₹" + (summary.todayEarnings || summary.totalEarnings || 450) + " sent to UPI " + selectedUpi);
-    }, 1200);
+      navigate("/partner-registration");
+      return;
+    }
+    if (available <= 0) {
+      toast.error("No withdrawable wallet balance available yet.");
+      return;
+    }
+    const chosenLabel =
+      payoutDestinations.find((d) => d.id === activePayoutId)?.sub ||
+      activePayoutId;
+    try {
+      setPayoutProcessing(true);
+      const { data } = await axios.post(
+        `${serverUrl}/api/order/delivery-payout`,
+        {
+          amount: available,
+          accountDetails: chosenLabel,
+        },
+        { withCredentials: true }
+      );
+      if (data.success) {
+        toast.success(data.message || `₹${available} sent to ${chosenLabel}!`);
+        setShowPayoutModal(false);
+        await handleRefresh();
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Failed to withdraw payout");
+    } finally {
+      setPayoutProcessing(false);
+    }
   };
 
   const todayDeliveriesCount = summary.todayDeliveries || 0;
@@ -196,14 +288,43 @@ const DeliveryEarnings = () => {
               <FiArrowLeft size={20} />
             </button>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="text-2xl font-black text-gray-900 dark:text-white tracking-tight">
                   Partner Earnings
                 </h1>
-                <span className="flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/40">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                  Online
-                </span>
+                {userData?.deliveryOnboardingStatus === "verified" ? (
+                  <span
+                    className={`flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
+                      userData?.isDutyOnline !== false
+                        ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/40"
+                        : "bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-800/40"
+                    }`}
+                  >
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        userData?.isDutyOnline !== false
+                          ? "bg-emerald-500 animate-pulse"
+                          : "bg-amber-500"
+                      }`}
+                    ></span>
+                    {userData?.isDutyOnline !== false
+                      ? "Verified • On Duty"
+                      : "Verified • Off Duty"}
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => navigate("/partner-registration")}
+                    className="flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/40 text-[#E23744] border border-rose-200 dark:border-rose-800/40 cursor-pointer"
+                  >
+                    <FiShield size={11} />
+                    <span>
+                      {userData?.deliveryOnboardingStatus === "under_review"
+                        ? "KYC Under Review"
+                        : "Complete KYC"}
+                    </span>
+                  </button>
+                )}
               </div>
               <p className="text-xs text-gray-500 dark:text-zinc-400 mt-0.5">
                 {userData?.fullName || "Delivery Partner"} • Automatic weekly payouts every Tuesday
@@ -222,10 +343,18 @@ const DeliveryEarnings = () => {
             </button>
             <button
               onClick={() => setShowPayoutModal(true)}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#E23744] hover:bg-[#c92f3b] text-white text-xs font-bold transition shadow-sm active:scale-95 cursor-pointer"
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-white text-xs font-bold transition shadow-sm active:scale-95 cursor-pointer ${
+                (summary.codSettlementDue || 0) > 0
+                  ? "bg-amber-600 hover:bg-amber-700"
+                  : "bg-[#E23744] hover:bg-[#c92f3b]"
+              }`}
             >
               <MdOutlineAccountBalanceWallet size={16} />
-              <span>Instant Cash Out</span>
+              <span>
+                {(summary.codSettlementDue || 0) > 0
+                  ? `Settle COD (₹${summary.codSettlementDue})`
+                  : "Instant Cash Out"}
+              </span>
             </button>
           </div>
         </div>
@@ -353,7 +482,7 @@ const DeliveryEarnings = () => {
               Base Delivery Pay
             </p>
             <h3 className="text-xl font-black text-gray-900 dark:text-white mt-0.5">
-              ₹{((summary.totalDeliveries || 0) * 40).toLocaleString("en-IN")}
+              ₹{(summary.totalBasePay ?? (summary.totalDeliveries || 0) * 40).toLocaleString("en-IN")}
             </h3>
             <p className="text-[10px] text-gray-500 dark:text-zinc-400 mt-1">
               Guaranteed min ₹40 / drop
@@ -368,7 +497,7 @@ const DeliveryEarnings = () => {
               Distance Bonus
             </p>
             <h3 className="text-xl font-black text-gray-900 dark:text-white mt-0.5">
-              ₹{(Math.max(0, (summary.totalEarnings || 0) - ((summary.totalDeliveries || 0) * 40) - (summary.totalTips || 0))).toLocaleString("en-IN")}
+              ₹{(summary.totalDistancePay ?? 0).toLocaleString("en-IN")}
             </h3>
             <p className="text-[10px] text-gray-500 dark:text-zinc-400 mt-1">
               ₹10 per extra km above 2 km
@@ -395,13 +524,24 @@ const DeliveryEarnings = () => {
               <FiCheckCircle size={20} />
             </div>
             <p className="text-[11px] font-bold text-gray-400 dark:text-zinc-500 uppercase tracking-wider mt-3">
-              Completed Orders
+              {(summary.codSettlementDue || 0) > 0 ? "COD Cash to Deposit" : "Withdrawable Wallet"}
             </p>
-            <h3 className="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-0.5">
-              {summary.totalDeliveries || 0}
+            <h3
+              className={`text-xl font-black mt-0.5 ${
+                (summary.codSettlementDue || 0) > 0
+                  ? "text-amber-600 dark:text-amber-400"
+                  : "text-emerald-600 dark:text-emerald-400"
+              }`}
+            >
+              ₹{((summary.codSettlementDue || 0) > 0
+                ? summary.codSettlementDue
+                : summary.availableForCashout ?? 0
+              ).toLocaleString("en-IN")}
             </h3>
             <p className="text-[10px] text-gray-500 dark:text-zinc-400 mt-1">
-              98.5% on-time delivery
+              {(summary.codCashCollected || 0) > 0
+                ? `COD Collected: ₹${(summary.codCashCollected || 0).toLocaleString("en-IN")}`
+                : `${summary.totalDeliveries || 0} completed trips`}
             </p>
           </div>
         </div>
@@ -646,60 +786,68 @@ const DeliveryEarnings = () => {
               </div>
               <div>
                 <h3 className="text-lg font-black text-gray-900 dark:text-white">
-                  Instant Payout / Cashout
+                  {(summary.codSettlementDue || 0) > 0
+                    ? "Settle COD Cash-in-Hand"
+                    : "Instant Payout / Cashout"}
                 </h3>
                 <p className="text-xs text-gray-500 dark:text-zinc-400">
-                  Withdraw your earnings directly to your bank account or UPI
+                  {(summary.codSettlementDue || 0) > 0
+                    ? "Your collected COD cash exceeds trip earnings. Deposit net balance to Vingo."
+                    : "Withdraw your available earnings directly to your bank account or UPI"}
                 </p>
               </div>
             </div>
 
-            <div className="bg-gray-50 dark:bg-zinc-800/60 p-4 rounded-2xl border border-gray-200 dark:border-zinc-700 my-4">
+            <div className="bg-gray-50 dark:bg-zinc-800/60 p-4 rounded-2xl border border-gray-200 dark:border-zinc-700 my-4 space-y-1.5">
               <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wide">
-                Available Wallet Balance
+                {(summary.codSettlementDue || 0) > 0
+                  ? "Net COD Cash Due to Vingo"
+                  : "Available Withdrawable Balance"}
               </span>
               <div className="text-3xl font-black text-gray-900 dark:text-white mt-1">
-                ₹{(summary.todayEarnings || summary.totalEarnings || 450).toLocaleString("en-IN")}
+                ₹{((summary.codSettlementDue || 0) > 0
+                  ? summary.codSettlementDue
+                  : summary.availableForCashout ?? 0
+                ).toLocaleString("en-IN")}
               </div>
-              <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold mt-1">
-                ✓ Ready for immediate transfer (0% convenience fee)
+              <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">
+                Earned: ₹{(summary.totalEarnings || 0).toLocaleString("en-IN")} • COD Cash Held: ₹{(summary.codCashInHand || 0).toLocaleString("en-IN")} • Withdrawn: ₹{(summary.totalWithdrawn || 0).toLocaleString("en-IN")}
               </p>
             </div>
 
-            <div className="space-y-2 mb-5">
-              <label className="text-xs font-bold text-gray-700 dark:text-zinc-300 block">
-                Select Destination
-              </label>
-              {[
-                { id: "partner@okhdfcbank", label: "Google Pay / HDFC UPI", sub: "partner@okhdfcbank" },
-                { id: "bank_transfer", label: "HDFC Bank Account", sub: "A/C: **** **** 4891" },
-              ].map((acc) => (
-                <div
-                  key={acc.id}
-                  onClick={() => setSelectedUpi(acc.id)}
-                  className={`p-3 rounded-xl border flex items-center justify-between cursor-pointer transition ${
-                    selectedUpi === acc.id
-                      ? "border-[#E23744] bg-red-50/50 dark:bg-rose-950/20 text-gray-900 dark:text-white"
-                      : "border-gray-200 dark:border-zinc-800 hover:border-gray-300 dark:hover:border-zinc-700"
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <FiCreditCard className={selectedUpi === acc.id ? "text-[#E23744]" : "text-gray-400"} />
-                    <div>
-                      <p className="text-xs font-bold leading-tight">{acc.label}</p>
-                      <p className="text-[10px] text-gray-500 dark:text-zinc-400">{acc.sub}</p>
-                    </div>
-                  </div>
+            {(summary.codSettlementDue || 0) === 0 && (
+              <div className="space-y-2 mb-5">
+                <label className="text-xs font-bold text-gray-700 dark:text-zinc-300 block">
+                  Select Destination
+                </label>
+                {payoutDestinations.map((acc) => (
                   <div
-                    className={`w-4 h-4 rounded-full border flex items-center justify-center ${
-                      selectedUpi === acc.id ? "border-[#E23744] bg-[#E23744]" : "border-gray-300 dark:border-zinc-700"
+                    key={acc.id}
+                    onClick={() => setSelectedUpi(acc.id)}
+                    className={`p-3 rounded-xl border flex items-center justify-between cursor-pointer transition ${
+                      activePayoutId === acc.id
+                        ? "border-[#E23744] bg-red-50/50 dark:bg-rose-950/20 text-gray-900 dark:text-white"
+                        : "border-gray-200 dark:border-zinc-800 hover:border-gray-300 dark:hover:border-zinc-700"
                     }`}
                   >
-                    {selectedUpi === acc.id && <div className="w-1.5 h-1.5 bg-white rounded-full"></div>}
+                    <div className="flex items-center gap-2.5">
+                      <FiCreditCard className={activePayoutId === acc.id ? "text-[#E23744]" : "text-gray-400"} />
+                      <div>
+                        <p className="text-xs font-bold leading-tight">{acc.label}</p>
+                        <p className="text-[10px] text-gray-500 dark:text-zinc-400">{acc.sub}</p>
+                      </div>
+                    </div>
+                    <div
+                      className={`w-4 h-4 rounded-full border flex items-center justify-center ${
+                        activePayoutId === acc.id ? "border-[#E23744] bg-[#E23744]" : "border-gray-300 dark:border-zinc-700"
+                      }`}
+                    >
+                      {activePayoutId === acc.id && <div className="w-1.5 h-1.5 bg-white rounded-full"></div>}
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
 
             <div className="flex gap-3">
               <button
@@ -710,10 +858,21 @@ const DeliveryEarnings = () => {
               </button>
               <button
                 onClick={handleTriggerPayout}
-                disabled={payoutProcessing}
+                disabled={
+                  payoutProcessing ||
+                  ((summary.codSettlementDue || 0) === 0 &&
+                    (summary.availableForCashout || 0) <= 0 &&
+                    activePayoutId !== "setup_required")
+                }
                 className="flex-1 py-3 rounded-xl bg-[#E23744] hover:bg-[#c92f3b] text-white font-bold text-xs transition cursor-pointer shadow-md disabled:opacity-50"
               >
-                {payoutProcessing ? "Transferring..." : "Confirm & Transfer"}
+                {payoutProcessing
+                  ? "Processing..."
+                  : (summary.codSettlementDue || 0) > 0
+                    ? `Deposit ₹${summary.codSettlementDue}`
+                    : activePayoutId === "setup_required"
+                      ? "Add Payout Account"
+                      : "Confirm & Transfer"}
               </button>
             </div>
           </div>

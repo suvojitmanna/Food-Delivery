@@ -24,6 +24,7 @@ const AdminCouponsTab = ({ shops = [] }) => {
     code: "",
     title: "",
     description: "",
+    terms: "",
     discountType: "percentage",
     discountValue: "",
     maxDiscount: "",
@@ -135,6 +136,7 @@ const AdminCouponsTab = ({ shops = [] }) => {
         code: formData.code.trim().toUpperCase(),
         title: formData.title.trim(),
         description: formData.description.trim(),
+        terms: formData.terms.trim(),
         discountType: formData.discountType,
         discountValue: Number(formData.discountValue),
         maxDiscount: formData.maxDiscount ? Number(formData.maxDiscount) : 0,
@@ -157,6 +159,7 @@ const AdminCouponsTab = ({ shops = [] }) => {
           code: "",
           title: "",
           description: "",
+          terms: "",
           discountType: "percentage",
           discountValue: "",
           maxDiscount: "",
@@ -328,6 +331,14 @@ const AdminCouponsTab = ({ shops = [] }) => {
                           {coupon.description && (
                             <p className="text-[11px] text-gray-400 truncate max-w-xs mt-0.5">
                               {coupon.description}
+                            </p>
+                          )}
+                          {coupon.terms && (
+                            <p
+                              className="text-[11px] text-amber-600 dark:text-amber-400 truncate max-w-xs mt-0.5"
+                              title={coupon.terms}
+                            >
+                              T&C: {coupon.terms}
                             </p>
                           )}
                         </div>
@@ -502,6 +513,19 @@ const AdminCouponsTab = ({ shops = [] }) => {
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 focus:outline-none focus:border-[#E23744]"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-gray-700 dark:text-zinc-300 mb-1">
+                  Terms & Conditions
+                </label>
+                <textarea
+                  rows={3}
+                  placeholder={"e.g. Valid once per user on orders above ₹199.\nNot combinable with other offers."}
+                  value={formData.terms}
+                  onChange={(e) => setFormData({ ...formData, terms: e.target.value })}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 focus:outline-none focus:border-[#E23744] resize-y"
                 />
               </div>
 

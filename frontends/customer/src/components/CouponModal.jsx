@@ -12,9 +12,7 @@ import {
   FiAward,
 } from "react-icons/fi";
 import {
-  DUMMY_COUPONS,
   calculateCouponDiscount,
-  findCouponByCode,
   normalizeCoupons,
   getMostValuableCoupon,
 } from "../utils/dummyCoupons";
@@ -66,7 +64,7 @@ const CouponModal = ({
   }, [isOpen, shopId, cartTotal, onCouponsLoaded]);
 
   const combinedCoupons = useMemo(() => {
-    return normalizeCoupons(serverCoupons, DUMMY_COUPONS);
+    return normalizeCoupons(serverCoupons);
   }, [serverCoupons]);
 
   const numCartTotal = Number(cartTotal) || 0;
@@ -100,10 +98,6 @@ const CouponModal = ({
       list = list.filter((c) => c.discountType === "percentage");
     } else if (filter === "flat") {
       list = list.filter((c) => c.discountType === "flat");
-    } else if (filter === "freedel") {
-      list = list.filter(
-        (c) => c.id === "freedel" || c.code?.toUpperCase() === "FREEDEL"
-      );
     }
 
     list.sort((a, b) => {
@@ -149,29 +143,10 @@ const CouponModal = ({
         onClose();
         return;
       }
+      glassToast(data.message || `"${code}" is not a valid coupon.`, "error");
     } catch (error) {
       const serverMsg = error.response?.data?.message;
-      const matchedCoupon = findCouponByCode(code, combinedCoupons);
-      if (!matchedCoupon) {
-        glassToast(serverMsg || `"${code}" is not a valid coupon.`, "error");
-        return;
-      }
-
-      const minVal = Number(matchedCoupon.minOrderValue) || 0;
-      if (numCartTotal < minVal) {
-        const shortfall = minVal - numCartTotal;
-        glassToast(
-          `Add items worth ₹${shortfall} more to apply ${matchedCoupon.code}.`,
-          "error"
-        );
-        return;
-      }
-
-      const discount = calculateCouponDiscount(matchedCoupon, numCartTotal);
-      onApplyCoupon(matchedCoupon, discount);
-      glassToast(`🎉 "${matchedCoupon.code}" applied! You saved ₹${discount}!`, "success");
-      setInputCode("");
-      onClose();
+      glassToast(serverMsg || `"${code}" is not a valid coupon.`, "error");
     } finally {
       setApplying(false);
     }
@@ -202,11 +177,10 @@ const CouponModal = ({
         onClose();
         return;
       }
-    } catch {
-      const discount = calculateCouponDiscount(coupon, numCartTotal);
-      onApplyCoupon(coupon, discount);
-      glassToast(`🎉 "${coupon.code}" applied! You saved ₹${discount}!`, "success");
-      onClose();
+      glassToast(data.message || `Could not apply "${coupon.code}".`, "error");
+    } catch (error) {
+      const serverMsg = error.response?.data?.message;
+      glassToast(serverMsg || `Could not apply "${coupon.code}".`, "error");
     } finally {
       setApplying(false);
     }
@@ -359,7 +333,6 @@ const CouponModal = ({
               { id: "best", label: "⭐ Best Savings" },
               { id: "percentage", label: "Percentage %" },
               { id: "flat", label: "Flat ₹ OFF" },
-              { id: "freedel", label: "Free Delivery" },
             ].map((tab) => {
               const isActive = filter === tab.id;
               return (
@@ -388,14 +361,18 @@ const CouponModal = ({
                 <FiZap />
               </div>
               <h3 className="text-sm font-black text-gray-800 dark:text-zinc-200">
-                No coupons in this category
+                {combinedCoupons.length === 0
+                  ? "No active coupons available"
+                  : "No coupons in this category"}
               </h3>
               <p className="text-xs text-gray-500 dark:text-zinc-400 mt-1 max-w-xs mx-auto">
-                {filter === "applicable"
-                  ? `No coupons currently unlocked for cart value ₹${numCartTotal}. Add more items to unlock high-value deals!`
+                {combinedCoupons.length === 0
+                  ? "There are no live promo codes right now. If you have a promo code, enter it above to apply."
+                  : filter === "applicable"
+                  ? `No coupons currently unlocked for cart value ₹${numCartTotal}. Add more items to unlock available deals!`
                   : "Switch to 'All Offers' to see all available discounts."}
               </p>
-              {filter !== "all" && (
+              {combinedCoupons.length > 0 && filter !== "all" && (
                 <button
                   type="button"
                   onClick={() => setFilter("all")}
@@ -528,13 +505,13 @@ const CouponModal = ({
                         className="font-bold text-[#E23744] dark:text-rose-400 hover:underline flex items-center gap-1 cursor-pointer"
                       >
                         <FiInfo size={12} />
-                        {isTermsOpen ? "Hide Terms" : "View T&C"}
+                        {isTermsOpen ? "Hide Terms & Conditions" : "Terms & Conditions"}
                       </button>
                     </div>
 
                     {isTermsOpen && (
                       <div className="mt-2 p-2.5 rounded-xl bg-gray-50 dark:bg-zinc-800/80 text-[11px] text-gray-600 dark:text-zinc-300 border border-gray-200/80 dark:border-zinc-700/60 animate-fadeIn">
-                        <p className="font-semibold">{coupon.terms}</p>
+                        <p className="font-semibold whitespace-pre-line leading-relaxed">{coupon.terms}</p>
                       </div>
                     )}
                   </div>

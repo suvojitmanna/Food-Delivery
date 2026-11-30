@@ -1,4 +1,4 @@
-import { FiFilter, FiStar, FiClock, FiPercent, FiTag, FiX } from "react-icons/fi";
+import { FiFilter, FiStar, FiClock, FiX } from "react-icons/fi";
 import { MdOutlineCurrencyRupee } from "react-icons/md";
 import FilterDropdown from "./FilterDropdown";
 
@@ -11,8 +11,6 @@ const FilterBar = ({
   setSelectedDeliveryTime,
   selectedVeg,
   setSelectedVeg,
-  selectedOffer,
-  setSelectedOffer,
   openFilter,
   setOpenFilter,
   hasActiveFilters,
@@ -143,40 +141,6 @@ const FilterBar = ({
               },
             ]}
             onChange={setSelectedVeg}
-          />
-
-          <FilterDropdown
-            id="offers"
-            label="Offers"
-            icon={
-              <FiPercent className="text-blue-500 text-xs" />
-            }
-            value={selectedOffer}
-            openFilter={openFilter}
-            setOpenFilter={setOpenFilter}
-            options={[
-              {
-                value: "20%+",
-                label: "20% Off or More",
-                icon: <FiPercent className="text-blue-500 text-xs" />,
-              },
-              {
-                value: "30%+",
-                label: "30% Off or More",
-                icon: <FiPercent className="text-indigo-500 text-xs" />,
-              },
-              {
-                value: "50%+",
-                label: "50% Off or More",
-                icon: <FiPercent className="text-purple-500 text-xs" />,
-              },
-              {
-                value: "All Offers",
-                label: "All Offers",
-                icon: <FiTag className="text-emerald-500 text-xs" />,
-              },
-            ]}
-            onChange={setSelectedOffer}
           />
 
           {hasActiveFilters && (

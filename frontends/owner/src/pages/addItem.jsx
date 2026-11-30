@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { FaPlus, FaBowlFood } from "react-icons/fa6";
-import { IoArrowBackOutline } from "react-icons/io5";
 import { MdOutlineImage } from "react-icons/md";
 import { FiRotateCcw } from "react-icons/fi";
 import { useSelector, useDispatch } from "react-redux";
@@ -69,6 +68,9 @@ const AddItem = () => {
   const [hasPackingFee, setHasPackingFee] = useState(
     () => Boolean(initialDraft?.hasPackingFee)
   );
+  const [packingFee, setPackingFee] = useState(
+    () => initialDraft?.packingFee ?? ""
+  );
   const [category, setCategory] = useState(
     () => initialDraft?.category || CATEGORIES[0]
   );
@@ -90,6 +92,7 @@ const AddItem = () => {
     originalPrice !== "" ||
     gst !== "" ||
     hasPackingFee ||
+    packingFee !== "" ||
     category !== CATEGORIES[0] ||
     type !== "Veg" ||
     Number(preparationTime) !== 15 ||
@@ -106,6 +109,7 @@ const AddItem = () => {
       originalPrice,
       gst,
       hasPackingFee,
+      packingFee,
       category,
       type,
       preparationTime,
@@ -121,6 +125,7 @@ const AddItem = () => {
     originalPrice,
     gst,
     hasPackingFee,
+    packingFee,
     category,
     type,
     preparationTime,
@@ -146,8 +151,12 @@ const AddItem = () => {
       glassToast("Please set up your shop profile first!", "error");
       return;
     }
-    if (!backendImage) {
+      if (!backendImage) {
       glassToast("Please upload an image for the dish.", "error");
+      return;
+    }
+    if (hasPackingFee && (packingFee === "" || Number(packingFee) <= 0)) {
+      glassToast("Please enter a valid packaging charge amount (> ₹0).", "error");
       return;
     }
 
@@ -166,8 +175,12 @@ const AddItem = () => {
         formData.append("dailyQuantity", dailyQuantity);
       }
 
-      if (gst) formData.append("gst", gst);
-      formData.append("hasPackingFee", hasPackingFee);
+      if (gst !== "") formData.append("gst", gst);
+      formData.append("hasPackingFee", String(hasPackingFee));
+      formData.append(
+        "packingFee",
+        hasPackingFee ? String(Number(packingFee) || 0) : "0"
+      );
 
       if (originalPrice) {
         formData.append("originalPrice", originalPrice);
@@ -195,7 +208,13 @@ const AddItem = () => {
     }
   };
 
-  const isFormValid = name.trim() && price && category && type && backendImage;
+  const isFormValid =
+    name.trim() &&
+    price &&
+    category &&
+    type &&
+    backendImage &&
+    (!hasPackingFee || (packingFee !== "" && Number(packingFee) > 0));
 
   return (
     <div className="min-h-full bg-[#F8FAFC] dark:bg-zinc-950 flex flex-col items-center px-0 py-6 sm:py-0 relative overflow-hidden transition-colors duration-200">
@@ -294,6 +313,7 @@ const AddItem = () => {
                     setOriginalPrice("");
                     setGst("");
                     setHasPackingFee(false);
+                    setPackingFee("");
                     setCategory(CATEGORIES[0]);
                     setType("Veg");
                     setPreparationTime(15);
@@ -381,17 +401,23 @@ const AddItem = () => {
 
               <div>
                 <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1.5 block">
-                  Extra Charges
+                  Packaging Charges
                 </label>
                 <button
                   type="button"
-                  onClick={() => setHasPackingFee(!hasPackingFee)}
+                  onClick={() => {
+                    const next = !hasPackingFee;
+                    setHasPackingFee(next);
+                    if (!next) setPackingFee("");
+                  }}
                   className={`w-full h-12 px-4 rounded-xl border transition-all flex items-center justify-between cursor-pointer ${hasPackingFee
                     ? "bg-orange-50 dark:bg-orange-950/40 border-[#ff4d2d] text-[#ff4d2d]"
                     : "bg-white dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300"
                     }`}
                 >
-                  <span className="font-semibold text-xs">Apply ₹10 Packing Fee</span>
+                  <span className="font-semibold text-xs">
+                    {hasPackingFee ? "Packaging Charge Enabled" : "Add Packaging Charges"}
+                  </span>
                   <div
                     className={`w-10 h-5 rounded-full p-0.5 transition-colors flex items-center ${hasPackingFee ? "bg-[#ff4d2d]" : "bg-slate-200 dark:bg-zinc-700"
                       }`}
@@ -403,6 +429,32 @@ const AddItem = () => {
                   </div>
                 </button>
               </div>
+
+              {hasPackingFee && (
+                <div className="sm:col-span-2 pt-1">
+                  <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 mb-1.5 block">
+                    Packaging Charge Amount (₹ per unit) *
+                  </label>
+                  <div className="relative">
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 font-bold text-sm">
+                      ₹
+                    </span>
+                    <input
+                      type="number"
+                      required
+                      min="1"
+                      step="1"
+                      placeholder="e.g., 15"
+                      value={packingFee}
+                      onChange={(e) => setPackingFee(e.target.value)}
+                      className="w-full h-12 pl-9 pr-4 rounded-xl border border-orange-300 dark:border-orange-800 bg-white dark:bg-zinc-800 text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 focus:border-[#ff4d2d] focus:ring-2 focus:ring-[#ff4d2d]/15 outline-none transition-all text-sm font-semibold"
+                    />
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-1">
+                    Added per item quantity in customer cart and credited to your restaurant gross earnings.
+                  </p>
+                </div>
+              )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

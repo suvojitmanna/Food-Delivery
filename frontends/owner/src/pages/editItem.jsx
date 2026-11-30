@@ -60,6 +60,7 @@ const EditItem = () => {
   const [originalPrice, setOriginalPrice] = useState("");
   const [gst, setGst] = useState("");
   const [hasPackingFee, setHasPackingFee] = useState(false);
+  const [packingFee, setPackingFee] = useState("");
   const [preparationTime, setPreparationTime] = useState(15);
   const [dailyQuantity, setDailyQuantity] = useState("");
   const [remainingQuantity, setRemainingQuantity] = useState("");
@@ -81,6 +82,7 @@ const EditItem = () => {
       originalPrice,
       gst,
       hasPackingFee,
+      packingFee,
       preparationTime,
       dailyQuantity,
       remainingQuantity,
@@ -94,6 +96,7 @@ const EditItem = () => {
       originalPrice,
       gst,
       hasPackingFee,
+      packingFee,
       preparationTime,
       dailyQuantity,
       remainingQuantity,
@@ -134,12 +137,17 @@ const EditItem = () => {
         });
 
         const item = result.data.item;
+        const resolvedHasPacking = Boolean(item.hasPackingFee);
+        const resolvedPackingAmt = resolvedHasPacking
+          ? String(Number(item.packingFee) > 0 ? item.packingFee : 10)
+          : "";
         const baseValues = {
           name: item.name || "",
           price: item.price || "",
           originalPrice: item.originalPrice || "",
           gst: item.gst ?? "",
-          hasPackingFee: Boolean(item.hasPackingFee),
+          hasPackingFee: resolvedHasPacking,
+          packingFee: resolvedPackingAmt,
           preparationTime: item.preparationTime || 15,
           dailyQuantity:
             item.dailyQuantity !== null && item.dailyQuantity !== undefined
@@ -166,6 +174,7 @@ const EditItem = () => {
               ? savedDraft.hasPackingFee
               : baseValues.hasPackingFee
           );
+          setPackingFee(savedDraft.packingFee ?? baseValues.packingFee);
           setPreparationTime(
             savedDraft.preparationTime ?? baseValues.preparationTime
           );
@@ -183,6 +192,7 @@ const EditItem = () => {
           setOriginalPrice(baseValues.originalPrice);
           setGst(baseValues.gst);
           setHasPackingFee(baseValues.hasPackingFee);
+          setPackingFee(baseValues.packingFee);
           setPreparationTime(baseValues.preparationTime);
           setDailyQuantity(baseValues.dailyQuantity);
           setRemainingQuantity(baseValues.remainingQuantity);
@@ -213,6 +223,10 @@ const EditItem = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (hasPackingFee && (packingFee === "" || Number(packingFee) <= 0)) {
+      glassToast("Please enter a valid packaging charge amount (> ₹0).", "error");
+      return;
+    }
     try {
       setIsLoading(true);
       const formData = new FormData();
@@ -226,8 +240,12 @@ const EditItem = () => {
       if (dailyQuantity !== "" && remainingQuantity !== "") {
         formData.append("remainingQuantity", remainingQuantity);
       }
-      if (gst !== "") formData.append("gst", gst);
-      formData.append("hasPackingFee", hasPackingFee);
+      formData.append("gst", gst === "" ? "0" : gst);
+      formData.append("hasPackingFee", String(hasPackingFee));
+      formData.append(
+        "packingFee",
+        hasPackingFee ? String(Number(packingFee) || 0) : "0"
+      );
       if (originalPrice) formData.append("originalPrice", originalPrice);
       if (backendImage) formData.append("image", backendImage);
 
@@ -259,7 +277,12 @@ const EditItem = () => {
     }
   };
 
-  const isFormValid = name.trim() && price && category && type;
+  const isFormValid =
+    name.trim() &&
+    price &&
+    category &&
+    type &&
+    (!hasPackingFee || (packingFee !== "" && Number(packingFee) > 0));
 
   return (
     <div className="min-h-full bg-[#F8FAFC] dark:bg-zinc-950 flex flex-col items-center px-4 py-6 sm:py-8 relative overflow-hidden transition-colors duration-200">
@@ -324,6 +347,7 @@ const EditItem = () => {
                       setOriginalPrice(serverItemData.originalPrice);
                       setGst(serverItemData.gst);
                       setHasPackingFee(serverItemData.hasPackingFee);
+                      setPackingFee(serverItemData.packingFee);
                       setPreparationTime(serverItemData.preparationTime);
                       setDailyQuantity(serverItemData.dailyQuantity);
                       setRemainingQuantity(serverItemData.remainingQuantity);
@@ -430,18 +454,24 @@ const EditItem = () => {
                 </div>
                 <div>
                   <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 block mb-1.5">
-                    Extra Charges
+                    Packaging Charges
                   </label>
                   <button
                     type="button"
-                    onClick={() => setHasPackingFee(!hasPackingFee)}
+                    onClick={() => {
+                      const next = !hasPackingFee;
+                      setHasPackingFee(next);
+                      if (!next) setPackingFee("");
+                    }}
                     className={`w-full h-12 px-4 rounded-xl border transition-all flex items-center justify-between cursor-pointer ${
                       hasPackingFee
                         ? "bg-orange-50 dark:bg-orange-950/40 border-[#ff4d2d] text-[#ff4d2d]"
                         : "bg-white dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300"
                     }`}
                   >
-                    <span className="font-semibold text-xs">Apply ₹10 Packing Fee</span>
+                    <span className="font-semibold text-xs">
+                      {hasPackingFee ? "Packaging Charge Enabled" : "Add Packaging Charges"}
+                    </span>
                     <div
                       className={`w-10 h-5 rounded-full p-0.5 transition-colors flex items-center ${
                         hasPackingFee ? "bg-[#ff4d2d]" : "bg-slate-200 dark:bg-zinc-700"
@@ -455,6 +485,29 @@ const EditItem = () => {
                     </div>
                   </button>
                 </div>
+
+                {hasPackingFee && (
+                  <div className="sm:col-span-2 pt-1">
+                    <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 block mb-1.5">
+                      Packaging Charge Amount (₹ per unit) *
+                    </label>
+                    <div className="relative">
+                      <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 font-bold text-sm">
+                        ₹
+                      </span>
+                      <input
+                        type="number"
+                        required
+                        min="1"
+                        step="1"
+                        placeholder="e.g., 15"
+                        value={packingFee}
+                        onChange={(e) => setPackingFee(e.target.value)}
+                        className="w-full h-12 pl-9 pr-4 rounded-xl border border-orange-300 dark:border-orange-800 bg-white dark:bg-zinc-800 text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 focus:border-[#ff4d2d] focus:ring-2 focus:ring-[#ff4d2d]/15 outline-none text-sm font-semibold"
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

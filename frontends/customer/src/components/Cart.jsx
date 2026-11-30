@@ -30,7 +30,6 @@ import {
   normalizeCoupons,
   getMostValuableCoupon,
   getNearUnlockCoupon,
-  DUMMY_COUPONS,
 } from "../utils/dummyCoupons";
 import { isScheduleSlotAvailable, getShopTimingInfo, isShopCurrentlyOpen } from "../utils/scheduleHelper";
 import { calculateShopsDeliveryMetrics } from "../utils/location";
@@ -122,6 +121,7 @@ const Cart = () => {
   });
 
   const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const [showAppliedTerms, setShowAppliedTerms] = useState(false);
   const [showCouponModal, setShowCouponModal] = useState(false);
   const [showBill, setShowBill] = useState(false);
   const billRef = useRef(null);
@@ -315,10 +315,11 @@ const Cart = () => {
 
   const packingFeeTotal = useMemo(
     () =>
-      items.reduce(
-        (sum, item) => sum + (item.hasPackingFee ? 10 * (Number(item.quantity) || 0) : 0),
-        0,
-      ),
+      items.reduce((sum, item) => {
+        if (!item.hasPackingFee) return sum;
+        const perUnit = Number(item.packingFee) > 0 ? Number(item.packingFee) : 10;
+        return sum + perUnit * (Number(item.quantity) || 0);
+      }, 0),
     [items],
   );
 
@@ -346,7 +347,7 @@ const Cart = () => {
   }, [targetShopId, itemTotal]);
 
   const availableCoupons = useMemo(() => {
-    return normalizeCoupons(serverCoupons, DUMMY_COUPONS);
+    return normalizeCoupons(serverCoupons);
   }, [serverCoupons]);
 
   const mostValuableCoupon = useMemo(() => {
@@ -358,17 +359,19 @@ const Cart = () => {
   }, [availableCoupons, itemTotal]);
 
   const platformFee = 8;
-  const deliveryFee = 0;
+  const deliveryFee = Number(shop?.deliveryFee || 0);
   const couponDiscount = calculateCouponDiscount(appliedCoupon, itemTotal);
 
   const handleApplyCoupon = (coupon, discountAmount) => {
     setAppliedCoupon(coupon);
+    setShowAppliedTerms(false);
     const saving = discountAmount || calculateCouponDiscount(coupon, itemTotal);
     glassToast(`🎉 "${coupon.code}" applied! You saved ₹${saving}!`, "success");
   };
 
   const handleRemoveCoupon = () => {
     setAppliedCoupon(null);
+    setShowAppliedTerms(false);
     glassToast("Coupon removed.", "info");
   };
 
@@ -975,41 +978,59 @@ const Cart = () => {
             </div>
 
             {appliedCoupon ? (
-              <div className="w-full bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50/50 dark:from-emerald-950/30 dark:via-zinc-900 dark:to-emerald-950/20 border border-emerald-200 dark:border-emerald-700/40 rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-2xl bg-emerald-600 dark:bg-emerald-500 text-white flex items-center justify-center shadow-md shrink-0">
-                    <FiTag size={18} />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-black text-xs sm:text-sm uppercase tracking-wider text-emerald-900 dark:text-emerald-300">
-                        '{appliedCoupon.code}' APPLIED
-                      </span>
-                      <span className="bg-emerald-200/80 dark:bg-emerald-500/20 border border-transparent dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-[10px] font-black px-2 py-0.5 rounded-full uppercase">
-                        ₹{couponDiscount} Saved
-                      </span>
+              <div className="w-full bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50/50 dark:from-emerald-950/30 dark:via-zinc-900 dark:to-emerald-950/20 border border-emerald-200 dark:border-emerald-700/40 rounded-2xl p-3.5 sm:p-4 shadow-sm space-y-2.5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-2xl bg-emerald-600 dark:bg-emerald-500 text-white flex items-center justify-center shadow-md shrink-0">
+                      <FiTag size={18} />
                     </div>
-                    <p className="text-xs text-emerald-700 dark:text-emerald-300/90 font-medium mt-0.5 truncate">
-                      {appliedCoupon.title}
-                    </p>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-black text-xs sm:text-sm uppercase tracking-wider text-emerald-900 dark:text-emerald-300">
+                          '{appliedCoupon.code}' APPLIED
+                        </span>
+                        <span className="bg-emerald-200/80 dark:bg-emerald-500/20 border border-transparent dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-[10px] font-black px-2 py-0.5 rounded-full uppercase">
+                          ₹{couponDiscount} Saved
+                        </span>
+                      </div>
+                      <p className="text-xs text-emerald-700 dark:text-emerald-300/90 font-medium mt-0.5 truncate">
+                        {appliedCoupon.title}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setShowAppliedTerms((prev) => !prev)}
+                        className="mt-1 inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 hover:underline cursor-pointer"
+                      >
+                        <FiInfo size={12} />
+                        <span>{showAppliedTerms ? "Hide Terms & Conditions" : "Terms & Conditions"}</span>
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setShowCouponModal(true)}
+                      className="text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:underline px-2 py-1 cursor-pointer"
+                    >
+                      Change
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleRemoveCoupon}
+                      className="text-xs font-black text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/40 px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/60 cursor-pointer transition-colors"
+                    >
+                      Remove
+                    </button>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setShowCouponModal(true)}
-                    className="text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:underline px-2 py-1 cursor-pointer"
-                  >
-                    Change
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleRemoveCoupon}
-                    className="text-xs font-black text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/40 px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/60 cursor-pointer transition-colors"
-                  >
-                    Remove
-                  </button>
-                </div>
+                {showAppliedTerms && (
+                  <div className="p-2.5 rounded-xl bg-white/80 dark:bg-zinc-900/70 text-[11px] text-gray-700 dark:text-zinc-300 border border-emerald-200/70 dark:border-emerald-800/40 font-medium whitespace-pre-line leading-relaxed">
+                    {(typeof appliedCoupon.terms === "string" && appliedCoupon.terms.trim()) ||
+                      (Number(appliedCoupon.minOrderValue) > 0
+                        ? `Valid on orders above ₹${appliedCoupon.minOrderValue}.`
+                        : "Applicable on eligible orders within validity period.")}
+                  </div>
+                )}
               </div>
             ) : mostValuableCoupon ? (
               <div className="w-full bg-gradient-to-r from-amber-50/80 via-rose-50/40 to-orange-50/70 dark:from-amber-950/25 dark:via-zinc-900 dark:to-orange-950/20 border border-amber-200 dark:border-amber-500/30 rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1090,14 +1111,18 @@ const Cart = () => {
                   <div className="text-left min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-black text-gray-800 dark:text-zinc-100 block text-xs sm:text-sm tracking-tight truncate">
-                        View offers / Apply coupon
+                        Apply coupon
                       </span>
-                      <span className="bg-amber-100 dark:bg-amber-500/15 border border-transparent dark:border-amber-500/25 text-amber-800 dark:text-amber-300 text-[9px] sm:text-[10px] font-black px-2 py-0.5 rounded-full uppercase">
-                        Save up to 60%
-                      </span>
+                      {availableCoupons.length > 0 && (
+                        <span className="bg-amber-100 dark:bg-amber-500/15 border border-transparent dark:border-amber-500/25 text-amber-800 dark:text-amber-300 text-[9px] sm:text-[10px] font-black px-2 py-0.5 rounded-full uppercase">
+                          {availableCoupons.length} Available
+                        </span>
+                      )}
                     </div>
                     <span className="text-[11px] sm:text-xs text-gray-500 dark:text-zinc-400 font-medium truncate block mt-0.5">
-                      Unlock exclusive discounts & promo codes
+                      {availableCoupons.length > 0
+                        ? "View available promo codes or enter a code"
+                        : "Have a promo code? Tap to enter & apply"}
                     </span>
                   </div>
                 </div>
@@ -1300,10 +1325,7 @@ const Cart = () => {
                           Delivery fee ({calculatedDistanceInfo.distance})
                         </span>
                         {deliveryFee === 0 ? (
-                          <div className="flex gap-2 shrink-0">
-                            <span className="line-through text-gray-400 dark:text-zinc-600">₹40</span>
-                            <span className="text-blue-600 dark:text-blue-400 font-bold">FREE</span>
-                          </div>
+                          <span className="text-blue-600 dark:text-blue-400 font-bold shrink-0">FREE</span>
                         ) : (
                           <span className="shrink-0">₹{deliveryFee}</span>
                         )}

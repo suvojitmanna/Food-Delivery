@@ -3,8 +3,14 @@ import Shop from "../models/shop.model.js";
 import Item from "../models/item.model.js";
 import Order from "../models/order.model.js";
 import DeliverAssignment from "../models/deliveryAssignment.model.js";
+import Payout from "../models/payout.model.js";
 import "../models/brand.model.js";
 import "../models/address.model.js";
+import { sendDeliveryVerificationEmail } from "../utils/mail.js";
+import {
+  calculateOrderSettlement,
+  resolveOrderSettlement,
+} from "../../../shared/utils/moneyDistribution.js";
 
 const parseTimeToMinutes = (timeStr = "09:00") => {
   if (!timeStr) return 540;
@@ -55,6 +61,9 @@ export const getAdminOverview = async (req, res) => {
       totalOwners,
       totalDeliveryBoys,
       onlineDeliveryBoys,
+      pendingVerificationDeliveryBoys,
+      verifiedDeliveryBoys,
+      rejectedDeliveryBoys,
       totalShops,
       candidateOpenShops,
       pendingVerificationShops,
@@ -64,12 +73,29 @@ export const getAdminOverview = async (req, res) => {
       activeOrders,
       deliveredOrders,
       cancelledOrders,
-      revenueResult,
+      settledOrders,
     ] = await Promise.all([
       User.countDocuments({ role: "user" }),
       User.countDocuments({ role: "owner" }),
       User.countDocuments({ role: "deliveryBoy" }),
-      User.countDocuments({ role: "deliveryBoy", isOnline: true }),
+      User.countDocuments({
+        role: "deliveryBoy",
+        deliveryOnboardingStatus: "verified",
+        isOnline: true,
+        isDutyOnline: { $ne: false },
+      }),
+      User.countDocuments({
+        role: "deliveryBoy",
+        deliveryOnboardingStatus: "under_review",
+      }),
+      User.countDocuments({
+        role: "deliveryBoy",
+        deliveryOnboardingStatus: "verified",
+      }),
+      User.countDocuments({
+        role: "deliveryBoy",
+        deliveryOnboardingStatus: { $in: ["rejected", "suspended"] },
+      }),
       Shop.countDocuments(),
       Shop.find({
         isOpen: { $ne: false },
@@ -86,19 +112,11 @@ export const getAdminOverview = async (req, res) => {
       }),
       Order.countDocuments({ orderStatus: "delivered" }),
       Order.countDocuments({ orderStatus: "cancelled" }),
-      Order.aggregate([
-        {
-          $match: {
-            $or: [{ paymentStatus: "paid" }, { orderStatus: "delivered" }],
-          },
-        },
-        {
-          $group: {
-            _id: null,
-            total: { $sum: "$totalAmount" },
-          },
-        },
-      ]),
+      Order.find({
+        $or: [{ paymentStatus: "paid" }, { orderStatus: "delivered" }],
+      })
+        .populate("deliveryAddress")
+        .populate("shopOrders.shop", "location commissionRate"),
     ]);
 
     const now = new Date();
@@ -106,8 +124,13 @@ export const getAdminOverview = async (req, res) => {
       isShopCurrentlyOpenNow(s, now)
     ).length;
 
-    const totalRevenue = revenueResult[0]?.total || 0;
-    const platformCommission = Math.round(totalRevenue * 0.15);
+    let totalRevenue = 0;
+    let platformCommission = 0;
+    settledOrders.forEach((ord) => {
+      const { orderBreakdown } = resolveOrderSettlement(ord);
+      totalRevenue += Number(orderBreakdown?.customerPaid ?? ord.totalAmount ?? 0);
+      platformCommission += Number(orderBreakdown?.adminNetProfit ?? 0);
+    });
 
     const recentOrders = await Order.find()
       .populate("user", "fullName email mobile profilePic")
@@ -134,6 +157,9 @@ export const getAdminOverview = async (req, res) => {
         totalOwners,
         totalDeliveryBoys,
         onlineDeliveryBoys,
+        pendingVerificationDeliveryBoys,
+        verifiedDeliveryBoys,
+        rejectedDeliveryBoys,
         totalShops,
         openShops,
         pendingVerificationShops,
@@ -160,55 +186,58 @@ export const getAdminOverview = async (req, res) => {
 };
 
 const buildShopOrderStatsMap = async (shopIds = []) => {
-  const matchStage =
+  const filter =
     Array.isArray(shopIds) && shopIds.length > 0
-      ? [{ $match: { "shopOrders.shop": { $in: shopIds } } }]
-      : [];
+      ? { "shopOrders.shop": { $in: shopIds } }
+      : {};
 
-  const agg = await Order.aggregate([
-    ...matchStage,
-    { $unwind: "$shopOrders" },
-    ...(Array.isArray(shopIds) && shopIds.length > 0
-      ? [{ $match: { "shopOrders.shop": { $in: shopIds } } }]
-      : []),
-    {
-      $group: {
-        _id: "$shopOrders.shop",
-        totalOrders: { $sum: 1 },
-        deliveredOrders: {
-          $sum: { $cond: [{ $eq: ["$shopOrders.status", "delivered"] }, 1, 0] },
-        },
-        cancelledOrders: {
-          $sum: { $cond: [{ $eq: ["$shopOrders.status", "cancelled"] }, 1, 0] },
-        },
-        grossRevenue: {
-          $sum: {
-            $cond: [
-              { $eq: ["$shopOrders.status", "delivered"] },
-              { $ifNull: ["$shopOrders.subtotal", 0] },
-              0,
-            ],
-          },
-        },
-      },
-    },
-  ]);
+  const orders = await Order.find(filter)
+    .populate("deliveryAddress")
+    .populate("shopOrders.shop", "location commissionRate");
+
+  const shopIdFilterSet =
+    Array.isArray(shopIds) && shopIds.length > 0
+      ? new Set(shopIds.map((id) => id.toString()))
+      : null;
 
   const map = new Map();
-  agg.forEach((row) => {
-    const grossRevenue = Number(row.grossRevenue || 0);
-    const platformCommission = Math.round(grossRevenue * 0.1);
-    const totalOrders = Number(row.totalOrders || 0);
-    const deliveredOrders = Number(row.deliveredOrders || 0);
-    const cancelledOrders = Number(row.cancelledOrders || 0);
-    map.set(row._id?.toString(), {
-      totalOrders,
-      deliveredOrders,
-      cancelledOrders,
-      activeOrders: Math.max(0, totalOrders - deliveredOrders - cancelledOrders),
-      grossRevenue,
-      platformCommission,
-      netPayout: grossRevenue - platformCommission,
+
+  orders.forEach((order) => {
+    const { shopBreakdowns } = resolveOrderSettlement(order);
+    (order.shopOrders || []).forEach((so, idx) => {
+      const sId = (so.shop?._id || so.shop)?.toString();
+      if (!sId) return;
+      if (shopIdFilterSet && !shopIdFilterSet.has(sId)) return;
+
+      if (!map.has(sId)) {
+        map.set(sId, {
+          totalOrders: 0,
+          deliveredOrders: 0,
+          cancelledOrders: 0,
+          activeOrders: 0,
+          grossRevenue: 0,
+          platformCommission: 0,
+          netPayout: 0,
+        });
+      }
+
+      const stat = map.get(sId);
+      stat.totalOrders += 1;
+
+      if (so.status === "delivered") {
+        stat.deliveredOrders += 1;
+        const split = shopBreakdowns[idx] || {};
+        stat.grossRevenue += Number(split.ownerGross ?? so.subtotal ?? 0);
+        stat.platformCommission +=
+          Number(split.platformCommission ?? 0) +
+          Number(split.commissionGst ?? 0) +
+          Number(split.pgFee ?? 0);
+        stat.netPayout += Number(split.ownerNetPayout ?? 0);
+      } else if (so.status === "cancelled") {
+        stat.cancelledOrders += 1;
+      } else {
+        stat.activeOrders += 1;
+      }
     });
   });
 
@@ -236,7 +265,7 @@ export const getAllShops = async (req, res) => {
       .populate("verifiedBy", "fullName email")
       .populate(
         "items",
-        "name price originalPrice category type image isAvailable preparationTime gst hasPackingFee description rating totalReviews dailyQuantity remainingQuantity lastQuantityResetDate"
+        "name price originalPrice category type image isAvailable preparationTime gst hasPackingFee packingFee description rating totalReviews dailyQuantity remainingQuantity lastQuantityResetDate"
       )
       .sort({ createdAt: -1 });
 
@@ -317,7 +346,7 @@ export const getShopFullDetails = async (req, res) => {
       .populate("verifiedBy", "fullName email")
       .populate(
         "items",
-        "name price originalPrice category type image isAvailable preparationTime gst hasPackingFee description rating totalReviews dailyQuantity remainingQuantity lastQuantityResetDate"
+        "name price originalPrice category type image isAvailable preparationTime gst hasPackingFee packingFee description rating totalReviews dailyQuantity remainingQuantity lastQuantityResetDate"
       );
 
     if (!shop) {
@@ -375,7 +404,7 @@ export const getOwnerFullDetails = async (req, res) => {
       .populate("verifiedBy", "fullName email")
       .populate(
         "items",
-        "name price originalPrice category type image isAvailable preparationTime gst hasPackingFee description rating totalReviews dailyQuantity remainingQuantity lastQuantityResetDate"
+        "name price originalPrice category type image isAvailable preparationTime gst hasPackingFee packingFee description rating totalReviews dailyQuantity remainingQuantity lastQuantityResetDate"
       )
       .sort({ createdAt: -1 });
 
@@ -568,35 +597,143 @@ export const deleteShop = async (req, res) => {
   }
 };
 
+const calculateRiderGeoDistance = (lat1, lon1, lat2, lon2) => {
+  if (!lat1 || !lon1 || !lat2 || !lon2) return 0;
+  const R = 6371;
+  const dLat = (lat2 - lat1) * (Math.PI / 180);
+  const dLon = (lon2 - lon1) * (Math.PI / 180);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(lat1 * (Math.PI / 180)) *
+      Math.cos(lat2 * (Math.PI / 180)) *
+      Math.sin(dLon / 2) *
+      Math.sin(dLon / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return parseFloat((R * c).toFixed(1));
+};
+
+const summarizeDeliveryPartnerTrips = async (boyId) => {
+  const orders = await Order.find({
+    "shopOrders.assignDeliveryBoy": boyId,
+  })
+    .populate("user", "fullName email mobile")
+    .populate("deliveryAddress")
+    .populate("shopOrders.shop", "name image city address location")
+    .sort({ createdAt: -1 })
+    .limit(100);
+
+  let totalTrips = 0;
+  let deliveredTrips = 0;
+  let activeTrips = 0;
+  let cancelledTrips = 0;
+  let totalEarnings = 0;
+  let totalTips = 0;
+  let totalDistanceKm = 0;
+  const trips = [];
+
+  orders.forEach((order) => {
+    const { shopBreakdowns } = resolveOrderSettlement(order);
+    (order.shopOrders || []).forEach((so, idx) => {
+      if (so.assignDeliveryBoy?.toString() !== boyId.toString()) return;
+      totalTrips += 1;
+
+      const split = shopBreakdowns[idx] || {};
+      const distanceKm = Number(split.distanceKm) || 0;
+      const tip = Number(split.riderTip) || 0;
+      const riderEarning = Number(split.riderTotalPayout) || 0;
+
+      if (so.status === "delivered") {
+        deliveredTrips += 1;
+        totalEarnings += riderEarning;
+        totalTips += tip;
+        totalDistanceKm += distanceKm;
+      } else if (so.status === "cancelled") {
+        cancelledTrips += 1;
+      } else {
+        activeTrips += 1;
+      }
+
+      trips.push({
+        orderId: order._id,
+        shopOrderId: so._id,
+        createdAt: order.createdAt,
+        deliveredAt: so.deliveredAt || so.updatedAt || order.updatedAt,
+        status: so.status || order.orderStatus || "pending",
+        shop: so.shop,
+        customer: order.user,
+        deliveryAddress: order.deliveryAddress,
+        subtotal: Number(so.subtotal || 0),
+        riderEarning,
+        tip,
+        distanceKm,
+        paymentMethod: order.paymentMethod || "cod",
+        paymentStatus: order.paymentStatus || "pending",
+        items: so.items || [],
+      });
+    });
+  });
+
+  return {
+    trips,
+    tripStats: {
+      totalTrips,
+      deliveredTrips,
+      activeTrips,
+      cancelledTrips,
+      totalEarnings,
+      totalTips,
+      totalDistanceKm: parseFloat(totalDistanceKm.toFixed(1)),
+    },
+  };
+};
+
 export const getAllDeliveryBoys = async (req, res) => {
   try {
     const boys = await User.find({ role: "deliveryBoy" })
       .select("-password")
+      .populate("deliveryVerifiedBy", "fullName email")
       .sort({ createdAt: -1 });
 
     const enrichedBoys = await Promise.all(
       boys.map(async (boy) => {
-        const activeAssignment = await DeliverAssignment.findOne({
-          assignedTo: boy._id,
-          status: "assigned",
-        }).populate("shop", "name address");
-
-        const completedOrdersCount = await Order.countDocuments({
-          "shopOrders.assignDeliveryBoy": boy._id,
-          "shopOrders.status": "delivered",
-        });
+        const [activeAssignment, tripSummary] = await Promise.all([
+          DeliverAssignment.findOne({
+            assignedTo: boy._id,
+            status: "assigned",
+          }).populate("shop", "name address city"),
+          summarizeDeliveryPartnerTrips(boy._id),
+        ]);
 
         return {
           ...boy.toObject(),
+          deliveryOnboardingStatus: boy.deliveryOnboardingStatus || "not_submitted",
           activeAssignment,
-          completedOrdersCount,
+          completedOrdersCount: tripSummary.tripStats.deliveredTrips,
+          tripStats: tripSummary.tripStats,
         };
       })
     );
 
+    const pendingCount = enrichedBoys.filter(
+      (b) => b.deliveryOnboardingStatus === "under_review"
+    ).length;
+    const verifiedCount = enrichedBoys.filter(
+      (b) => b.deliveryOnboardingStatus === "verified"
+    ).length;
+    const rejectedCount = enrichedBoys.filter((b) =>
+      ["rejected", "suspended"].includes(b.deliveryOnboardingStatus)
+    ).length;
+    const incompleteCount = enrichedBoys.filter(
+      (b) => !b.deliveryOnboardingStatus || b.deliveryOnboardingStatus === "not_submitted"
+    ).length;
+
     return res.status(200).json({
       success: true,
       count: enrichedBoys.length,
+      pendingCount,
+      verifiedCount,
+      rejectedCount,
+      incompleteCount,
       deliveryBoys: enrichedBoys,
     });
   } catch (error) {
@@ -608,22 +745,195 @@ export const getAllDeliveryBoys = async (req, res) => {
   }
 };
 
+export const getDeliveryBoyFullDetails = async (req, res) => {
+  try {
+    const { boyId } = req.params;
+    const boy = await User.findOne({ _id: boyId, role: "deliveryBoy" })
+      .select("-password")
+      .populate("deliveryVerifiedBy", "fullName email");
+
+    if (!boy) {
+      return res.status(404).json({
+        success: false,
+        message: "Delivery partner not found",
+      });
+    }
+
+    const [activeAssignment, tripSummary] = await Promise.all([
+      DeliverAssignment.findOne({
+        assignedTo: boy._id,
+        status: "assigned",
+      }).populate("shop", "name image address city location"),
+      summarizeDeliveryPartnerTrips(boy._id),
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      deliveryBoy: {
+        ...boy.toObject(),
+        deliveryOnboardingStatus: boy.deliveryOnboardingStatus || "not_submitted",
+        activeAssignment,
+        completedOrdersCount: tripSummary.tripStats.deliveredTrips,
+        tripStats: tripSummary.tripStats,
+      },
+      trips: tripSummary.trips,
+      tripStats: tripSummary.tripStats,
+    });
+  } catch (error) {
+    console.error("Admin Get Delivery Boy Details Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch delivery partner details: " + error.message,
+    });
+  }
+};
+
+export const verifyDeliveryBoy = async (req, res) => {
+  try {
+    const { boyId } = req.params;
+    const { action, note } = req.body;
+
+    if (!["verify", "reject", "suspend"].includes(action)) {
+      return res.status(400).json({
+        success: false,
+        message: "Action must be verify, reject, or suspend",
+      });
+    }
+
+    const boy = await User.findOne({ _id: boyId, role: "deliveryBoy" });
+    if (!boy) {
+      return res.status(404).json({
+        success: false,
+        message: "Delivery partner not found",
+      });
+    }
+
+    if (action === "verify") {
+      const hasSubmittedKyc =
+        (boy.deliveryOnboardingStatus &&
+          boy.deliveryOnboardingStatus !== "not_submitted") ||
+        Boolean(boy.aadhaarNumber || boy.panNumber || boy.vehicleNumber);
+
+      if (!hasSubmittedKyc) {
+        return res.status(400).json({
+          success: false,
+          message:
+            "This delivery partner has not submitted their KYC registration details yet.",
+        });
+      }
+
+      boy.deliveryOnboardingStatus = "verified";
+      boy.deliveryVerifiedAt = new Date();
+      boy.deliveryVerifiedBy = req.user._id;
+      boy.deliveryVerificationNote = (note || "").trim();
+      boy.isDutyOnline = true;
+      boy.isProfileComplete = true;
+    } else if (action === "reject") {
+      boy.deliveryOnboardingStatus = "rejected";
+      boy.isDutyOnline = false;
+      boy.isOnline = false;
+      boy.deliveryVerificationNote =
+        (note || "").trim() ||
+        "KYC, driving license, or bank details require correction.";
+    } else {
+      boy.deliveryOnboardingStatus = "suspended";
+      boy.isDutyOnline = false;
+      boy.isOnline = false;
+      boy.deliveryVerificationNote =
+        (note || "").trim() || "Account paused by Vingo Admin for review.";
+    }
+
+    await boy.save();
+    await boy.populate("deliveryVerifiedBy", "fullName email");
+
+    const safeBoy = boy.toObject();
+    delete safeBoy.password;
+
+    const io = req.app.get("io");
+    if (io) {
+      const payload = {
+        boyId: boy._id.toString(),
+        deliveryOnboardingStatus: boy.deliveryOnboardingStatus,
+        deliveryVerificationNote: boy.deliveryVerificationNote,
+        deliveryVerifiedAt: boy.deliveryVerifiedAt,
+        isDutyOnline: boy.isDutyOnline,
+        isOnline: boy.isOnline,
+        fullName: boy.fullName,
+      };
+      io.emit("delivery-verification-updated", payload);
+      io.to(boy._id.toString()).emit("delivery-verification-updated", payload);
+      io.to(`user_${boy._id.toString()}`).emit(
+        "delivery-verification-updated",
+        payload
+      );
+      if (boy.socketId) {
+        io.to(boy.socketId).emit("delivery-verification-updated", payload);
+      }
+    }
+
+    sendDeliveryVerificationEmail({
+      email: boy.riderContact?.email || boy.email,
+      fullName: boy.fullName,
+      action,
+      note: boy.deliveryVerificationNote,
+    }).catch((err) =>
+      console.error("Delivery verification email failed:", err.message)
+    );
+
+    const actionLabels = {
+      verify: `${boy.fullName} verified and activated on Vingo Delivery Fleet!`,
+      reject: `${boy.fullName} verification rejected and taken off duty.`,
+      suspend: `${boy.fullName} suspended and taken off duty.`,
+    };
+
+    return res.status(200).json({
+      success: true,
+      message: actionLabels[action],
+      deliveryBoy: safeBoy,
+    });
+  } catch (error) {
+    console.error("Admin Verify Delivery Boy Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update verification status: " + error.message,
+    });
+  }
+};
+
 export const updateDeliveryBoy = async (req, res) => {
   try {
     const { boyId } = req.params;
-    const { fullName, mobile, vehicleNumber, isOnline } = req.body;
+    const { fullName, mobile, vehicleNumber, isOnline, isDutyOnline } = req.body;
 
     const boy = await User.findOne({ _id: boyId, role: "deliveryBoy" });
     if (!boy) {
       return res.status(404).json({ success: false, message: "Delivery partner not found" });
     }
 
+    if (
+      (isOnline === true || isDutyOnline === true) &&
+      boy.deliveryOnboardingStatus !== "verified"
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Verify this delivery partner's KYC before marking them online.",
+      });
+    }
+
     if (fullName) boy.fullName = fullName;
     if (mobile) boy.mobile = mobile;
     if (vehicleNumber !== undefined) boy.vehicleNumber = vehicleNumber;
-    if (isOnline !== undefined) boy.isOnline = isOnline;
+    if (isOnline !== undefined) {
+      boy.isOnline = isOnline;
+      if (isDutyOnline === undefined) boy.isDutyOnline = isOnline;
+    }
+    if (isDutyOnline !== undefined) {
+      boy.isDutyOnline = isDutyOnline;
+      boy.isOnline = isDutyOnline;
+    }
 
     await boy.save();
+    await boy.populate("deliveryVerifiedBy", "fullName email");
 
     return res.status(200).json({
       success: true,
@@ -792,7 +1102,8 @@ export const updateOrderStatusByAdmin = async (req, res) => {
 
     const order = await Order.findById(orderId)
       .populate("user", "socketId _id")
-      .populate("shopOrders.shop", "name")
+      .populate("deliveryAddress")
+      .populate("shopOrders.shop", "name location commissionRate")
       .populate("shopOrders.owner", "socketId _id")
       .populate("shopOrders.assignDeliveryBoy", "socketId _id");
 
@@ -807,13 +1118,30 @@ export const updateOrderStatusByAdmin = async (req, res) => {
       if (!shopId || curShopId === shopId.toString()) {
         so.status = status;
         if (status === "delivered") {
-          so.deliveredAt = new Date();
+          so.deliveredAt = so.deliveredAt || new Date();
         }
       }
     });
 
-    if (status === "delivered" && order.paymentMethod?.toLowerCase() === "cod") {
-      order.paymentStatus = "paid";
+    if (status === "delivered") {
+      if (order.paymentMethod?.toLowerCase() === "cod") {
+        order.paymentStatus = "paid";
+      }
+      const { orderBreakdown, shopBreakdowns } = calculateOrderSettlement(order);
+      if (orderBreakdown) {
+        order.settlementBreakdown = {
+          ...orderBreakdown,
+          settledAt: new Date(),
+        };
+      }
+      order.shopOrders.forEach((so, idx) => {
+        if (shopBreakdowns[idx]) {
+          so.settlementBreakdown = {
+            ...shopBreakdowns[idx],
+            settledAt: so.status === "delivered" ? new Date() : null,
+          };
+        }
+      });
     }
 
     await order.save();
@@ -881,7 +1209,18 @@ export const getAllItems = async (req, res) => {
 export const updateItemByAdmin = async (req, res) => {
   try {
     const { itemId } = req.params;
-    const { name, price, originalPrice, category, type, isAvailable, description } = req.body;
+    const {
+      name,
+      price,
+      originalPrice,
+      category,
+      type,
+      isAvailable,
+      description,
+      gst,
+      hasPackingFee,
+      packingFee,
+    } = req.body;
 
     const item = await Item.findById(itemId);
     if (!item) {
@@ -895,6 +1234,20 @@ export const updateItemByAdmin = async (req, res) => {
     if (type) item.type = type;
     if (isAvailable !== undefined) item.isAvailable = isAvailable;
     if (description !== undefined) item.description = description;
+    if (gst !== undefined) item.gst = Math.max(0, Number(gst) || 0);
+    if (hasPackingFee !== undefined) {
+      const enabled = hasPackingFee === true || hasPackingFee === "true";
+      item.hasPackingFee = enabled;
+      if (!enabled) {
+        item.packingFee = 0;
+      } else if (packingFee !== undefined && packingFee !== "") {
+        item.packingFee = Math.max(0, Number(packingFee) || 0);
+      }
+    } else if (packingFee !== undefined && packingFee !== "") {
+      const feeNum = Math.max(0, Number(packingFee) || 0);
+      item.packingFee = feeNum;
+      item.hasPackingFee = feeNum > 0;
+    }
 
     await item.save();
 
@@ -941,7 +1294,19 @@ export const deleteItemByAdmin = async (req, res) => {
 
 export const addItemByAdmin = async (req, res) => {
   try {
-    const { shopId, name, price, originalPrice, category, type, description, image } = req.body;
+    const {
+      shopId,
+      name,
+      price,
+      originalPrice,
+      category,
+      type,
+      description,
+      image,
+      gst,
+      hasPackingFee,
+      packingFee,
+    } = req.body;
 
     if (!shopId || !name || !price || !category || !image) {
       return res.status(400).json({
@@ -955,11 +1320,19 @@ export const addItemByAdmin = async (req, res) => {
       return res.status(404).json({ success: false, message: "Shop not found" });
     }
 
+    const enabledPacking = hasPackingFee === true || hasPackingFee === "true";
+    const resolvedPackingFee = enabledPacking
+      ? Math.max(0, Number(packingFee) || 10)
+      : 0;
+
     const newItem = await Item.create({
       shop: shopId,
       name,
       price,
       originalPrice: originalPrice || 0,
+      gst: gst !== undefined && gst !== "" ? Math.max(0, Number(gst) || 0) : 0,
+      hasPackingFee: enabledPacking && resolvedPackingFee > 0,
+      packingFee: enabledPacking ? resolvedPackingFee : 0,
       category,
       type: type || "Veg",
       description: description || "",
@@ -1013,286 +1386,384 @@ export const claimAdminRole = async (req, res) => {
   }
 };
 
-export const getAdminEarnings = async (req, res) => {
-  try {
-    const orders = await Order.find()
+const computeAdminFinancialSnapshot = async () => {
+  const [orders, payouts] = await Promise.all([
+    Order.find()
       .populate("user", "fullName email mobile profilePic")
-      .populate("shopOrders.shop", "name image city address")
+      .populate("deliveryAddress")
+      .populate("shopOrders.shop", "name image city address location commissionRate")
       .populate("shopOrders.assignDeliveryBoy", "fullName mobile vehicleNumber")
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 }),
+    Payout.find({ status: "processed" }).sort({ createdAt: -1 }).limit(100),
+  ]);
 
-    const now = new Date();
-    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-    const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
 
-    let totalGMV = 0;
-    let totalPlatformRevenue = 0;
-    let totalCommission = 0;
-    let totalPlatformFees = 0;
-    let totalDeliveryFees = 0;
-    let totalTips = 0;
-    let totalMerchantPayouts = 0;
-    let totalDeliveryPayouts = 0;
+  let totalGMV = 0;
+  let totalItemSales = 0;
+  let totalPackingFees = 0;
+  let totalPlatformRevenue = 0;
+  let totalPlatformGrossIntake = 0;
+  let totalCommission = 0;
+  let totalCommissionGst = 0;
+  let totalFoodGst = 0;
+  let totalTaxPool = 0;
+  let totalPgFees = 0;
+  let totalPlatformFees = 0;
+  let totalCustomerDeliveryFees = 0;
+  let totalDeliveryFees = 0;
+  let totalDeliverySubsidy = 0;
+  let totalTips = 0;
+  let totalAdminCouponCost = 0;
+  let totalOwnerCouponCost = 0;
+  let totalMerchantPayouts = 0;
+  let totalDeliveryPayouts = 0;
+  let totalCodCashCollected = 0;
 
-    let todayGMV = 0;
-    let todayPlatformRevenue = 0;
-    let todayOrdersCount = 0;
+  let todayGMV = 0;
+  let todayPlatformRevenue = 0;
+  let todayOrdersCount = 0;
 
-    let weekGMV = 0;
-    let weekPlatformRevenue = 0;
-    let weekOrdersCount = 0;
+  let weekGMV = 0;
+  let weekPlatformRevenue = 0;
+  let weekOrdersCount = 0;
 
-    let monthGMV = 0;
-    let monthPlatformRevenue = 0;
-    let monthOrdersCount = 0;
+  let monthGMV = 0;
+  let monthPlatformRevenue = 0;
+  let monthOrdersCount = 0;
 
-    let deliveredOrdersCount = 0;
-    let pendingGMV = 0;
-    let pendingOrdersCount = 0;
+  let deliveredOrdersCount = 0;
+  let pendingGMV = 0;
+  let pendingOrdersCount = 0;
 
-    let onlineGMV = 0;
-    let codGMV = 0;
-    let onlineRevenue = 0;
-    let codRevenue = 0;
+  let onlineGMV = 0;
+  let codGMV = 0;
+  let onlineRevenue = 0;
+  let codRevenue = 0;
 
-    const shopRevenueMap = {};
-    const deliveryPartnerStatsMap = {};
-    const ledger = [];
+  const shopRevenueMap = {};
+  const deliveryPartnerStatsMap = {};
+  const ledger = [];
 
-    const dailyMap = {};
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
-      const dateKey = d.toISOString().split("T")[0];
-      const dayName = d.toLocaleDateString("en-US", { weekday: "short" });
-      dailyMap[dateKey] = {
-        date: dateKey,
-        day: dayName,
-        gmv: 0,
-        platformRevenue: 0,
-        merchantPayouts: 0,
-        deliveryPayouts: 0,
-        orders: 0,
-      };
-    }
+  const dailyMap = {};
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
+    const dateKey = d.toISOString().split("T")[0];
+    const dayName = d.toLocaleDateString("en-US", { weekday: "short" });
+    dailyMap[dateKey] = {
+      date: dateKey,
+      day: dayName,
+      gmv: 0,
+      platformRevenue: 0,
+      merchantPayouts: 0,
+      deliveryPayouts: 0,
+      orders: 0,
+    };
+  }
 
-    orders.forEach((order) => {
-      const orderDate = new Date(order.createdAt);
-      const dateKey = orderDate.toISOString().split("T")[0];
-      const isDelivered =
-        order.orderStatus === "delivered" ||
-        order.shopOrders?.some((so) => so.status === "delivered");
-      const isPending =
-        ["pending", "placed", "accepted", "preparing", "processing", "out for delivery"].includes(
-          order.orderStatus
-        );
+  orders.forEach((order) => {
+    const orderDate = new Date(order.createdAt);
+    const dateKey = orderDate.toISOString().split("T")[0];
+    const isDelivered =
+      order.orderStatus === "delivered" ||
+      order.shopOrders?.some((so) => so.status === "delivered");
+    const isPending = [
+      "pending",
+      "placed",
+      "accepted",
+      "confirmed",
+      "preparing",
+      "processing",
+      "ready",
+      "picked",
+      "out for delivery",
+    ].includes(order.orderStatus);
 
-      const orderTotal = Number(order.totalAmount) || 0;
-      const orderItemTotal = Number(order.itemTotal) || 0;
-      const orderPlatformFee = Number(order.platformFee) || 5;
-      const orderDeliveryFee = Number(order.deliveryFee) || 0;
-      const orderTip = Number(order.tipAmount) || 0;
+    const { orderBreakdown, shopBreakdowns } = resolveOrderSettlement(order);
+    const ob = orderBreakdown || {};
 
-      let orderMerchantSubtotal = 0;
-      let primaryShop = null;
-      let primaryRider = null;
+    let primaryShop = null;
+    let primaryRider = null;
 
-      order.shopOrders?.forEach((so) => {
-        const subtotal = Number(so.subtotal) || 0;
-        orderMerchantSubtotal += subtotal;
-        if (!primaryShop && so.shop) primaryShop = so.shop;
-        if (!primaryRider && so.assignDeliveryBoy) primaryRider = so.assignDeliveryBoy;
+    order.shopOrders?.forEach((so, idx) => {
+      if (!primaryShop && so.shop) primaryShop = so.shop;
+      if (!primaryRider && so.assignDeliveryBoy) primaryRider = so.assignDeliveryBoy;
+      const split = shopBreakdowns[idx] || {};
 
-        if (so.shop?._id && isDelivered) {
-          const sId = so.shop._id.toString();
-          if (!shopRevenueMap[sId]) {
-            shopRevenueMap[sId] = {
-              shopId: sId,
-              name: so.shop.name || "Restaurant",
-              image: so.shop.image || "",
-              city: so.shop.city || "Jamalpur",
-              gmv: 0,
-              commission: 0,
-              ordersCount: 0,
-              merchantPayout: 0,
-            };
-          }
-          const sComm = Math.round(subtotal * 0.10);
-          shopRevenueMap[sId].gmv += subtotal;
-          shopRevenueMap[sId].commission += sComm;
-          shopRevenueMap[sId].merchantPayout += subtotal - sComm;
-          shopRevenueMap[sId].ordersCount += 1;
+      if (so.shop?._id && so.status === "delivered") {
+        const sId = so.shop._id.toString();
+        if (!shopRevenueMap[sId]) {
+          shopRevenueMap[sId] = {
+            shopId: sId,
+            name: so.shop.name || "Restaurant",
+            image: so.shop.image || "",
+            city: so.shop.city || "Jamalpur",
+            commissionRate: so.shop.commissionRate ?? 20,
+            gmv: 0,
+            packingFees: 0,
+            commission: 0,
+            commissionGst: 0,
+            pgFees: 0,
+            ordersCount: 0,
+            merchantPayout: 0,
+          };
         }
-
-        if (so.assignDeliveryBoy?._id && isDelivered) {
-          const dId = so.assignDeliveryBoy._id.toString();
-          if (!deliveryPartnerStatsMap[dId]) {
-            deliveryPartnerStatsMap[dId] = {
-              riderId: dId,
-              name: so.assignDeliveryBoy.fullName || "Delivery Partner",
-              mobile: so.assignDeliveryBoy.mobile || "",
-              vehicleNumber: so.assignDeliveryBoy.vehicleNumber || "",
-              ordersCompleted: 0,
-              totalEarnings: 0,
-            };
-          }
-          deliveryPartnerStatsMap[dId].ordersCompleted += 1;
-          deliveryPartnerStatsMap[dId].totalEarnings += orderDeliveryFee + orderTip;
-        }
-      });
-
-      if (orderMerchantSubtotal === 0) {
-        orderMerchantSubtotal = orderItemTotal > 0 ? orderItemTotal : orderTotal;
+        shopRevenueMap[sId].gmv += Number(split.ownerGross ?? so.subtotal ?? 0);
+        shopRevenueMap[sId].packingFees += Number(split.packingFee ?? 0);
+        shopRevenueMap[sId].commission += Number(split.platformCommission ?? 0);
+        shopRevenueMap[sId].commissionGst += Number(split.commissionGst ?? 0);
+        shopRevenueMap[sId].pgFees += Number(split.pgFee ?? 0);
+        shopRevenueMap[sId].merchantPayout += Number(split.ownerNetPayout ?? 0);
+        shopRevenueMap[sId].ordersCount += 1;
       }
 
-      const orderCommission = Math.round(orderMerchantSubtotal * 0.10);
-      const orderPlatformNet = orderCommission + orderPlatformFee;
-      const orderMerchantNet = orderMerchantSubtotal - orderCommission;
-      const orderRiderPayout = orderDeliveryFee + orderTip;
-
-      if (isDelivered) {
-        deliveredOrdersCount++;
-        totalGMV += orderTotal;
-        totalPlatformRevenue += orderPlatformNet;
-        totalCommission += orderCommission;
-        totalPlatformFees += orderPlatformFee;
-        totalDeliveryFees += orderDeliveryFee;
-        totalTips += orderTip;
-        totalMerchantPayouts += orderMerchantNet;
-        totalDeliveryPayouts += orderRiderPayout;
-
-        const isOnline = order.paymentMethod?.toLowerCase() === "online";
-        if (isOnline) {
-          onlineGMV += orderTotal;
-          onlineRevenue += orderPlatformNet;
-        } else {
-          codGMV += orderTotal;
-          codRevenue += orderPlatformNet;
+      if (so.assignDeliveryBoy?._id && so.status === "delivered") {
+        const dId = so.assignDeliveryBoy._id.toString();
+        if (!deliveryPartnerStatsMap[dId]) {
+          deliveryPartnerStatsMap[dId] = {
+            riderId: dId,
+            name: so.assignDeliveryBoy.fullName || "Delivery Partner",
+            mobile: so.assignDeliveryBoy.mobile || "",
+            vehicleNumber: so.assignDeliveryBoy.vehicleNumber || "",
+            ordersCompleted: 0,
+            totalEarnings: 0,
+            codCashCollected: 0,
+          };
         }
-
-        if (orderDate >= startOfToday) {
-          todayGMV += orderTotal;
-          todayPlatformRevenue += orderPlatformNet;
-          todayOrdersCount++;
-        }
-
-        if (orderDate >= sevenDaysAgo) {
-          weekGMV += orderTotal;
-          weekPlatformRevenue += orderPlatformNet;
-          weekOrdersCount++;
-        }
-
-        if (orderDate >= thirtyDaysAgo) {
-          monthGMV += orderTotal;
-          monthPlatformRevenue += orderPlatformNet;
-          monthOrdersCount++;
-        }
-
-        if (dailyMap[dateKey]) {
-          dailyMap[dateKey].gmv += orderTotal;
-          dailyMap[dateKey].platformRevenue += orderPlatformNet;
-          dailyMap[dateKey].merchantPayouts += orderMerchantNet;
-          dailyMap[dateKey].deliveryPayouts += orderRiderPayout;
-          dailyMap[dateKey].orders += 1;
-        }
-
-        ledger.push({
-          orderId: order._id,
-          date: order.createdAt,
-          customer: {
-            name: order.user?.fullName || "Guest Customer",
-            email: order.user?.email || "",
-            mobile: order.user?.mobile || "",
-          },
-          shop: {
-            name: primaryShop?.name || "Vingo Restaurant",
-            city: primaryShop?.city || "",
-          },
-          deliveryBoy: primaryRider
-            ? {
-                name: primaryRider.fullName,
-                mobile: primaryRider.mobile,
-              }
-            : null,
-          totalAmount: orderTotal,
-          itemTotal: orderMerchantSubtotal,
-          merchantCommission: orderCommission,
-          platformFee: orderPlatformFee,
-          platformNetEarning: orderPlatformNet,
-          merchantPayout: orderMerchantNet,
-          deliveryFee: orderDeliveryFee,
-          tipAmount: orderTip,
-          paymentMethod: order.paymentMethod || "cod",
-          paymentStatus: order.paymentStatus || "paid",
-          orderStatus: order.orderStatus,
-        });
-      } else if (isPending) {
-        pendingGMV += orderTotal;
-        pendingOrdersCount++;
+        deliveryPartnerStatsMap[dId].ordersCompleted += 1;
+        deliveryPartnerStatsMap[dId].totalEarnings += Number(split.riderTotalPayout ?? 0);
+        deliveryPartnerStatsMap[dId].codCashCollected += Number(split.codCashCollected ?? 0);
       }
     });
 
-    const averageOrderValue =
-      deliveredOrdersCount > 0 ? Math.round(totalGMV / deliveredOrdersCount) : 0;
-    const takeRate =
-      totalGMV > 0 ? Number(((totalPlatformRevenue / totalGMV) * 100).toFixed(1)) : 10.0;
+    const orderTotal = Number(ob.customerPaid ?? order.totalAmount ?? 0);
+    const orderItemTotal = Number(ob.itemTotal ?? order.itemTotal ?? 0);
+    const orderPackingFee = Number(ob.packingFee ?? order.packingFee ?? 0);
+    const orderFoodGst = Number(ob.foodGst ?? order.gst ?? 0);
+    const orderCommission = Number(ob.platformCommission ?? 0);
+    const orderCommissionGst = Number(ob.commissionGst ?? 0);
+    const orderPgFee = Number(ob.pgFee ?? 0);
+    const orderPlatformFee = Number(ob.platformFee ?? order.platformFee ?? 8);
+    const orderCustDeliveryFee = Number(ob.customerDeliveryFee ?? order.deliveryFee ?? 0);
+    const orderRiderDeliveryCost = Number(ob.riderDeliveryCost ?? 0);
+    const orderDeliverySubsidy = Number(ob.deliverySubsidy ?? 0);
+    const orderTip = Number(ob.riderTip ?? order.tipAmount ?? 0);
+    const orderAdminCoupon = Number(ob.adminCouponDiscount ?? 0);
+    const orderOwnerCoupon = Number(ob.ownerCouponDiscount ?? 0);
+    const orderPlatformGrossIntake = Number(ob.adminGrossIntake ?? 0);
+    const orderPlatformNet = Number(ob.adminNetProfit ?? 0);
+    const orderMerchantNet = Number(ob.ownerNetPayout ?? 0);
+    const orderRiderPayout = Number(ob.riderTotalPayout ?? 0);
+    const orderTaxPool = Number(ob.totalTaxPool ?? (orderFoodGst + orderCommissionGst));
+    const orderCodCashCollected = Number(ob.codCashCollected ?? 0);
 
-    const topShops = Object.values(shopRevenueMap)
+    if (isDelivered) {
+      deliveredOrdersCount++;
+      totalGMV += orderTotal;
+      totalItemSales += orderItemTotal;
+      totalPackingFees += orderPackingFee;
+      totalPlatformRevenue += orderPlatformNet;
+      totalPlatformGrossIntake += orderPlatformGrossIntake;
+      totalCommission += orderCommission;
+      totalCommissionGst += orderCommissionGst;
+      totalFoodGst += orderFoodGst;
+      totalTaxPool += orderTaxPool;
+      totalPgFees += orderPgFee;
+      totalPlatformFees += orderPlatformFee;
+      totalCustomerDeliveryFees += orderCustDeliveryFee;
+      totalDeliveryFees += orderRiderDeliveryCost;
+      totalDeliverySubsidy += orderDeliverySubsidy;
+      totalTips += orderTip;
+      totalAdminCouponCost += orderAdminCoupon;
+      totalOwnerCouponCost += orderOwnerCoupon;
+      totalMerchantPayouts += orderMerchantNet;
+      totalDeliveryPayouts += orderRiderPayout;
+      totalCodCashCollected += orderCodCashCollected;
+
+      const isOnline = order.paymentMethod?.toLowerCase() === "online";
+      if (isOnline) {
+        onlineGMV += orderTotal;
+        onlineRevenue += orderPlatformNet;
+      } else {
+        codGMV += orderTotal;
+        codRevenue += orderPlatformNet;
+      }
+
+      if (orderDate >= startOfToday) {
+        todayGMV += orderTotal;
+        todayPlatformRevenue += orderPlatformNet;
+        todayOrdersCount++;
+      }
+
+      if (orderDate >= sevenDaysAgo) {
+        weekGMV += orderTotal;
+        weekPlatformRevenue += orderPlatformNet;
+        weekOrdersCount++;
+      }
+
+      if (orderDate >= thirtyDaysAgo) {
+        monthGMV += orderTotal;
+        monthPlatformRevenue += orderPlatformNet;
+        monthOrdersCount++;
+      }
+
+      if (dailyMap[dateKey]) {
+        dailyMap[dateKey].gmv += orderTotal;
+        dailyMap[dateKey].platformRevenue += orderPlatformNet;
+        dailyMap[dateKey].merchantPayouts += orderMerchantNet;
+        dailyMap[dateKey].deliveryPayouts += orderRiderPayout;
+        dailyMap[dateKey].orders += 1;
+      }
+
+      ledger.push({
+        orderId: order._id,
+        date: order.createdAt,
+        customer: {
+          name: order.user?.fullName || "Guest Customer",
+          email: order.user?.email || "",
+          mobile: order.user?.mobile || "",
+        },
+        shop: {
+          name: primaryShop?.name || "Vingo Restaurant",
+          city: primaryShop?.city || "",
+        },
+        deliveryBoy: primaryRider
+          ? {
+              name: primaryRider.fullName,
+              mobile: primaryRider.mobile,
+            }
+          : null,
+        totalAmount: orderTotal,
+        itemTotal: orderItemTotal,
+        packingFee: orderPackingFee,
+        foodGst: orderFoodGst,
+        commissionRate: ob.commissionRate ?? 20,
+        merchantCommission: orderCommission,
+        commissionGst: orderCommissionGst,
+        pgFee: orderPgFee,
+        platformFee: orderPlatformFee,
+        customerDeliveryFee: orderCustDeliveryFee,
+        riderDeliveryCost: orderRiderDeliveryCost,
+        deliverySubsidy: orderDeliverySubsidy,
+        adminCouponDiscount: orderAdminCoupon,
+        ownerCouponDiscount: orderOwnerCoupon,
+        totalTaxPool: orderTaxPool,
+        platformGrossIntake: orderPlatformGrossIntake,
+        platformNetEarning: orderPlatformNet,
+        merchantPayout: orderMerchantNet,
+        deliveryFee: orderRiderDeliveryCost,
+        tipAmount: orderTip,
+        riderTotalPayout: orderRiderPayout,
+        paymentMethod: order.paymentMethod || "cod",
+        paymentStatus: order.paymentStatus || "paid",
+        orderStatus: order.orderStatus,
+      });
+    } else if (isPending) {
+      pendingGMV += orderTotal;
+      pendingOrdersCount++;
+    }
+  });
+
+  const merchantSettled = payouts
+    .filter((p) => p.type === "merchant_settlement" || p.type === "merchant_batch")
+    .reduce((s, p) => s + (Number(p.amount) || 0), 0);
+  const riderWithdrawn = payouts
+    .filter((p) => p.type === "rider_cashout" || p.type === "delivery_fleet")
+    .reduce((s, p) => s + (Number(p.amount) || 0), 0);
+  const codCashDeposited = payouts
+    .filter((p) => p.type === "cod_deposit")
+    .reduce((s, p) => s + (Number(p.amount) || 0), 0);
+  const platformWithdrawn = payouts
+    .filter((p) => p.type === "platform_reserve")
+    .reduce((s, p) => s + (Number(p.amount) || 0), 0);
+
+  const averageOrderValue =
+    deliveredOrdersCount > 0 ? Math.round(totalGMV / deliveredOrdersCount) : 0;
+  const takeRate =
+    totalGMV > 0
+      ? Number(((totalPlatformRevenue / totalGMV) * 100).toFixed(1))
+      : 0;
+
+  return {
+    summary: {
+      totalGMV,
+      totalItemSales,
+      totalPackingFees,
+      totalPlatformRevenue,
+      totalPlatformGrossIntake,
+      totalCommission,
+      totalCommissionGst,
+      totalFoodGst,
+      totalTaxPool,
+      totalPgFees,
+      totalPlatformFees,
+      totalCustomerDeliveryFees,
+      totalDeliveryFees,
+      totalDeliverySubsidy,
+      totalTips,
+      totalAdminCouponCost,
+      totalOwnerCouponCost,
+      totalMerchantPayouts,
+      totalDeliveryPayouts,
+      totalCodCashCollected,
+      totalCodCashDeposited: codCashDeposited,
+      totalCodCashOutstanding: Math.max(0, totalCodCashCollected - codCashDeposited),
+      merchantSettled,
+      merchantPending: Math.max(0, totalMerchantPayouts - merchantSettled),
+      riderWithdrawn,
+      platformWithdrawn,
+      availablePlatformProfit: Math.max(0, totalPlatformRevenue - platformWithdrawn),
+      deliveredOrdersCount,
+      pendingGMV,
+      pendingOrdersCount,
+      averageOrderValue,
+      takeRate,
+      today: {
+        gmv: todayGMV,
+        platformRevenue: todayPlatformRevenue,
+        orders: todayOrdersCount,
+      },
+      week: {
+        gmv: weekGMV,
+        platformRevenue: weekPlatformRevenue,
+        orders: weekOrdersCount,
+      },
+      month: {
+        gmv: monthGMV,
+        platformRevenue: monthPlatformRevenue,
+        orders: monthOrdersCount,
+      },
+      paymentSplit: {
+        onlineGMV,
+        codGMV,
+        onlineRevenue,
+        codRevenue,
+        onlinePercent:
+          totalGMV > 0 ? Math.round((onlineGMV / totalGMV) * 100) : 50,
+        codPercent: totalGMV > 0 ? Math.round((codGMV / totalGMV) * 100) : 50,
+      },
+    },
+    last7Days: Object.values(dailyMap),
+    topShops: Object.values(shopRevenueMap)
       .sort((a, b) => b.gmv - a.gmv)
-      .slice(0, 10);
-
-    const topDeliveryPartners = Object.values(deliveryPartnerStatsMap)
+      .slice(0, 10),
+    topDeliveryPartners: Object.values(deliveryPartnerStatsMap)
       .sort((a, b) => b.ordersCompleted - a.ordersCompleted)
-      .slice(0, 10);
+      .slice(0, 10),
+    recentLedger: ledger.slice(0, 50),
+    payoutHistory: payouts.slice(0, 25),
+  };
+};
 
-    const last7Days = Object.values(dailyMap);
-
+export const getAdminEarnings = async (req, res) => {
+  try {
+    const snapshot = await computeAdminFinancialSnapshot();
     return res.status(200).json({
       success: true,
-      summary: {
-        totalGMV,
-        totalPlatformRevenue,
-        totalCommission,
-        totalPlatformFees,
-        totalDeliveryFees,
-        totalTips,
-        totalMerchantPayouts,
-        totalDeliveryPayouts,
-        deliveredOrdersCount,
-        pendingGMV,
-        pendingOrdersCount,
-        averageOrderValue,
-        takeRate,
-        today: {
-          gmv: todayGMV,
-          platformRevenue: todayPlatformRevenue,
-          orders: todayOrdersCount,
-        },
-        week: {
-          gmv: weekGMV,
-          platformRevenue: weekPlatformRevenue,
-          orders: weekOrdersCount,
-        },
-        month: {
-          gmv: monthGMV,
-          platformRevenue: monthPlatformRevenue,
-          orders: monthOrdersCount,
-        },
-        paymentSplit: {
-          onlineGMV,
-          codGMV,
-          onlineRevenue,
-          codRevenue,
-          onlinePercent:
-            totalGMV > 0 ? Math.round((onlineGMV / totalGMV) * 100) : 50,
-          codPercent:
-            totalGMV > 0 ? Math.round((codGMV / totalGMV) * 100) : 50,
-        },
-      },
-      last7Days,
-      topShops,
-      topDeliveryPartners,
-      recentLedger: ledger.slice(0, 50),
+      ...snapshot,
     });
   } catch (error) {
     console.error("Admin Earnings Error:", error);
@@ -1306,11 +1777,57 @@ export const getAdminEarnings = async (req, res) => {
 export const processPlatformPayout = async (req, res) => {
   try {
     const { amount, type, note, accountDetails } = req.body;
-    return res.status(200).json({
-      success: true,
-      message: `Payout settlement of ₹${amount || 0} (${type || "Platform Reserve"}) initiated successfully to ${accountDetails || "Linked Bank/UPI Account"}!`,
-      referenceId: "VINGO_PAY_" + Date.now(),
+    const reqAmount = Math.round(Number(amount));
+    if (!Number.isFinite(reqAmount) || reqAmount <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter a valid disbursement amount.",
+      });
+    }
+    if (!String(accountDetails || "").trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide target Bank Account or UPI VPA.",
+      });
+    }
+
+    const snapshot = await computeAdminFinancialSnapshot();
+    const payoutType = ["platform_reserve", "merchant_batch", "delivery_fleet"].includes(type)
+      ? type
+      : "platform_reserve";
+
+    if (payoutType === "platform_reserve" && reqAmount > snapshot.summary.availablePlatformProfit) {
+      return res.status(400).json({
+        success: false,
+        message: `Insufficient available platform profit. Available: ₹${snapshot.summary.availablePlatformProfit}`,
+      });
+    }
+
+    const referenceId = "VINGO_PAY_" + Date.now();
+    const payout = await Payout.create({
+      recipientRole:
+        payoutType === "merchant_batch"
+          ? "owner"
+          : payoutType === "delivery_fleet"
+            ? "deliveryBoy"
+            : "admin",
+      recipientUser: req.user._id,
+      type: payoutType,
+      amount: reqAmount,
+      accountDetails: String(accountDetails).trim(),
+      note: String(note || `Admin Treasury Disbursement (${payoutType})`).trim(),
+      status: "processed",
+      referenceId,
+      createdBy: req.user._id,
       processedAt: new Date(),
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: `Payout settlement of ₹${reqAmount.toLocaleString("en-IN")} (${payoutType}) processed to ${accountDetails}!`,
+      referenceId,
+      processedAt: payout.processedAt,
+      payout,
     });
   } catch (error) {
     return res.status(500).json({

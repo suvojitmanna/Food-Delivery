@@ -9,6 +9,8 @@ import {
   updateShopStatus,
   deleteShop,
   getAllDeliveryBoys,
+  getDeliveryBoyFullDetails,
+  verifyDeliveryBoy,
   updateDeliveryBoy,
   deleteDeliveryBoy,
   getAllUsers,
@@ -42,6 +44,8 @@ adminRouter.delete("/shops/:shopId", deleteShop);
 adminRouter.get("/owners/:ownerId/details", getOwnerFullDetails);
 
 adminRouter.get("/delivery-boys", getAllDeliveryBoys);
+adminRouter.get("/delivery-boys/:boyId/details", getDeliveryBoyFullDetails);
+adminRouter.put("/delivery-boys/:boyId/verify", verifyDeliveryBoy);
 adminRouter.put("/delivery-boys/:boyId", updateDeliveryBoy);
 adminRouter.delete("/delivery-boys/:boyId", deleteDeliveryBoy);
 

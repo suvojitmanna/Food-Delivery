@@ -5,6 +5,7 @@ import {
   getMyShop,
   getShopByCity,
   getShopEarnings,
+  requestShopPayout,
   deleteShop,
   toggleShopStatus,
   getBrands,
@@ -35,6 +36,7 @@ shopRouter.post("/toggle-status", isAuth, toggleShopStatus);
 shopRouter.get("/get-my", isAuth, getMyShop);
 shopRouter.get("/get-by-city/:city", isAuth, getShopByCity);
 shopRouter.get("/earnings", isAuth, getShopEarnings);
+shopRouter.post("/payout", isAuth, requestShopPayout);
 shopRouter.delete("/:shopId", isAuth, deleteShop);
 
 export default shopRouter;

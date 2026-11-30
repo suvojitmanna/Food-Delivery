@@ -19,6 +19,11 @@ const couponSchema = new mongoose.Schema(
       default: "",
       trim: true,
     },
+    terms: {
+      type: String,
+      default: "",
+      trim: true,
+    },
     discountType: {
       type: String,
       enum: ["percentage", "flat"],

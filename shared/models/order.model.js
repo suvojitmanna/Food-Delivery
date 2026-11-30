@@ -17,6 +17,56 @@ const shopOrderItemSchema = new mongoose.Schema(
       type: Number,
       required: true,
     },
+    gstRate: {
+      type: Number,
+      default: 0,
+    },
+    packingFeePerUnit: {
+      type: Number,
+      default: 0,
+    },
+    packingFeeTotal: {
+      type: Number,
+      default: 0,
+    },
+  },
+  { _id: false },
+);
+
+const settlementBreakdownSchema = new mongoose.Schema(
+  {
+    modelVersion: { type: String, default: "zomato_v1" },
+    commissionRate: { type: Number, default: 20 },
+    commissionGstRate: { type: Number, default: 18 },
+    pgFeeRate: { type: Number, default: 0 },
+    customerPaid: { type: Number, default: 0 },
+    itemTotal: { type: Number, default: 0 },
+    packingFee: { type: Number, default: 0 },
+    foodGst: { type: Number, default: 0 },
+    customerDeliveryFee: { type: Number, default: 0 },
+    platformFee: { type: Number, default: 0 },
+    tipAmount: { type: Number, default: 0 },
+    couponDiscount: { type: Number, default: 0 },
+    ownerCouponDiscount: { type: Number, default: 0 },
+    adminCouponDiscount: { type: Number, default: 0 },
+    ownerGross: { type: Number, default: 0 },
+    platformCommission: { type: Number, default: 0 },
+    commissionGst: { type: Number, default: 0 },
+    pgFee: { type: Number, default: 0 },
+    ownerNetPayout: { type: Number, default: 0 },
+    distanceKm: { type: Number, default: 0 },
+    riderBasePay: { type: Number, default: 0 },
+    riderDistancePay: { type: Number, default: 0 },
+    riderTip: { type: Number, default: 0 },
+    riderDeliveryCost: { type: Number, default: 0 },
+    riderTotalPayout: { type: Number, default: 0 },
+    deliverySubsidy: { type: Number, default: 0 },
+    totalTaxPool: { type: Number, default: 0 },
+    adminGrossIntake: { type: Number, default: 0 },
+    adminNetProfit: { type: Number, default: 0 },
+    codCashCollected: { type: Number, default: 0 },
+    codCashToDeposit: { type: Number, default: 0 },
+    settledAt: { type: Date, default: null },
   },
   { _id: false },
 );
@@ -37,9 +87,25 @@ const shopOrderSchema = new mongoose.Schema(
       type: Number,
       required: true,
     },
+    packingFee: {
+      type: Number,
+      default: 0,
+    },
+    gst: {
+      type: Number,
+      default: 0,
+    },
     deliveryFee: {
       type: Number,
       default: 0,
+    },
+    distanceKm: {
+      type: Number,
+      default: 0,
+    },
+    settlementBreakdown: {
+      type: settlementBreakdownSchema,
+      default: null,
     },
     status: {
       type: String,
@@ -200,9 +266,18 @@ const orderSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    couponFundedBy: {
+      type: String,
+      enum: ["none", "owner", "admin"],
+      default: "none",
+    },
     totalAmount: {
       type: Number,
       required: true,
+    },
+    settlementBreakdown: {
+      type: settlementBreakdownSchema,
+      default: null,
     },
     shopOrders: [shopOrderSchema],
     payment: {

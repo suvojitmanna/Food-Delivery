@@ -26,12 +26,15 @@ import { FaMotorcycle } from "react-icons/fa6";
 import { serverUrl, glassToast, playNotificationSound } from "../config";
 import AdminCouponsTab from "../components/AdminCouponsTab";
 import AdminShopInspector from "../components/AdminShopInspector";
+import AdminDeliveryInspector from "../components/AdminDeliveryInspector";
 import AdminSidebar from "../components/AdminSidebar";
 import AdminTopbar from "../components/AdminTopbar";
 import {
   getAdminNavItemById,
   getShopInspectNavItemById,
+  getDeliveryInspectNavItemById,
   VALID_INSPECT_TABS,
+  VALID_DELIVERY_INSPECT_TABS,
 } from "../constants/adminNav";
 import { getAdminShopStatusMeta } from "../utils/scheduleHelper";
 import { setUserData } from "../redux/userSlice";
@@ -57,16 +60,25 @@ const VingoOwner = () => {
   const activeTab = VALID_TABS.has(tabParam) ? tabParam : "overview";
   const inspectShopId = searchParams.get("inspectShop") || "";
   const inspectOwnerId = searchParams.get("inspectOwner") || "";
-  const isInspectMode = Boolean(inspectShopId || inspectOwnerId);
+  const inspectRiderId = searchParams.get("inspectRider") || "";
+  const isDeliveryInspect = Boolean(inspectRiderId);
+  const isInspectMode = Boolean(
+    inspectShopId || inspectOwnerId || inspectRiderId
+  );
   const inspectTabParam = searchParams.get("inspectTab");
-  const inspectActiveTab = VALID_INSPECT_TABS.has(inspectTabParam)
+  const validInspectTabsSet = isDeliveryInspect
+    ? VALID_DELIVERY_INSPECT_TABS
+    : VALID_INSPECT_TABS;
+  const inspectActiveTab = validInspectTabsSet.has(inspectTabParam)
     ? inspectTabParam
     : "overview";
   const currentInspectKey = inspectShopId
     ? `shop:${inspectShopId}`
     : inspectOwnerId
       ? `owner:${inspectOwnerId}`
-      : "";
+      : inspectRiderId
+        ? `rider:${inspectRiderId}`
+        : "";
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [, setScheduleTick] = useState(0);
 
@@ -90,6 +102,7 @@ const VingoOwner = () => {
           }
           next.delete("inspectShop");
           next.delete("inspectOwner");
+          next.delete("inspectRider");
           next.delete("inspectTab");
           return next;
         },
@@ -101,7 +114,7 @@ const VingoOwner = () => {
 
   const setInspectActiveTab = useCallback(
     (nextTab) => {
-      if (!VALID_INSPECT_TABS.has(nextTab)) return;
+      if (!validInspectTabsSet.has(nextTab)) return;
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev);
@@ -115,7 +128,7 @@ const VingoOwner = () => {
         { replace: true }
       );
     },
-    [setSearchParams]
+    [setSearchParams, validInspectTabsSet]
   );
 
   const [refreshing, setRefreshing] = useState(false);
@@ -125,6 +138,9 @@ const VingoOwner = () => {
     totalOwners: 0,
     totalDeliveryBoys: 0,
     onlineDeliveryBoys: 0,
+    pendingVerificationDeliveryBoys: 0,
+    verifiedDeliveryBoys: 0,
+    rejectedDeliveryBoys: 0,
     totalShops: 0,
     openShops: 0,
     pendingVerificationShops: 0,
@@ -151,6 +167,8 @@ const VingoOwner = () => {
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [userRoleFilter, setUserRoleFilter] = useState("all");
   const [shopVerificationFilter, setShopVerificationFilter] = useState("all");
+  const [deliveryVerificationFilter, setDeliveryVerificationFilter] =
+    useState("all");
 
   const [loadedInspectKey, setLoadedInspectKey] = useState("");
   const [inspectorDetails, setInspectorDetails] = useState(null);
@@ -169,6 +187,9 @@ const VingoOwner = () => {
     name: "",
     price: "",
     originalPrice: "",
+    gst: "",
+    hasPackingFee: false,
+    packingFee: "",
     category: "Fast Food",
     type: "Veg",
     description: "",
@@ -402,16 +423,78 @@ const VingoOwner = () => {
       );
     };
 
+    const handleDeliveryVerificationUpdated = (data) => {
+      if (!data?.boyId) return;
+      setDeliveryBoys((prev) =>
+        prev.map((b) =>
+          b._id === data.boyId
+            ? {
+                ...b,
+                deliveryOnboardingStatus: data.deliveryOnboardingStatus,
+                deliveryVerificationNote: data.deliveryVerificationNote,
+                isOnline:
+                  data.isOnline !== undefined ? data.isOnline : b.isOnline,
+                isDutyOnline:
+                  data.isDutyOnline !== undefined
+                    ? data.isDutyOnline
+                    : b.isDutyOnline,
+              }
+            : b
+        )
+      );
+      setInspectorDetails((prev) =>
+        prev && prev.deliveryBoy?._id === data.boyId
+          ? {
+              ...prev,
+              deliveryBoy: {
+                ...prev.deliveryBoy,
+                deliveryOnboardingStatus: data.deliveryOnboardingStatus,
+                deliveryVerificationNote: data.deliveryVerificationNote,
+                isOnline:
+                  data.isOnline !== undefined
+                    ? data.isOnline
+                    : prev.deliveryBoy.isOnline,
+                isDutyOnline:
+                  data.isDutyOnline !== undefined
+                    ? data.isDutyOnline
+                    : prev.deliveryBoy.isDutyOnline,
+              },
+            }
+          : prev
+      );
+      fetchOverview();
+    };
+
+    const handleDeliveryPartnerSubmitted = (data) => {
+      playNotificationSound();
+      glassToast(
+        `🛵 New Rider KYC Submitted: ${data?.fullName || "Delivery Partner"}`,
+        "success"
+      );
+      fetchOverview();
+      fetchDeliveryBoys();
+    };
+
     socket.on("newOrder", handleNewOrder);
     socket.on("update-status", handleUpdateStatus);
     socket.on("shop-verification-updated", handleShopVerificationUpdated);
+    socket.on(
+      "delivery-verification-updated",
+      handleDeliveryVerificationUpdated
+    );
+    socket.on("delivery-partner-submitted", handleDeliveryPartnerSubmitted);
 
     return () => {
       socket.off("newOrder", handleNewOrder);
       socket.off("update-status", handleUpdateStatus);
       socket.off("shop-verification-updated", handleShopVerificationUpdated);
+      socket.off(
+        "delivery-verification-updated",
+        handleDeliveryVerificationUpdated
+      );
+      socket.off("delivery-partner-submitted", handleDeliveryPartnerSubmitted);
     };
-  }, []);
+  }, [fetchOverview, fetchDeliveryBoys]);
 
   const handleClaimAdmin = async () => {
     try {
@@ -432,12 +515,14 @@ const VingoOwner = () => {
 
   const exitInspector = useCallback(
     (targetTab) => {
+      const wasDelivery = Boolean(searchParams.get("inspectRider"));
       setInspectorDetails(null);
       setLoadedInspectKey("");
       setSearchParams((prev) => {
         const next = new URLSearchParams(prev);
         next.delete("inspectShop");
         next.delete("inspectOwner");
+        next.delete("inspectRider");
         next.delete("inspectTab");
         if (targetTab) {
           if (targetTab === "overview") {
@@ -446,15 +531,23 @@ const VingoOwner = () => {
             next.set("tab", targetTab);
           }
         } else if (!next.get("tab")) {
-          next.set("tab", "shops");
+          next.set("tab", wasDelivery ? "delivery" : "shops");
         }
         return next;
       });
       if (!targetTab || targetTab === "shops") {
         setShopVerificationFilter("all");
       }
+      if (!targetTab || targetTab === "delivery") {
+        setDeliveryVerificationFilter("all");
+      }
     },
-    [setSearchParams, setShopVerificationFilter]
+    [
+      searchParams,
+      setSearchParams,
+      setShopVerificationFilter,
+      setDeliveryVerificationFilter,
+    ]
   );
 
   const openShopInspector = useCallback(
@@ -467,6 +560,7 @@ const VingoOwner = () => {
         }
         next.set("inspectShop", shopId);
         next.delete("inspectOwner");
+        next.delete("inspectRider");
         next.delete("inspectTab");
         return next;
       });
@@ -481,6 +575,25 @@ const VingoOwner = () => {
         const next = new URLSearchParams(prev);
         next.set("inspectOwner", ownerId);
         next.delete("inspectShop");
+        next.delete("inspectRider");
+        next.delete("inspectTab");
+        return next;
+      });
+    },
+    [setSearchParams]
+  );
+
+  const openDeliveryInspector = useCallback(
+    (boyId) => {
+      if (!boyId) return;
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        if (!next.get("tab")) {
+          next.set("tab", "delivery");
+        }
+        next.set("inspectRider", boyId);
+        next.delete("inspectShop");
+        next.delete("inspectOwner");
         next.delete("inspectTab");
         return next;
       });
@@ -492,7 +605,9 @@ const VingoOwner = () => {
     if (!currentInspectKey) return;
     const endpoint = inspectShopId
       ? `${serverUrl}/api/admin/shops/${inspectShopId}/details`
-      : `${serverUrl}/api/admin/owners/${inspectOwnerId}/details`;
+      : inspectRiderId
+        ? `${serverUrl}/api/admin/delivery-boys/${inspectRiderId}/details`
+        : `${serverUrl}/api/admin/owners/${inspectOwnerId}/details`;
     try {
       const { data } = await axios.get(endpoint, { withCredentials: true });
       if (data.success) {
@@ -501,18 +616,20 @@ const VingoOwner = () => {
       }
     } catch (error) {
       glassToast(
-        error.response?.data?.message || "Failed to refresh restaurant details",
+        error.response?.data?.message || "Failed to refresh inspection details",
         "error"
       );
     }
-  }, [currentInspectKey, inspectShopId, inspectOwnerId]);
+  }, [currentInspectKey, inspectShopId, inspectOwnerId, inspectRiderId]);
 
   useEffect(() => {
     if (!currentInspectKey) return;
     let ignore = false;
     const endpoint = inspectShopId
       ? `${serverUrl}/api/admin/shops/${inspectShopId}/details`
-      : `${serverUrl}/api/admin/owners/${inspectOwnerId}/details`;
+      : inspectRiderId
+        ? `${serverUrl}/api/admin/delivery-boys/${inspectRiderId}/details`
+        : `${serverUrl}/api/admin/owners/${inspectOwnerId}/details`;
 
     const loadInspector = async () => {
       try {
@@ -524,7 +641,7 @@ const VingoOwner = () => {
       } catch (error) {
         if (!ignore) {
           glassToast(
-            error.response?.data?.message || "Failed to load restaurant details",
+            error.response?.data?.message || "Failed to load inspection details",
             "error"
           );
           exitInspector();
@@ -536,7 +653,13 @@ const VingoOwner = () => {
     return () => {
       ignore = true;
     };
-  }, [currentInspectKey, inspectShopId, inspectOwnerId, exitInspector]);
+  }, [
+    currentInspectKey,
+    inspectShopId,
+    inspectOwnerId,
+    inspectRiderId,
+    exitInspector,
+  ]);
 
   const handleVerifyShop = async (shopId, action, note = "") => {
     setVerifyActionLoading(true);
@@ -644,7 +767,62 @@ const VingoOwner = () => {
     }
   };
 
+  const handleVerifyDeliveryBoy = async (boyId, action, note = "") => {
+    setVerifyActionLoading(true);
+    try {
+      const { data } = await axios.put(
+        `${serverUrl}/api/admin/delivery-boys/${boyId}/verify`,
+        { action, note },
+        { withCredentials: true }
+      );
+      if (data.success) {
+        glassToast(data.message, action === "verify" ? "success" : "error");
+        setDeliveryBoys((prev) =>
+          prev.map((b) =>
+            b._id === boyId
+              ? {
+                  ...b,
+                  ...data.deliveryBoy,
+                  completedOrdersCount: b.completedOrdersCount,
+                  activeAssignment: b.activeAssignment,
+                  tripStats: b.tripStats,
+                }
+              : b
+          )
+        );
+        setInspectorDetails((prev) =>
+          prev && prev.deliveryBoy?._id === boyId
+            ? {
+                ...prev,
+                deliveryBoy: {
+                  ...prev.deliveryBoy,
+                  ...data.deliveryBoy,
+                  tripStats: prev.deliveryBoy.tripStats,
+                },
+              }
+            : prev
+        );
+        fetchOverview();
+      }
+    } catch (error) {
+      glassToast(
+        error.response?.data?.message ||
+          "Failed to update delivery partner verification",
+        "error"
+      );
+    } finally {
+      setVerifyActionLoading(false);
+    }
+  };
+
   const handleToggleBoyOnline = async (boy) => {
+    if (!boy.isOnline && boy.deliveryOnboardingStatus !== "verified") {
+      glassToast(
+        "Verify this delivery partner's KYC first before setting them Online.",
+        "error"
+      );
+      return;
+    }
     try {
       const updatedOnline = !boy.isOnline;
       const { data } = await axios.put(
@@ -654,12 +832,32 @@ const VingoOwner = () => {
       );
       if (data.success) {
         setDeliveryBoys((prev) =>
-          prev.map((b) => (b._id === boy._id ? { ...b, isOnline: updatedOnline } : b))
+          prev.map((b) =>
+            b._id === boy._id ? { ...b, isOnline: updatedOnline } : b
+          )
         );
-        glassToast(`${boy.fullName} marked as ${updatedOnline ? "ONLINE" : "OFFLINE"}`);
+        setInspectorDetails((prev) =>
+          prev && prev.deliveryBoy?._id === boy._id
+            ? {
+                ...prev,
+                deliveryBoy: {
+                  ...prev.deliveryBoy,
+                  isOnline: updatedOnline,
+                },
+              }
+            : prev
+        );
+        glassToast(
+          `${boy.fullName} marked as ${updatedOnline ? "ONLINE" : "OFFLINE"}`,
+          "success"
+        );
+        fetchOverview();
       }
-    } catch {
-      glassToast("Failed to update status", "error");
+    } catch (error) {
+      glassToast(
+        error.response?.data?.message || "Failed to update status",
+        "error"
+      );
     }
   };
 
@@ -766,8 +964,23 @@ const VingoOwner = () => {
 
   const handleAddItem = async (e) => {
     e.preventDefault();
+    if (
+      newItemData.hasPackingFee &&
+      (newItemData.packingFee === "" || Number(newItemData.packingFee) <= 0)
+    ) {
+      glassToast("Please enter a valid packaging charge amount (> ₹0).", "error");
+      return;
+    }
     try {
-      const { data } = await axios.post(`${serverUrl}/api/admin/items`, newItemData, {
+      const payload = {
+        ...newItemData,
+        gst: newItemData.gst !== "" ? Number(newItemData.gst) || 0 : 0,
+        hasPackingFee: Boolean(newItemData.hasPackingFee),
+        packingFee: newItemData.hasPackingFee
+          ? Number(newItemData.packingFee) || 0
+          : 0,
+      };
+      const { data } = await axios.post(`${serverUrl}/api/admin/items`, payload, {
         withCredentials: true,
       });
       if (data.success) {
@@ -778,6 +991,9 @@ const VingoOwner = () => {
           name: "",
           price: "",
           originalPrice: "",
+          gst: "",
+          hasPackingFee: false,
+          packingFee: "",
           category: "Fast Food",
           type: "Veg",
           description: "",
@@ -846,15 +1062,28 @@ const VingoOwner = () => {
   }, [shops, searchQuery, shopVerificationFilter]);
 
   const filteredDeliveryBoys = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return deliveryBoys.filter((b) => {
-      const q = searchQuery.toLowerCase();
-      return (
+      const status = b.deliveryOnboardingStatus || "not_submitted";
+      const matchesStatus =
+        deliveryVerificationFilter === "all" ||
+        status === deliveryVerificationFilter;
+      const matchesSearch =
+        !q ||
         b.fullName?.toLowerCase().includes(q) ||
+        b.email?.toLowerCase().includes(q) ||
         b.mobile?.toLowerCase().includes(q) ||
-        b.vehicleNumber?.toLowerCase().includes(q)
-      );
+        b.alternateMobile?.toLowerCase().includes(q) ||
+        b.vehicleNumber?.toLowerCase().includes(q) ||
+        b.vehicleModel?.toLowerCase().includes(q) ||
+        b.city?.toLowerCase().includes(q) ||
+        b.workZone?.toLowerCase().includes(q) ||
+        b.drivingLicenseNumber?.toLowerCase().includes(q) ||
+        b.aadhaarNumber?.toLowerCase().includes(q) ||
+        b.panNumber?.toLowerCase().includes(q);
+      return matchesStatus && matchesSearch;
     });
-  }, [deliveryBoys, searchQuery]);
+  }, [deliveryBoys, searchQuery, deliveryVerificationFilter]);
 
   const filteredMenuItems = useMemo(() => {
     return menuItems.filter((i) => {
@@ -882,40 +1111,64 @@ const VingoOwner = () => {
   }, [usersList, searchQuery, userRoleFilter]);
 
   const activeSection = getAdminNavItemById(activeTab);
-  const activeInspectSection = getShopInspectNavItemById(inspectActiveTab);
+  const activeInspectSection = isDeliveryInspect
+    ? getDeliveryInspectNavItemById(inspectActiveTab)
+    : getShopInspectNavItemById(inspectActiveTab);
   const ActiveSectionIcon = isInspectMode
     ? activeInspectSection.icon
     : activeSection.icon;
   const inspectBackLabel =
     activeTab === "users"
       ? "Back to Users & Roles"
-      : "Back to All Shops";
+      : isDeliveryInspect
+        ? "Back to Delivery Partners"
+        : "Back to All Shops";
   const inspectContext = isInspectMode
-    ? {
-        active: true,
-        shop: visibleInspectorDetails?.shop || null,
-        owner:
-          visibleInspectorDetails?.owner ||
-          visibleInspectorDetails?.shop?.owner ||
-          null,
-        ownerShops: visibleInspectorDetails?.ownerShops || [],
-        loading: inspectorLoading,
-        activeTab: inspectActiveTab,
-        onSelectTab: setInspectActiveTab,
-        onExit: exitInspector,
-        backLabel: inspectBackLabel,
-      }
+    ? isDeliveryInspect
+      ? {
+          active: true,
+          type: "delivery",
+          deliveryBoy: visibleInspectorDetails?.deliveryBoy || null,
+          tripStats:
+            visibleInspectorDetails?.tripStats ||
+            visibleInspectorDetails?.deliveryBoy?.tripStats ||
+            null,
+          loading: inspectorLoading,
+          activeTab: inspectActiveTab,
+          onSelectTab: setInspectActiveTab,
+          onExit: exitInspector,
+          backLabel: inspectBackLabel,
+        }
+      : {
+          active: true,
+          type: "shop",
+          shop: visibleInspectorDetails?.shop || null,
+          owner:
+            visibleInspectorDetails?.owner ||
+            visibleInspectorDetails?.shop?.owner ||
+            null,
+          ownerShops: visibleInspectorDetails?.ownerShops || [],
+          loading: inspectorLoading,
+          activeTab: inspectActiveTab,
+          onSelectTab: setInspectActiveTab,
+          onExit: exitInspector,
+          backLabel: inspectBackLabel,
+        }
     : null;
 
   const topbarTitle = isInspectMode
     ? activeInspectSection.label
     : activeSection.label;
   const topbarSubtitle = isInspectMode
-    ? `${
-        visibleInspectorDetails?.shop?.name ||
-        visibleInspectorDetails?.owner?.fullName ||
-        "Restaurant"
-      } • ${activeInspectSection.description}`
+    ? isDeliveryInspect
+      ? `${
+          visibleInspectorDetails?.deliveryBoy?.fullName || "Delivery Partner"
+        } • ${activeInspectSection.description}`
+      : `${
+          visibleInspectorDetails?.shop?.name ||
+          visibleInspectorDetails?.owner?.fullName ||
+          "Restaurant"
+        } • ${activeInspectSection.description}`
     : `${activeSection.description} • Vingo Master Control Center`;
 
   return (
@@ -927,6 +1180,9 @@ const VingoOwner = () => {
           setSearchQuery("");
           if (tabId === "shops") {
             setShopVerificationFilter("all");
+          }
+          if (tabId === "delivery") {
+            setDeliveryVerificationFilter("all");
           }
         }}
         stats={stats}
@@ -1015,22 +1271,37 @@ const VingoOwner = () => {
         <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
 
         {isInspectMode ? (
-          <AdminShopInspector
-            key={currentInspectKey || "inspector"}
-            loading={inspectorLoading}
-            details={visibleInspectorDetails}
-            activeTab={inspectActiveTab}
-            onSelectTab={setInspectActiveTab}
-            onBack={() => exitInspector()}
-            backLabel={inspectBackLabel}
-            onVerifyAction={handleVerifyShop}
-            onToggleShopStatus={handleToggleShopStatus}
-            onSelectShopId={openShopInspector}
-            onToggleItemAvailability={handleToggleItemAvailability}
-            onDeleteItem={handleDeleteItem}
-            onUpdateOrderStatus={handleUpdateOrderStatus}
-            actionLoading={verifyActionLoading}
-          />
+          isDeliveryInspect ? (
+            <AdminDeliveryInspector
+              key={currentInspectKey || "delivery-inspector"}
+              loading={inspectorLoading}
+              details={visibleInspectorDetails}
+              activeTab={inspectActiveTab}
+              onSelectTab={setInspectActiveTab}
+              onBack={() => exitInspector()}
+              backLabel={inspectBackLabel}
+              onVerifyAction={handleVerifyDeliveryBoy}
+              onToggleBoyOnline={handleToggleBoyOnline}
+              actionLoading={verifyActionLoading}
+            />
+          ) : (
+            <AdminShopInspector
+              key={currentInspectKey || "inspector"}
+              loading={inspectorLoading}
+              details={visibleInspectorDetails}
+              activeTab={inspectActiveTab}
+              onSelectTab={setInspectActiveTab}
+              onBack={() => exitInspector()}
+              backLabel={inspectBackLabel}
+              onVerifyAction={handleVerifyShop}
+              onToggleShopStatus={handleToggleShopStatus}
+              onSelectShopId={openShopInspector}
+              onToggleItemAvailability={handleToggleItemAvailability}
+              onDeleteItem={handleDeleteItem}
+              onUpdateOrderStatus={handleUpdateOrderStatus}
+              actionLoading={verifyActionLoading}
+            />
+          )
         ) : (
           <>
                 {activeTab === "overview" && (
@@ -1055,7 +1326,7 @@ const VingoOwner = () => {
                     ₹{stats.totalRevenue?.toLocaleString()}
                   </h3>
                   <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold mt-1">
-                    Platform Est. Cut (15%): ₹{stats.platformCommission?.toLocaleString()}
+                    Net Vingo Profit: ₹{stats.platformCommission?.toLocaleString()}
                   </p>
                 </div>
               </div>
@@ -1122,7 +1393,8 @@ const VingoOwner = () => {
                     {stats.totalDeliveryBoys}
                   </h3>
                   <p className="text-[11px] text-indigo-600 dark:text-indigo-400 font-semibold mt-1">
-                    {stats.onlineDeliveryBoys} Partners on duty right now
+                    {stats.onlineDeliveryBoys} On Duty •{" "}
+                    {stats.pendingVerificationDeliveryBoys || 0} Pending Review
                   </p>
                 </div>
               </div>
@@ -1704,28 +1976,103 @@ const VingoOwner = () => {
             transition={{ duration: 0.22 }}
             className="space-y-4"
           >
-                        <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex items-center justify-between gap-4">
-              <div className="relative w-full md:w-80">
+            <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
+              <div className="relative w-full lg:w-80">
                 <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
                 <input
                   type="text"
-                  placeholder="Search delivery boys by name, phone, vehicle..."
+                  placeholder="Search riders by name, phone, plate, Aadhaar, PAN, zone..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="w-full pl-10 pr-4 py-2 bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-xl text-xs sm:text-sm text-gray-800 dark:text-zinc-100 focus:outline-none focus:border-[#E23744]"
                 />
               </div>
 
-              <div className="text-xs font-bold text-gray-500 dark:text-zinc-400">
-                Fleet Size: {filteredDeliveryBoys.length}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[
+                  { id: "all", label: `All Riders (${deliveryBoys.length})` },
+                  {
+                    id: "under_review",
+                    label: `Pending Review (${deliveryBoys.filter((b) => b.deliveryOnboardingStatus === "under_review").length})`,
+                  },
+                  {
+                    id: "verified",
+                    label: `Verified (${deliveryBoys.filter((b) => b.deliveryOnboardingStatus === "verified").length})`,
+                  },
+                  {
+                    id: "not_submitted",
+                    label: `Not Submitted (${deliveryBoys.filter((b) => !b.deliveryOnboardingStatus || b.deliveryOnboardingStatus === "not_submitted").length})`,
+                  },
+                  {
+                    id: "rejected",
+                    label: `Rejected (${deliveryBoys.filter((b) => b.deliveryOnboardingStatus === "rejected").length})`,
+                  },
+                ].map((pill) => (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    onClick={() => setDeliveryVerificationFilter(pill.id)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition ${
+                      deliveryVerificationFilter === pill.id
+                        ? "bg-[#E23744] text-white shadow-xs"
+                        : "bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700"
+                    }`}
+                  >
+                    {pill.label}
+                  </button>
+                ))}
               </div>
             </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredDeliveryBoys.length > 0 ? (
                 filteredDeliveryBoys.map((boy) => {
                   const coordinates = boy.location?.coordinates;
-                  const hasCoordinates = coordinates && coordinates.length === 2;
+                  const hasCoordinates =
+                    Array.isArray(coordinates) &&
+                    coordinates.length === 2 &&
+                    (Number(coordinates[0]) !== 0 || Number(coordinates[1]) !== 0);
+                  const status =
+                    boy.deliveryOnboardingStatus || "not_submitted";
+                  const isVerified = status === "verified";
+                  const isRejected = status === "rejected";
+                  const avatarUrl =
+                    boy.deliveryDocuments?.profilePhoto || boy.profilePic;
+                  const onDuty = boy.isOnline && boy.isDutyOnline !== false;
+                  const docs = boy.deliveryDocuments || {};
+                  const docCount = [
+                    docs.profilePhoto,
+                    docs.aadhaarFrontDoc,
+                    docs.aadhaarBackDoc,
+                    docs.panDoc,
+                    docs.drivingLicenseDoc,
+                    docs.vehicleRcDoc,
+                    docs.vehiclePhotoDoc,
+                    docs.bankDoc,
+                    docs.policeVerificationDoc,
+                  ].filter(Boolean).length;
+
+                  const verificationBadgeClass =
+                    status === "verified"
+                      ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300"
+                      : status === "under_review"
+                        ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300"
+                        : status === "rejected" || status === "suspended"
+                          ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300"
+                          : "bg-gray-100 dark:bg-zinc-800 text-gray-500 dark:text-zinc-400";
+
+                  const verificationBadgeLabel =
+                    status === "verified"
+                      ? onDuty
+                        ? "Verified • On Duty"
+                        : "Verified • Off Duty"
+                      : status === "under_review"
+                        ? "Pending Review"
+                        : status === "rejected"
+                          ? "Rejected"
+                          : status === "suspended"
+                            ? "Suspended"
+                            : "KYC Pending";
 
                   return (
                     <div
@@ -1733,81 +2080,164 @@ const VingoOwner = () => {
                       className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 shadow-sm flex flex-col justify-between space-y-4"
                     >
                       <div className="flex items-start gap-3.5">
-                        <div className="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-black text-base shrink-0">
-                          {boy.fullName ? boy.fullName[0].toUpperCase() : "D"}
-                        </div>
-                        <div className="flex-1 truncate">
-                          <div className="flex items-center justify-between">
+                        {avatarUrl ? (
+                          <img
+                            src={avatarUrl}
+                            alt={boy.fullName}
+                            className="w-12 h-12 rounded-2xl object-cover bg-gray-100 dark:bg-zinc-800 shrink-0"
+                          />
+                        ) : (
+                          <div className="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-black text-base shrink-0">
+                            {boy.fullName ? boy.fullName[0].toUpperCase() : "D"}
+                          </div>
+                        )}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-2">
                             <h4 className="font-bold text-sm text-gray-900 dark:text-white truncate">
                               {boy.fullName || boy.name}
                             </h4>
                             <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                boy.isOnline
-                                  ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 animate-pulse"
-                                  : "bg-gray-100 dark:bg-zinc-800 text-gray-400"
-                              }`}
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${verificationBadgeClass}`}
                             >
-                              {boy.isOnline ? "Online" : "Offline"}
+                              {verificationBadgeLabel}
                             </span>
                           </div>
-                          <p className="text-xs text-gray-500 dark:text-zinc-400 mt-0.5">
+                          <p className="text-xs text-gray-500 dark:text-zinc-400 mt-0.5 truncate">
                             +91 {boy.mobile || "N/A"}
+                            {boy.city ? ` • ${boy.city}` : ""}
                           </p>
-                          <p className="text-[11px] text-gray-400 uppercase font-semibold">
-                            Vehicle: {boy.vehicleNumber || "Not registered"}
+                          <p className="text-[11px] text-gray-400 uppercase font-semibold truncate">
+                            {boy.vehicleType || "Vehicle"}:{" "}
+                            {boy.vehicleNumber || "Not submitted"}
                           </p>
                         </div>
                       </div>
 
-                                            <div className="p-3 rounded-xl bg-gray-50 dark:bg-zinc-800/40 text-xs space-y-1.5">
+                      <div className="p-3 rounded-xl bg-gray-50 dark:bg-zinc-800/40 text-[11px] space-y-1.5">
                         <div className="flex justify-between items-center">
-                          <span className="text-gray-500 dark:text-zinc-400">Total Delivered:</span>
-                          <span className="font-bold text-emerald-600">
-                            {boy.completedOrdersCount || 0} orders
+                          <span className="text-gray-500 dark:text-zinc-400">
+                            Aadhaar / PAN:
+                          </span>
+                          <span className="font-bold text-gray-800 dark:text-zinc-200 tabular-nums">
+                            {boy.aadhaarNumber
+                              ? `••••${boy.aadhaarNumber.slice(-4)}`
+                              : "—"}{" "}
+                            • {boy.panNumber || "—"}
                           </span>
                         </div>
+                        <div className="flex justify-between items-center">
+                          <span className="text-gray-500 dark:text-zinc-400">
+                            Delivered / Docs:
+                          </span>
+                          <span className="font-bold text-emerald-600">
+                            {boy.completedOrdersCount || 0} orders • {docCount}/9 docs
+                          </span>
+                        </div>
+                        {boy.bankDetails?.accountNumber && (
+                          <div className="flex justify-between items-center">
+                            <span className="text-gray-500 dark:text-zinc-400">
+                              Bank Payout:
+                            </span>
+                            <span className="font-bold text-gray-700 dark:text-zinc-200 tabular-nums">
+                              {boy.bankDetails.ifscCode || ""} (••
+                              {boy.bankDetails.accountNumber.slice(-4)})
+                            </span>
+                          </div>
+                        )}
                         {hasCoordinates && (
-                          <div className="flex justify-between items-center text-[11px]">
-                            <span className="text-gray-400">Last GPS:</span>
+                          <div className="flex justify-between items-center">
+                            <span className="text-gray-400">GPS Hub:</span>
                             <span className="text-gray-600 dark:text-zinc-300 font-mono">
-                              {coordinates[1]?.toFixed(3)}, {coordinates[0]?.toFixed(3)}
+                              {coordinates[1]?.toFixed(3)},{" "}
+                              {coordinates[0]?.toFixed(3)}
                             </span>
                           </div>
                         )}
                         {boy.activeAssignment && (
-                          <div className="pt-1 border-t border-gray-200 dark:border-zinc-700 text-indigo-600 dark:text-indigo-400 font-bold text-[11px]">
-                            Active: {boy.activeAssignment.shop?.name || "Order in transit"}
+                          <div className="pt-1 border-t border-gray-200 dark:border-zinc-700 text-indigo-600 dark:text-indigo-400 font-bold">
+                            Active:{" "}
+                            {boy.activeAssignment.shop?.name ||
+                              "Order in transit"}
                           </div>
                         )}
                       </div>
 
-                                            <div className="pt-2 border-t border-gray-100 dark:border-zinc-800 flex items-center justify-between gap-2">
-                        <button
-                          onClick={() => handleToggleBoyOnline(boy)}
-                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                            boy.isOnline
-                              ? "bg-amber-50 dark:bg-amber-950/40 text-amber-600 hover:bg-amber-100"
-                              : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 hover:bg-emerald-100"
-                          }`}
-                        >
-                          {boy.isOnline ? "Force Offline" : "Set Online"}
-                        </button>
+                      <div className="pt-2 border-t border-gray-100 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => openDeliveryInspector(boy._id)}
+                            className="px-3 py-1.5 rounded-xl bg-gray-900 dark:bg-zinc-800 text-white text-xs font-bold flex items-center gap-1.5 hover:opacity-90 cursor-pointer"
+                          >
+                            <FiEye size={13} />
+                            <span>Inspect A–Z</span>
+                          </button>
 
-                        <button
-                          onClick={() => handleDeleteDeliveryBoy(boy._id)}
-                          className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-[#E23744] hover:bg-rose-100 dark:hover:bg-rose-900/40 transition cursor-pointer"
-                          title="Remove Delivery Boy"
-                        >
-                          <FiTrash2 size={15} />
-                        </button>
+                          {!isVerified && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleVerifyDeliveryBoy(boy._id, "verify")
+                              }
+                              className="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+                              title="Verify Delivery Partner"
+                            >
+                              <FiCheckCircle size={13} />
+                              <span>Verify</span>
+                            </button>
+                          )}
+
+                          {!isVerified &&
+                            !isRejected &&
+                            status !== "not_submitted" && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleVerifyDeliveryBoy(
+                                    boy._id,
+                                    "reject",
+                                    "Verification rejected by Admin."
+                                  )
+                                }
+                                className="p-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 hover:bg-rose-100 cursor-pointer"
+                                title="Reject KYC"
+                              >
+                                <FiXCircle size={14} />
+                              </button>
+                            )}
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          {isVerified && (
+                            <button
+                              type="button"
+                              onClick={() => handleToggleBoyOnline(boy)}
+                              className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                                boy.isOnline
+                                  ? "bg-amber-50 dark:bg-amber-950/40 text-amber-600 hover:bg-amber-100"
+                                  : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 hover:bg-emerald-100"
+                              }`}
+                            >
+                              {boy.isOnline ? "Force Offline" : "Set Online"}
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteDeliveryBoy(boy._id)}
+                            className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-[#E23744] hover:bg-rose-100 dark:hover:bg-rose-900/40 transition cursor-pointer"
+                            title="Remove Delivery Partner"
+                          >
+                            <FiTrash2 size={15} />
+                          </button>
+                        </div>
                       </div>
                     </div>
                   );
                 })
               ) : (
                 <p className="col-span-full py-16 text-center text-gray-400">
-                  No delivery partners found
+                  No delivery partners found matching filter
                 </p>
               )}
             </div>
@@ -2050,6 +2480,17 @@ const VingoOwner = () => {
                                   <span>Inspect</span>
                                 </button>
                               )}
+                              {u.role === "deliveryBoy" && (
+                                <button
+                                  type="button"
+                                  onClick={() => openDeliveryInspector(u._id)}
+                                  className="px-2.5 py-1.5 rounded-xl bg-gray-900 dark:bg-zinc-800 text-white text-[11px] font-bold hover:opacity-90 transition cursor-pointer inline-flex items-center gap-1"
+                                  title="Inspect Delivery Partner KYC, Vehicle & Trips"
+                                >
+                                  <FiEye size={13} />
+                                  <span>Inspect</span>
+                                </button>
+                              )}
                               <button
                                 onClick={() => handleDeleteUser(u._id)}
                                 className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-[#E23744] hover:bg-rose-100 dark:hover:bg-rose-900/40 transition cursor-pointer"
@@ -2202,6 +2643,79 @@ const VingoOwner = () => {
                   className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 focus:outline-none focus:border-[#E23744]"
                 />
               </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-gray-700 dark:text-zinc-300 mb-1">
+                    GST (%)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.1"
+                    placeholder="e.g. 5"
+                    value={newItemData.gst}
+                    onChange={(e) => setNewItemData({ ...newItemData, gst: e.target.value })}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 focus:outline-none focus:border-[#E23744]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-gray-700 dark:text-zinc-300 mb-1">
+                    Packaging Charges
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setNewItemData((prev) => ({
+                        ...prev,
+                        hasPackingFee: !prev.hasPackingFee,
+                        packingFee: !prev.hasPackingFee ? prev.packingFee : "",
+                      }))
+                    }
+                    className={`w-full h-[42px] px-3.5 rounded-xl border transition-all flex items-center justify-between cursor-pointer ${
+                      newItemData.hasPackingFee
+                        ? "bg-rose-50 dark:bg-rose-950/40 border-[#E23744] text-[#E23744]"
+                        : "bg-white dark:bg-zinc-800 border-gray-200 dark:border-zinc-700 text-gray-600 dark:text-zinc-300"
+                    }`}
+                  >
+                    <span className="font-semibold text-xs">
+                      {newItemData.hasPackingFee ? "Enabled" : "Add Packing Fee"}
+                    </span>
+                    <div
+                      className={`w-9 h-5 rounded-full p-0.5 transition-colors flex items-center ${
+                        newItemData.hasPackingFee ? "bg-[#E23744]" : "bg-gray-200 dark:bg-zinc-700"
+                      }`}
+                    >
+                      <div
+                        className={`w-4 h-4 bg-white rounded-full shadow-xs transform transition-transform ${
+                          newItemData.hasPackingFee ? "translate-x-4" : "translate-x-0"
+                        }`}
+                      />
+                    </div>
+                  </button>
+                </div>
+              </div>
+
+              {newItemData.hasPackingFee && (
+                <div>
+                  <label className="block font-bold text-gray-700 dark:text-zinc-300 mb-1">
+                    Packaging Charge Amount (₹ per unit) *
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min="1"
+                    step="1"
+                    placeholder="e.g. 15"
+                    value={newItemData.packingFee}
+                    onChange={(e) =>
+                      setNewItemData({ ...newItemData, packingFee: e.target.value })
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-rose-300 dark:border-rose-800 bg-white dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 focus:outline-none focus:border-[#E23744]"
+                  />
+                </div>
+              )}
 
               <div>
                 <label className="block font-bold text-gray-700 dark:text-zinc-300 mb-1">
