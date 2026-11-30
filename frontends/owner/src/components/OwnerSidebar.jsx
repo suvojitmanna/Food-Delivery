@@ -203,14 +203,6 @@ const SidebarNavBody = ({
             badgeTone: "neutral",
           },
           {
-            id: "coupons",
-            label: "Offers & Coupons",
-            icon: FiTag,
-            action: "coupons",
-            requiresShop: true,
-            isActive: false,
-          },
-          {
             id: "earnings",
             label: "Earnings & Payouts",
             icon: FiDollarSign,

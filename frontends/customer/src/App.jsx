@@ -14,7 +14,6 @@ import Home from "./pages/home";
 import SelectedRole from "./pages/selectedRole";
 import OrderPlaced from "./pages/OrderPlaced";
 import MyOrder from "./pages/myOrder";
-import OffersPage from "./pages/OffersPage";
 
 import AllRestaurantCard from "./components/AllRestaurantCard";
 import MenuCard from "./components/menuCard";
@@ -316,7 +315,6 @@ const App = () => {
         <Route path="/menu/:id" element={userData ? (needsMobileCompletion ? <Navigate to="/select-role" /> : <MenuCard />) : <Navigate to="/signin" />} />
         <Route path="/cart/:shopId" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <Cart />} />
         <Route path="/multi-cart" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <MultiCart />} />
-        <Route path="/offers" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <OffersPage />} />
         <Route path="/DeliveryAddressPage" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <DeliveryAddressPage />} />
         <Route path="/DeliveryAddressPage/:id" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <DeliveryAddressPage />} />
         <Route path="/order-placed" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <OrderPlaced />} />

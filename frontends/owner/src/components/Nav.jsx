@@ -1173,17 +1173,6 @@ const Nav = ({
                               type="button"
                               onClick={() => {
                                 setShowInfo(false);
-                                navigate("/offers");
-                              }}
-                              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all text-xs font-semibold text-amber-600 dark:text-amber-400 cursor-pointer hover:bg-amber-50 dark:hover:bg-amber-950/30"
-                            >
-                              <FiTag className="text-sm" />
-                              <span>Offers & Coupons</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setShowInfo(false);
                                 navigate("/my-order");
                               }}
                               className="w-full flex lg:hidden items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all text-xs font-semibold text-slate-700 dark:text-zinc-200 cursor-pointer hover:bg-slate-100 dark:hover:bg-zinc-800"

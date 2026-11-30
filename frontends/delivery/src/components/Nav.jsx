@@ -1019,29 +1019,6 @@ const Nav = () => {
                           <motion.button
                             whileHover="hover"
                             style={{ backgroundColor: "transparent" }}
-                            className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-semibold text-amber-600 dark:text-amber-400 cursor-pointer hover:bg-amber-50 dark:hover:bg-amber-950/30"
-                            onClick={() => {
-                              setShowInfo(false);
-                              navigate("/offers");
-                            }}
-                          >
-                            <motion.div
-                              variants={{ hover: { y: -2 } }}
-                              transition={{
-                                type: "spring",
-                                stiffness: 300,
-                                damping: 15,
-                              }}
-                              className="flex items-center justify-center text-lg text-amber-500"
-                            >
-                              <FiTag />
-                            </motion.div>
-                            <span>Offers & Coupons</span>
-                          </motion.button>
-
-                          <motion.button
-                            whileHover="hover"
-                            style={{ backgroundColor: "transparent" }}
                             className="w-full flex lg:hidden items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-medium text-gray-700 dark:text-zinc-200 cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800"
                             onClick={() => {
                               setShowInfo(false);
