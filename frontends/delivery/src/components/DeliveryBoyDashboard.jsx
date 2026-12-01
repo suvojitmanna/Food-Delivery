@@ -23,6 +23,7 @@ import {
   AssignmentSkeleton,
   AssignmentCard,
   OtpVerifyModal,
+  RiderBottomNav,
 } from "./deliveryBoyDashboard/index.js";
 
 const calculateDistance = (lat1, lon1, lat2, lon2) => {
@@ -60,6 +61,7 @@ const DeliveryBoyDashboard = () => {
   const [otp, setOtp] = useState("");
   const [isSendingOtp, setIsSendingOtp] = useState(false);
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
+  const [earningsSummary, setEarningsSummary] = useState(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -260,6 +262,29 @@ const DeliveryBoyDashboard = () => {
 
   useEffect(() => {
     if (!userData?._id) return;
+    let ignore = false;
+    const fetchEarningsSummary = async () => {
+      try {
+        const { data } = await axios.get(`${serverUrl}/api/order/delivery-earnings`, {
+          withCredentials: true,
+        });
+        if (!ignore && data?.success && data.summary) {
+          setEarningsSummary(data.summary);
+        }
+      } catch (error) {
+        if (!ignore) {
+          console.error("Failed to fetch earnings summary:", error.response?.status);
+        }
+      }
+    };
+    fetchEarningsSummary();
+    return () => {
+      ignore = true;
+    };
+  }, [userData?._id, currentOrder]);
+
+  useEffect(() => {
+    if (!userData?._id) return;
     if (!socket.connected) {
       socket.connect();
     }
@@ -390,12 +415,15 @@ const DeliveryBoyDashboard = () => {
   };
 
   return (
-    <div className="w-full min-h-screen bg-[#FAF9F6] dark:bg-[black] text-slate-800 dark:text-zinc-100 overflow-y-auto pb-16 font-sans transition-colors duration-200">
+    <div className="w-full min-h-screen bg-[#F4F5F7] dark:bg-black text-slate-800 dark:text-zinc-100 overflow-y-auto pb-28 font-sans transition-colors duration-200">
       <Nav />
-      <div className="w-full max-w-xl mx-auto pt-24 sm:pt-28 px-4 flex flex-col gap-5">
+      <div className="w-full max-w-xl mx-auto pt-24 sm:pt-28 px-4 flex flex-col gap-4">
         {!currentOrder ? (
           <>
             <DeliveryStatusHeader
+              riderName={userData?.fullName}
+              riderPhoto={userData?.deliveryDocuments?.profilePhoto || userData?.profilePic}
+              vehicleType={userData?.vehicleType}
               locationName={locationName}
               requestsCount={availableAssignments.length}
               deliveryOnboardingStatus={onboardingStatus}
@@ -501,6 +529,7 @@ const DeliveryBoyDashboard = () => {
             )}
 
             <EarningsSummaryCard
+              summary={earningsSummary}
               onNavigate={() => navigate("/delivery-earnings")}
             />
 
@@ -553,15 +582,19 @@ const DeliveryBoyDashboard = () => {
                   />
                 ))
               ) : (
-                <div className="flex flex-col items-center justify-center py-20 gap-3 opacity-70">
-                  <div className="bg-white dark:bg-zinc-900 p-4 rounded-full shadow-sm border border-gray-100 dark:border-zinc-800">
-                    <FiClock className="text-4xl text-gray-300 dark:text-zinc-600" />
+                <div className="bg-white dark:bg-zinc-900 rounded-3xl border border-gray-200/80 dark:border-zinc-800 py-14 px-6 flex flex-col items-center justify-center text-center gap-3 shadow-sm">
+                  <div className="relative flex items-center justify-center w-20 h-20">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#E23744]/20" />
+                    <span className="animate-pulse absolute inline-flex h-14 w-14 rounded-full bg-[#E23744]/25" />
+                    <div className="relative w-12 h-12 rounded-full bg-[#E23744] text-white flex items-center justify-center shadow-lg shadow-rose-500/30">
+                      <FiClock size={22} />
+                    </div>
                   </div>
-                  <p className="text-gray-900 dark:text-white font-bold text-lg mt-2">
-                    No incoming requests
+                  <p className="text-gray-900 dark:text-white font-black text-lg mt-1 tracking-tight">
+                    Scanning for nearby orders...
                   </p>
-                  <p className="text-gray-500 dark:text-zinc-400 text-sm text-center">
-                    Stay in your zone. New delivery orders will ping here.
+                  <p className="text-gray-500 dark:text-zinc-400 text-xs max-w-xs leading-relaxed">
+                    You&apos;re live in <span className="font-bold text-gray-700 dark:text-zinc-200">{locationName}</span>. New restaurant pings will appear here automatically.
                   </p>
                 </div>
               )}
@@ -588,6 +621,13 @@ const DeliveryBoyDashboard = () => {
           </>
         )}
       </div>
+
+      {!currentOrder && (
+        <RiderBottomNav
+          requestsCount={availableAssignments.length}
+          isDutyOnline={isDutyOnline}
+        />
+      )}
     </div>
   );
 };

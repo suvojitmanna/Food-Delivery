@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -71,18 +71,23 @@ const PartnerPersonalStep = ({
   const [searchingLocation, setSearchingLocation] = useState(false);
   const [detectingGps, setDetectingGps] = useState(false);
 
-  const [photoPreviewUrl, setPhotoPreviewUrl] = useState("");
-  const lastObjectUrlRef = useRef("");
+  const [failedSrc, setFailedSrc] = useState("");
+
+  const photoPreviewUrl = useMemo(
+    () => (profilePhotoFile ? URL.createObjectURL(profilePhotoFile) : ""),
+    [profilePhotoFile],
+  );
 
   useEffect(() => {
     return () => {
-      if (lastObjectUrlRef.current) {
-        URL.revokeObjectURL(lastObjectUrlRef.current);
+      if (photoPreviewUrl) {
+        URL.revokeObjectURL(photoPreviewUrl);
       }
     };
-  }, []);
+  }, [photoPreviewUrl]);
 
-  const effectivePhoto = photoPreviewUrl || existingProfilePhoto || "";
+  const rawPhoto = photoPreviewUrl || existingProfilePhoto || "";
+  const effectivePhoto = rawPhoto && rawPhoto !== failedSrc ? rawPhoto : "";
 
   const lat = Number(form.latitude) || DEFAULT_CENTER.lat;
   const lon = Number(form.longitude) || DEFAULT_CENTER.lon;
@@ -240,21 +245,11 @@ const PartnerPersonalStep = ({
       glassToast("Photo must be 5 MB or less", "error");
       return;
     }
-    if (lastObjectUrlRef.current) {
-      URL.revokeObjectURL(lastObjectUrlRef.current);
-    }
-    const nextUrl = URL.createObjectURL(file);
-    lastObjectUrlRef.current = nextUrl;
-    setPhotoPreviewUrl(nextUrl);
     onSelectProfilePhoto?.(file);
   };
 
   const handleClearPhoto = () => {
-    if (lastObjectUrlRef.current) {
-      URL.revokeObjectURL(lastObjectUrlRef.current);
-      lastObjectUrlRef.current = "";
-    }
-    setPhotoPreviewUrl("");
+    setFailedSrc("");
     onClearProfilePhoto?.();
   };
 
@@ -268,6 +263,7 @@ const PartnerPersonalStep = ({
                 <img
                   src={effectivePhoto}
                   alt="Rider Selfie"
+                  onError={() => setFailedSrc(effectivePhoto)}
                   className="w-full h-full object-cover"
                 />
               ) : (
