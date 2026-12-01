@@ -105,6 +105,26 @@ const userSchema = new mongoose.Schema(
         },
       },
     },
+    vehicleType: {
+      type: String,
+      enum: ["", "motorcycle", "scooter", "ev", "bicycle"],
+      default: "",
+    },
+    vehicleNumber: {
+      type: String,
+      default: "",
+      trim: true,
+      uppercase: true,
+    },
+    deliveryOnboardingStatus: {
+      type: String,
+      enum: ["not_submitted", "under_review", "verified", "rejected", "suspended"],
+      default: "not_submitted",
+    },
+    isDutyOnline: {
+      type: Boolean,
+      default: true,
+    },
   },
   {
     timestamps: true,

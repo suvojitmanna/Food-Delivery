@@ -2,8 +2,15 @@ import Shop from "../models/shop.model.js";
 import Order from "../models/order.model.js";
 import Item from "../models/item.model.js";
 import Brand from "../models/brand.model.js";
+import Payout from "../models/payout.model.js";
+import PlatformSettings from "../models/platformSettings.model.js";
+import Coupon from "../models/coupon.model.js";
+import "../models/address.model.js";
 import uploadOnCloudinary from "../utils/cloudinary.js";
 import { syncDailyStockForShops } from "../../../shared/utils/itemStock.js";
+import { resolveOrderSettlement } from "../../../shared/utils/moneyDistribution.js";
+import { getGlobalPlatformSettings } from "../../../shared/utils/platformSettings.js";
+import { attachActiveCouponsToShops } from "../../../shared/utils/couponUtils.js";
 
 export const getBrands = async (req, res) => {
   try {
@@ -88,6 +95,7 @@ export const createOrEditShop = async (req, res) => {
       openTime,
       closeTime,
       scheduleForLater,
+      isCodEnabled,
       categories,
       items,
     } = req.body;
@@ -181,6 +189,14 @@ export const createOrEditShop = async (req, res) => {
       typeof scheduleForLater === "boolean"
         ? scheduleForLater
         : scheduleForLater === "true";
+    const parsedIsCodEnabled =
+      typeof isCodEnabled === "boolean"
+        ? isCodEnabled
+        : isCodEnabled !== undefined
+          ? isCodEnabled === "true"
+          : shop
+            ? shop.isCodEnabled !== false
+            : true;
 
     if (!shop) {
       let sourceShop = null;
@@ -231,6 +247,7 @@ export const createOrEditShop = async (req, res) => {
         openTime: openTime || sourceShop?.openTime || "09:00",
         closeTime: closeTime || sourceShop?.closeTime || "22:00",
         scheduleForLater: parsedScheduleForLater,
+        isCodEnabled: parsedIsCodEnabled,
         items: items || [],
         categories:
           masterBrand?.defaultItems?.length
@@ -321,6 +338,7 @@ export const createOrEditShop = async (req, res) => {
     if (openTime !== undefined) shop.openTime = openTime;
     if (closeTime !== undefined) shop.closeTime = closeTime;
     if (scheduleForLater !== undefined) shop.scheduleForLater = parsedScheduleForLater;
+    if (isCodEnabled !== undefined) shop.isCodEnabled = parsedIsCodEnabled;
     shop.items = items || shop.items;
     shop.categories =
       typeof categories === "string"
@@ -336,6 +354,7 @@ export const createOrEditShop = async (req, res) => {
         shopId: shop._id.toString(),
         isOpen: shop.isOpen,
         rushMode: shop.rushMode,
+        isCodEnabled: shop.isCodEnabled !== false,
         name: shop.name,
       });
     }
@@ -383,11 +402,14 @@ export const getMyShop = async (req, res) => {
       currentShop = shops[0];
     }
 
+    const platformSettings = await getGlobalPlatformSettings(PlatformSettings);
+
     return res.status(200).json({
       success: true,
       shop: currentShop || null,
       shops: shops || [],
       totalShops: shops.length,
+      platformSettings,
     });
   } catch (error) {
     console.error("Get My Shop Error:", error);
@@ -446,10 +468,15 @@ export const getShopByCity = async (req, res) => {
       .populate("items");
 
     await syncDailyStockForShops(Item, shops);
+    const [shopsWithCoupons, platformSettings] = await Promise.all([
+      attachActiveCouponsToShops(Coupon, shops),
+      getGlobalPlatformSettings(PlatformSettings),
+    ]);
 
     return res.status(200).json({
       success: true,
-      shops,
+      shops: shopsWithCoupons,
+      platformSettings,
     });
   } catch (error) {
     console.error("Create/edit shop error:", error);
@@ -459,6 +486,209 @@ export const getShopByCity = async (req, res) => {
       message: "Server Error",
     });
   }
+};
+
+const computeShopFinancials = async (shop) => {
+  const [orders, payouts] = await Promise.all([
+    Order.find({ "shopOrders.shop": shop._id })
+      .populate("user", "fullName email mobile")
+      .populate("deliveryAddress")
+      .populate("shopOrders.shop", "name city location commissionRate")
+      .sort({ createdAt: -1 }),
+    Payout.find({
+      recipientRole: "owner",
+      shop: shop._id,
+      status: "processed",
+    }).sort({ createdAt: -1 }),
+  ]);
+
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+  let grossItemSales = 0;
+  let totalPackingFees = 0;
+  let grossRevenue = 0;
+  let netEarnings = 0;
+  let totalCommission = 0;
+  let totalCommissionGst = 0;
+  let totalPgFees = 0;
+  let totalOwnerDiscounts = 0;
+  let totalFoodGstCollected = 0;
+  let todayEarnings = 0;
+  let todayOrdersCount = 0;
+  let weekEarnings = 0;
+  let monthEarnings = 0;
+  let deliveredOrdersCount = 0;
+  let pendingEarnings = 0;
+  let onlineEarnings = 0;
+  let codEarnings = 0;
+
+  const dishSalesMap = {};
+  const fulfilledOrdersList = [];
+
+  const dailyMap = {};
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
+    const key = d.toISOString().split("T")[0];
+    const dayName = d.toLocaleDateString("en-US", { weekday: "short" });
+    dailyMap[key] = { date: key, day: dayName, revenue: 0, earnings: 0, orders: 0 };
+  }
+
+  orders.forEach((order) => {
+    const shopOrderIndex = order.shopOrders.findIndex(
+      (so) => (so.shop?._id || so.shop)?.toString() === shop._id.toString()
+    );
+    if (shopOrderIndex === -1) return;
+
+    const shopOrder = order.shopOrders[shopOrderIndex];
+    const { shopBreakdowns } = resolveOrderSettlement(order, {
+      commissionRate: shop.commissionRate,
+    });
+    const split = shopBreakdowns[shopOrderIndex] || {};
+
+    const subtotal = Number(split.itemTotal ?? shopOrder.subtotal ?? 0);
+    const packingFee = Number(split.packingFee ?? shopOrder.packingFee ?? 0);
+    const ownerGross = Number(split.ownerGross ?? (subtotal + packingFee));
+    const commission = Number(split.platformCommission ?? 0);
+    const commissionGst = Number(split.commissionGst ?? 0);
+    const pgFee = Number(split.pgFee ?? 0);
+    const ownerCouponDiscount = Number(split.ownerCouponDiscount ?? 0);
+    const foodGst = Number(split.foodGst ?? shopOrder.gst ?? 0);
+    const orderNet = Number(split.ownerNetPayout ?? (ownerGross - commission - commissionGst - pgFee));
+
+    const isDelivered = shopOrder.status === "delivered";
+    const isPending = ["pending", "placed", "accepted", "confirmed", "preparing", "processing", "ready", "picked", "out for delivery"].includes(shopOrder.status);
+    const orderDate = new Date(shopOrder.deliveredAt || shopOrder.updatedAt || order.createdAt);
+
+    if (isDelivered) {
+      deliveredOrdersCount++;
+      grossItemSales += subtotal;
+      totalPackingFees += packingFee;
+      grossRevenue += ownerGross;
+      netEarnings += orderNet;
+      totalCommission += commission;
+      totalCommissionGst += commissionGst;
+      totalPgFees += pgFee;
+      totalOwnerDiscounts += ownerCouponDiscount;
+      totalFoodGstCollected += foodGst;
+
+      if (order.paymentMethod?.toLowerCase() === "cod") {
+        codEarnings += orderNet;
+      } else {
+        onlineEarnings += orderNet;
+      }
+
+      if (orderDate >= startOfToday) {
+        todayEarnings += orderNet;
+        todayOrdersCount++;
+      }
+      if (orderDate >= sevenDaysAgo) {
+        weekEarnings += orderNet;
+      }
+      if (orderDate >= thirtyDaysAgo) {
+        monthEarnings += orderNet;
+      }
+
+      const dateKey = orderDate.toISOString().split("T")[0];
+      if (dailyMap[dateKey]) {
+        dailyMap[dateKey].revenue += ownerGross;
+        dailyMap[dateKey].earnings += orderNet;
+        dailyMap[dateKey].orders += 1;
+      }
+
+      if (Array.isArray(shopOrder.items)) {
+        shopOrder.items.forEach((item) => {
+          const name = item.name || "Item";
+          const qty = Number(item.quantity || 1);
+          const price = Number(item.price || 0);
+          if (!dishSalesMap[name]) {
+            dishSalesMap[name] = {
+              name,
+              image: item.image,
+              quantity: 0,
+              totalRevenue: 0,
+            };
+          }
+          dishSalesMap[name].quantity += qty;
+          dishSalesMap[name].totalRevenue += price * qty;
+        });
+      }
+
+      fulfilledOrdersList.push({
+        orderId: order._id,
+        date: orderDate,
+        customerName: order.user?.fullName || "Guest Customer",
+        customerPhone: order.user?.mobile || "N/A",
+        itemCount: shopOrder.items?.length || 0,
+        itemsCount: shopOrder.items?.length || 0,
+        items: shopOrder.items || [],
+        grossAmount: ownerGross,
+        subtotal,
+        packingFee,
+        ownerCouponDiscount,
+        commissionRate: split.commissionRate ?? shop.commissionRate ?? 20,
+        platformFee: commission + commissionGst + pgFee,
+        commission,
+        commissionGst,
+        pgFee,
+        foodGst,
+        netAmount: orderNet,
+        netEarnings: orderNet,
+        paymentMethod: order.paymentMethod?.toUpperCase() || "ONLINE",
+        paymentStatus: order.paymentStatus || "paid",
+        createdAt: order.createdAt,
+        deliveredAt: shopOrder.deliveredAt || shopOrder.updatedAt || order.createdAt,
+      });
+    } else if (isPending) {
+      pendingEarnings += orderNet;
+    }
+  });
+
+  const totalPaidOut = payouts.reduce(
+    (sum, p) => sum + (Number(p.amount) || 0),
+    0
+  );
+  const availableBalance = Math.max(0, netEarnings - totalPaidOut);
+
+  const topSellingDishes = Object.values(dishSalesMap)
+    .sort((a, b) => b.quantity - a.quantity)
+    .slice(0, 5);
+
+  const last7Days = Object.values(dailyMap);
+  const aov = deliveredOrdersCount > 0 ? Math.round(grossRevenue / deliveredOrdersCount) : 0;
+
+  return {
+    summary: {
+      commissionRate: shop.commissionRate ?? 20,
+      grossItemSales,
+      totalPackingFees,
+      grossRevenue,
+      totalOwnerDiscounts,
+      netEarnings,
+      totalCommission,
+      totalCommissionGst,
+      totalPgFees,
+      totalDeductions: totalCommission + totalCommissionGst + totalPgFees,
+      totalFoodGstCollected,
+      totalPaidOut,
+      availableBalance,
+      todayEarnings,
+      todayOrdersCount,
+      weekEarnings,
+      monthEarnings,
+      deliveredOrdersCount,
+      pendingEarnings,
+      onlineEarnings,
+      codEarnings,
+      aov,
+    },
+    last7Days,
+    topSellingDishes,
+    fulfilledOrdersList,
+    payoutHistory: payouts.slice(0, 20),
+  };
 };
 
 export const getShopEarnings = async (req, res) => {
@@ -479,147 +709,7 @@ export const getShopEarnings = async (req, res) => {
       });
     }
 
-    const orders = await Order.find({
-      "shopOrders.shop": shop._id,
-    })
-      .populate("user", "fullName email mobile")
-      .sort({ createdAt: -1 });
-
-    const now = new Date();
-    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-    const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-
-    let grossRevenue = 0;
-    let netEarnings = 0;
-    let totalCommission = 0;
-    let todayEarnings = 0;
-    let todayOrdersCount = 0;
-    let weekEarnings = 0;
-    let monthEarnings = 0;
-    let deliveredOrdersCount = 0;
-    let pendingEarnings = 0;
-    let onlineEarnings = 0;
-    let codEarnings = 0;
-
-    const dishSalesMap = {};
-    const fulfilledOrdersList = [];
-
-    const dailyMap = {};
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
-      const key = d.toISOString().split("T")[0];
-      const dayName = d.toLocaleDateString("en-US", { weekday: "short" });
-      dailyMap[key] = { date: key, day: dayName, revenue: 0, earnings: 0, orders: 0 };
-    }
-
-    orders.forEach((order) => {
-      const shopOrder = order.shopOrders.find(
-        (so) => so.shop?.toString() === shop._id.toString()
-      );
-      if (!shopOrder) return;
-
-      const subtotal = Number(shopOrder.subtotal || 0);
-      const isDelivered = shopOrder.status === "delivered";
-      const isPending = ["pending", "accepted", "preparing", "processing", "out for delivery"].includes(shopOrder.status);
-
-      const commission = Math.round(subtotal * 0.10);
-      const orderNet = subtotal - commission;
-      const orderDate = new Date(shopOrder.deliveredAt || shopOrder.updatedAt || order.createdAt);
-
-      if (isDelivered) {
-        deliveredOrdersCount++;
-        grossRevenue += subtotal;
-        netEarnings += orderNet;
-        totalCommission += commission;
-
-        if (order.paymentMethod?.toLowerCase() === "cod") {
-          codEarnings += orderNet;
-        } else {
-          onlineEarnings += orderNet;
-        }
-
-        if (orderDate >= startOfToday) {
-          todayEarnings += orderNet;
-          todayOrdersCount++;
-        }
-        if (orderDate >= sevenDaysAgo) {
-          weekEarnings += orderNet;
-        }
-        if (orderDate >= thirtyDaysAgo) {
-          monthEarnings += orderNet;
-        }
-
-        const dateKey = orderDate.toISOString().split("T")[0];
-        if (dailyMap[dateKey]) {
-          dailyMap[dateKey].revenue += subtotal;
-          dailyMap[dateKey].earnings += orderNet;
-          dailyMap[dateKey].orders += 1;
-        }
-
-        if (Array.isArray(shopOrder.items)) {
-          shopOrder.items.forEach((item) => {
-            const name = item.name || "Item";
-            const qty = Number(item.quantity || 1);
-            const price = Number(item.price || 0);
-            if (!dishSalesMap[name]) {
-              dishSalesMap[name] = {
-                name,
-                image: item.image,
-                quantity: 0,
-                totalRevenue: 0,
-              };
-            }
-            dishSalesMap[name].quantity += qty;
-            dishSalesMap[name].totalRevenue += price * qty;
-          });
-        }
-
-        fulfilledOrdersList.push({
-          orderId: order._id,
-          date: orderDate,
-          customerName: order.user?.fullName || "Guest Customer",
-          customerPhone: order.user?.mobile || "N/A",
-          itemCount: shopOrder.items?.length || 0,
-          itemsCount: shopOrder.items?.length || 0,
-          items: shopOrder.items || [],
-          grossAmount: subtotal,
-          subtotal: subtotal,
-          platformFee: commission,
-          commission: commission,
-          netAmount: orderNet,
-          netEarnings: orderNet,
-          paymentMethod: order.paymentMethod?.toUpperCase() || "ONLINE",
-          paymentStatus: order.paymentStatus || "paid",
-          createdAt: order.createdAt,
-          deliveredAt: shopOrder.deliveredAt || shopOrder.updatedAt || order.createdAt,
-        });
-      } else if (isPending) {
-        pendingEarnings += orderNet;
-      }
-    });
-
-    const topSellingDishes = Object.values(dishSalesMap)
-      .sort((a, b) => b.quantity - a.quantity)
-      .slice(0, 5);
-
-    const last7Days = Object.values(dailyMap);
-    const aov = deliveredOrdersCount > 0 ? Math.round(grossRevenue / deliveredOrdersCount) : 0;
-
-    const summary = {
-      grossRevenue,
-      netEarnings,
-      totalCommission,
-      todayEarnings,
-      todayOrdersCount,
-      weekEarnings,
-      monthEarnings,
-      deliveredOrdersCount,
-      pendingEarnings,
-      onlineEarnings,
-      codEarnings,
-      aov,
-    };
+    const financials = await computeShopFinancials(shop);
 
     return res.status(200).json({
       success: true,
@@ -629,17 +719,19 @@ export const getShopEarnings = async (req, res) => {
         city: shop.city,
         address: shop.address,
         image: shop.image,
+        commissionRate: shop.commissionRate ?? 20,
         openTime: shop.openTime,
         closeTime: shop.closeTime,
         scheduleForLater: shop.scheduleForLater,
       },
-      summary,
-      earnings: summary,
-      last7Days,
-      dailyBreakdown: last7Days,
-      topSellingDishes,
-      topDishes: topSellingDishes,
-      recentOrders: fulfilledOrdersList.slice(0, 15),
+      summary: financials.summary,
+      earnings: financials.summary,
+      last7Days: financials.last7Days,
+      dailyBreakdown: financials.last7Days,
+      topSellingDishes: financials.topSellingDishes,
+      topDishes: financials.topSellingDishes,
+      recentOrders: financials.fulfilledOrdersList.slice(0, 20),
+      payoutHistory: financials.payoutHistory,
     });
   } catch (error) {
     console.error("Get Shop Earnings Error:", error);
@@ -650,9 +742,92 @@ export const getShopEarnings = async (req, res) => {
   }
 };
 
+export const requestShopPayout = async (req, res) => {
+  try {
+    const { shopId, amount, accountDetails, note } = req.body;
+    const shop = shopId
+      ? await Shop.findOne({ _id: shopId, owner: req.user._id })
+      : await Shop.findOne({ owner: req.user._id });
+
+    if (!shop) {
+      return res.status(404).json({
+        success: false,
+        message: "No restaurant found for this owner",
+      });
+    }
+
+    const financials = await computeShopFinancials(shop);
+    const available = financials.summary.availableBalance;
+    const reqAmount =
+      amount !== undefined && amount !== "" ? Math.round(Number(amount)) : available;
+
+    if (!Number.isFinite(reqAmount) || reqAmount <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter a valid settlement amount.",
+      });
+    }
+    if (reqAmount > available) {
+      return res.status(400).json({
+        success: false,
+        message: `Insufficient settled balance. Available: ₹${available}`,
+      });
+    }
+    if (!String(accountDetails || "").trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid UPI ID or bank account.",
+      });
+    }
+
+    const payout = await Payout.create({
+      recipientRole: "owner",
+      recipientUser: req.user._id,
+      shop: shop._id,
+      type: "merchant_settlement",
+      amount: reqAmount,
+      accountDetails: String(accountDetails).trim(),
+      note: String(note || `Merchant settlement for ${shop.name}`).trim(),
+      status: "processed",
+      referenceId: `VINGO_SHOP_${Date.now()}`,
+      createdBy: req.user._id,
+      processedAt: new Date(),
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: `Settlement of ₹${reqAmount.toLocaleString("en-IN")} initiated to ${accountDetails}!`,
+      payout,
+      availableBalance: Math.max(0, available - reqAmount),
+    });
+  } catch (error) {
+    console.error("Shop Payout Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to initiate merchant settlement: " + error.message,
+    });
+  }
+};
+
+export const getPlatformSettings = async (req, res) => {
+  try {
+    const platformSettings = await getGlobalPlatformSettings(PlatformSettings);
+    return res.status(200).json({
+      success: true,
+      platformSettings,
+    });
+  } catch (error) {
+    console.error("Get Platform Settings Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch platform settings",
+    });
+  }
+};
+
 export const toggleShopStatus = async (req, res) => {
   try {
-    const { shopId, isOpen, rushMode, deliveryTime } = req.body;
+    const { shopId, isOpen, rushMode, deliveryTime, isCodEnabled } = req.body;
     const targetShopId = shopId || req.body._id;
     const query = targetShopId
       ? { _id: targetShopId, owner: req.user._id }
@@ -672,6 +847,9 @@ export const toggleShopStatus = async (req, res) => {
     if (typeof rushMode === "boolean") {
       shop.rushMode = rushMode;
     }
+    if (typeof isCodEnabled === "boolean") {
+      shop.isCodEnabled = isCodEnabled;
+    }
     if (deliveryTime != null) {
       shop.deliveryTime = Number(deliveryTime);
     }
@@ -682,15 +860,23 @@ export const toggleShopStatus = async (req, res) => {
     if (io) {
       io.emit("shop-status-updated", {
         shopId: shop._id.toString(),
-        isOpen: shop.isOpen,
-        rushMode: shop.rushMode,
+        ...(typeof isOpen === "boolean" ? { isOpen: shop.isOpen } : {}),
+        ...(typeof rushMode === "boolean" ? { rushMode: shop.rushMode } : {}),
+        ...(typeof isCodEnabled === "boolean"
+          ? { isCodEnabled: shop.isCodEnabled !== false }
+          : {}),
         name: shop.name,
       });
     }
 
+    const message =
+      typeof isCodEnabled === "boolean" && typeof isOpen !== "boolean" && typeof rushMode !== "boolean"
+        ? `Cash on Delivery is now ${shop.isCodEnabled ? "ON" : "OFF"} for ${shop.name}`
+        : `Restaurant is now ${shop.isOpen ? "ONLINE (Accepting Orders)" : "OFFLINE (Store Closed)"}`;
+
     return res.status(200).json({
       success: true,
-      message: `Restaurant is now ${shop.isOpen ? "ONLINE (Accepting Orders)" : "OFFLINE (Store Closed)"}`,
+      message,
       shop,
     });
   } catch (error) {

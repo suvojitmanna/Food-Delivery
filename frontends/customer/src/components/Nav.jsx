@@ -699,21 +699,6 @@ const Nav = () => {
           </div>
 
           <div className="flex items-center gap-3 md:gap-4">
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              onClick={() => dispatch(toggleTheme())}
-              aria-label="Toggle dark mode"
-              title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
-              className="w-11 h-11 rounded-full flex items-center justify-center bg-gray-100 dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 text-gray-700 dark:text-amber-400 hover:bg-orange-50 dark:hover:bg-zinc-800 transition-all cursor-pointer shadow-sm"
-            >
-              {theme === "dark" ? (
-                <FiSun className="text-xl text-amber-400" />
-              ) : (
-                <FiMoon className="text-xl text-zinc-700" />
-              )}
-            </motion.button>
-
             {userData?.role === "user" && (
               <motion.button
                 ref={searchToggleRef}
@@ -907,7 +892,24 @@ const Nav = () => {
                       </div>
                     </div>
 
-                    <div className="p-2">
+                    <div className="p-2"><button
+                      onClick={() => dispatch(toggleTheme())}
+                      aria-label="Toggle dark mode"
+                      title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+                      className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl transition-all text-xs font-medium text-slate-700 dark:text-zinc-200 cursor-pointer hover:bg-slate-100/80 dark:hover:bg-zinc-800"
+                    >
+                      {theme === "dark" ? (
+                        <>
+                        <FiSun className="text-lg text-amber-400" />
+                        <span>Dark Mode</span>
+                      </>
+                    ) : (
+                    <>
+                        <FiMoon className="text-lg text-blue-700" />
+                        <span>Light Mode</span>
+                      </>
+                    )}
+                    </button>
                       <motion.button
                         whileHover="hover"
                         style={{ backgroundColor: "transparent" }}
@@ -924,34 +926,11 @@ const Nav = () => {
                         >
                           <FaGear />
                         </motion.div>
-                        <span>Account Settings</span>
+                        <span className="">Account Settings</span>
                       </motion.button>
 
                       {userData?.role === "user" && (
                         <>
-                          <motion.button
-                            whileHover="hover"
-                            style={{ backgroundColor: "transparent" }}
-                            className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-semibold text-amber-600 dark:text-amber-400 cursor-pointer hover:bg-amber-50 dark:hover:bg-amber-950/30"
-                            onClick={() => {
-                              setShowInfo(false);
-                              navigate("/offers");
-                            }}
-                          >
-                            <motion.div
-                              variants={{ hover: { y: -2 } }}
-                              transition={{
-                                type: "spring",
-                                stiffness: 300,
-                                damping: 15,
-                              }}
-                              className="flex items-center justify-center text-lg text-amber-500"
-                            >
-                              <FiTag />
-                            </motion.div>
-                            <span>Offers & Coupons</span>
-                          </motion.button>
-
                           <motion.button
                             whileHover="hover"
                             style={{ backgroundColor: "transparent" }}

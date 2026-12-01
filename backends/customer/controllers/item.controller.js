@@ -9,6 +9,36 @@ import {
   syncDailyStockForItems,
 } from "../../../shared/utils/itemStock.js";
 
+const parsePackingChargeFields = (body = {}, existingItem = null) => {
+  const rawHas = body.hasPackingFee;
+  let hasPackingFee = existingItem ? Boolean(existingItem.hasPackingFee) : false;
+  if (rawHas !== undefined) {
+    hasPackingFee = rawHas === true || rawHas === "true" || rawHas === 1 || rawHas === "1";
+  }
+
+  if (!hasPackingFee) {
+    return { hasPackingFee: false, packingFee: 0 };
+  }
+
+  const rawFee = body.packingFee;
+  if (rawFee !== undefined && String(rawFee).trim() !== "") {
+    const num = Number(rawFee);
+    if (!Number.isFinite(num) || num < 0) {
+      return { error: "Packaging charge amount must be a valid non-negative number." };
+    }
+    if (num === 0) {
+      return { hasPackingFee: false, packingFee: 0 };
+    }
+    return { hasPackingFee: true, packingFee: Math.round(num * 100) / 100 };
+  }
+
+  const fallbackFee =
+    existingItem && Number(existingItem.packingFee) > 0
+      ? Number(existingItem.packingFee)
+      : 10;
+  return { hasPackingFee: true, packingFee: fallbackFee };
+};
+
 export const addItem = async (req, res) => {
   try {
     const {
@@ -23,7 +53,6 @@ export const addItem = async (req, res) => {
       rating,
       totalReviews,
       preparationTime,
-      hasPackingFee,
       gst,
       dailyQuantity,
     } = req.body;
@@ -31,6 +60,14 @@ export const addItem = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: "Please fill all required fields",
+      });
+    }
+
+    const packing = parsePackingChargeFields(req.body);
+    if (packing.error) {
+      return res.status(400).json({
+        success: false,
+        message: packing.error,
       });
     }
 
@@ -96,8 +133,9 @@ export const addItem = async (req, res) => {
       rating,
       totalReviews,
       preparationTime,
-      hasPackingFee,
-      gst,
+      hasPackingFee: packing.hasPackingFee,
+      packingFee: packing.packingFee,
+      gst: gst !== undefined && gst !== "" ? Math.max(0, Number(gst) || 0) : 0,
       dailyQuantity: resolvedDailyQty,
       remainingQuantity: resolvedRemainingQty,
       lastQuantityResetDate: resolvedResetDate,
@@ -139,8 +177,6 @@ export const editItem = async (req, res) => {
       rating,
       totalReviews,
       preparationTime,
-      hasPackingFee,
-      gst,
       dailyQuantity,
       remainingQuantity,
     } = req.body;
@@ -160,6 +196,14 @@ export const editItem = async (req, res) => {
       return res.status(403).json({
         success: false,
         message: "You are not authorized to edit this item",
+      });
+    }
+
+    const packing = parsePackingChargeFields(req.body, item);
+    if (packing.error) {
+      return res.status(400).json({
+        success: false,
+        message: packing.error,
       });
     }
 
@@ -190,9 +234,9 @@ export const editItem = async (req, res) => {
     }
     item.name = name || item.name;
     item.image = imageUrl || item.image;
-    item.description = description || item.description;
+    item.description = description !== undefined ? description : item.description;
     item.price = price || item.price;
-    item.originalPrice = originalPrice || item.originalPrice;
+    item.originalPrice = originalPrice !== undefined && originalPrice !== "" ? originalPrice : item.originalPrice;
     item.category = category || item.category;
     item.type = type || item.type;
     item.isAvailable =
@@ -202,8 +246,11 @@ export const editItem = async (req, res) => {
     item.rating = rating || item.rating;
     item.totalReviews = totalReviews || item.totalReviews;
     item.preparationTime = preparationTime || item.preparationTime;
-    item.hasPackingFee = hasPackingFee || item.hasPackingFee;
-    item.gst = gst || item.gst;
+    item.hasPackingFee = packing.hasPackingFee;
+    item.packingFee = packing.packingFee;
+    if (gst !== undefined) {
+      item.gst = gst === "" ? 0 : Math.max(0, Number(gst) || 0);
+    }
 
     if (parsedDaily.provided) {
       if (parsedDaily.value === null) {

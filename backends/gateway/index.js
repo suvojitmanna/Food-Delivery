@@ -137,7 +137,9 @@ app.use("/api/order", (req, res, next) => {
     path.startsWith("/get-current-order") ||
     path.startsWith("/send-delivery-otp") ||
     path.startsWith("/send-verify-otp") ||
-    path.startsWith("/delivery-earnings")
+    path.startsWith("/delivery-earnings") ||
+    path.startsWith("/delivery-payout") ||
+    path.startsWith("/delivery-cod-settle")
   ) {
     return proxyTo(DELIVERY_SERVICE)(req, res, next);
   } else if (path.startsWith("/update-status")) {

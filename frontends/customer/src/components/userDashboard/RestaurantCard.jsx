@@ -1,6 +1,7 @@
-import { FiStar, FiHeart, FiPercent, FiClock, FiChevronRight } from "react-icons/fi";
+import { FiStar, FiHeart, FiClock, FiChevronRight } from "react-icons/fi";
 import { motion } from "framer-motion";
 import { getShopTimingInfo } from "../../utils/scheduleHelper";
+import ShopOfferBadge from "../ShopOfferBadge";
 
 const cardVariants = {
   hidden: { opacity: 0, y: 16 },
@@ -66,12 +67,6 @@ const RestaurantCard = ({ shop, isFavorite, onToggleFavorite, onClick }) => {
             />
           </button>
 
-          {!isOffline && !isRushMode && (
-            <div className="absolute bottom-2.5 left-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-[10px] font-black px-2.5 py-1 rounded-lg shadow-md uppercase tracking-wider flex items-center gap-1 z-10">
-              <FiPercent size={11} />
-              <span>50% OFF up to ₹100</span>
-            </div>
-          )}
 
           {!isOffline && isRushMode && (
             <div className="absolute bottom-2.5 left-2.5 bg-gradient-to-r from-amber-600 to-orange-600 text-white text-[10px] font-black px-2.5 py-1 rounded-lg shadow-md uppercase tracking-wider flex items-center gap-1 z-10 animate-pulse">
@@ -140,6 +135,10 @@ const RestaurantCard = ({ shop, isFavorite, onToggleFavorite, onClick }) => {
               ₹{shop.priceForTwo || 300} for two
             </span>
           </div>
+
+          {!isOffline && shop.bestOffer && (
+            <ShopOfferBadge bestOffer={shop.bestOffer} className="mt-2.5" />
+          )}
         </div>
       </div>
 
@@ -155,9 +154,11 @@ const RestaurantCard = ({ shop, isFavorite, onToggleFavorite, onClick }) => {
             <span className="truncate max-w-[200px]">Delivery partner busy • Delay expected</span>
           </div>
         ) : (
-          <div className="flex items-center gap-1.5 text-slate-600 dark:text-zinc-400 font-medium">
-            <span className="text-xs">🛵</span>
-            <span>Free delivery above ₹199</span>
+          <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-medium">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+            <span>
+              {shop.deliveryFee > 0 ? `Delivery ₹${shop.deliveryFee}` : "Accepting orders"}
+            </span>
           </div>
         )}
         <span

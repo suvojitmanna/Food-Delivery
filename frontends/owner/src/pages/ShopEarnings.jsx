@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { useSelector, useDispatch } from "react-redux";
+import { useSelector } from "react-redux";
 import axios from "axios";
 import { motion } from "framer-motion";
 import {
@@ -20,9 +20,19 @@ import { FaMoneyBillWave, FaUtensils } from "react-icons/fa6";
 import { serverUrl, glassToast } from "../config";
 
 const defaultEarnings = {
+  commissionRate: 20,
+  grossItemSales: 0,
+  totalPackingFees: 0,
   grossRevenue: 0,
+  totalOwnerDiscounts: 0,
   netEarnings: 0,
   totalCommission: 0,
+  totalCommissionGst: 0,
+  totalPgFees: 0,
+  totalDeductions: 0,
+  totalFoodGstCollected: 0,
+  totalPaidOut: 0,
+  availableBalance: 0,
   todayEarnings: 0,
   todayOrdersCount: 0,
   weekEarnings: 0,
@@ -36,9 +46,7 @@ const defaultEarnings = {
 
 const ShopEarnings = () => {
   const navigate = useNavigate();
-  const dispatch = useDispatch();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { theme } = useSelector((state) => state.user);
   const { myShopData, myShops } = useSelector((state) => state.owner);
 
   const activeShopId =
@@ -57,9 +65,11 @@ const ShopEarnings = () => {
   const [dailyBreakdown, setDailyBreakdown] = useState([]);
   const [topDishes, setTopDishes] = useState([]);
   const [recentOrders, setRecentOrders] = useState([]);
+  const [payoutHistory, setPayoutHistory] = useState([]);
 
   const [showPayoutModal, setShowPayoutModal] = useState(false);
   const [upiId, setUpiId] = useState("merchant@okaxis");
+  const [payoutAmount, setPayoutAmount] = useState("");
   const [isProcessingPayout, setIsProcessingPayout] = useState(false);
 
   const fetchEarnings = useCallback(
@@ -77,6 +87,7 @@ const ShopEarnings = () => {
           setDailyBreakdown(data.dailyBreakdown || data.last7Days || []);
           setTopDishes(data.topDishes || data.topSellingDishes || []);
           setRecentOrders(data.recentOrders || []);
+          setPayoutHistory(data.payoutHistory || []);
         }
       } catch (error) {
         console.error("Failed to load earnings:", error);
@@ -106,6 +117,7 @@ const ShopEarnings = () => {
           setDailyBreakdown(data.dailyBreakdown || data.last7Days || []);
           setTopDishes(data.topDishes || data.topSellingDishes || []);
           setRecentOrders(data.recentOrders || []);
+          setPayoutHistory(data.payoutHistory || []);
         }
       } catch (error) {
         if (!ignore) {
@@ -127,22 +139,42 @@ const ShopEarnings = () => {
     };
   }, [activeShopId]);
 
-  const handleRequestPayout = (e) => {
+  const handleRequestPayout = async (e) => {
     e.preventDefault();
     if (!upiId.trim()) {
       glassToast("Please enter a valid UPI ID / Account", "error");
       return;
     }
 
-    setIsProcessingPayout(true);
-    setTimeout(() => {
-      setIsProcessingPayout(false);
-      setShowPayoutModal(false);
-      glassToast(
-        `🎉 Settlement of ₹${(earningsData?.netEarnings ?? 0).toLocaleString()} initiated to ${upiId}!`,
-        "success"
+    const available = earningsData?.availableBalance ?? earningsData?.netEarnings ?? 0;
+    const requested = payoutAmount !== "" ? Number(payoutAmount) : available;
+    if (!requested || requested <= 0 || requested > available) {
+      glassToast(`Enter an amount between ₹1 and ₹${available.toLocaleString()}`, "error");
+      return;
+    }
+
+    try {
+      setIsProcessingPayout(true);
+      const { data } = await axios.post(
+        `${serverUrl}/api/shop/payout`,
+        {
+          shopId: activeShopId,
+          amount: requested,
+          accountDetails: upiId.trim(),
+        },
+        { withCredentials: true }
       );
-    }, 1200);
+      if (data.success) {
+        glassToast(data.message || `Settlement of ₹${requested.toLocaleString()} initiated!`, "success");
+        setShowPayoutModal(false);
+        setPayoutAmount("");
+        await fetchEarnings();
+      }
+    } catch (error) {
+      glassToast(error.response?.data?.message || "Failed to process settlement", "error");
+    } finally {
+      setIsProcessingPayout(false);
+    }
   };
 
   const filteredOrders = useMemo(() => {
@@ -334,7 +366,7 @@ const ShopEarnings = () => {
           <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-xs flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-500 dark:text-zinc-400">
-                Gross Item Sales
+                Gross Sales + Packing
               </span>
               <div className="p-2 rounded-xl bg-orange-50 dark:bg-orange-950/40 text-[#ff4d2d]">
                 <FiShoppingBag size={17} />
@@ -344,8 +376,9 @@ const ShopEarnings = () => {
               <h3 className="text-2xl font-black text-slate-900 dark:text-white tabular-nums">
                 ₹{(earningsData?.grossRevenue ?? 0).toLocaleString()}
               </h3>
-              <p className="text-[11px] text-slate-400 mt-0.5">
-                Before platform fee deductions
+              <p className="text-[11px] text-slate-400 mt-0.5 tabular-nums">
+                Food ₹{(earningsData?.grossItemSales ?? 0).toLocaleString()} + Packing ₹{(earningsData?.totalPackingFees ?? 0).toLocaleString()}
+                {(earningsData?.totalOwnerDiscounts ?? 0) > 0 && ` − Discount ₹${earningsData.totalOwnerDiscounts.toLocaleString()}`}
               </p>
             </div>
           </div>
@@ -353,7 +386,7 @@ const ShopEarnings = () => {
           <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-xs flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-500 dark:text-zinc-400">
-                Net Take-Home (90%)
+                Net Take-Home ({100 - (earningsData?.commissionRate ?? 20)}% Base)
               </span>
               <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600">
                 <FaMoneyBillWave size={17} />
@@ -363,8 +396,8 @@ const ShopEarnings = () => {
               <h3 className="text-2xl font-black text-emerald-600 dark:text-emerald-400 tabular-nums">
                 ₹{(earningsData?.netEarnings ?? 0).toLocaleString()}
               </h3>
-              <p className="text-[11px] text-emerald-600/80 dark:text-emerald-400/80 font-semibold mt-0.5">
-                Ready for Bank Transfer
+              <p className="text-[11px] text-emerald-600/80 dark:text-emerald-400/80 font-semibold mt-0.5 tabular-nums">
+                Withdrawable: ₹{(earningsData?.availableBalance ?? earningsData?.netEarnings ?? 0).toLocaleString()} • Settled: ₹{(earningsData?.totalPaidOut ?? 0).toLocaleString()}
               </p>
             </div>
           </div>
@@ -372,7 +405,7 @@ const ShopEarnings = () => {
           <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-xs flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-500 dark:text-zinc-400">
-                Platform Cut (10%)
+                Zomato-Style Deductions
               </span>
               <div className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-500">
                 <FiAlertCircle size={17} />
@@ -380,10 +413,10 @@ const ShopEarnings = () => {
             </div>
             <div className="mt-3">
               <h3 className="text-2xl font-black text-rose-500 tabular-nums">
-                -₹{(earningsData?.totalCommission ?? 0).toLocaleString()}
+                -₹{(earningsData?.totalDeductions ?? earningsData?.totalCommission ?? 0).toLocaleString()}
               </h3>
-              <p className="text-[11px] text-slate-400 mt-0.5">
-                Gateway & Vingo Service Fee
+              <p className="text-[11px] text-slate-400 mt-0.5 tabular-nums">
+                {earningsData?.commissionRate ?? 20}% Comm ₹{(earningsData?.totalCommission ?? 0).toLocaleString()} • 18% GST ₹{(earningsData?.totalCommissionGst ?? 0).toLocaleString()} • PG ₹{(earningsData?.totalPgFees ?? 0).toLocaleString()}
               </p>
             </div>
           </div>
@@ -391,7 +424,7 @@ const ShopEarnings = () => {
           <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-xs flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-500 dark:text-zinc-400">
-                Average Basket Size
+                Avg Basket & Govt. GST
               </span>
               <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600">
                 <FiTrendingUp size={17} />
@@ -401,8 +434,8 @@ const ShopEarnings = () => {
               <h3 className="text-2xl font-black text-slate-900 dark:text-white tabular-nums">
                 ₹{earningsData?.aov ?? 0}
               </h3>
-              <p className="text-[11px] text-blue-600 dark:text-blue-400 font-semibold mt-0.5">
-                Per delivered customer order
+              <p className="text-[11px] text-blue-600 dark:text-blue-400 font-semibold mt-0.5 tabular-nums">
+                Food GST remitted by Vingo: ₹{(earningsData?.totalFoodGstCollected ?? 0).toLocaleString()}
               </p>
             </div>
           </div>
@@ -599,8 +632,8 @@ const ShopEarnings = () => {
                   <th className="px-4 py-3">Date & Time</th>
                   <th className="px-4 py-3">Customer</th>
                   <th className="px-4 py-3">Items Sold</th>
-                  <th className="px-4 py-3">Gross Subtotal</th>
-                  <th className="px-4 py-3">Platform Fee (10%)</th>
+                  <th className="px-4 py-3">Gross (Food + Pack)</th>
+                  <th className="px-4 py-3">Deductions (Comm + GST + PG)</th>
                   <th className="px-4 py-3 text-emerald-600 dark:text-emerald-400 font-black">
                     Net Restaurant Payout
                   </th>
@@ -643,11 +676,20 @@ const ShopEarnings = () => {
                       </td>
 
                       <td className="px-4 py-3.5 font-bold text-slate-900 dark:text-white tabular-nums">
-                        ₹{ord.subtotal ?? ord.grossAmount ?? 0}
+                        <div>₹{ord.grossAmount ?? ord.subtotal ?? 0}</div>
+                        {(ord.packingFee ?? 0) > 0 && (
+                          <div className="text-[10px] font-medium text-amber-600 dark:text-amber-400">
+                            incl. ₹{ord.packingFee} pack
+                          </div>
+                        )}
                       </td>
 
                       <td className="px-4 py-3.5 text-rose-500 font-semibold tabular-nums">
-                        -₹{ord.commission ?? ord.platformFee ?? 0}
+                        <div>-₹{ord.platformFee ?? ord.commission ?? 0}</div>
+                        <div className="text-[10px] text-slate-400 font-normal">
+                          Comm ₹{ord.commission ?? 0} + GST ₹{ord.commissionGst ?? 0}
+                          {(ord.pgFee ?? 0) > 0 ? ` + PG ₹${ord.pgFee}` : ""}
+                        </div>
                       </td>
 
                       <td className="px-4 py-3.5 font-black text-emerald-600 dark:text-emerald-400 text-sm tabular-nums">
@@ -720,11 +762,27 @@ const ShopEarnings = () => {
                   Available for Instant Payout:
                 </span>
                 <h4 className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
-                  ₹{(earningsData?.netEarnings ?? 0).toLocaleString()}
+                  ₹{(earningsData?.availableBalance ?? earningsData?.netEarnings ?? 0).toLocaleString()}
                 </h4>
                 <p className="text-[11px] text-emerald-700 dark:text-emerald-400/80 mt-1">
-                  Zero transfer fee • Settled directly to your linked bank account / UPI
+                  Already Settled: ₹{(earningsData?.totalPaidOut ?? 0).toLocaleString()} • Zero transfer fee
                 </p>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 dark:text-zinc-300 mb-1">
+                  Settlement Amount (₹) *
+                </label>
+                <input
+                  type="number"
+                  required
+                  min="1"
+                  max={earningsData?.availableBalance ?? earningsData?.netEarnings ?? 0}
+                  placeholder={`Max ₹${(earningsData?.availableBalance ?? earningsData?.netEarnings ?? 0).toLocaleString()}`}
+                  value={payoutAmount}
+                  onChange={(e) => setPayoutAmount(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-800 dark:text-zinc-100 focus:outline-none focus:border-emerald-500 font-bold text-sm"
+                />
               </div>
 
               <div>
@@ -741,6 +799,27 @@ const ShopEarnings = () => {
                 />
               </div>
 
+              {payoutHistory.length > 0 && (
+                <div className="pt-2 border-t border-slate-100 dark:border-zinc-800 max-h-32 overflow-y-auto space-y-1.5">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Recent Settlements
+                  </p>
+                  {payoutHistory.slice(0, 4).map((p) => (
+                    <div
+                      key={p._id || p.referenceId}
+                      className="flex items-center justify-between text-[11px] bg-slate-50 dark:bg-zinc-800/60 px-3 py-1.5 rounded-lg"
+                    >
+                      <span className="font-mono text-slate-500 dark:text-zinc-400 truncate">
+                        {p.accountDetails} • {new Date(p.processedAt || p.createdAt).toLocaleDateString()}
+                      </span>
+                      <span className="font-black text-emerald-600 dark:text-emerald-400 tabular-nums">
+                        ₹{Number(p.amount).toLocaleString()}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               <div className="pt-2 flex items-center justify-end gap-2.5">
                 <button
                   type="button"
@@ -751,7 +830,10 @@ const ShopEarnings = () => {
                 </button>
                 <button
                   type="submit"
-                  disabled={isProcessingPayout || (earningsData?.netEarnings ?? 0) <= 0}
+                  disabled={
+                    isProcessingPayout ||
+                    (earningsData?.availableBalance ?? earningsData?.netEarnings ?? 0) <= 0
+                  }
                   className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-bold text-xs shadow-sm hover:from-emerald-700 hover:to-teal-700 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {isProcessingPayout ? "Processing Transfer..." : "Transfer to Bank Now"}

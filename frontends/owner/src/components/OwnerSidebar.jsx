@@ -208,7 +208,6 @@ const SidebarNavBody = ({
             icon: FiTag,
             action: "coupons",
             requiresShop: true,
-            isActive: false,
           },
           {
             id: "earnings",

@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { createPortal } from "react-dom";
+import axios from "axios";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   FiClock,
@@ -9,12 +10,14 @@ import {
   FiMoon,
   FiX,
   FiShield,
+  FiZap,
 } from "react-icons/fi";
 import { MdStorefront, MdOutlineWbTwilight } from "react-icons/md";
+import { serverUrl } from "../config";
 import {
   getAvailableDates,
+  getDynamicLeadMinutes,
   getScheduleSlotsForShop,
-  isShopCurrentlyOpen,
 } from "../utils/scheduleHelper";
 
 const ScheduleSlotPicker = ({
@@ -25,18 +28,38 @@ const ScheduleSlotPicker = ({
   selectedSlot,
   onSelectSlot,
 }) => {
-  const dates = useMemo(() => getAvailableDates(), []);
-  const isShopOpenNow = isShopCurrentlyOpen(shop);
+  const dates = useMemo(() => getAvailableDates(2), []);
+  const shopOpenTime = shop?.openTime || "09:00";
+  const shopCloseTime = shop?.closeTime || "22:00";
+  const dynamicLeadMinutes = useMemo(() => getDynamicLeadMinutes(shop), [shop]);
+
+  const todayHasSlots = useMemo(() => {
+    const todayStr = dates[0]?.dateStr;
+    return getScheduleSlotsForShop({
+      openTime: shopOpenTime,
+      closeTime: shopCloseTime,
+      targetDateStr: todayStr,
+      slotInterval: 30,
+      minLeadMinutes: dynamicLeadMinutes,
+    }).hasAvailableSlots;
+  }, [dates, shopOpenTime, shopCloseTime, dynamicLeadMinutes]);
+
   const initialDate = useMemo(() => {
-    if (selectedDate) return selectedDate;
-    if (!isShopOpenNow && dates.length > 1) {
-      return dates[1]?.dateStr;
+    if (selectedDate && dates.some((d) => d.dateStr === selectedDate)) {
+      if (selectedDate === dates[0]?.dateStr && !todayHasSlots && dates[1]) {
+        return dates[1].dateStr;
+      }
+      return selectedDate;
     }
-    return dates[0]?.dateStr || new Date().toISOString().split("T")[0];
-  }, [selectedDate, isShopOpenNow, dates]);
+    if (!todayHasSlots && dates.length > 1) {
+      return dates[1].dateStr;
+    }
+    return dates[0]?.dateStr || "";
+  }, [selectedDate, todayHasSlots, dates]);
 
   const [activeDate, setActiveDate] = useState(initialDate);
   const [tempSlot, setTempSlot] = useState(selectedSlot || null);
+  const [remoteSlotData, setRemoteSlotData] = useState(null);
 
   useEffect(() => {
     if (open) {
@@ -45,17 +68,85 @@ const ScheduleSlotPicker = ({
     }
   }, [open, initialDate, selectedSlot]);
 
-  const shopOpenTime = shop?.openTime || "09:00";
-  const shopCloseTime = shop?.closeTime || "22:00";
+  useEffect(() => {
+    if (!open || !shop?._id || !activeDate) {
+      setRemoteSlotData(null);
+      return;
+    }
 
-  const slotData = useMemo(() => {
+    let cancelled = false;
+    const activeDateObj = dates.find((d) => d.dateStr === activeDate);
+
+    axios
+      .get(`${serverUrl}/api/order/schedule-slots/${shop._id}`, {
+        params: {
+          date: activeDate,
+          dateLabel: activeDateObj?.fullDisplay || "",
+        },
+      })
+      .then((res) => {
+        if (!cancelled && res.data?.success) {
+          setRemoteSlotData(res.data);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setRemoteSlotData(null);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [open, shop?._id, activeDate, dates]);
+
+  const localSlotData = useMemo(() => {
     return getScheduleSlotsForShop({
       openTime: shopOpenTime,
       closeTime: shopCloseTime,
       targetDateStr: activeDate,
       slotInterval: 30,
+      minLeadMinutes: dynamicLeadMinutes,
     });
-  }, [shopOpenTime, shopCloseTime, activeDate]);
+  }, [shopOpenTime, shopCloseTime, activeDate, dynamicLeadMinutes]);
+
+  const slotData = useMemo(() => {
+    if (!remoteSlotData || !Array.isArray(remoteSlotData.slots)) {
+      return localSlotData;
+    }
+    const remoteByLabel = new Map(remoteSlotData.slots.map((s) => [s.label, s]));
+    const mergedSlots = localSlotData.slots.map((slot) => {
+      const remote = remoteByLabel.get(slot.label);
+      if (!remote) return slot;
+      const disabled = slot.disabled || remote.isFull;
+      return {
+        ...slot,
+        isFull: Boolean(remote.isFull),
+        bookedCount: remote.bookedCount || 0,
+        disabled,
+        reason: remote.isFull ? "Slot full" : slot.reason,
+      };
+    });
+
+    let fastestAssigned = false;
+    const finalSlots = mergedSlots.map((slot) => {
+      if (!slot.disabled && !fastestAssigned) {
+        fastestAssigned = true;
+        return { ...slot, isFastest: true };
+      }
+      return { ...slot, isFastest: false };
+    });
+
+    const firstAvailable = finalSlots.find((s) => !s.disabled);
+
+    return {
+      ...localSlotData,
+      slots: finalSlots,
+      availableSlots: finalSlots.filter((s) => !s.disabled),
+      hasAvailableSlots: finalSlots.some((s) => !s.disabled),
+      earliestOneHourTime: firstAvailable
+        ? firstAvailable.startTime
+        : localSlotData.earliestOneHourTime,
+    };
+  }, [localSlotData, remoteSlotData]);
 
   const groupedSlots = useMemo(() => {
     const groups = {
@@ -65,9 +156,9 @@ const ScheduleSlotPicker = ({
       Night: [],
     };
 
-    const availableSlots = slotData.slots.filter((slot) => !slot.disabled);
+    const visibleSlots = slotData.slots.filter((slot) => !slot.disabled || slot.isFull);
 
-    availableSlots.forEach((slot) => {
+    visibleSlots.forEach((slot) => {
       if (groups[slot.category]) {
         groups[slot.category].push(slot);
       } else {
@@ -79,7 +170,7 @@ const ScheduleSlotPicker = ({
   }, [slotData.slots]);
 
   const handleConfirm = () => {
-    if (!tempSlot) return;
+    if (!tempSlot || tempSlot.disabled) return;
     const dateObj = dates.find((d) => d.dateStr === activeDate) || dates[0];
     onSelectSlot({
       dateStr: activeDate,
@@ -116,7 +207,7 @@ const ScheduleSlotPicker = ({
                 </div>
                 <div className="min-w-0">
                   <h3 className="font-black text-base sm:text-lg text-gray-900 dark:text-white tracking-tight truncate">
-                    Select Delivery Time
+                    Schedule delivery
                   </h3>
                   <p className="text-xs text-gray-500 dark:text-zinc-400 flex items-center gap-1.5 mt-0.5 truncate">
                     <MdStorefront size={13} className="text-[#E23744] dark:text-rose-400 shrink-0" />
@@ -133,14 +224,25 @@ const ScheduleSlotPicker = ({
               </button>
             </div>
 
-            <div className="mt-3 p-3 rounded-2xl bg-amber-500/10 dark:bg-amber-500/[0.08] border border-amber-500/25 dark:border-amber-500/25 flex items-start gap-2.5 text-xs">
+            <div className="mt-3 p-3 rounded-2xl bg-amber-500/10 dark:bg-amber-500/[0.08] border border-amber-500/25 flex items-start gap-2.5 text-xs">
               <div className="p-1 rounded-lg bg-amber-500/15 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5">
                 <FiShield size={14} />
               </div>
               <div className="text-[11px] sm:text-xs text-amber-900 dark:text-amber-200/95 leading-relaxed min-w-0">
-                <span className="font-black text-amber-900 dark:text-amber-300">Timing Rule: </span>
-                Today's slots start <span className="font-bold underline decoration-amber-400/50 underline-offset-2">1 hour after current time</span> (earliest: <span className="font-bold text-amber-950 dark:text-amber-100">{slotData.earliestOneHourTime || slotData.earliestDeliveryFormatted}</span>).
-                <span className="block text-[10px] sm:text-[11px] text-amber-800/80 dark:text-amber-300/80 mt-0.5 font-medium">Outlet timing: {slotData.openTimeFormatted} – {slotData.closeTimeFormatted}</span>
+                <span className="font-black text-amber-900 dark:text-amber-300">Dynamic Timetable: </span>
+                30-min slots generated from kitchen prep + delivery time ({dynamicLeadMinutes} min lead).
+                {slotData.hasAvailableSlots && (
+                  <>
+                    {" "}Earliest slot:{" "}
+                    <span className="font-bold text-amber-950 dark:text-amber-100">
+                      {slotData.earliestOneHourTime}
+                    </span>
+                    .
+                  </>
+                )}
+                <span className="block text-[10px] sm:text-[11px] text-amber-800/80 dark:text-amber-300/80 mt-0.5 font-medium">
+                  Outlet timing: {slotData.openTimeFormatted} – {slotData.closeTimeFormatted}
+                </span>
               </div>
             </div>
           </div>
@@ -151,46 +253,48 @@ const ScheduleSlotPicker = ({
                 Select Delivery Date
               </label>
               <span className="text-[10px] font-bold text-gray-400 dark:text-zinc-500">
-                3 days available
+                Today & Tomorrow
               </span>
             </div>
-            <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
+            <div className="grid grid-cols-2 gap-2.5">
               {dates.map((d, idx) => {
-                const topLabel =
-                  idx === 0
-                    ? "TODAY"
-                    : idx === 1
-                      ? "TOMORROW"
-                      : (d.fullDisplay.split(",")[0]?.trim() || d.label).toUpperCase();
+                const topLabel = idx === 0 ? "TODAY" : "TOMORROW";
                 const dateText = d.fullDisplay.includes(",")
                   ? d.fullDisplay.split(",")[1]?.trim()
                   : d.fullDisplay;
                 const isSelected = activeDate === d.dateStr;
+                const isDisabledTab = idx === 0 && !todayHasSlots;
 
                 return (
                   <button
                     key={d.dateStr}
                     type="button"
+                    disabled={isDisabledTab}
                     onClick={() => {
                       setActiveDate(d.dateStr);
                       setTempSlot(null);
                     }}
-                    className={`py-2.5 sm:py-3 px-2 rounded-2xl text-xs font-extrabold transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 border ${isSelected
-                      ? "bg-gradient-to-r from-[#E23744] to-rose-600 border-[#E23744] text-white shadow-lg shadow-rose-500/25 ring-2 ring-[#E23744]/30"
-                      : "bg-gray-50 dark:bg-zinc-800/60 border-gray-200 dark:border-zinc-700/80 text-gray-700 dark:text-zinc-200 hover:border-gray-300 dark:hover:border-zinc-600 hover:bg-gray-100/70 dark:hover:bg-zinc-800"
-                      }`}
+                    className={`py-2.5 sm:py-3 px-3 rounded-2xl text-xs font-extrabold transition-all flex flex-col items-center justify-center gap-0.5 border ${
+                      isDisabledTab
+                        ? "bg-gray-100/70 dark:bg-zinc-900/60 border-gray-200/70 dark:border-zinc-800 text-gray-400 dark:text-zinc-600 cursor-not-allowed opacity-60"
+                        : isSelected
+                          ? "bg-gradient-to-r from-[#E23744] to-rose-600 border-[#E23744] text-white shadow-lg shadow-rose-500/25 ring-2 ring-[#E23744]/30 cursor-pointer"
+                          : "bg-gray-50 dark:bg-zinc-800/60 border-gray-200 dark:border-zinc-700/80 text-gray-700 dark:text-zinc-200 hover:border-gray-300 dark:hover:border-zinc-600 hover:bg-gray-100/70 dark:hover:bg-zinc-800 cursor-pointer"
+                    }`}
                   >
                     <span
-                      className={`text-[10px] uppercase font-black tracking-wider truncate w-full text-center ${isSelected ? "text-white" : "text-gray-400 dark:text-zinc-400"
-                        }`}
+                      className={`text-[10px] uppercase font-black tracking-wider truncate w-full text-center ${
+                        isSelected ? "text-white" : "text-gray-400 dark:text-zinc-400"
+                      }`}
                     >
                       {topLabel}
                     </span>
                     <span
-                      className={`text-xs sm:text-sm font-black truncate w-full text-center mt-0.5 ${isSelected ? "text-white" : "text-gray-900 dark:text-zinc-100"
-                        }`}
+                      className={`text-xs sm:text-sm font-black truncate w-full text-center mt-0.5 ${
+                        isSelected ? "text-white" : "text-gray-900 dark:text-zinc-100"
+                      }`}
                     >
-                      {dateText}
+                      {isDisabledTab ? "No slots left" : dateText}
                     </span>
                   </button>
                 );
@@ -204,9 +308,11 @@ const ScheduleSlotPicker = ({
                 <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-500 flex items-center justify-center mx-auto">
                   <FiAlertCircle size={26} />
                 </div>
-                <p className="font-extrabold text-sm text-gray-800 dark:text-zinc-200">No slots remaining for today</p>
+                <p className="font-extrabold text-sm text-gray-800 dark:text-zinc-200">
+                  No slots remaining for this day
+                </p>
                 <p className="text-xs text-gray-500 dark:text-zinc-400 max-w-xs mx-auto">
-                  All delivery slots for today have passed. Please select Tomorrow to schedule your meal!
+                  All delivery slots have passed or reached capacity. Please select Tomorrow to schedule your meal.
                 </p>
               </div>
             )}
@@ -237,24 +343,44 @@ const ScheduleSlotPicker = ({
 
                   <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
                     {slots.map((slot, sIdx) => {
-                      const isSelected = tempSlot?.label === slot.label;
+                      const isSelected = tempSlot?.label === slot.label && !slot.disabled;
 
                       return (
                         <button
                           key={sIdx}
+                          type="button"
+                          disabled={slot.disabled}
                           onClick={() => setTempSlot(slot)}
-                          className={`p-2.5 sm:p-3 rounded-2xl border text-xs font-extrabold transition-all flex items-center justify-between cursor-pointer ${isSelected
-                            ? "bg-rose-50 dark:bg-rose-500/15 border-2 border-[#E23744] dark:border-rose-500 text-[#E23744] dark:text-rose-300 ring-2 ring-[#E23744]/20 shadow-md shadow-rose-500/10"
-                            : "bg-white dark:bg-zinc-800/60 border-gray-200 dark:border-zinc-700/80 text-gray-800 dark:text-zinc-200 hover:border-[#E23744] dark:hover:border-zinc-500 hover:bg-gray-50/80 dark:hover:bg-zinc-800 hover:shadow-xs"
-                            }`}
+                          className={`p-2.5 sm:p-3 rounded-2xl border text-xs font-extrabold transition-all flex items-center justify-between ${
+                            slot.disabled
+                              ? "bg-gray-100/70 dark:bg-zinc-900/50 border-gray-200 dark:border-zinc-800 text-gray-400 dark:text-zinc-600 cursor-not-allowed opacity-65"
+                              : isSelected
+                                ? "bg-rose-50 dark:bg-rose-500/15 border-2 border-[#E23744] dark:border-rose-500 text-[#E23744] dark:text-rose-300 ring-2 ring-[#E23744]/20 shadow-md shadow-rose-500/10 cursor-pointer"
+                                : "bg-white dark:bg-zinc-800/60 border-gray-200 dark:border-zinc-700/80 text-gray-800 dark:text-zinc-200 hover:border-[#E23744] dark:hover:border-zinc-500 hover:bg-gray-50/80 dark:hover:bg-zinc-800 hover:shadow-xs cursor-pointer"
+                          }`}
                         >
                           <div className="text-left min-w-0 pr-1 flex-1">
-                            <div className={`truncate font-black ${isSelected
-                              ? "text-[#E23744] dark:text-rose-200"
-                              : "text-gray-800 dark:text-zinc-100"
-                              }`}>
+                            <div
+                              className={`truncate font-black ${
+                                slot.disabled
+                                  ? "text-gray-400 dark:text-zinc-500 line-through"
+                                  : isSelected
+                                    ? "text-[#E23744] dark:text-rose-200"
+                                    : "text-gray-800 dark:text-zinc-100"
+                              }`}
+                            >
                               {slot.label}
                             </div>
+                            {slot.isFastest && !slot.disabled && (
+                              <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
+                                <FiZap size={10} /> Earliest
+                              </span>
+                            )}
+                            {slot.isFull && (
+                              <span className="block text-[10px] font-bold text-rose-500 dark:text-rose-400 mt-0.5">
+                                Slot full
+                              </span>
+                            )}
                           </div>
                           {isSelected && <FiCheckCircle size={17} className="text-[#E23744] dark:text-rose-400 shrink-0" />}
                         </button>
@@ -286,7 +412,7 @@ const ScheduleSlotPicker = ({
             </div>
 
             <button
-              disabled={!tempSlot}
+              disabled={!tempSlot || tempSlot.disabled}
               onClick={handleConfirm}
               className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-gradient-to-r from-[#E23744] to-rose-600 hover:from-rose-600 hover:to-rose-700 text-white font-black text-xs sm:text-sm shadow-lg shadow-rose-500/25 transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer text-center"
             >

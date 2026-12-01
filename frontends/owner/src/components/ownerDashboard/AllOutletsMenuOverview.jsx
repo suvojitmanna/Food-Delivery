@@ -20,6 +20,7 @@ import { serverUrl, glassToast } from "../../config";
 import { updateItemAvailability, updateItemStock, updateShopStatus } from "../../redux/ownerSlice";
 import socket from "../../socket";
 import ShopOpenCloseToggle from "../common/ShopOpenCloseToggle";
+import ShopCodToggle from "../common/ShopCodToggle";
 import { getOwnerShopStatusMeta } from "../../utils/shopStatus";
 
 const AllOutletsMenuOverview = ({
@@ -303,6 +304,8 @@ const AllOutletsMenuOverview = ({
                       onNavigate(`/create-edit-shop?mode=edit&shopId=${shop._id}`)
                     }
                   />
+
+                  <ShopCodToggle shop={shop} />
 
                   <button
                     type="button"

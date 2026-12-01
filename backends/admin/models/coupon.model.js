@@ -19,6 +19,11 @@ const couponSchema = new mongoose.Schema(
       default: "",
       trim: true,
     },
+    terms: {
+      type: String,
+      default: "",
+      trim: true,
+    },
     discountType: {
       type: String,
       enum: ["percentage", "flat"],
@@ -100,11 +105,12 @@ const couponSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-  }
+  },
 );
 
 couponSchema.index({ scope: 1, shop: 1 });
 couponSchema.index({ isActive: 1, expiryDate: 1 });
+couponSchema.index({ expiryDate: 1 }, { expireAfterSeconds: 0 });
 
 const Coupon = mongoose.model("Coupon", couponSchema);
 

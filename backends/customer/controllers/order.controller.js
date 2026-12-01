@@ -4,13 +4,23 @@ import Item from "../models/item.model.js";
 import User from "../models/user.model.js";
 import DeliverAssignment from "../models/deliveryAssignment.model.js";
 import Coupon from "../models/coupon.model.js";
+import DeliveryAddress from "../models/address.model.js";
+import PlatformSettings from "../models/platformSettings.model.js";
 import mongoose from "mongoose";
 import { sendDeliveryOtpMail } from "../utils/mail.js";
+import { getGlobalPlatformSettings, validateCodAvailability } from "../../../shared/utils/platformSettings.js";
 import {
   emitItemStockUpdates,
   reserveOrderItemsStock,
   restoreOrderItemsStock,
 } from "../../../shared/utils/itemStock.js";
+import {
+  DEFAULT_PLATFORM_FEE,
+  calculateDistanceFromOrderDocs,
+  calculateOrderSettlement,
+  resolveItemPackingFeePerUnit,
+  roundCurrency,
+} from "../../../shared/utils/moneyDistribution.js";
 import dotenv from "dotenv";
 import Razorpay from "razorpay";
 import crypto from "crypto";
@@ -45,6 +55,22 @@ const isShopCurrentlyOpen = (shop) => {
     return currentMins >= openMins && currentMins < closeMins;
   } else {
     return currentMins >= openMins || currentMins < closeMins;
+  }
+};
+
+export const getPaymentSettings = async (req, res) => {
+  try {
+    const platformSettings = await getGlobalPlatformSettings(PlatformSettings);
+    return res.status(200).json({
+      success: true,
+      platformSettings,
+    });
+  } catch (error) {
+    console.error("Get Payment Settings Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch payment settings",
+    });
   }
 };
 
@@ -142,37 +168,34 @@ export const placeOrder = async (req, res) => {
           const openStr = targetShop.openTime || "09:00";
           const closeStr = targetShop.closeTime || "22:00";
 
-          const [oH, oM] = openStr.split(":").map(Number);
-          const [cH, cM] = closeStr.split(":").map(Number);
-
-          const openMin = oH * 60 + (oM || 0);
-          const closeMin = cH * 60 + (cM || 0);
+          const openMin = parseTimeToMinutes(openStr);
+          const rawCloseMin = parseTimeToMinutes(closeStr);
+          const isOvernight = rawCloseMin <= openMin;
+          const effectiveCloseMin = isOvernight ? rawCloseMin + 1440 : rawCloseMin;
 
           const earliestAllowedMin = openMin + 30;
-          const latestAllowedMin = closeMin - 30;
+          const latestAllowedMin = effectiveCloseMin - 30;
+          const dynamicLeadMinutes = Math.max(60, (Number(targetShop.deliveryTime) || 30) + 30);
 
           const times = scheduledTimeSlot.split("-").map((s) => s.trim());
           if (times.length >= 2) {
-            const parseTimeToMinutes = (tStr) => {
-              const isPM = /pm/i.test(tStr);
-              const isAM = /am/i.test(tStr);
-              const clean = tStr.replace(/(am|pm)/i, "").trim();
-              let [h, m] = clean.split(":").map(Number);
-              if (isPM && h < 12) h += 12;
-              if (isAM && h === 12) h = 0;
-              return h * 60 + (m || 0);
-            };
-
-            const slotStartMin = parseTimeToMinutes(times[0]);
-            const slotEndMin = parseTimeToMinutes(times[1]);
-
             const formatMinTo12h = (totalMins) => {
-              const h24 = Math.floor(totalMins / 60) % 24;
-              const mins = totalMins % 60;
+              const normalized = ((totalMins % 1440) + 1440) % 1440;
+              const h24 = Math.floor(normalized / 60);
+              const mins = normalized % 60;
               const period = h24 >= 12 ? "PM" : "AM";
               const h12 = h24 % 12 || 12;
               return `${h12.toString().padStart(2, "0")}:${mins.toString().padStart(2, "0")} ${period}`;
             };
+
+            let slotStartMin = parseTimeToMinutes(times[0]);
+            let slotEndMin = parseTimeToMinutes(times[1]);
+            if (isOvernight && slotStartMin < openMin) {
+              slotStartMin += 1440;
+            }
+            if (slotEndMin <= slotStartMin) {
+              slotEndMin += 1440;
+            }
 
             if (isToday) {
               if (currentMin >= slotStartMin) {
@@ -182,11 +205,10 @@ export const placeOrder = async (req, res) => {
                 });
               }
 
-              const minLeadMinutes = 60;
-              if (slotStartMin < currentMin + minLeadMinutes) {
+              if (slotStartMin < currentMin + dynamicLeadMinutes) {
                 return res.status(400).json({
                   success: false,
-                  message: `This schedule slot (${scheduledTimeSlot}) is no longer available as scheduled orders require at least 1 hour advance notice. Please select a later delivery slot.`,
+                  message: `This schedule slot (${scheduledTimeSlot}) is no longer available as scheduled orders require at least ${dynamicLeadMinutes} minutes advance notice. Please select a later delivery slot.`,
                 });
               }
             }
@@ -204,14 +226,63 @@ export const placeOrder = async (req, res) => {
                 message: `Scheduled delivery for ${targetShop.name} must end at least 30 minutes before closing (${closeStr}). Latest allowed slot ends by ${formatMinTo12h(latestAllowedMin)}.`,
               });
             }
+
+            const MAX_ORDERS_PER_SLOT = 10;
+            const slotBookedCount = await Order.countDocuments({
+              isScheduled: true,
+              scheduledDate,
+              scheduledTimeSlot,
+              "shopOrders.shop": targetShop._id,
+              "shopOrders.status": { $ne: "cancelled" },
+            });
+
+            if (slotBookedCount >= MAX_ORDERS_PER_SLOT) {
+              return res.status(400).json({
+                success: false,
+                message: `The delivery slot (${scheduledTimeSlot}) for ${targetShop.name} is full. Please choose another slot.`,
+              });
+            }
           }
         }
       }
     }
 
+    const allCartItemIds = [
+      ...new Set(
+        cartItems
+          .map((it) => (it.item || it._id)?.toString())
+          .filter((id) => Boolean(id) && mongoose.Types.ObjectId.isValid(id))
+      ),
+    ];
+    const [dbItems, deliveryAddressDoc] = await Promise.all([
+      allCartItemIds.length > 0 ? Item.find({ _id: { $in: allCartItemIds } }) : [],
+      mongoose.Types.ObjectId.isValid(deliveryAddress)
+        ? DeliveryAddress.findById(deliveryAddress)
+        : null,
+    ]);
+    const dbItemMap = new Map(dbItems.map((it) => [it._id.toString(), it]));
+
+    const groupedShopIds = Object.keys(groupedItems);
+    const shopDocs = await Shop.find({ _id: { $in: groupedShopIds } }).populate("owner");
+    const shopDocMap = new Map(shopDocs.map((s) => [s._id.toString(), s]));
+
+    if (paymentMethod === "cod") {
+      const codCheck = await validateCodAvailability(
+        PlatformSettings,
+        groupedShopIds.map((id) => shopDocMap.get(id)).filter(Boolean)
+      );
+      if (!codCheck.allowed) {
+        return res.status(400).json({
+          success: false,
+          code: codCheck.code,
+          message: codCheck.message,
+        });
+      }
+    }
+
     const shopOrders = await Promise.all(
-      Object.keys(groupedItems).map(async (shopId) => {
-        const shop = await Shop.findById(shopId).populate("owner");
+      groupedShopIds.map(async (shopId) => {
+        const shop = shopDocMap.get(shopId) || (await Shop.findById(shopId).populate("owner"));
         if (!shop) {
           throw new Error("Shop not found");
         }
@@ -222,27 +293,57 @@ export const placeOrder = async (req, res) => {
           throw new Error(`"${shop.name}" is currently closed and not accepting instant orders. (Operating hours: ${shop.openTime || "09:00"} – ${shop.closeTime || "22:00"}).`);
         }
         const items = groupedItems[shopId];
-        const subtotal = items.reduce(
-          (sum, item) => sum + Number(item.price) * Number(item.quantity),
-          0,
-        );
+        let subtotal = 0;
+        let shopPackingFee = 0;
+        let shopGstRaw = 0;
+
+        const mappedItems = items.map((item) => {
+          const itemIdStr = (item.item || item._id)?.toString();
+          const dbItem = itemIdStr ? dbItemMap.get(itemIdStr) : null;
+          const unitPrice = dbItem ? Number(dbItem.price) : Number(item.price);
+          const qty = Math.max(1, Number(item.quantity) || 1);
+          const gstRate = dbItem
+            ? Math.max(0, Number(dbItem.gst) || 0)
+            : Math.max(0, Number(item.gst) || 0);
+          const packingFeePerUnit = resolveItemPackingFeePerUnit(dbItem || item);
+          const packingFeeTotal = roundCurrency(packingFeePerUnit * qty);
+
+          subtotal += unitPrice * qty;
+          shopPackingFee += packingFeeTotal;
+          shopGstRaw += (unitPrice * qty * gstRate) / 100;
+
+          return {
+            item: item.item || item._id,
+            name: dbItem?.name || item.name,
+            image: dbItem?.image || item.image,
+            price: unitPrice,
+            quantity: qty,
+            gstRate,
+            packingFeePerUnit,
+            packingFeeTotal,
+          };
+        });
+
+        const distanceKm = calculateDistanceFromOrderDocs(shop, deliveryAddressDoc);
+
         return {
           shop: shop._id,
           owner: shop.owner._id,
           subtotal,
+          packingFee: shopPackingFee,
+          gst: roundCurrency(shopGstRaw),
           deliveryFee: Number(shop.deliveryFee || 0),
+          distanceKm,
           isScheduled: Boolean(isScheduled),
           scheduledDate: scheduledDate || null,
           scheduledTimeSlot: scheduledTimeSlot || null,
           scheduledDeliveryTime: scheduledDeliveryTime ? new Date(scheduledDeliveryTime) : null,
           cookingInstruction: (cookingInstruction || "").trim(),
-          items: items.map((item) => ({
-            item: item.item || item._id,
-            name: item.name,
-            image: item.image,
-            price: Number(item.price),
-            quantity: Number(item.quantity),
-          })),
+          items: mappedItems,
+          _shopCommissionRate:
+            shop.commissionRate !== undefined && shop.commissionRate !== null
+              ? Number(shop.commissionRate)
+              : undefined,
         };
       }),
     );
@@ -250,15 +351,71 @@ export const placeOrder = async (req, res) => {
       (sum, shopOrder) => sum + Number(shopOrder.subtotal),
       0,
     );
+    const packingFee = shopOrders.reduce(
+      (sum, shopOrder) => sum + Number(shopOrder.packingFee || 0),
+      0,
+    );
+    const gst = shopOrders.reduce(
+      (sum, shopOrder) => sum + Number(shopOrder.gst || 0),
+      0,
+    );
     const deliveryFee = shopOrders.reduce(
       (sum, shopOrder) => sum + Number(shopOrder.deliveryFee || 0),
       0,
     );
-    const platformFee = 8;
-    const gst = Math.round(itemTotal * 0.06);
-    const tip = Number(tipAmount || 0);
+    const platformFee = DEFAULT_PLATFORM_FEE * Math.max(1, shopOrders.length);
+    const tip = Math.max(0, Number(tipAmount || 0));
     const discount = Math.max(0, Number(couponDiscount || 0));
-    const calculatedTotal = Math.max(0, itemTotal + deliveryFee + platformFee + gst + tip - discount);
+
+    let couponFundedBy = "none";
+    if (discount > 0) {
+      if (couponCode) {
+        const couponDoc = await Coupon.findOne({
+          code: couponCode.trim().toUpperCase(),
+        }).select("creatorRole scope");
+        if (
+          couponDoc &&
+          (couponDoc.creatorRole === "owner" || couponDoc.scope === "shop")
+        ) {
+          couponFundedBy = "owner";
+        } else {
+          couponFundedBy = "admin";
+        }
+      } else {
+        couponFundedBy = "admin";
+      }
+    }
+
+    const calculatedTotal = Math.max(
+      0,
+      roundCurrency(itemTotal + packingFee + gst + deliveryFee + platformFee + tip - discount),
+    );
+
+    const settlementInput = {
+      paymentMethod: paymentMethod || "cod",
+      itemTotal,
+      packingFee,
+      gst,
+      deliveryFee,
+      platformFee,
+      tipAmount: tip,
+      couponDiscount: discount,
+      couponFundedBy,
+      totalAmount: calculatedTotal,
+      deliveryAddress: deliveryAddressDoc,
+      shopOrders: shopOrders.map((so) => ({
+        ...so,
+        shop: { commissionRate: so._shopCommissionRate },
+      })),
+    };
+    const { orderBreakdown, shopBreakdowns } = calculateOrderSettlement(settlementInput);
+    const finalizedShopOrders = shopOrders.map((so, idx) => {
+      const clean = { ...so };
+      delete clean._shopCommissionRate;
+      clean.settlementBreakdown = shopBreakdowns[idx] || null;
+      return clean;
+    });
+
     const orderData = {
       user: req.userId,
       deliveryAddress,
@@ -266,9 +423,11 @@ export const placeOrder = async (req, res) => {
       deliveryFee,
       platformFee,
       gst,
+      packingFee,
       tipAmount: tip,
       couponDiscount: discount,
       couponCode: couponCode || "",
+      couponFundedBy,
       cookingInstruction: cookingInstruction || "",
       isScheduled: Boolean(isScheduled),
       scheduledDate: scheduledDate || null,
@@ -276,7 +435,8 @@ export const placeOrder = async (req, res) => {
       scheduledDeliveryTime: scheduledDeliveryTime ? new Date(scheduledDeliveryTime) : null,
       scheduleNotes: scheduleNotes || "",
       totalAmount: calculatedTotal,
-      shopOrders,
+      settlementBreakdown: orderBreakdown,
+      shopOrders: finalizedShopOrders,
     };
     if (paymentMethod === "cod") {
       const stockResult = await reserveOrderItemsStock(Item, shopOrders, {
@@ -1310,6 +1470,8 @@ export const updateOrderStatus = async (req, res) => {
           try {
             nearbyDeliveryBoys = await User.find({
               role: "deliveryBoy",
+              deliveryOnboardingStatus: "verified",
+              isDutyOnline: { $ne: false },
               location: {
                 $near: {
                   $geometry: {
@@ -1326,7 +1488,11 @@ export const updateOrderStatus = async (req, res) => {
         }
 
         if (!nearbyDeliveryBoys || nearbyDeliveryBoys.length === 0) {
-          nearbyDeliveryBoys = await User.find({ role: "deliveryBoy" });
+          nearbyDeliveryBoys = await User.find({
+            role: "deliveryBoy",
+            deliveryOnboardingStatus: "verified",
+            isDutyOnline: { $ne: false },
+          });
         }
 
         const nearbyIds = nearbyDeliveryBoys.map((boy) => boy._id);
@@ -2326,5 +2492,143 @@ export const rateOrder = async (req, res) => {
       success: false,
       message: error.message,
     });
+  }
+};
+
+export const getScheduleSlots = async (req, res) => {
+  try {
+    const { shopId } = req.params;
+    const { date: targetDateStr, dateLabel } = req.query;
+
+    const shop = await Shop.findById(shopId).select("name openTime closeTime deliveryTime isOpen");
+    if (!shop) {
+      return res.status(404).json({ success: false, message: "Shop not found" });
+    }
+
+    const now = new Date();
+    let todayDateStr;
+    let currentMin;
+    try {
+      const formatter = new Intl.DateTimeFormat("en-US", {
+        timeZone: "Asia/Kolkata",
+        hour12: false,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "numeric",
+        minute: "numeric",
+      });
+      const parts = formatter.formatToParts(now);
+      const map = {};
+      parts.forEach((p) => { map[p.type] = p.value; });
+      const h = parseInt(map.hour, 10) || 0;
+      const m = parseInt(map.minute, 10) || 0;
+      todayDateStr = `${map.year}-${map.month}-${map.day}`;
+      currentMin = h * 60 + m;
+    } catch {
+      todayDateStr = now.toISOString().split("T")[0];
+      currentMin = now.getHours() * 60 + now.getMinutes();
+    }
+
+    const openStr = shop.openTime || "09:00";
+    const closeStr = shop.closeTime || "22:00";
+    const openMin = parseTimeToMinutes(openStr);
+    const rawCloseMin = parseTimeToMinutes(closeStr);
+    const isOvernight = rawCloseMin <= openMin;
+    const effectiveCloseMin = isOvernight ? rawCloseMin + 1440 : rawCloseMin;
+
+    const earliestAllowedStart = openMin + 30;
+    const latestAllowedEnd = effectiveCloseMin - 30;
+    const slotInterval = 30;
+    const minLeadMinutes = Math.max(60, (Number(shop.deliveryTime) || 30) + 30);
+    const isToday = !targetDateStr || targetDateStr === todayDateStr;
+
+    const formatMinTo12h = (totalMins) => {
+      const normalized = ((totalMins % 1440) + 1440) % 1440;
+      const h24 = Math.floor(normalized / 60);
+      const mins = normalized % 60;
+      const period = h24 >= 12 ? "PM" : "AM";
+      const h12 = h24 % 12 || 12;
+      return `${h12.toString().padStart(2, "0")}:${mins.toString().padStart(2, "0")} ${period}`;
+    };
+
+    const getCategory = (startMins) => {
+      const n = ((startMins % 1440) + 1440) % 1440;
+      if (n >= 360 && n < 720) return "Morning";
+      if (n >= 720 && n < 960) return "Afternoon";
+      if (n >= 960 && n < 1140) return "Evening";
+      return "Night";
+    };
+
+    const MAX_ORDERS_PER_SLOT = 10;
+    const matchQuery = {
+      isScheduled: true,
+      "shopOrders.shop": shop._id,
+      "shopOrders.status": { $ne: "cancelled" },
+    };
+    if (dateLabel) {
+      matchQuery.scheduledDate = dateLabel;
+    }
+
+    const bookedOrders = await Order.aggregate([
+      { $match: matchQuery },
+      { $group: { _id: "$scheduledTimeSlot", count: { $sum: 1 } } },
+    ]);
+    const slotCounts = {};
+    bookedOrders.forEach((b) => {
+      if (b._id) slotCounts[b._id] = b.count;
+    });
+
+    const slots = [];
+    let fastestMarked = false;
+    let curStart = earliestAllowedStart;
+
+    while (curStart + slotInterval <= latestAllowedEnd) {
+      const curEnd = curStart + slotInterval;
+      const label = `${formatMinTo12h(curStart)} - ${formatMinTo12h(curEnd)}`;
+      const isPast = isToday && curStart < currentMin + minLeadMinutes;
+      const bookedCount = slotCounts[label] || 0;
+      const isFull = bookedCount >= MAX_ORDERS_PER_SLOT;
+      const disabled = isPast || isFull;
+      const isFastest = !disabled && !fastestMarked;
+      if (isFastest) fastestMarked = true;
+
+      slots.push({
+        startMinutes: curStart,
+        endMinutes: curEnd,
+        label,
+        startTime: formatMinTo12h(curStart),
+        endTime: formatMinTo12h(curEnd),
+        category: getCategory(curStart),
+        isFastest,
+        isFull,
+        bookedCount,
+        maxCapacity: MAX_ORDERS_PER_SLOT,
+        disabled,
+        reason: isPast
+          ? `Requires at least ${minLeadMinutes} mins advance scheduling`
+          : isFull
+            ? "Slot full"
+            : null,
+      });
+
+      curStart += slotInterval;
+    }
+
+    const firstAvailable = slots.find((s) => !s.disabled);
+
+    return res.status(200).json({
+      success: true,
+      shopId: shop._id,
+      openTimeFormatted: formatMinTo12h(openMin),
+      closeTimeFormatted: formatMinTo12h(rawCloseMin),
+      earliestOneHourTime: firstAvailable ? firstAvailable.startTime : formatMinTo12h(earliestAllowedStart),
+      minLeadMinutes,
+      slots,
+      hasAvailableSlots: slots.some((s) => !s.disabled),
+    });
+  } catch (error) {
+    console.error("getScheduleSlots error:", error);
+    return res.status(500).json({ success: false, message: error.message });
   }
 };

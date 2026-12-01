@@ -5,6 +5,9 @@ import {
   FiTag,
   FiShield,
   FiLayers,
+  FiUser,
+  FiTruck,
+  FiNavigation,
 } from "react-icons/fi";
 import {
   MdStorefront,
@@ -46,9 +49,10 @@ export const ADMIN_NAV_SECTIONS = [
         id: "delivery",
         label: "Delivery Partners",
         shortLabel: "Fleet",
-        description: "Riders & duty availability",
+        description: "Approvals, KYC, fleet & duty",
         icon: MdOutlineDeliveryDining,
         countKey: "totalDeliveryBoys",
+        pendingKey: "pendingVerificationDeliveryBoys",
       },
       {
         id: "menu",
@@ -170,4 +174,57 @@ export const getShopInspectNavItemById = (id) => {
     if (found) return found;
   }
   return SHOP_INSPECT_NAV_SECTIONS[0].items[0];
+};
+
+export const DELIVERY_INSPECT_NAV_SECTIONS = [
+  {
+    group: "Rider A–Z",
+    items: [
+      {
+        id: "overview",
+        label: "Overview & Profile",
+        shortLabel: "Overview",
+        description: "KPIs, personal info, zone & emergency contact",
+        icon: FiUser,
+      },
+      {
+        id: "vehicle",
+        label: "Vehicle & Shifts",
+        shortLabel: "Vehicle & Shift",
+        description: "Bike/EV/Cycle, RC, DL, shift & live GPS",
+        icon: FiTruck,
+      },
+      {
+        id: "kyc",
+        label: "KYC & Bank Payout",
+        shortLabel: "KYC & Bank",
+        description: "Aadhaar, PAN, DL, RC & payout account",
+        icon: FiShield,
+      },
+      {
+        id: "deliveries",
+        label: "Delivery Trips",
+        shortLabel: "Trips",
+        description: "Completed & active delivery trip history",
+        icon: FiNavigation,
+        countKey: "tripsCount",
+        countTone: "rose",
+      },
+    ],
+  },
+];
+
+export const VALID_DELIVERY_INSPECT_TABS = new Set([
+  "overview",
+  "vehicle",
+  "kyc",
+  "deliveries",
+]);
+
+export const getDeliveryInspectNavItemById = (id) => {
+  for (const section of DELIVERY_INSPECT_NAV_SECTIONS) {
+    const found = section.items.find((item) => item.id === id);
+    if (found) return found;
+  }
+  return DELIVERY_INSPECT_NAV_SECTIONS[0].items[0];
 };

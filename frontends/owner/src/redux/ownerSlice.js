@@ -6,6 +6,7 @@ const ownerSlice = createSlice({
   initialState: {
     myShopData: null,
     myShops: [],
+    platformSettings: { isCodEnabled: true },
     loading: true,
   },
 
@@ -96,11 +97,21 @@ const ownerSlice = createSlice({
       );
     },
 
+    setPlatformSettings: (state, action) => {
+      if (action.payload && typeof action.payload.isCodEnabled === "boolean") {
+        state.platformSettings = {
+          ...state.platformSettings,
+          ...action.payload,
+        };
+      }
+    },
+
     updateShopStatus: (state, action) => {
-      const { shopId, isOpen, rushMode } = action.payload || {};
+      const { shopId, isOpen, rushMode, isCodEnabled } = action.payload || {};
       if (state.myShopData && (!shopId || state.myShopData._id?.toString() === shopId?.toString())) {
         if (typeof isOpen === "boolean") state.myShopData.isOpen = isOpen;
         if (typeof rushMode === "boolean") state.myShopData.rushMode = rushMode;
+        if (typeof isCodEnabled === "boolean") state.myShopData.isCodEnabled = isCodEnabled;
       }
       state.myShops = state.myShops.map((s) =>
         !shopId || s._id?.toString() === shopId?.toString()
@@ -108,6 +119,7 @@ const ownerSlice = createSlice({
               ...s,
               ...(typeof isOpen === "boolean" ? { isOpen } : {}),
               ...(typeof rushMode === "boolean" ? { rushMode } : {}),
+              ...(typeof isCodEnabled === "boolean" ? { isCodEnabled } : {}),
             }
           : s
       );
@@ -143,6 +155,7 @@ export const {
   updateItemStock,
   updateShopStatus,
   updateShopVerification,
+  setPlatformSettings,
 } = ownerSlice.actions;
 
 export default ownerSlice.reducer;

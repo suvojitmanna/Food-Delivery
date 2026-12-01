@@ -33,6 +33,11 @@ const itemSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    packingFee: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
     category: {
       type: String,
       required: true,

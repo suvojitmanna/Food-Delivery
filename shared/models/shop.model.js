@@ -89,6 +89,12 @@ const shopSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
+    commissionRate: {
+      type: Number,
+      default: 20,
+      min: 0,
+      max: 50,
+    },
     isOpen: {
       type: Boolean,
       default: true,
@@ -112,6 +118,10 @@ const shopSchema = new mongoose.Schema(
       trim: true,
     },
     scheduleForLater: {
+      type: Boolean,
+      default: true,
+    },
+    isCodEnabled: {
       type: Boolean,
       default: true,
     },

@@ -24,7 +24,6 @@ const UserDashboard = () => {
   const [selectedRating, setSelectedRating] = useState("");
   const [selectedDeliveryTime, setSelectedDeliveryTime] = useState("");
   const [selectedVeg, setSelectedVeg] = useState("");
-  const [selectedOffer, setSelectedOffer] = useState("");
   const [selectedSort, setSelectedSort] = useState("Relevance");
 
   const [openFilter, setOpenFilter] = useState(null);
@@ -196,24 +195,6 @@ const UserDashboard = () => {
       );
     }
 
-    if (selectedOffer) {
-      result = result.filter((shop) => {
-        const offer = shop.offerPercentage || 0;
-        if (selectedOffer === "20%+") {
-          return offer >= 20;
-        }
-        if (selectedOffer === "30%+") {
-          return offer >= 30;
-        }
-        if (selectedOffer === "50%+") {
-          return offer >= 50;
-        }
-        if (selectedOffer === "All Offers") {
-          return offer > 0;
-        }
-        return true;
-      });
-    }
 
     switch (selectedSort) {
       case "Rating":
@@ -258,7 +239,6 @@ const UserDashboard = () => {
     selectedRating,
     selectedDeliveryTime,
     selectedVeg,
-    selectedOffer,
     selectedSort,
   ]);
 
@@ -268,7 +248,6 @@ const UserDashboard = () => {
     setSelectedRating("");
     setSelectedDeliveryTime("");
     setSelectedVeg("");
-    setSelectedOffer("");
     setSelectedSort("Relevance");
     setOpenFilter(null);
   };
@@ -279,7 +258,6 @@ const UserDashboard = () => {
     Boolean(selectedRating) ||
     Boolean(selectedDeliveryTime) ||
     Boolean(selectedVeg) ||
-    Boolean(selectedOffer) ||
     selectedSort !== "Relevance";
 
   return (
@@ -312,8 +290,6 @@ const UserDashboard = () => {
           setSelectedDeliveryTime={setSelectedDeliveryTime}
           selectedVeg={selectedVeg}
           setSelectedVeg={setSelectedVeg}
-          selectedOffer={selectedOffer}
-          setSelectedOffer={setSelectedOffer}
           openFilter={openFilter}
           setOpenFilter={setOpenFilter}
           hasActiveFilters={hasActiveFilters}

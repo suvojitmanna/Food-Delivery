@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import { useDispatch, useSelector } from "react-redux";
-import { addMyOrder, setTheme, updateRealtimeOrderStatus, updateShopInMyCityStatus, updateItemInMyCityStock } from "./redux/userSlice";
+import { addMyOrder, setTheme, setPlatformSettings, updateRealtimeOrderStatus, updateShopInMyCityStatus, updateItemInMyCityStock } from "./redux/userSlice";
 import { updateShopStatus, updateItemAvailability } from "./redux/ownerSlice";
 import { glassToast, playNotificationSound } from "./config";
 
@@ -14,7 +14,6 @@ import Home from "./pages/home";
 import SelectedRole from "./pages/selectedRole";
 import OrderPlaced from "./pages/OrderPlaced";
 import MyOrder from "./pages/myOrder";
-import OffersPage from "./pages/OffersPage";
 
 import AllRestaurantCard from "./components/AllRestaurantCard";
 import MenuCard from "./components/menuCard";
@@ -143,9 +142,9 @@ const App = () => {
     };
 
     const handleShopStatusUpdated = (data) => {
-      const { shopId, isOpen, rushMode, name } = data || {};
-      dispatch(updateShopInMyCityStatus({ shopId, isOpen, rushMode }));
-      dispatch(updateShopStatus({ shopId, isOpen, rushMode }));
+      const { shopId, isOpen, rushMode, isCodEnabled, name } = data || {};
+      dispatch(updateShopInMyCityStatus({ shopId, isOpen, rushMode, isCodEnabled }));
+      dispatch(updateShopStatus({ shopId, isOpen, rushMode, isCodEnabled }));
 
       if (typeof isOpen === "boolean") {
         if (!isOpen) {
@@ -158,6 +157,16 @@ const App = () => {
       if (typeof rushMode === "boolean" && rushMode) {
         glassToast(`⚡ Delivery partner busy: Orders near ${name ? `"${name}"` : "restaurant"} may be delayed for some time.`, "info");
       }
+    };
+
+    const handlePlatformSettingsUpdated = (data) => {
+      if (data) {
+        dispatch(setPlatformSettings(data));
+      }
+    };
+
+    const handleCouponsUpdated = () => {
+      window.dispatchEvent(new Event("coupons-updated"));
     };
 
     const handleItemAvailabilityUpdated = (data) => {
@@ -195,6 +204,8 @@ const App = () => {
     socket.on("order-cancelled", handleOrderCancelled);
     socket.on("delivery-otp", handleDeliveryOtp);
     socket.on("shop-status-updated", handleShopStatusUpdated);
+    socket.on("platform-settings-updated", handlePlatformSettingsUpdated);
+    socket.on("coupons-updated", handleCouponsUpdated);
     socket.on("item-availability-updated", handleItemAvailabilityUpdated);
     socket.on("item-stock-updated", handleItemStockUpdated);
 
@@ -216,6 +227,8 @@ const App = () => {
       socket.off("order-cancelled", handleOrderCancelled);
       socket.off("delivery-otp", handleDeliveryOtp);
       socket.off("shop-status-updated", handleShopStatusUpdated);
+      socket.off("platform-settings-updated", handlePlatformSettingsUpdated);
+      socket.off("coupons-updated", handleCouponsUpdated);
       socket.off("item-availability-updated", handleItemAvailabilityUpdated);
       socket.off("item-stock-updated", handleItemStockUpdated);
       socket.off("connect_error");
@@ -316,7 +329,6 @@ const App = () => {
         <Route path="/menu/:id" element={userData ? (needsMobileCompletion ? <Navigate to="/select-role" /> : <MenuCard />) : <Navigate to="/signin" />} />
         <Route path="/cart/:shopId" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <Cart />} />
         <Route path="/multi-cart" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <MultiCart />} />
-        <Route path="/offers" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <OffersPage />} />
         <Route path="/DeliveryAddressPage" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <DeliveryAddressPage />} />
         <Route path="/DeliveryAddressPage/:id" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <DeliveryAddressPage />} />
         <Route path="/order-placed" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <OrderPlaced />} />

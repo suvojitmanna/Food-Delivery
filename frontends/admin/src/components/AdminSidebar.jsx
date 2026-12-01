@@ -12,13 +12,14 @@ import {
   FiShield,
   FiArrowLeft,
 } from "react-icons/fi";
-import { MdLogout, MdStorefront } from "react-icons/md";
+import { MdLogout, MdStorefront, MdOutlineDeliveryDining } from "react-icons/md";
 import { FaCrown } from "react-icons/fa6";
 import { serverUrl, glassToast } from "../config";
 import { setUserData, toggleTheme } from "../redux/userSlice";
 import {
   ADMIN_NAV_SECTIONS,
   SHOP_INSPECT_NAV_SECTIONS,
+  DELIVERY_INSPECT_NAV_SECTIONS,
 } from "../constants/adminNav";
 import { getAdminShopStatusMeta } from "../utils/scheduleHelper";
 
@@ -30,6 +31,41 @@ const getInspectStatusBadge = (shop) => {
     label: meta.isVerified ? meta.verifiedLabel : meta.inspectorLabel,
     dotClass: meta.dotClass,
     pillClass: meta.pillClass,
+  };
+};
+
+const getDeliveryInspectStatusBadge = (boy) => {
+  const status = boy?.deliveryOnboardingStatus || "not_submitted";
+  if (status === "verified") {
+    const onDuty = boy?.isOnline && boy?.isDutyOnline !== false;
+    return {
+      label: onDuty ? "Verified • On Duty" : "Verified • Off Duty",
+      dotClass: onDuty ? "bg-emerald-500" : "bg-amber-500",
+      pillClass:
+        "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60",
+    };
+  }
+  if (status === "under_review") {
+    return {
+      label: "Pending Review",
+      dotClass: "bg-amber-500",
+      pillClass:
+        "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60",
+    };
+  }
+  if (status === "rejected" || status === "suspended") {
+    return {
+      label: status === "rejected" ? "Rejected" : "Suspended",
+      dotClass: "bg-rose-500",
+      pillClass:
+        "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/60",
+    };
+  }
+  return {
+    label: "Not Submitted",
+    dotClass: "bg-slate-400",
+    pillClass:
+      "bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-zinc-700",
   };
 };
 
@@ -54,25 +90,37 @@ const SidebarBody = ({
     : "A";
 
   const isInspectMode = Boolean(inspectContext?.active);
+  const isDeliveryInspect = inspectContext?.type === "delivery";
   const inspectShop = inspectContext?.shop;
   const inspectOwner = inspectContext?.owner || inspectShop?.owner;
-  const inspectStatusMeta = getInspectStatusBadge(inspectShop);
+  const inspectRider = inspectContext?.deliveryBoy;
+  const inspectStatusMeta = isDeliveryInspect
+    ? getDeliveryInspectStatusBadge(inspectRider)
+    : getInspectStatusBadge(inspectShop);
 
   const navSections = isInspectMode
-    ? SHOP_INSPECT_NAV_SECTIONS
+    ? isDeliveryInspect
+      ? DELIVERY_INSPECT_NAV_SECTIONS
+      : SHOP_INSPECT_NAV_SECTIONS
     : ADMIN_NAV_SECTIONS;
   const currentActiveKey = isInspectMode
     ? inspectContext?.activeTab || "overview"
     : activeKey;
   const currentStats = isInspectMode
-    ? {
-        menuCount: inspectShop?.items?.length ?? 0,
-        ordersCount: inspectShop?.orderStats?.totalOrders ?? 0,
-        ownerShopsCount: inspectContext?.ownerShops?.length ?? 0,
-      }
+    ? isDeliveryInspect
+      ? {
+          tripsCount: inspectContext?.tripStats?.totalTrips ?? 0,
+        }
+      : {
+          menuCount: inspectShop?.items?.length ?? 0,
+          ordersCount: inspectShop?.orderStats?.totalOrders ?? 0,
+          ownerShopsCount: inspectContext?.ownerShops?.length ?? 0,
+        }
     : stats;
 
-  const backLabel = inspectContext?.backLabel || "Back to All Shops";
+  const backLabel =
+    inspectContext?.backLabel ||
+    (isDeliveryInspect ? "Back to Delivery Partners" : "Back to All Shops");
 
   return (
     <div className="flex flex-col h-full w-full select-none">
@@ -114,7 +162,11 @@ const SidebarBody = ({
                 </span>
               </div>
               <p className="text-[11px] text-gray-500 dark:text-zinc-400 truncate mt-1">
-                {isInspectMode ? "Shop A–Z Inspector" : "HQ Control Center"}
+                {isInspectMode
+                  ? isDeliveryInspect
+                    ? "Rider A–Z Inspector"
+                    : "Shop A–Z Inspector"
+                  : "HQ Control Center"}
               </p>
             </div>
           )}
@@ -189,13 +241,31 @@ const SidebarBody = ({
             <div
               className="flex justify-center"
               title={
-                inspectShop
-                  ? `${inspectShop.name} (${inspectStatusMeta.label})`
-                  : inspectOwner?.fullName || "Inspecting Outlet"
+                isDeliveryInspect
+                  ? inspectRider
+                    ? `${inspectRider.fullName} (${inspectStatusMeta.label})`
+                    : "Inspecting Rider"
+                  : inspectShop
+                    ? `${inspectShop.name} (${inspectStatusMeta.label})`
+                    : inspectOwner?.fullName || "Inspecting Outlet"
               }
             >
               <div className="relative w-10 h-10 rounded-xl overflow-hidden bg-rose-50 dark:bg-rose-950/50 border border-gray-200 dark:border-zinc-700 flex items-center justify-center text-[#E23744]">
-                {inspectShop?.image ? (
+                {isDeliveryInspect ? (
+                  inspectRider?.deliveryDocuments?.profilePhoto ||
+                  inspectRider?.profilePic ? (
+                    <img
+                      src={
+                        inspectRider.deliveryDocuments?.profilePhoto ||
+                        inspectRider.profilePic
+                      }
+                      alt={inspectRider.fullName}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <MdOutlineDeliveryDining size={18} />
+                  )
+                ) : inspectShop?.image ? (
                   <img
                     src={inspectShop.image}
                     alt={inspectShop.name}
@@ -213,7 +283,21 @@ const SidebarBody = ({
             <div className="p-2.5 rounded-2xl bg-gradient-to-br from-rose-50/80 to-white dark:from-zinc-900 dark:to-zinc-900/60 border border-rose-200/70 dark:border-zinc-800">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="relative w-10 h-10 rounded-xl overflow-hidden bg-rose-100 dark:bg-rose-950/50 border border-gray-200/80 dark:border-zinc-700 flex items-center justify-center text-[#E23744] shrink-0">
-                  {inspectShop?.image ? (
+                  {isDeliveryInspect ? (
+                    inspectRider?.deliveryDocuments?.profilePhoto ||
+                    inspectRider?.profilePic ? (
+                      <img
+                        src={
+                          inspectRider.deliveryDocuments?.profilePhoto ||
+                          inspectRider.profilePic
+                        }
+                        alt={inspectRider.fullName}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <MdOutlineDeliveryDining size={18} />
+                    )
+                  ) : inspectShop?.image ? (
                     <img
                       src={inspectShop.image}
                       alt={inspectShop.name}
@@ -228,16 +312,24 @@ const SidebarBody = ({
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-black text-gray-900 dark:text-white truncate">
-                    {inspectContext?.loading && !inspectShop
-                      ? "Loading outlet..."
-                      : inspectShop?.name || inspectOwner?.fullName || "Owner Profile"}
+                    {isDeliveryInspect
+                      ? inspectContext?.loading && !inspectRider
+                        ? "Loading rider..."
+                        : inspectRider?.fullName || "Delivery Partner"
+                      : inspectContext?.loading && !inspectShop
+                        ? "Loading outlet..."
+                        : inspectShop?.name || inspectOwner?.fullName || "Owner Profile"}
                   </p>
                   <p className="text-[10px] font-medium text-gray-500 dark:text-zinc-400 truncate mt-0.5">
-                    {inspectShop
-                      ? [inspectShop.outletName, inspectShop.city]
+                    {isDeliveryInspect
+                      ? [inspectRider?.workZone || inspectRider?.city, inspectRider?.vehicleNumber]
                           .filter(Boolean)
-                          .join(" • ") || "Main Outlet"
-                      : inspectOwner?.email || "Inspector Mode"}
+                          .join(" • ") || inspectRider?.email || "Rider Profile"
+                      : inspectShop
+                        ? [inspectShop.outletName, inspectShop.city]
+                            .filter(Boolean)
+                            .join(" • ") || "Main Outlet"
+                        : inspectOwner?.email || "Inspector Mode"}
                   </p>
                 </div>
               </div>
@@ -248,7 +340,7 @@ const SidebarBody = ({
                   <span className={`w-1.5 h-1.5 rounded-full ${inspectStatusMeta.dotClass}`} />
                   {inspectStatusMeta.label}
                 </span>
-                {inspectOwner?.fullName && inspectShop && (
+                {!isDeliveryInspect && inspectOwner?.fullName && inspectShop && (
                   <span className="text-[10px] font-semibold text-gray-400 dark:text-zinc-500 truncate">
                     {inspectOwner.fullName}
                   </span>

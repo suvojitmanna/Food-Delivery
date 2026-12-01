@@ -41,18 +41,37 @@ const VingoEarnings = () => {
 
   const [summaryData, setSummaryData] = useState({
     totalGMV: 0,
+    totalItemSales: 0,
+    totalPackingFees: 0,
     totalPlatformRevenue: 0,
+    totalPlatformGrossIntake: 0,
     totalCommission: 0,
+    totalCommissionGst: 0,
+    totalFoodGst: 0,
+    totalTaxPool: 0,
+    totalPgFees: 0,
     totalPlatformFees: 0,
+    totalCustomerDeliveryFees: 0,
     totalDeliveryFees: 0,
+    totalDeliverySubsidy: 0,
     totalTips: 0,
+    totalAdminCouponCost: 0,
+    totalOwnerCouponCost: 0,
     totalMerchantPayouts: 0,
     totalDeliveryPayouts: 0,
+    totalCodCashCollected: 0,
+    totalCodCashDeposited: 0,
+    totalCodCashOutstanding: 0,
+    merchantSettled: 0,
+    merchantPending: 0,
+    riderWithdrawn: 0,
+    platformWithdrawn: 0,
+    availablePlatformProfit: 0,
     deliveredOrdersCount: 0,
     pendingGMV: 0,
     pendingOrdersCount: 0,
     averageOrderValue: 0,
-    takeRate: 10.0,
+    takeRate: 0,
     today: { gmv: 0, platformRevenue: 0, orders: 0 },
     week: { gmv: 0, platformRevenue: 0, orders: 0 },
     month: { gmv: 0, platformRevenue: 0, orders: 0 },
@@ -70,6 +89,7 @@ const VingoEarnings = () => {
   const [topShops, setTopShops] = useState([]);
   const [topDeliveryPartners, setTopDeliveryPartners] = useState([]);
   const [recentLedger, setRecentLedger] = useState([]);
+  const [payoutHistory, setPayoutHistory] = useState([]);
 
   const [showPayoutModal, setShowPayoutModal] = useState(false);
   const [payoutType, setPayoutType] = useState("platform_reserve");
@@ -91,6 +111,7 @@ const VingoEarnings = () => {
         setTopShops(data.topShops || []);
         setTopDeliveryPartners(data.topDeliveryPartners || []);
         setRecentLedger(data.recentLedger || []);
+        setPayoutHistory(data.payoutHistory || []);
       }
     } catch (error) {
       console.error("Failed to load platform earnings:", error);
@@ -117,6 +138,7 @@ const VingoEarnings = () => {
           setTopShops(data.topShops || []);
           setTopDeliveryPartners(data.topDeliveryPartners || []);
           setRecentLedger(data.recentLedger || []);
+          setPayoutHistory(data.payoutHistory || []);
         }
       } catch (error) {
         if (!ignore) {
@@ -202,13 +224,20 @@ const VingoEarnings = () => {
       "Customer",
       "Restaurant",
       "Delivery Partner",
-      "GMV (Total Amount)",
+      "GMV (Customer Paid)",
       "Food Subtotal",
-      "Merchant Commission (10%)",
+      "Packing Fee",
+      "Food GST",
+      "Commission (20%)",
+      "Comm GST (18%)",
+      "PG Fee (2%)",
       "Platform Fee",
+      "Rider Delivery Cost",
+      "Delivery Subsidy",
+      "Admin Coupon Cost",
       "Vingo Net Platform Earning",
-      "Merchant Payout (90%)",
-      "Delivery Fee",
+      "Merchant Payout",
+      "Rider Total Payout",
       "Rider Tip",
       "Payment Mode",
       "Payment Status",
@@ -223,11 +252,18 @@ const VingoEarnings = () => {
       `"${o.deliveryBoy?.name || "Unassigned"}"`,
       o.totalAmount || 0,
       o.itemTotal || 0,
+      o.packingFee || 0,
+      o.foodGst || 0,
       o.merchantCommission || 0,
+      o.commissionGst || 0,
+      o.pgFee || 0,
       o.platformFee || 0,
+      o.riderDeliveryCost || o.deliveryFee || 0,
+      o.deliverySubsidy || 0,
+      o.adminCouponDiscount || 0,
       o.platformNetEarning || 0,
       o.merchantPayout || 0,
-      o.deliveryFee || 0,
+      o.riderTotalPayout || (o.deliveryFee || 0) + (o.tipAmount || 0),
       o.tipAmount || 0,
       o.paymentMethod || "cod",
       o.paymentStatus || "paid",
@@ -374,7 +410,7 @@ const VingoEarnings = () => {
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.96 }}
                 onClick={() => {
-                  setPayoutAmount(summaryData.totalPlatformRevenue || "");
+                  setPayoutAmount(summaryData.availablePlatformProfit ?? summaryData.totalPlatformRevenue ?? "");
                   setShowPayoutModal(true);
                 }}
                 className="flex items-center gap-2 px-3.5 sm:px-4 h-9 sm:h-10 rounded-xl bg-gradient-to-r from-[#E23744] via-rose-600 to-amber-600 hover:from-rose-600 hover:to-amber-500 text-white text-xs font-black shadow-md shadow-rose-500/25 transition cursor-pointer whitespace-nowrap"
@@ -473,7 +509,7 @@ const VingoEarnings = () => {
               ₹{currentKPI.revenue.toLocaleString()}
             </h3>
             <p className="text-[11px] text-gray-500 dark:text-zinc-400 mt-2">
-              10% Merchant Commission + ₹5 Platform Fee
+              Comm + ₹8 Fee − Rider Subsidy − Admin Coupons
             </p>
             <div className="absolute -bottom-6 -right-6 w-20 h-20 rounded-full bg-emerald-500/10 pointer-events-none"></div>
           </motion.div>
@@ -487,7 +523,7 @@ const VingoEarnings = () => {
                 <MdStorefront size={22} />
               </div>
               <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-400">
-                90% Food Share
+                Net After Comm/Tax/PG
               </span>
             </div>
             <p className="text-xs font-bold text-gray-500 dark:text-zinc-400 uppercase tracking-wider">
@@ -497,7 +533,7 @@ const VingoEarnings = () => {
               ₹{(summaryData.totalMerchantPayouts || 0).toLocaleString()}
             </h3>
             <p className="text-[11px] text-gray-400 dark:text-zinc-500 mt-2">
-              Paid / due to {topShops.length || 0} partner restaurants
+              Settled ₹{(summaryData.merchantSettled || 0).toLocaleString()} • Due ₹{(summaryData.merchantPending || 0).toLocaleString()}
             </p>
             <div className="absolute -bottom-6 -right-6 w-20 h-20 rounded-full bg-rose-500/5 pointer-events-none"></div>
           </motion.div>
@@ -521,17 +557,17 @@ const VingoEarnings = () => {
               ₹{(summaryData.totalDeliveryPayouts || 0).toLocaleString()}
             </h3>
             <p className="text-[11px] text-gray-400 dark:text-zinc-500 mt-2">
-              ₹{summaryData.totalDeliveryFees?.toLocaleString() || 0} delivery + ₹
+              ₹{summaryData.totalDeliveryFees?.toLocaleString() || 0} trip pay + ₹
               {summaryData.totalTips?.toLocaleString() || 0} tips
             </p>
             <div className="absolute -bottom-6 -right-6 w-20 h-20 rounded-full bg-amber-500/5 pointer-events-none"></div>
           </motion.div>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-3 p-4 rounded-3xl bg-white dark:bg-zinc-900 border border-gray-200/80 dark:border-zinc-800/80 shadow-xs">
+        <div className="grid grid-cols-2 md:grid-cols-6 gap-3 p-4 rounded-3xl bg-white dark:bg-zinc-900 border border-gray-200/80 dark:border-zinc-800/80 shadow-xs">
           <div className="p-3 rounded-2xl bg-gray-50 dark:bg-zinc-800/50">
             <span className="text-[11px] font-bold text-gray-400 dark:text-zinc-500 uppercase">
-              Average Order Value
+              Avg Order Value
             </span>
             <div className="text-lg font-black text-gray-900 dark:text-white mt-0.5">
               ₹{summaryData.averageOrderValue || 0}
@@ -539,7 +575,7 @@ const VingoEarnings = () => {
           </div>
           <div className="p-3 rounded-2xl bg-gray-50 dark:bg-zinc-800/50">
             <span className="text-[11px] font-bold text-gray-400 dark:text-zinc-500 uppercase">
-              Platform Fees
+              Platform Fees (₹8)
             </span>
             <div className="text-lg font-black text-indigo-600 dark:text-indigo-400 mt-0.5">
               ₹{(summaryData.totalPlatformFees || 0).toLocaleString()}
@@ -547,7 +583,7 @@ const VingoEarnings = () => {
           </div>
           <div className="p-3 rounded-2xl bg-gray-50 dark:bg-zinc-800/50">
             <span className="text-[11px] font-bold text-gray-400 dark:text-zinc-500 uppercase">
-              10% Restaurant Commission
+              20% Commission
             </span>
             <div className="text-lg font-black text-[#E23744] dark:text-rose-400 mt-0.5">
               ₹{(summaryData.totalCommission || 0).toLocaleString()}
@@ -555,21 +591,26 @@ const VingoEarnings = () => {
           </div>
           <div className="p-3 rounded-2xl bg-gray-50 dark:bg-zinc-800/50">
             <span className="text-[11px] font-bold text-gray-400 dark:text-zinc-500 uppercase">
-              Customer Tips
+              Govt. Tax Pool (GST)
             </span>
-            <div className="text-lg font-black text-amber-500 mt-0.5">
-              ₹{(summaryData.totalTips || 0).toLocaleString()}
+            <div className="text-lg font-black text-purple-600 dark:text-purple-400 mt-0.5">
+              ₹{(summaryData.totalTaxPool || 0).toLocaleString()}
             </div>
           </div>
-          <div className="p-3 rounded-2xl bg-gray-50 dark:bg-zinc-800/50 col-span-2 md:col-span-1">
+          <div className="p-3 rounded-2xl bg-gray-50 dark:bg-zinc-800/50">
             <span className="text-[11px] font-bold text-gray-400 dark:text-zinc-500 uppercase">
-              In-Transit GMV
+              Delivery Subsidy
+            </span>
+            <div className="text-lg font-black text-amber-600 dark:text-amber-400 mt-0.5">
+              -₹{(summaryData.totalDeliverySubsidy || 0).toLocaleString()}
+            </div>
+          </div>
+          <div className="p-3 rounded-2xl bg-gray-50 dark:bg-zinc-800/50">
+            <span className="text-[11px] font-bold text-gray-400 dark:text-zinc-500 uppercase">
+              COD Cash Due
             </span>
             <div className="text-lg font-black text-blue-600 dark:text-blue-400 mt-0.5">
-              ₹{(summaryData.pendingGMV || 0).toLocaleString()}{" "}
-              <span className="text-xs font-normal text-gray-400">
-                ({summaryData.pendingOrdersCount} orders)
-              </span>
+              ₹{(summaryData.totalCodCashOutstanding || 0).toLocaleString()}
             </div>
           </div>
         </div>
@@ -711,12 +752,10 @@ const VingoEarnings = () => {
 
             <div className="mt-6 p-4 rounded-2xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/60 dark:border-rose-900/40 text-xs space-y-2">
               <div className="font-extrabold text-[#E23744] dark:text-rose-400 flex items-center gap-1.5">
-                <FiShield /> Vingo Treasury Model
+                <FiShield /> Vingo Treasury Model (Zomato Standard)
               </div>
               <p className="text-gray-600 dark:text-zinc-300 leading-relaxed text-[11px]">
-                Merchants receive 90% of food subtotal directly upon order fulfillment. Delivery fees
-                and 100% of customer tips are disbursed to delivery partners. Vingo retains 10%
-                commission + ₹5 platform convenience fee per order.
+                Merchants earn Food + Packaging minus 20% commission, 18% GST on commission, and 2% online PG fee. Delivery partners receive ₹40 base + ₹10/km (&gt;2 km) + 100% tips, while COD collections track against rider cash-in-hand. Vingo retains Commission + ₹8 Platform Fee + Customer Delivery Fee − Rider Delivery Pay − Admin Coupons.
               </p>
             </div>
           </div>
@@ -827,7 +866,8 @@ const VingoEarnings = () => {
                       <th className="py-3 px-4">Restaurant</th>
                       <th className="py-3 px-4">Rider</th>
                       <th className="py-3 px-4 text-right">GMV Total</th>
-                      <th className="py-3 px-4 text-right">Merchant (90%)</th>
+                      <th className="py-3 px-4 text-right">Merchant Net</th>
+                      <th className="py-3 px-4 text-right">Rider Pay</th>
                       <th className="py-3 px-4 text-right text-emerald-600 dark:text-emerald-400">
                         Vingo Net
                       </th>
@@ -879,21 +919,39 @@ const VingoEarnings = () => {
                             <span>{order.deliveryBoy?.name || "Assigned Partner"}</span>
                           </div>
                           <div className="text-[10px] text-gray-400 dark:text-zinc-500">
-                            Fee: ₹{order.deliveryFee || 0}
+                            Trip: ₹{order.riderDeliveryCost ?? order.deliveryFee ?? 0}
                             {order.tipAmount > 0 && ` + Tip ₹${order.tipAmount}`}
                           </div>
                         </td>
 
                         <td className="py-3.5 px-4 text-right font-black text-gray-900 dark:text-white whitespace-nowrap">
-                          ₹{order.totalAmount?.toLocaleString()}
+                          <div>₹{order.totalAmount?.toLocaleString()}</div>
+                          {(order.totalTaxPool ?? 0) > 0 && (
+                            <div className="text-[10px] font-normal text-purple-500">
+                              Tax Pool ₹{order.totalTaxPool}
+                            </div>
+                          )}
                         </td>
 
                         <td className="py-3.5 px-4 text-right text-gray-600 dark:text-zinc-300 whitespace-nowrap font-bold">
-                          ₹{order.merchantPayout?.toLocaleString()}
+                          <div>₹{order.merchantPayout?.toLocaleString()}</div>
+                          <div className="text-[10px] font-normal text-gray-400">
+                            -{order.commissionRate ?? 20}% Comm
+                          </div>
                         </td>
 
-                        <td className="py-3.5 px-4 text-right whitespace-nowrap font-black text-emerald-600 dark:text-emerald-400">
-                          +₹{order.platformNetEarning?.toLocaleString()}
+                        <td className="py-3.5 px-4 text-right text-amber-600 dark:text-amber-400 whitespace-nowrap font-bold">
+                          ₹{(order.riderTotalPayout ?? ((order.deliveryFee || 0) + (order.tipAmount || 0))).toLocaleString()}
+                        </td>
+
+                        <td
+                          className={`py-3.5 px-4 text-right whitespace-nowrap font-black ${
+                            (order.platformNetEarning ?? 0) >= 0
+                              ? "text-emerald-600 dark:text-emerald-400"
+                              : "text-rose-500"
+                          }`}
+                        >
+                          {(order.platformNetEarning ?? 0) >= 0 ? "+" : ""}₹{order.platformNetEarning?.toLocaleString()}
                         </td>
 
                         <td className="py-3.5 px-4 text-center whitespace-nowrap">
@@ -963,14 +1021,14 @@ const VingoEarnings = () => {
                     </div>
                     <div className="flex justify-between">
                       <span className="text-gray-500 dark:text-zinc-400">
-                        Vingo Commission (10%):
+                        Vingo Commission ({shop.commissionRate ?? 20}%):
                       </span>
                       <span className="font-black text-emerald-600 dark:text-emerald-400">
                         +₹{(shop.commission || 0).toLocaleString()}
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-gray-500 dark:text-zinc-400">Merchant Net (90%):</span>
+                      <span className="text-gray-500 dark:text-zinc-400">Merchant Net Payout:</span>
                       <span className="font-bold text-gray-700 dark:text-zinc-300">
                         ₹{(shop.merchantPayout || 0).toLocaleString()}
                       </span>
@@ -1101,7 +1159,7 @@ const VingoEarnings = () => {
                     <option value="platform_reserve">
                       Platform Profit Reserve Withdrawal (Company Account)
                     </option>
-                    <option value="merchant_batch">Batch Restaurant Merchants Payout (90%)</option>
+                    <option value="merchant_batch">Batch Restaurant Merchants Payout</option>
                     <option value="delivery_fleet">Delivery Fleet Trip Earnings Payout</option>
                   </select>
                 </div>
@@ -1112,7 +1170,15 @@ const VingoEarnings = () => {
                       Disbursement Amount (₹)
                     </label>
                     <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
-                      Available: ₹{(summaryData.totalPlatformRevenue || 0).toLocaleString()}
+                      Available:{" "}
+                      ₹
+                      {(
+                        (payoutType === "merchant_batch"
+                          ? summaryData.merchantPending
+                          : payoutType === "delivery_fleet"
+                            ? summaryData.totalDeliveryPayouts
+                            : summaryData.availablePlatformProfit ?? summaryData.totalPlatformRevenue) || 0
+                      ).toLocaleString()}
                     </span>
                   </div>
                   <div className="relative">
@@ -1135,7 +1201,15 @@ const VingoEarnings = () => {
                       { label: "₹5,000", val: 5000 },
                       { label: "₹10,000", val: 10000 },
                       { label: "₹25,000", val: 25000 },
-                      { label: "All Net Profit", val: summaryData.totalPlatformRevenue || 0 },
+                      {
+                        label: "All Available",
+                        val:
+                          (payoutType === "merchant_batch"
+                            ? summaryData.merchantPending
+                            : payoutType === "delivery_fleet"
+                              ? summaryData.totalDeliveryPayouts
+                              : summaryData.availablePlatformProfit ?? summaryData.totalPlatformRevenue) || 0,
+                      },
                     ].map((pill, i) => (
                       <button
                         type="button"

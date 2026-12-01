@@ -136,6 +136,7 @@ const ShopForm = ({
     scheduleForLater: isNewMode
       ? false
       : Boolean(currentEditShop?.scheduleForLater),
+    isCodEnabled: isNewMode ? true : currentEditShop?.isCodEnabled !== false,
     isOpen: isNewMode ? false : currentEditShop?.isOpen !== false,
     fssaiNumber: isNewMode ? "" : currentEditShop?.fssaiNumber || "",
     fssaiExpiry: isNewMode ? "" : currentEditShop?.fssaiExpiry || "",
@@ -391,6 +392,11 @@ const ShopForm = ({
       ? initialDraft.scheduleForLater
       : defaultValues.scheduleForLater
   );
+  const [isCodEnabled, setIsCodEnabled] = useState(() =>
+    typeof initialDraft?.isCodEnabled === "boolean"
+      ? initialDraft.isCodEnabled
+      : defaultValues.isCodEnabled
+  );
   const [isOpen, setIsOpen] = useState(() =>
     typeof initialDraft?.isOpen === "boolean"
       ? initialDraft.isOpen
@@ -471,6 +477,7 @@ const ShopForm = ({
       deliveryTime,
       openDays,
       scheduleForLater,
+      isCodEnabled,
       isOpen,
       fssaiNumber,
       fssaiExpiry,
@@ -507,6 +514,7 @@ const ShopForm = ({
       deliveryTime,
       openDays,
       scheduleForLater,
+      isCodEnabled,
       isOpen,
       fssaiNumber,
       fssaiExpiry,
@@ -825,6 +833,7 @@ const ShopForm = ({
       formData.append("closeTime", closeTime);
       formData.append("deliveryTime", String(Number(deliveryTime) || 30));
       formData.append("scheduleForLater", String(scheduleForLater));
+      formData.append("isCodEnabled", String(isCodEnabled));
       if (canToggleShopOpen) {
         formData.append("isOpen", String(isOpen));
       }
@@ -1151,6 +1160,8 @@ const ShopForm = ({
               setOpenDays={setOpenDays}
               scheduleForLater={scheduleForLater}
               setScheduleForLater={setScheduleForLater}
+              isCodEnabled={isCodEnabled}
+              setIsCodEnabled={setIsCodEnabled}
               canToggleShopOpen={canToggleShopOpen}
               isOpen={isOpen}
               setIsOpen={setIsOpen}

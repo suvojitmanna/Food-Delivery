@@ -222,14 +222,13 @@ const OrderDetails = () => {
   const itemTotal = order?.itemTotal ?? shopOrder?.subtotal ?? 0;
   const gstTotal = order?.gst ?? 0;
   const deliveryFee = order?.deliveryFee ?? 0;
-  const platformFee = order?.platformFee ?? 14.99;
+  const platformFee = order?.platformFee ?? 8;
   const grandTotal = order?.totalAmount ?? 0;
   const couponDiscount = order?.couponDiscount ?? 0;
   const couponCode = order?.couponCode || "DISCOUNT";
   const packingFee = order?.packingFee ?? 0;
 
-  const freeDeliverySavings = deliveryFee === 0 ? 29.0 : 0;
-  const totalSavings = (couponDiscount || 0) + freeDeliverySavings;
+  const totalSavings = couponDiscount || 0;
 
   const handleDownloadInvoice = () => {
     if (!order) return;
@@ -532,10 +531,7 @@ const OrderDetails = () => {
                 <span>Delivery partner fee</span>
                 <span className="font-medium flex items-center gap-1.5">
                   {deliveryFee === 0 ? (
-                    <>
-                      <span className="line-through text-slate-400 dark:text-zinc-500">₹29.00</span>
-                      <span className="text-blue-600 dark:text-sky-400 font-bold">FREE</span>
-                    </>
+                    <span className="text-blue-600 dark:text-sky-400 font-bold">FREE</span>
                   ) : (
                     <span className="text-slate-900 dark:text-zinc-200 font-medium">
                       ₹{Number(deliveryFee).toFixed(2)}

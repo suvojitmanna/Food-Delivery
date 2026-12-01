@@ -30,9 +30,8 @@ import {
   normalizeCoupons,
   getMostValuableCoupon,
   getNearUnlockCoupon,
-  DUMMY_COUPONS,
 } from "../utils/dummyCoupons";
-import { isScheduleSlotAvailable, getShopTimingInfo, isShopCurrentlyOpen } from "../utils/scheduleHelper";
+import { isScheduleSlotAvailable, getShopTimingInfo, getDynamicLeadMinutes } from "../utils/scheduleHelper";
 import { calculateShopsDeliveryMetrics } from "../utils/location";
 import { VegIcon, CartEmptyState, CartHeader } from "./cart/index.js";
 
@@ -51,9 +50,17 @@ const Cart = () => {
       (c) => c && c.items && Object.keys(c.items).length > 0
     ).length;
   }, [allCarts]);
-  const { shopInMyCity, itemsInMyCity } = useSelector((state) => state.user);
+  const { shopInMyCity, itemsInMyCity, platformSettings } = useSelector((state) => state.user);
   const shop = shopInMyCity?.find((item) => item._id === effectiveShopId) || cart?.shop;
   const targetShopId = effectiveShopId || shop?._id;
+  const isPlatformCodEnabled = platformSettings?.isCodEnabled !== false;
+  const isShopCodEnabled = shop?.isCodEnabled !== false;
+  const isCodAllowed = isPlatformCodEnabled && isShopCodEnabled;
+  const codDisabledReason = !isPlatformCodEnabled
+    ? "Cash on delivery not available right now."
+    : !isShopCodEnabled
+      ? `${shop?.name || "This restaurant"} Cash on delivery not available right now.`
+      : "";
 
   const getLiveItemStock = (cartItem) => {
     const liveItem =
@@ -86,6 +93,8 @@ const Cart = () => {
   };
 
   const [paymentMethod, setPaymentMethod] = useState("COD");
+  const effectivePaymentMethod =
+    paymentMethod === "COD" && !isCodAllowed ? "Online" : paymentMethod;
   const [tipAmount, setTipAmount] = useState(0);
   const [showCustomTip, setShowCustomTip] = useState(false);
   const [customTipValue, setCustomTipValue] = useState("");
@@ -122,6 +131,7 @@ const Cart = () => {
   });
 
   const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const [showAppliedTerms, setShowAppliedTerms] = useState(false);
   const [showCouponModal, setShowCouponModal] = useState(false);
   const [showBill, setShowBill] = useState(false);
   const billRef = useRef(null);
@@ -195,7 +205,7 @@ const Cart = () => {
       selectedSchedule,
       openTime: shop?.openTime || "09:00",
       closeTime: shop?.closeTime || "22:00",
-      minLeadMinutes: 60,
+      minLeadMinutes: getDynamicLeadMinutes(shop),
     });
   }, [deliveryMode, selectedSchedule, shop?.openTime, shop?.closeTime]);
 
@@ -296,7 +306,23 @@ const Cart = () => {
   const deliveryAvailable = shopDistance !== null ? shopDistance <= 7 : true;
   const canCheckout = deliveryAvailable && !(isRestaurantOffline && deliveryMode !== "schedule");
 
-  const items = useMemo(() => Object.values(cart?.items || {}), [cart?.items]);
+  const items = useMemo(
+    () =>
+      Object.values(cart?.items || {}).map((cartItem) => {
+        const live =
+          itemsInMyCity?.find((it) => it._id?.toString() === cartItem?._id?.toString()) ||
+          shop?.items?.find((it) => it._id?.toString() === cartItem?._id?.toString());
+        if (!live) return cartItem;
+        return {
+          ...cartItem,
+          price: live.price ?? cartItem.price,
+          gst: live.gst ?? cartItem.gst,
+          hasPackingFee: Boolean(live.hasPackingFee),
+          packingFee: live.packingFee ?? cartItem.packingFee,
+        };
+      }),
+    [cart?.items, itemsInMyCity, shop?.items],
+  );
 
   const itemTotal = useMemo(
     () => items.reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.quantity) || 0), 0),
@@ -315,10 +341,11 @@ const Cart = () => {
 
   const packingFeeTotal = useMemo(
     () =>
-      items.reduce(
-        (sum, item) => sum + (item.hasPackingFee ? 10 * (Number(item.quantity) || 0) : 0),
-        0,
-      ),
+      items.reduce((sum, item) => {
+        if (!item.hasPackingFee) return sum;
+        const perUnit = Number(item.packingFee) > 0 ? Number(item.packingFee) : 10;
+        return sum + perUnit * (Number(item.quantity) || 0);
+      }, 0),
     [items],
   );
 
@@ -340,13 +367,16 @@ const Cart = () => {
       }
     };
     fetchCoupons();
+    const handleRefresh = () => fetchCoupons();
+    window.addEventListener("coupons-updated", handleRefresh);
     return () => {
       ignore = true;
+      window.removeEventListener("coupons-updated", handleRefresh);
     };
   }, [targetShopId, itemTotal]);
 
   const availableCoupons = useMemo(() => {
-    return normalizeCoupons(serverCoupons, DUMMY_COUPONS);
+    return normalizeCoupons(serverCoupons);
   }, [serverCoupons]);
 
   const mostValuableCoupon = useMemo(() => {
@@ -358,17 +388,19 @@ const Cart = () => {
   }, [availableCoupons, itemTotal]);
 
   const platformFee = 8;
-  const deliveryFee = 0;
+  const deliveryFee = Number(shop?.deliveryFee || 0);
   const couponDiscount = calculateCouponDiscount(appliedCoupon, itemTotal);
 
   const handleApplyCoupon = (coupon, discountAmount) => {
     setAppliedCoupon(coupon);
+    setShowAppliedTerms(false);
     const saving = discountAmount || calculateCouponDiscount(coupon, itemTotal);
     glassToast(`🎉 "${coupon.code}" applied! You saved ₹${saving}!`, "success");
   };
 
   const handleRemoveCoupon = () => {
     setAppliedCoupon(null);
+    setShowAppliedTerms(false);
     glassToast("Coupon removed.", "info");
   };
 
@@ -416,7 +448,13 @@ const Cart = () => {
   };
 
   const handlePlaceOrder = async (overrideMethod) => {
-    const activePaymentMethod = overrideMethod || paymentMethod;
+    const requestedMethod =
+      typeof overrideMethod === "string" ? overrideMethod : effectivePaymentMethod;
+    if (requestedMethod === "COD" && !isCodAllowed) {
+      glassToast(codDisabledReason || "Cash on Delivery is currently disabled.", "error");
+      return;
+    }
+    const activePaymentMethod = requestedMethod;
     try {
       if (isRestaurantOffline && deliveryMode !== "schedule") {
         glassToast(
@@ -441,7 +479,7 @@ const Cart = () => {
           selectedSchedule,
           openTime: shop?.openTime || "09:00",
           closeTime: shop?.closeTime || "22:00",
-          minLeadMinutes: 60,
+          minLeadMinutes: getDynamicLeadMinutes(shop),
         });
 
         if (!availability.available) {
@@ -975,41 +1013,59 @@ const Cart = () => {
             </div>
 
             {appliedCoupon ? (
-              <div className="w-full bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50/50 dark:from-emerald-950/30 dark:via-zinc-900 dark:to-emerald-950/20 border border-emerald-200 dark:border-emerald-700/40 rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-2xl bg-emerald-600 dark:bg-emerald-500 text-white flex items-center justify-center shadow-md shrink-0">
-                    <FiTag size={18} />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-black text-xs sm:text-sm uppercase tracking-wider text-emerald-900 dark:text-emerald-300">
-                        '{appliedCoupon.code}' APPLIED
-                      </span>
-                      <span className="bg-emerald-200/80 dark:bg-emerald-500/20 border border-transparent dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-[10px] font-black px-2 py-0.5 rounded-full uppercase">
-                        ₹{couponDiscount} Saved
-                      </span>
+              <div className="w-full bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50/50 dark:from-emerald-950/30 dark:via-zinc-900 dark:to-emerald-950/20 border border-emerald-200 dark:border-emerald-700/40 rounded-2xl p-3.5 sm:p-4 shadow-sm space-y-2.5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-2xl bg-emerald-600 dark:bg-emerald-500 text-white flex items-center justify-center shadow-md shrink-0">
+                      <FiTag size={18} />
                     </div>
-                    <p className="text-xs text-emerald-700 dark:text-emerald-300/90 font-medium mt-0.5 truncate">
-                      {appliedCoupon.title}
-                    </p>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-black text-xs sm:text-sm uppercase tracking-wider text-emerald-900 dark:text-emerald-300">
+                          '{appliedCoupon.code}' APPLIED
+                        </span>
+                        <span className="bg-emerald-200/80 dark:bg-emerald-500/20 border border-transparent dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-[10px] font-black px-2 py-0.5 rounded-full uppercase">
+                          ₹{couponDiscount} Saved
+                        </span>
+                      </div>
+                      <p className="text-xs text-emerald-700 dark:text-emerald-300/90 font-medium mt-0.5 truncate">
+                        {appliedCoupon.title}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setShowAppliedTerms((prev) => !prev)}
+                        className="mt-1 inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 hover:underline cursor-pointer"
+                      >
+                        <FiInfo size={12} />
+                        <span>{showAppliedTerms ? "Hide Terms & Conditions" : "Terms & Conditions"}</span>
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setShowCouponModal(true)}
+                      className="text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:underline px-2 py-1 cursor-pointer"
+                    >
+                      Change
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleRemoveCoupon}
+                      className="text-xs font-black text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/40 px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/60 cursor-pointer transition-colors"
+                    >
+                      Remove
+                    </button>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setShowCouponModal(true)}
-                    className="text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:underline px-2 py-1 cursor-pointer"
-                  >
-                    Change
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleRemoveCoupon}
-                    className="text-xs font-black text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/40 px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/60 cursor-pointer transition-colors"
-                  >
-                    Remove
-                  </button>
-                </div>
+                {showAppliedTerms && (
+                  <div className="p-2.5 rounded-xl bg-white/80 dark:bg-zinc-900/70 text-[11px] text-gray-700 dark:text-zinc-300 border border-emerald-200/70 dark:border-emerald-800/40 font-medium whitespace-pre-line leading-relaxed">
+                    {(typeof appliedCoupon.terms === "string" && appliedCoupon.terms.trim()) ||
+                      (Number(appliedCoupon.minOrderValue) > 0
+                        ? `Valid on orders above ₹${appliedCoupon.minOrderValue}.`
+                        : "Applicable on eligible orders within validity period.")}
+                  </div>
+                )}
               </div>
             ) : mostValuableCoupon ? (
               <div className="w-full bg-gradient-to-r from-amber-50/80 via-rose-50/40 to-orange-50/70 dark:from-amber-950/25 dark:via-zinc-900 dark:to-orange-950/20 border border-amber-200 dark:border-amber-500/30 rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1090,14 +1146,18 @@ const Cart = () => {
                   <div className="text-left min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-black text-gray-800 dark:text-zinc-100 block text-xs sm:text-sm tracking-tight truncate">
-                        View offers / Apply coupon
+                        Apply coupon
                       </span>
-                      <span className="bg-amber-100 dark:bg-amber-500/15 border border-transparent dark:border-amber-500/25 text-amber-800 dark:text-amber-300 text-[9px] sm:text-[10px] font-black px-2 py-0.5 rounded-full uppercase">
-                        Save up to 60%
-                      </span>
+                      {availableCoupons.length > 0 && (
+                        <span className="bg-amber-100 dark:bg-amber-500/15 border border-transparent dark:border-amber-500/25 text-amber-800 dark:text-amber-300 text-[9px] sm:text-[10px] font-black px-2 py-0.5 rounded-full uppercase">
+                          {availableCoupons.length} Available
+                        </span>
+                      )}
                     </div>
                     <span className="text-[11px] sm:text-xs text-gray-500 dark:text-zinc-400 font-medium truncate block mt-0.5">
-                      Unlock exclusive discounts & promo codes
+                      {availableCoupons.length > 0
+                        ? "View available promo codes or enter a code"
+                        : "Have a promo code? Tap to enter & apply"}
                     </span>
                   </div>
                 </div>
@@ -1300,10 +1360,7 @@ const Cart = () => {
                           Delivery fee ({calculatedDistanceInfo.distance})
                         </span>
                         {deliveryFee === 0 ? (
-                          <div className="flex gap-2 shrink-0">
-                            <span className="line-through text-gray-400 dark:text-zinc-600">₹40</span>
-                            <span className="text-blue-600 dark:text-blue-400 font-bold">FREE</span>
-                          </div>
+                          <span className="text-blue-600 dark:text-blue-400 font-bold shrink-0">FREE</span>
                         ) : (
                           <span className="shrink-0">₹{deliveryFee}</span>
                         )}
@@ -1315,14 +1372,20 @@ const Cart = () => {
                       </div>
 
                       <div className="flex justify-between">
-                        <span>GST & Restaurant Charges</span>
+                        <span>Food GST</span>
                         <span>
-                          ₹
-                          {Math.round(gstTotal + packingFeeTotal).toLocaleString(
-                            "en-IN",
-                          )}
+                          ₹{Math.round(gstTotal).toLocaleString("en-IN")}
                         </span>
                       </div>
+
+                      {packingFeeTotal > 0 && (
+                        <div className="flex justify-between">
+                          <span>Packaging Charges</span>
+                          <span>
+                            ₹{Math.round(packingFeeTotal).toLocaleString("en-IN")}
+                          </span>
+                        </div>
+                      )}
 
                       {tipAmount > 0 && (
                         <div className="flex justify-between text-gray-800 dark:text-zinc-200">
@@ -1362,21 +1425,37 @@ const Cart = () => {
                   Payment Method
                 </span>
                 <div className="flex items-center gap-2">
-                  {["Online", "COD"].map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => setPaymentMethod(m)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${paymentMethod === m
-                        ? "bg-green-600 text-white shadow-xs"
-                        : "bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700"
+                  {["Online", "COD"].map((m) => {
+                    const isCodBtn = m === "COD";
+                    const isDisabled = isCodBtn && !isCodAllowed;
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        disabled={isDisabled}
+                        title={isDisabled ? codDisabledReason : undefined}
+                        onClick={() => {
+                          if (!isDisabled) setPaymentMethod(m);
+                        }}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                          isDisabled
+                            ? "bg-gray-100 dark:bg-zinc-800/60 text-gray-400 dark:text-zinc-600 line-through cursor-not-allowed opacity-70"
+                            : effectivePaymentMethod === m
+                              ? "bg-green-600 text-white shadow-xs cursor-pointer"
+                              : "bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700 cursor-pointer"
                         }`}
-                    >
-                      {m === "COD" ? "Cash" : "Online"}
-                    </button>
-                  ))}
+                      >
+                        {m === "COD" ? "Cash" : "Online"}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
+              {!isCodAllowed && (
+                <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-900/40 rounded-xl px-3 py-2">
+                  {codDisabledReason}
+                </p>
+              )}
 
               {isRestaurantOffline && deliveryMode !== "schedule" && (
                 <div className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 rounded-2xl p-4 flex items-center gap-3 text-rose-700 dark:text-rose-300 mb-4 shadow-sm">
@@ -1411,7 +1490,7 @@ const Cart = () => {
               )}
 
               <button
-                onClick={handlePlaceOrder}
+                onClick={() => handlePlaceOrder()}
                 disabled={!canCheckout}
                 className={`w-full rounded-2xl py-4 px-5 font-bold text-base flex items-center justify-between transition-all shadow-md ${canCheckout
                   ? "bg-green-600 hover:bg-green-700 text-white shadow-green-600/25 active:scale-[0.99] cursor-pointer"
@@ -1423,10 +1502,10 @@ const Cart = () => {
                     ? deliveryMode === "schedule" && selectedSchedule
                       ? !scheduleAvailability.available
                         ? "Slot Expired - Select New Slot"
-                        : paymentMethod === "COD"
+                        : effectivePaymentMethod === "COD"
                           ? "Place Scheduled Order"
                           : "Pay & Schedule Order"
-                      : paymentMethod === "COD"
+                      : effectivePaymentMethod === "COD"
                         ? "Place Order"
                         : "Pay Online"
                     : isRestaurantOffline && deliveryMode !== "schedule"
@@ -1501,7 +1580,7 @@ const Cart = () => {
               />
             </div>
             <div className="font-black text-xs sm:text-sm text-gray-900 dark:text-white mt-0.5">
-              {paymentMethod === "COD" ? "Cash" : "Online"}
+              {effectivePaymentMethod === "COD" ? "Cash" : "Online"}
             </div>
           </div>
 
@@ -1519,33 +1598,50 @@ const Cart = () => {
                     Select Payment Method
                   </h3>
                 </div>
-                {["Online", "COD"].map((method) => (
-                  <button
-                    key={method}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setPaymentMethod(method);
-                      setShowPaymentMenu(false);
-                    }}
-                    className={`w-full flex items-center justify-between px-3 py-3 rounded-xl transition-colors cursor-pointer ${paymentMethod === method
-                      ? "bg-red-50/50 dark:bg-red-950/40 text-[#E23744] dark:text-red-400"
-                      : "text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-800"
+                {["Online", "COD"].map((method) => {
+                  const isCodBtn = method === "COD";
+                  const isDisabled = isCodBtn && !isCodAllowed;
+                  return (
+                    <button
+                      key={method}
+                      type="button"
+                      disabled={isDisabled}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (isDisabled) return;
+                        setPaymentMethod(method);
+                        setShowPaymentMenu(false);
+                      }}
+                      className={`w-full flex items-center justify-between px-3 py-3 rounded-xl transition-colors ${
+                        isDisabled
+                          ? "text-gray-400 dark:text-zinc-600 cursor-not-allowed opacity-70"
+                          : effectivePaymentMethod === method
+                            ? "bg-red-50/50 dark:bg-red-950/40 text-[#E23744] dark:text-red-400 cursor-pointer"
+                            : "text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-800 cursor-pointer"
                       }`}
-                  >
-                    <span className="font-bold text-sm">
-                      {method === "COD" ? "Cash on Delivery" : "Pay Online"}
-                    </span>
-                    {paymentMethod === method && (
-                      <div className="w-4 h-4 rounded-full border-4 border-[#E23744]"></div>
-                    )}
-                  </button>
-                ))}
+                    >
+                      <div className="text-left">
+                        <span className="font-bold text-sm block">
+                          {method === "COD" ? "Cash on Delivery" : "Pay Online"}
+                        </span>
+                        {isDisabled && (
+                          <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 block">
+                            {codDisabledReason}
+                          </span>
+                        )}
+                      </div>
+                      {effectivePaymentMethod === method && (
+                        <div className="w-4 h-4 rounded-full border-4 border-[#E23744] shrink-0"></div>
+                      )}
+                    </button>
+                  );
+                })}
               </motion.div>
             )}
           </AnimatePresence>
 
           <button
-            onClick={handlePlaceOrder}
+            onClick={() => handlePlaceOrder()}
             disabled={!canCheckout}
             className={`flex-1 min-w-0 rounded-xl py-3 sm:py-3.5 px-3 sm:px-4 font-bold text-sm sm:text-base flex items-center justify-between transition-transform shadow-lg ${canCheckout
               ? "bg-green-600 hover:bg-green-700 text-white shadow-green-600/20 active:scale-[0.98] cursor-pointer"
@@ -1558,10 +1654,10 @@ const Cart = () => {
                   ? deliveryMode === "schedule" && selectedSchedule
                     ? !scheduleAvailability.available
                       ? "Slot Expired - Select New Slot"
-                      : paymentMethod === "COD"
+                      : effectivePaymentMethod === "COD"
                         ? "Place Scheduled Order"
                         : "Pay & Schedule Order"
-                    : paymentMethod === "COD"
+                    : effectivePaymentMethod === "COD"
                       ? "Place Order"
                       : "Pay Online"
                   : isRestaurantOffline && deliveryMode !== "schedule"
@@ -1598,9 +1694,11 @@ const Cart = () => {
         isOpen={showPaymentFailureModal}
         onClose={() => {
           setShowPaymentFailureModal(false);
-          setPaymentMethod("COD");
+          setPaymentMethod(isCodAllowed ? "COD" : "Online");
         }}
         totalAmount={grandTotal}
+        allowCOD={isCodAllowed}
+        codDisabledReason={codDisabledReason}
         onPayWithCOD={() => {
           setShowPaymentFailureModal(false);
           setPaymentMethod("COD");

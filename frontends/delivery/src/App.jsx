@@ -1,9 +1,10 @@
 import { useEffect } from "react";
+import axios from "axios";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import { useDispatch, useSelector } from "react-redux";
-import { setTheme } from "./redux/userSlice";
-import { glassToast, playNotificationSound } from "./config";
+import { setTheme, setUserData } from "./redux/userSlice";
+import { serverUrl, glassToast, playNotificationSound } from "./config";
 
 import Signup from "./pages/signup";
 import Signin from "./pages/signin";
@@ -12,6 +13,7 @@ import AuthError from "./pages/AuthError";
 import SelectedRole from "./pages/selectedRole";
 import Home from "./pages/home";
 import DeliveryEarnings from "./pages/DeliveryEarnings";
+import PartnerRegistration from "./pages/PartnerRegistration";
 import TrackOrder from "./components/trackOrder";
 import OrderDetails from "./components/OrderDetails";
 
@@ -81,8 +83,39 @@ const App = () => {
       glassToast("🛵 New delivery request available nearby!", "success");
     };
 
+    const handleDeliveryVerificationUpdated = async (data) => {
+      try {
+        const res = await axios.get(`${serverUrl}/api/user/current-user`, {
+          withCredentials: true,
+        });
+        if (res.data?.user) {
+          dispatch(setUserData(res.data.user));
+        }
+      } catch (e) {
+        console.log(e);
+      }
+
+      if (data?.deliveryOnboardingStatus === "verified") {
+        playNotificationSound();
+        glassToast("🎉 Congratulations! Your Delivery Partner KYC is Verified. You can go On Duty now!", "success");
+      } else if (
+        data?.deliveryOnboardingStatus === "rejected" ||
+        data?.deliveryOnboardingStatus === "suspended"
+      ) {
+        glassToast(
+          data.deliveryVerificationNote ||
+          "Your Delivery Partner verification needs attention.",
+          "error"
+        );
+      }
+    };
+
     socket.on("connect", handleConnect);
     socket.on("newAssignment", handleNewAssignment);
+    socket.on(
+      "delivery-verification-updated",
+      handleDeliveryVerificationUpdated
+    );
 
     if (!socket.connected) {
       socket.connect();
@@ -93,8 +126,9 @@ const App = () => {
     return () => {
       socket.off("connect", handleConnect);
       socket.off("newAssignment", handleNewAssignment);
+      socket.off("delivery-verification-updated", handleDeliveryVerificationUpdated);
     };
-  }, [userData?._id]);
+  }, [userData?._id, dispatch]);
 
   useGetCurrentUser();
   UseUpdateLocation();
@@ -166,6 +200,10 @@ const App = () => {
         <Route
           path="/"
           element={renderProtected(<Home />)}
+        />
+        <Route
+          path="/partner-registration"
+          element={renderProtected(<PartnerRegistration />)}
         />
         <Route
           path="/delivery-earnings"

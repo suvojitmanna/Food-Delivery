@@ -1,5 +1,13 @@
 import Coupon from "../models/coupon.model.js";
 import Shop from "../models/shop.model.js";
+import {
+  buildActiveCouponQuery,
+  computeCouponDiscountAmount,
+  deleteExpiredCoupons,
+  parseCouponExpiryDate,
+  parseShopIdsParam,
+  parseShopSubtotalsParam,
+} from "../../../shared/utils/couponUtils.js";
 
 export const createCoupon = async (req, res) => {
   try {
@@ -7,6 +15,7 @@ export const createCoupon = async (req, res) => {
       code,
       title,
       description,
+      terms,
       discountType,
       discountValue,
       maxDiscount,
@@ -41,6 +50,8 @@ export const createCoupon = async (req, res) => {
         message: "Coupon code must be 3-20 characters long and contain only letters, numbers, hyphens, and underscores.",
       });
     }
+
+    await deleteExpiredCoupons(Coupon);
 
     const existingCoupon = await Coupon.findOne({ code: cleanCode });
     if (existingCoupon) {
@@ -103,8 +114,8 @@ export const createCoupon = async (req, res) => {
       }
     }
 
-    const expDate = new Date(expiryDate);
-    if (isNaN(expDate.getTime()) || expDate <= new Date()) {
+    const expDate = parseCouponExpiryDate(expiryDate);
+    if (!expDate || expDate <= new Date()) {
       return res.status(400).json({
         success: false,
         message: "Expiry date must be a valid future date.",
@@ -117,6 +128,7 @@ export const createCoupon = async (req, res) => {
       code: cleanCode,
       title: title.trim(),
       description: (description || "").trim(),
+      terms: (terms || "").trim(),
       discountType: discountType === "flat" ? "flat" : "percentage",
       discountValue: numDiscount,
       maxDiscount: maxDiscount ? Number(maxDiscount) : 0,
@@ -136,6 +148,12 @@ export const createCoupon = async (req, res) => {
       .populate("shop", "name city address image")
       .populate("createdBy", "fullName role");
 
+    req.app.get("io")?.emit("coupons-updated", {
+      action: "created",
+      scope: couponScope,
+      shopId: targetShop ? targetShop.toString() : null,
+    });
+
     return res.status(201).json({
       success: true,
       message: `Coupon '${cleanCode}' created successfully!`,
@@ -151,25 +169,22 @@ export const createCoupon = async (req, res) => {
 
 export const getAvailableCoupons = async (req, res) => {
   try {
-    const { shopId, cartTotal } = req.query;
+    const { shopId, shopIds, cartTotal, shopSubtotals, includeShopOffers } = req.query;
     const now = new Date();
-    const query = {
-      isActive: true,
-      expiryDate: { $gt: now },
-      startDate: { $lte: now },
-    };
-
-    if (shopId) {
-      query.$or = [{ scope: "global" }, { scope: "shop", shop: shopId }];
-    } else {
-      query.scope = "global";
-    }
+    await deleteExpiredCoupons(Coupon, now);
+    const query = buildActiveCouponQuery({
+      now,
+      shopId,
+      shopIds,
+      includeShopOffers,
+    });
 
     const coupons = await Coupon.find(query)
       .populate("shop", "name city address image")
       .sort({ createdAt: -1 });
 
     const total = Number(cartTotal) || 0;
+    const parsedSubtotals = parseShopSubtotalsParam(shopSubtotals);
     const userId = req.userId || req.user?._id;
 
     const formattedCoupons = coupons.map((c) => {
@@ -192,30 +207,26 @@ export const getAvailableCoupons = async (req, res) => {
         }
       }
 
-      if (total > 0 && c.minOrderValue > 0 && total < c.minOrderValue) {
+      const couponShopId = (c.shop?._id || c.shop)?.toString();
+      const effectiveTotal =
+        c.scope === "shop" && couponShopId && parsedSubtotals[couponShopId] != null
+          ? Number(parsedSubtotals[couponShopId]) || 0
+          : total;
+
+      if (effectiveTotal > 0 && c.minOrderValue > 0 && effectiveTotal < c.minOrderValue) {
         isEligible = false;
-        const diff = c.minOrderValue - total;
+        const diff = c.minOrderValue - effectiveTotal;
         reason = `Add ₹${diff} more to unlock`;
       }
 
-      let potentialDiscount = 0;
-      if (total > 0) {
-        if (c.discountType === "percentage") {
-          potentialDiscount = (total * c.discountValue) / 100;
-          if (c.maxDiscount > 0) {
-            potentialDiscount = Math.min(potentialDiscount, c.maxDiscount);
-          }
-        } else {
-          potentialDiscount = Math.min(c.discountValue, total);
-        }
-        potentialDiscount = Math.round(potentialDiscount);
-      }
+      const potentialDiscount = computeCouponDiscountAmount(c, effectiveTotal);
 
       return {
         _id: c._id,
         code: c.code,
         title: c.title,
         description: c.description,
+        terms: c.terms || "",
         discountType: c.discountType,
         discountValue: c.discountValue,
         maxDiscount: c.maxDiscount,
@@ -244,7 +255,7 @@ export const getAvailableCoupons = async (req, res) => {
 
 export const applyCoupon = async (req, res) => {
   try {
-    const { code, cartTotal, shopId } = req.body;
+    const { code, cartTotal, shopId, shopIds, shopSubtotals } = req.body;
     if (!code) {
       return res.status(400).json({
         success: false,
@@ -271,22 +282,26 @@ export const applyCoupon = async (req, res) => {
 
     const now = new Date();
     if (coupon.expiryDate <= now) {
+      await Coupon.deleteOne({ _id: coupon._id });
       return res.status(400).json({
         success: false,
         message: "This coupon has expired",
       });
     }
 
-    if (coupon.startDate > now) {
+    if (coupon.startDate && coupon.startDate > now) {
       return res.status(400).json({
         success: false,
         message: "This coupon is not yet active",
       });
     }
 
+    const validShopIds = parseShopIdsParam(shopId, shopIds);
+    const parsedSubtotals = parseShopSubtotalsParam(shopSubtotals);
+    const couponShopId = coupon.shop?._id?.toString() || coupon.shop?.toString();
+
     if (coupon.scope === "shop") {
-      const couponShopId = coupon.shop?._id?.toString() || coupon.shop?.toString();
-      if (!shopId || couponShopId !== shopId.toString()) {
+      if (!couponShopId || !validShopIds.includes(couponShopId)) {
         const shopName = coupon.shop?.name || "this specific restaurant";
         return res.status(400).json({
           success: false,
@@ -315,7 +330,10 @@ export const applyCoupon = async (req, res) => {
       }
     }
 
-    const orderAmount = Number(cartTotal) || 0;
+    const orderAmount =
+      coupon.scope === "shop" && couponShopId && parsedSubtotals[couponShopId] != null
+        ? Number(parsedSubtotals[couponShopId]) || 0
+        : Number(cartTotal) || 0;
     if (orderAmount < coupon.minOrderValue) {
       return res.status(400).json({
         success: false,
@@ -323,16 +341,7 @@ export const applyCoupon = async (req, res) => {
       });
     }
 
-    let discount = 0;
-    if (coupon.discountType === "percentage") {
-      discount = (orderAmount * coupon.discountValue) / 100;
-      if (coupon.maxDiscount > 0) {
-        discount = Math.min(discount, coupon.maxDiscount);
-      }
-    } else {
-      discount = Math.min(coupon.discountValue, orderAmount);
-    }
-    discount = Math.round(discount);
+    const discount = computeCouponDiscountAmount(coupon, orderAmount);
 
     return res.status(200).json({
       success: true,
@@ -342,12 +351,14 @@ export const applyCoupon = async (req, res) => {
         code: coupon.code,
         title: coupon.title,
         description: coupon.description,
+        terms: coupon.terms || "",
         discount,
         discountType: coupon.discountType,
         discountValue: coupon.discountValue,
         maxDiscount: coupon.maxDiscount,
         minOrderValue: coupon.minOrderValue,
         scope: coupon.scope,
+        shop: coupon.shop || null,
       },
     });
   } catch (error) {
@@ -367,6 +378,8 @@ export const getAllAdminCoupons = async (req, res) => {
         message: "Access denied. Admin rights required.",
       });
     }
+
+    await deleteExpiredCoupons(Coupon);
 
     const coupons = await Coupon.find()
       .populate("shop", "name city address image")
@@ -394,6 +407,8 @@ export const getOwnerCoupons = async (req, res) => {
         message: "Access denied. Restaurant Owner rights required.",
       });
     }
+
+    await deleteExpiredCoupons(Coupon);
 
     const ownedShops = await Shop.find({ owner: user._id }).select("_id name city address");
     const shopIds = ownedShops.map((s) => s._id);
@@ -458,6 +473,13 @@ export const toggleCouponStatus = async (req, res) => {
     coupon.isActive = !coupon.isActive;
     await coupon.save();
 
+    req.app.get("io")?.emit("coupons-updated", {
+      action: "toggled",
+      couponId: coupon._id.toString(),
+      scope: coupon.scope,
+      shopId: (coupon.shop?._id || coupon.shop)?.toString() || null,
+    });
+
     return res.status(200).json({
       success: true,
       message: `Coupon '${coupon.code}' is now ${coupon.isActive ? "Active" : "Paused"}`,
@@ -502,6 +524,13 @@ export const deleteCoupon = async (req, res) => {
     }
 
     await Coupon.findByIdAndDelete(id);
+
+    req.app.get("io")?.emit("coupons-updated", {
+      action: "deleted",
+      couponId: id.toString(),
+      scope: coupon.scope,
+      shopId: (coupon.shop?._id || coupon.shop)?.toString() || null,
+    });
 
     return res.status(200).json({
       success: true,

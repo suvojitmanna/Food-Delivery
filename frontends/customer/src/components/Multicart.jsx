@@ -33,9 +33,8 @@ import {
   normalizeCoupons,
   getMostValuableCoupon,
   getNearUnlockCoupon,
-  DUMMY_COUPONS,
 } from "../utils/dummyCoupons";
-import { isScheduleSlotAvailable, getShopTimingInfo, isShopCurrentlyOpen } from "../utils/scheduleHelper";
+import { isScheduleSlotAvailable, getShopTimingInfo } from "../utils/scheduleHelper";
 
 const VegIcon = () => (
   <div className="w-3.5 h-3.5 border border-[#24963F] flex items-center justify-center rounded-[2px] shrink-0 mt-0.5">
@@ -54,6 +53,7 @@ const MultiCart = () => {
   const [addresses, setAddresses] = useState([]);
   const [selectedAddress, setSelectedAddress] = useState(null);
   const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const [showAppliedTerms, setShowAppliedTerms] = useState(false);
   const [showCouponModal, setShowCouponModal] = useState(false);
   const [showAddressList, setShowAddressList] = useState(false);
   const [showBill, setShowBill] = useState(false);
@@ -65,10 +65,25 @@ const MultiCart = () => {
   const billRef = useRef(null);
   const paymentMenuRef = useRef(null);
   const allCarts = useSelector((state) => state.cart.carts);
-  const { itemsInMyCity } = useSelector((state) => state.user);
+  const { itemsInMyCity, shopInMyCity, platformSettings } = useSelector((state) => state.user);
   const activeCarts = Object.entries(allCarts || {}).filter(
     ([, cart]) => cart.items && Object.keys(cart.items).length > 0,
   );
+  const isPlatformCodEnabled = platformSettings?.isCodEnabled !== false;
+  const shopsWithCodDisabled = activeCarts
+    .map(([shopId, cart]) => {
+      const liveShop = shopInMyCity?.find((s) => s._id === shopId) || cart?.shop;
+      return liveShop;
+    })
+    .filter((s) => s && s.isCodEnabled === false);
+  const isCodAllowed = isPlatformCodEnabled && shopsWithCodDisabled.length === 0;
+  const codDisabledReason = !isPlatformCodEnabled
+    ? "Cash on delivery not available right now."
+    : shopsWithCodDisabled.length > 0
+      ? `Cash on Delivery is turned off for ${shopsWithCodDisabled.map((s) => s.name).join(", ")}.`
+      : "";
+  const effectivePaymentMethod =
+    paymentMethod === "COD" && !isCodAllowed ? "Online" : paymentMethod;
 
   const getLiveItemStock = (cartItem) => {
     const liveItem =
@@ -335,17 +350,41 @@ const MultiCart = () => {
   const allShopsDeliverable =
     deliveryStatus.length > 0 && deliveryStatus.every((shop) => shop.available);
 
-  const { globalItemTotal, globalGstTotal, globalPackingFeeTotal, orderItems } = useMemo(() => {
+  const { globalItemTotal, globalGstTotal, globalPackingFeeTotal, orderItems, activeShopIdsParam, shopSubtotalsMap } = useMemo(() => {
     let itemTotal = 0;
     let gstTotal = 0;
     let packingFeeTotal = 0;
     const items = [];
+    const shopIdsList = [];
+    const subtotals = {};
 
     activeCarts.forEach(([shopId, cart]) => {
-      Object.values(cart.items || {}).forEach((item) => {
-        itemTotal += item.price * item.quantity;
-        gstTotal += (item.price * item.quantity * (Number(item.gst) || 0)) / 100;
-        packingFeeTotal += item.hasPackingFee ? 10 * item.quantity : 0;
+      shopIdsList.push(shopId);
+      const liveShop = shopInMyCity?.find((s) => s._id === shopId) || cart?.shop;
+      let shopSubtotal = 0;
+      Object.values(cart.items || {}).forEach((cartItem) => {
+        const live =
+          itemsInMyCity?.find((it) => it._id?.toString() === cartItem?._id?.toString()) ||
+          liveShop?.items?.find((it) => it._id?.toString() === cartItem?._id?.toString());
+        const item = live
+          ? {
+            ...cartItem,
+            price: live.price ?? cartItem.price,
+            gst: live.gst ?? cartItem.gst,
+            hasPackingFee: Boolean(live.hasPackingFee),
+            packingFee: live.packingFee ?? cartItem.packingFee,
+          }
+          : cartItem;
+        const lineTotal = (Number(item.price) || 0) * (Number(item.quantity) || 0);
+        shopSubtotal += lineTotal;
+        itemTotal += lineTotal;
+        gstTotal += (lineTotal * (Number(item.gst) || 0)) / 100;
+        const perUnitPacking = item.hasPackingFee
+          ? Number(item.packingFee) > 0
+            ? Number(item.packingFee)
+            : 10
+          : 0;
+        packingFeeTotal += perUnitPacking * (Number(item.quantity) || 0);
 
         items.push({
           _id: item._id,
@@ -356,6 +395,7 @@ const MultiCart = () => {
           quantity: item.quantity,
         });
       });
+      subtotals[shopId] = shopSubtotal;
     });
 
     return {
@@ -363,8 +403,15 @@ const MultiCart = () => {
       globalGstTotal: gstTotal,
       globalPackingFeeTotal: packingFeeTotal,
       orderItems: items,
+      activeShopIdsParam: shopIdsList.join(","),
+      shopSubtotalsMap: subtotals,
     };
-  }, [activeCarts]);
+  }, [activeCarts, itemsInMyCity, shopInMyCity]);
+
+  const serializedShopSubtotals = useMemo(
+    () => JSON.stringify(shopSubtotalsMap),
+    [shopSubtotalsMap]
+  );
 
   const [serverCoupons, setServerCoupons] = useState([]);
 
@@ -373,7 +420,11 @@ const MultiCart = () => {
     const fetchCoupons = async () => {
       try {
         const { data } = await axios.get(`${serverUrl}/api/coupon/available`, {
-          params: { cartTotal: globalItemTotal || 0 },
+          params: {
+            cartTotal: globalItemTotal || 0,
+            shopIds: activeShopIdsParam,
+            shopSubtotals: serializedShopSubtotals,
+          },
           withCredentials: true,
         });
         if (!ignore && data.success && data.coupons) {
@@ -384,38 +435,46 @@ const MultiCart = () => {
       }
     };
     fetchCoupons();
+    const handleRefresh = () => fetchCoupons();
+    window.addEventListener("coupons-updated", handleRefresh);
     return () => {
       ignore = true;
+      window.removeEventListener("coupons-updated", handleRefresh);
     };
-  }, [globalItemTotal]);
+  }, [globalItemTotal, activeShopIdsParam, serializedShopSubtotals]);
 
   const availableCoupons = useMemo(() => {
-    return normalizeCoupons(serverCoupons, DUMMY_COUPONS);
+    return normalizeCoupons(serverCoupons);
   }, [serverCoupons]);
 
   const mostValuableCoupon = useMemo(() => {
-    return getMostValuableCoupon(availableCoupons, globalItemTotal);
-  }, [availableCoupons, globalItemTotal]);
+    return getMostValuableCoupon(availableCoupons, globalItemTotal, shopSubtotalsMap);
+  }, [availableCoupons, globalItemTotal, shopSubtotalsMap]);
 
   const nearUnlockCoupon = useMemo(() => {
-    return getNearUnlockCoupon(availableCoupons, globalItemTotal, 200);
-  }, [availableCoupons, globalItemTotal]);
+    return getNearUnlockCoupon(availableCoupons, globalItemTotal, 200, shopSubtotalsMap);
+  }, [availableCoupons, globalItemTotal, shopSubtotalsMap]);
 
-  const couponDiscount = calculateCouponDiscount(appliedCoupon, globalItemTotal);
+  const couponDiscount = calculateCouponDiscount(appliedCoupon, globalItemTotal, shopSubtotalsMap);
 
   const handleApplyCoupon = (coupon, discountAmount) => {
     setAppliedCoupon(coupon);
+    setShowAppliedTerms(false);
     const saving = discountAmount || calculateCouponDiscount(coupon, globalItemTotal);
     glassToast(`🎉 "${coupon.code}" applied! You saved ₹${saving}!`, "success");
   };
 
   const handleRemoveCoupon = () => {
     setAppliedCoupon(null);
+    setShowAppliedTerms(false);
     glassToast("Coupon removed.", "info");
   };
 
   const platformFee = 8 * activeCarts.length;
-  const deliveryFee = 0;
+  const deliveryFee = activeCarts.reduce(
+    (sum, [, cart]) => sum + Number(cart?.shop?.deliveryFee || 0),
+    0,
+  );
 
   const grandTotal = Math.max(
     0,
@@ -457,7 +516,13 @@ const MultiCart = () => {
   }
 
   const handlePlaceOrder = async (overrideMethod) => {
-    const activePaymentMethod = overrideMethod || paymentMethod;
+    const requestedMethod =
+      typeof overrideMethod === "string" ? overrideMethod : effectivePaymentMethod;
+    if (requestedMethod === "COD" && !isCodAllowed) {
+      glassToast(codDisabledReason || "Cash on Delivery is currently disabled.", "error");
+      return;
+    }
+    const activePaymentMethod = requestedMethod;
     try {
       setIsPlacingOrder(true);
       if (!selectedAddress) {
@@ -830,7 +895,7 @@ const MultiCart = () => {
         </div>
       </header>
 
-      <div className="max-w-6xl mx-auto px-3.5 sm:px-6 py-4 sm:py-6 lg:py-8">
+      <div className="max-w-6xl mx-auto px-3.5 sm:px-6 py-4 sm:py-6 lg:py-1">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-start">
           <div className="hidden lg:block lg:col-span-5 xl:col-span-5 space-y-4 sm:space-y-5 lg:sticky lg:top-19">
             {activeCarts.length > 0 && (
@@ -927,84 +992,83 @@ const MultiCart = () => {
                         const { hasDailyLimit, remaining, isOutOfStock } = getLiveItemStock(item);
                         const reachedMax = hasDailyLimit && Number(item.quantity || 0) >= remaining;
                         return (
-                        <motion.div
-                          key={item._id}
-                          layout
-                          className="flex flex-col gap-2">
-                          <div className="flex items-start justify-between gap-2.5 sm:gap-3">
-                            <div className="flex items-start gap-2 sm:gap-2.5 flex-1 min-w-0">
-                              {item.image && (
-                                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-lg overflow-hidden shrink-0 border border-gray-100 dark:border-zinc-800 bg-gray-50 dark:bg-zinc-800">
-                                  <img
-                                    src={item.image}
-                                    alt={item.name}
-                                    className="w-full h-full object-cover" />
-                                </div>
-                              )}
-                              <div className="flex-1 min-w-0">
-                                <div className="flex items-center gap-1 mt-0.5 sm:mt-1">
-                                  <VegIcon size={10} />
-                                  <h4 className="font-semibold text-gray-800 dark:text-zinc-100 text-xs sm:text-sm leading-snug truncate">
-                                    {item.name}
-                                  </h4>
-                                </div>
-                                {item.addons && (
-                                  <p className="text-gray-400 dark:text-zinc-500 text-[11px] sm:text-xs mt-1 truncate">
-                                    {item.addons}
-                                  </p>
+                          <motion.div
+                            key={item._id}
+                            layout
+                            className="flex flex-col gap-2">
+                            <div className="flex items-start justify-between gap-2.5 sm:gap-3">
+                              <div className="flex items-start gap-2 sm:gap-2.5 flex-1 min-w-0">
+                                {item.image && (
+                                  <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-lg overflow-hidden shrink-0 border border-gray-100 dark:border-zinc-800 bg-gray-50 dark:bg-zinc-800">
+                                    <img
+                                      src={item.image}
+                                      alt={item.name}
+                                      className="w-full h-full object-cover" />
+                                  </div>
                                 )}
-                                {isOutOfStock ? (
-                                  <p className="text-[11px] font-bold text-rose-600 dark:text-rose-400 mt-0.5">
-                                    Sold out today — remove item to proceed
-                                  </p>
-                                ) : hasDailyLimit && (remaining <= 5 || Number(item.quantity || 0) > remaining) ? (
-                                  <p className="text-[11px] font-bold text-amber-600 dark:text-amber-400 mt-0.5">
-                                    Only {remaining} left today
-                                  </p>
-                                ) : null}
-                              </div>
-                            </div>
-
-                            <div className="flex flex-col items-end gap-1.5 sm:gap-2 shrink-0">
-                              <div className="flex items-center bg-[#FFF1F2] dark:bg-red-950/40 border border-[#F43F5E] dark:border-red-900/50 rounded-lg overflow-hidden shadow-sm h-7 sm:h-8">
-                                <button
-                                  onClick={() =>
-                                    dispatch(removeFromCart({ shopId, itemId: item._id }))}
-                                  className="w-7 sm:w-8 h-full flex items-center justify-center text-[#E23744] active:bg-red-100 dark:active:bg-red-900/40 transition-colors">
-                                  {item.quantity === 1 ? (
-                                    <FiTrash2 size={13} />
-                                  ) : (
-                                    <FiMinus size={13} />
+                                <div className="flex-1 min-w-0">
+                                  <div className="flex items-center gap-1 mt-0.5 sm:mt-1">
+                                    <VegIcon size={10} />
+                                    <h4 className="font-semibold text-gray-800 dark:text-zinc-100 text-xs sm:text-sm leading-snug truncate">
+                                      {item.name}
+                                    </h4>
+                                  </div>
+                                  {item.addons && (
+                                    <p className="text-gray-400 dark:text-zinc-500 text-[11px] sm:text-xs mt-1 truncate">
+                                      {item.addons}
+                                    </p>
                                   )}
-                                </button>
-                                <span className="font-bold text-xs sm:text-sm text-[#E23744] w-5 sm:w-6 text-center">
-                                  {item.quantity}
-                                </span>
-                                <button
-                                  onClick={() => handleIncrementCartItem(item, shopId)}
-                                  disabled={isOutOfStock || reachedMax}
-                                  className={`w-7 sm:w-8 h-full flex items-center justify-center transition-colors ${
-                                    isOutOfStock || reachedMax
+                                  {isOutOfStock ? (
+                                    <p className="text-[11px] font-bold text-rose-600 dark:text-rose-400 mt-0.5">
+                                      Sold out today — remove item to proceed
+                                    </p>
+                                  ) : hasDailyLimit && (remaining <= 5 || Number(item.quantity || 0) > remaining) ? (
+                                    <p className="text-[11px] font-bold text-amber-600 dark:text-amber-400 mt-0.5">
+                                      Only {remaining} left today
+                                    </p>
+                                  ) : null}
+                                </div>
+                              </div>
+
+                              <div className="flex flex-col items-end gap-1.5 sm:gap-2 shrink-0">
+                                <div className="flex items-center bg-[#FFF1F2] dark:bg-red-950/40 border border-[#F43F5E] dark:border-red-900/50 rounded-lg overflow-hidden shadow-sm h-7 sm:h-8">
+                                  <button
+                                    onClick={() =>
+                                      dispatch(removeFromCart({ shopId, itemId: item._id }))}
+                                    className="w-7 sm:w-8 h-full flex items-center justify-center text-[#E23744] active:bg-red-100 dark:active:bg-red-900/40 transition-colors">
+                                    {item.quantity === 1 ? (
+                                      <FiTrash2 size={13} />
+                                    ) : (
+                                      <FiMinus size={13} />
+                                    )}
+                                  </button>
+                                  <span className="font-bold text-xs sm:text-sm text-[#E23744] w-5 sm:w-6 text-center">
+                                    {item.quantity}
+                                  </span>
+                                  <button
+                                    onClick={() => handleIncrementCartItem(item, shopId)}
+                                    disabled={isOutOfStock || reachedMax}
+                                    className={`w-7 sm:w-8 h-full flex items-center justify-center transition-colors ${isOutOfStock || reachedMax
                                       ? "text-gray-300 dark:text-zinc-600 cursor-not-allowed"
                                       : "text-[#E23744] active:bg-red-100 dark:active:bg-red-900/40 cursor-pointer"
-                                  }`}>
-                                  <FiPlus size={13} />
-                                </button>
+                                      }`}>
+                                    <FiPlus size={13} />
+                                  </button>
+                                </div>
+                                <p className="font-bold text-xs sm:text-sm text-gray-800 dark:text-zinc-100">
+                                  ₹
+                                  {(item.price * item.quantity).toLocaleString(
+                                    "en-IN",
+                                  )}
+                                </p>
                               </div>
-                              <p className="font-bold text-xs sm:text-sm text-gray-800 dark:text-zinc-100">
-                                ₹
-                                {(item.price * item.quantity).toLocaleString(
-                                  "en-IN",
-                                )}
-                              </p>
                             </div>
-                          </div>
-                          <div className="mt-3 flex justify-between items-center text-xs font-bold text-gray-500 dark:text-zinc-400">
-                            <span>Shop Subtotal</span>
-                            <span>₹{shopSubtotal.toLocaleString("en-IN")}</span>
-                          </div>
-                          <div className="border-b border-gray-100 dark:border-zinc-800 border-dashed mt-2"></div>
-                        </motion.div>
+                            <div className="mt-3 flex justify-between items-center text-xs font-bold text-gray-500 dark:text-zinc-400">
+                              <span>Shop Subtotal</span>
+                              <span>₹{shopSubtotal.toLocaleString("en-IN")}</span>
+                            </div>
+                            <div className="border-b border-gray-100 dark:border-zinc-800 border-dashed mt-2"></div>
+                          </motion.div>
                         );
                       })}
                     </AnimatePresence>
@@ -1029,41 +1093,59 @@ const MultiCart = () => {
             </div>
 
             {appliedCoupon ? (
-              <div className="w-full bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50/50 dark:from-emerald-950/30 dark:via-zinc-900 dark:to-emerald-950/20 border border-emerald-200 dark:border-emerald-700/40 rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-2xl bg-emerald-600 dark:bg-emerald-500 text-white flex items-center justify-center shadow-md shrink-0">
-                    <FiTag size={18} />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-black text-xs sm:text-sm uppercase tracking-wider text-emerald-900 dark:text-emerald-300">
-                        '{appliedCoupon.code}' APPLIED
-                      </span>
-                      <span className="bg-emerald-200/80 dark:bg-emerald-500/20 border border-transparent dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-[10px] font-black px-2 py-0.5 rounded-full uppercase">
-                        ₹{couponDiscount} Saved
-                      </span>
+              <div className="w-full bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50/50 dark:from-emerald-950/30 dark:via-zinc-900 dark:to-emerald-950/20 border border-emerald-200 dark:border-emerald-700/40 rounded-2xl p-3.5 sm:p-4 shadow-sm space-y-2.5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-2xl bg-emerald-600 dark:bg-emerald-500 text-white flex items-center justify-center shadow-md shrink-0">
+                      <FiTag size={18} />
                     </div>
-                    <p className="text-xs text-emerald-700 dark:text-emerald-300/90 font-medium mt-0.5 truncate">
-                      {appliedCoupon.title}
-                    </p>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-black text-xs sm:text-sm uppercase tracking-wider text-emerald-900 dark:text-emerald-300">
+                          '{appliedCoupon.code}' APPLIED
+                        </span>
+                        <span className="bg-emerald-200/80 dark:bg-emerald-500/20 border border-transparent dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-[10px] font-black px-2 py-0.5 rounded-full uppercase">
+                          ₹{couponDiscount} Saved
+                        </span>
+                      </div>
+                      <p className="text-xs text-emerald-700 dark:text-emerald-300/90 font-medium mt-0.5 truncate">
+                        {appliedCoupon.title}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setShowAppliedTerms((prev) => !prev)}
+                        className="mt-1 inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 hover:underline cursor-pointer"
+                      >
+                        <FiInfo size={12} />
+                        <span>{showAppliedTerms ? "Hide Terms & Conditions" : "Terms & Conditions"}</span>
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setShowCouponModal(true)}
+                      className="text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:underline px-2 py-1 cursor-pointer"
+                    >
+                      Change
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleRemoveCoupon}
+                      className="text-xs font-black text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/40 px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/60 cursor-pointer transition-colors"
+                    >
+                      Remove
+                    </button>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setShowCouponModal(true)}
-                    className="text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:underline px-2 py-1 cursor-pointer"
-                  >
-                    Change
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleRemoveCoupon}
-                    className="text-xs font-black text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/40 px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/60 cursor-pointer transition-colors"
-                  >
-                    Remove
-                  </button>
-                </div>
+                {showAppliedTerms && (
+                  <div className="p-2.5 rounded-xl bg-white/80 dark:bg-zinc-900/70 text-[11px] text-gray-700 dark:text-zinc-300 border border-emerald-200/70 dark:border-emerald-800/40 font-medium whitespace-pre-line leading-relaxed">
+                    {(typeof appliedCoupon.terms === "string" && appliedCoupon.terms.trim()) ||
+                      (Number(appliedCoupon.minOrderValue) > 0
+                        ? `Valid on orders above ₹${appliedCoupon.minOrderValue}.`
+                        : "Applicable on eligible orders within validity period.")}
+                  </div>
+                )}
               </div>
             ) : mostValuableCoupon ? (
               <div className="w-full bg-gradient-to-r from-amber-50/80 via-rose-50/40 to-orange-50/70 dark:from-amber-950/25 dark:via-zinc-900 dark:to-orange-950/20 border border-amber-200 dark:border-amber-500/30 rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1144,14 +1226,18 @@ const MultiCart = () => {
                   <div className="text-left min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-black text-gray-800 dark:text-zinc-100 block text-xs sm:text-sm tracking-tight truncate">
-                        View offers / Apply coupon
+                        Apply coupon
                       </span>
-                      <span className="bg-amber-100 dark:bg-amber-500/15 border border-transparent dark:border-amber-500/25 text-amber-800 dark:text-amber-300 text-[9px] sm:text-[10px] font-black px-2 py-0.5 rounded-full uppercase">
-                        Save up to 60%
-                      </span>
+                      {availableCoupons.length > 0 && (
+                        <span className="bg-amber-100 dark:bg-amber-500/15 border border-transparent dark:border-amber-500/25 text-amber-800 dark:text-amber-300 text-[9px] sm:text-[10px] font-black px-2 py-0.5 rounded-full uppercase">
+                          {availableCoupons.length} Available
+                        </span>
+                      )}
                     </div>
                     <span className="text-[11px] sm:text-xs text-gray-500 dark:text-zinc-400 font-medium truncate block mt-0.5">
-                      Unlock exclusive multi-restaurant promo codes
+                      {availableCoupons.length > 0
+                        ? "View available promo codes or enter a code"
+                        : "Have a promo code? Tap to enter & apply"}
                     </span>
                   </div>
                 </div>
@@ -1354,10 +1440,7 @@ const MultiCart = () => {
                           Delivery fee
                         </span>
                         {deliveryFee === 0 ? (
-                          <div className="flex gap-2 shrink-0">
-                            <span className="line-through text-gray-400 dark:text-zinc-500">₹40</span>
-                            <span className="text-blue-600 dark:text-blue-400 font-bold">FREE</span>
-                          </div>
+                          <span className="text-blue-600 dark:text-blue-400 font-bold shrink-0">FREE</span>
                         ) : (
                           <span className="text-gray-800 dark:text-zinc-200 shrink-0">₹{deliveryFee}</span>
                         )}
@@ -1367,14 +1450,19 @@ const MultiCart = () => {
                         <span className="text-gray-800 dark:text-zinc-200">₹{platformFee}</span>
                       </div>
                       <div className="flex justify-between">
-                        <span>GST and Restaurant Charges</span>
+                        <span>Food GST</span>
                         <span className="text-gray-800 dark:text-zinc-200">
-                          ₹
-                          {Math.round(
-                            globalGstTotal + globalPackingFeeTotal,
-                          ).toLocaleString("en-IN")}
+                          ₹{Math.round(globalGstTotal).toLocaleString("en-IN")}
                         </span>
                       </div>
+                      {globalPackingFeeTotal > 0 && (
+                        <div className="flex justify-between">
+                          <span>Packaging Charges</span>
+                          <span className="text-gray-800 dark:text-zinc-200">
+                            ₹{Math.round(globalPackingFeeTotal).toLocaleString("en-IN")}
+                          </span>
+                        </div>
+                      )}
                       {tipAmount > 0 && (
                         <div className="flex justify-between text-gray-800 dark:text-zinc-200">
                           <span>Delivery Tip</span>
@@ -1410,24 +1498,39 @@ const MultiCart = () => {
                   Payment Method
                 </span>
                 <div className="flex items-center gap-2">
-                  {["Online", "COD"].map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => setPaymentMethod(m)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${paymentMethod === m
-                        ? "bg-green-600 text-white shadow-xs"
-                        : "bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700"
-                        }`}
-                    >
-                      {m === "COD" ? "Cash" : "Online"}
-                    </button>
-                  ))}
+                  {["Online", "COD"].map((m) => {
+                    const isCodBtn = m === "COD";
+                    const isDisabled = isCodBtn && !isCodAllowed;
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        disabled={isDisabled}
+                        title={isDisabled ? codDisabledReason : undefined}
+                        onClick={() => {
+                          if (!isDisabled) setPaymentMethod(m);
+                        }}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${isDisabled
+                            ? "bg-gray-100 dark:bg-zinc-800/60 text-gray-400 dark:text-zinc-600 line-through cursor-not-allowed opacity-70"
+                            : effectivePaymentMethod === m
+                              ? "bg-green-600 text-white shadow-xs cursor-pointer"
+                              : "bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700 cursor-pointer"
+                          }`}
+                      >
+                        {m === "COD" ? "Cash" : "Online"}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
+              {!isCodAllowed && (
+                <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-900/40 rounded-xl px-3 py-2">
+                  {codDisabledReason} Online payment is active.
+                </p>
+              )}
 
               <button
-                onClick={handlePlaceOrder}
+                onClick={() => handlePlaceOrder()}
                 disabled={!allShopsDeliverable}
                 className={`w-full rounded-2xl py-4 px-5 font-bold text-base flex items-center justify-between transition-all shadow-md ${allShopsDeliverable
                   ? "bg-[#24963F] hover:bg-[#1f8236] text-white shadow-[#24963F]/20 active:scale-[0.99] cursor-pointer"
@@ -1436,7 +1539,7 @@ const MultiCart = () => {
               >
                 <span>
                   {allShopsDeliverable
-                    ? paymentMethod === "COD"
+                    ? effectivePaymentMethod === "COD"
                       ? "Place Multi-Restaurant Order"
                       : "Pay Online"
                     : "One or more shops closed or not deliverable"}
@@ -1480,7 +1583,7 @@ const MultiCart = () => {
               <IoIosArrowUp className={`transition-transform duration-200 ${showPaymentMenu ? "rotate-180" : ""}`} />
             </div>
             <div className="font-black text-xs sm:text-sm text-gray-900 dark:text-white mt-0.5">
-              {paymentMethod === "COD" ? "Cash" : "Online"}
+              {effectivePaymentMethod === "COD" ? "Cash" : "Online"}
             </div>
           </div>
 
@@ -1497,32 +1600,48 @@ const MultiCart = () => {
                     Select Payment Method
                   </h3>
                 </div>
-                {["Online", "COD"].map((method) => (
-                  <button
-                    key={method}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setPaymentMethod(method);
-                      setShowPaymentMenu(false);
-                    }}
-                    className={`w-full flex items-center justify-between px-3 py-3 rounded-xl transition-colors cursor-pointer ${paymentMethod === method
-                      ? "bg-red-50/50 dark:bg-red-950/40 text-[#E23744]"
-                      : "text-gray-700 dark:text-zinc-200 hover:bg-gray-50 dark:hover:bg-zinc-700/50"
-                      }`}>
-                    <span className="font-bold text-sm">
-                      {method === "COD" ? "Cash on Delivery" : "Pay Online"}
-                    </span>
-                    {paymentMethod === method && (
-                      <div className="w-4 h-4 rounded-full border-4 border-[#E23744]"></div>
-                    )}
-                  </button>
-                ))}
+                {["Online", "COD"].map((method) => {
+                  const isCodBtn = method === "COD";
+                  const isDisabled = isCodBtn && !isCodAllowed;
+                  return (
+                    <button
+                      key={method}
+                      type="button"
+                      disabled={isDisabled}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (isDisabled) return;
+                        setPaymentMethod(method);
+                        setShowPaymentMenu(false);
+                      }}
+                      className={`w-full flex items-center justify-between px-3 py-3 rounded-xl transition-colors ${isDisabled
+                          ? "text-gray-400 dark:text-zinc-500 cursor-not-allowed opacity-70"
+                          : effectivePaymentMethod === method
+                            ? "bg-red-50/50 dark:bg-red-950/40 text-[#E23744] cursor-pointer"
+                            : "text-gray-700 dark:text-zinc-200 hover:bg-gray-50 dark:hover:bg-zinc-700/50 cursor-pointer"
+                        }`}>
+                      <div className="text-left">
+                        <span className="font-bold text-sm block">
+                          {method === "COD" ? "Cash on Delivery" : "Pay Online"}
+                        </span>
+                        {isDisabled && (
+                          <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 block">
+                            {codDisabledReason}
+                          </span>
+                        )}
+                      </div>
+                      {effectivePaymentMethod === method && (
+                        <div className="w-4 h-4 rounded-full border-4 border-[#E23744] shrink-0"></div>
+                      )}
+                    </button>
+                  );
+                })}
               </motion.div>
             )}
           </AnimatePresence>
 
           <button
-            onClick={handlePlaceOrder}
+            onClick={() => handlePlaceOrder()}
             disabled={!allShopsDeliverable}
             className={`flex-1 min-w-0 rounded-xl py-3 sm:py-3.5 px-3 sm:px-4 font-bold text-sm sm:text-base flex items-center justify-between transition-transform shadow-lg ${allShopsDeliverable
               ? "bg-[#24963F] hover:bg-[#1f8236] text-white shadow-[#24963F]/20 active:scale-[0.98] cursor-pointer"
@@ -1534,10 +1653,10 @@ const MultiCart = () => {
                   ? deliveryMode === "schedule" && selectedSchedule
                     ? !scheduleAvailability.available
                       ? "Slot Expired - Select New Slot"
-                      : paymentMethod === "COD"
+                      : effectivePaymentMethod === "COD"
                         ? "Place Scheduled Order"
                         : "Pay & Schedule Order"
-                    : paymentMethod === "COD"
+                    : effectivePaymentMethod === "COD"
                       ? "Place Order"
                       : "Pay Online"
                   : "Not available for delivery"}
@@ -1558,6 +1677,8 @@ const MultiCart = () => {
       <CouponModal
         isOpen={showCouponModal}
         onClose={() => setShowCouponModal(false)}
+        shopIds={activeShopIdsParam}
+        shopSubtotals={shopSubtotalsMap}
         cartTotal={globalItemTotal}
         appliedCoupon={appliedCoupon}
         onApplyCoupon={handleApplyCoupon}
@@ -1569,9 +1690,11 @@ const MultiCart = () => {
         isOpen={showPaymentFailureModal}
         onClose={() => {
           setShowPaymentFailureModal(false);
-          setPaymentMethod("COD");
+          setPaymentMethod(isCodAllowed ? "COD" : "Online");
         }}
         totalAmount={grandTotal}
+        allowCOD={isCodAllowed}
+        codDisabledReason={codDisabledReason}
         onPayWithCOD={() => {
           setShowPaymentFailureModal(false);
           setPaymentMethod("COD");

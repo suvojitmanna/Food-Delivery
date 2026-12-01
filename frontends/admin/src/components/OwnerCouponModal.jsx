@@ -19,6 +19,7 @@ const OwnerCouponModal = ({ isOpen, onClose, shopData }) => {
     code: "",
     title: "",
     description: "",
+    terms: "",
     discountType: "percentage",
     discountValue: "",
     maxDiscount: "",
@@ -133,6 +134,7 @@ const OwnerCouponModal = ({ isOpen, onClose, shopData }) => {
         code: formData.code.trim().toUpperCase(),
         title: formData.title.trim(),
         description: formData.description.trim(),
+        terms: formData.terms.trim(),
         discountType: formData.discountType,
         discountValue: Number(formData.discountValue),
         maxDiscount: formData.maxDiscount ? Number(formData.maxDiscount) : 0,
@@ -155,6 +157,7 @@ const OwnerCouponModal = ({ isOpen, onClose, shopData }) => {
           code: "",
           title: "",
           description: "",
+          terms: "",
           discountType: "percentage",
           discountValue: "",
           maxDiscount: "",
@@ -307,6 +310,19 @@ const OwnerCouponModal = ({ isOpen, onClose, shopData }) => {
                     value={formData.description}
                     onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 focus:outline-none focus:border-[#ff4d2d]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-gray-700 dark:text-zinc-300 mb-1">
+                    Terms & Conditions
+                  </label>
+                  <textarea
+                    rows={3}
+                    placeholder={"e.g. Valid once per customer on orders above ₹199.\nApplicable on selected menu items."}
+                    value={formData.terms}
+                    onChange={(e) => setFormData({ ...formData, terms: e.target.value })}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 focus:outline-none focus:border-[#ff4d2d] resize-y"
                   />
                 </div>
 
@@ -478,6 +494,14 @@ const OwnerCouponModal = ({ isOpen, onClose, shopData }) => {
                       <p className="text-xs text-gray-500 dark:text-zinc-400 mt-0.5">
                         {coupon.description || `Valid on orders above ₹${coupon.minOrderValue}`}
                       </p>
+                      {coupon.terms && (
+                        <p
+                          className="text-[11px] text-amber-600 dark:text-amber-400 mt-0.5 line-clamp-1"
+                          title={coupon.terms}
+                        >
+                          T&C: {coupon.terms}
+                        </p>
+                      )}
                       <div className="flex items-center gap-3 mt-1.5 text-[11px] text-gray-400">
                         <span>Min Order: ₹{coupon.minOrderValue}</span>
                         <span>•</span>

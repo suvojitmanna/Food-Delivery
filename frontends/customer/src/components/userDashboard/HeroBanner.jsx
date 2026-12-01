@@ -25,9 +25,6 @@ const HeroBanner = ({ greeting, userName, city }) => {
               ⚡ 30-min Express
             </span>
             <span className="px-2.5 py-1 rounded-xl bg-white/90 dark:bg-zinc-800/80 border border-slate-200/70 dark:border-zinc-700/60 flex items-center gap-1.5 shadow-xs">
-              🏷️ Up to 60% OFF
-            </span>
-            <span className="px-2.5 py-1 rounded-xl bg-white/90 dark:bg-zinc-800/80 border border-slate-200/70 dark:border-zinc-700/60 flex items-center gap-1.5 shadow-xs">
               🛡️ Verified Kitchens
             </span>
           </div>

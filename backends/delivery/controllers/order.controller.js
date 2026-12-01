@@ -3,10 +3,17 @@ import Shop from "../models/shop.model.js";
 import User from "../models/user.model.js";
 import DeliverAssignment from "../models/deliveryAssignment.model.js";
 import Coupon from "../models/coupon.model.js";
+import Payout from "../models/payout.model.js";
+import PlatformSettings from "../models/platformSettings.model.js";
 import "../models/address.model.js";
 import "../models/item.model.js";
 import mongoose from "mongoose";
 import { sendDeliveryOtpMail } from "../utils/mail.js";
+import { validateCodAvailability } from "../../../shared/utils/platformSettings.js";
+import {
+  calculateOrderSettlement,
+  resolveOrderSettlement,
+} from "../../../shared/utils/moneyDistribution.js";
 import dotenv from "dotenv";
 import Razorpay from "razorpay";
 import crypto from "crypto";
@@ -205,9 +212,27 @@ export const placeOrder = async (req, res) => {
       }
     }
 
+    const groupedShopIds = Object.keys(groupedItems);
+    const shopDocs = await Shop.find({ _id: { $in: groupedShopIds } }).populate("owner");
+    const shopDocMap = new Map(shopDocs.map((s) => [s._id.toString(), s]));
+
+    if (paymentMethod === "cod") {
+      const codCheck = await validateCodAvailability(
+        PlatformSettings,
+        groupedShopIds.map((id) => shopDocMap.get(id)).filter(Boolean)
+      );
+      if (!codCheck.allowed) {
+        return res.status(400).json({
+          success: false,
+          code: codCheck.code,
+          message: codCheck.message,
+        });
+      }
+    }
+
     const shopOrders = await Promise.all(
-      Object.keys(groupedItems).map(async (shopId) => {
-        const shop = await Shop.findById(shopId).populate("owner");
+      groupedShopIds.map(async (shopId) => {
+        const shop = shopDocMap.get(shopId) || (await Shop.findById(shopId).populate("owner"));
         if (!shop) {
           throw new Error("Shop not found");
         }
@@ -1214,6 +1239,8 @@ export const updateOrderStatus = async (req, res) => {
           try {
             nearbyDeliveryBoys = await User.find({
               role: "deliveryBoy",
+              deliveryOnboardingStatus: "verified",
+              isDutyOnline: { $ne: false },
               location: {
                 $near: {
                   $geometry: {
@@ -1230,7 +1257,11 @@ export const updateOrderStatus = async (req, res) => {
         }
 
         if (!nearbyDeliveryBoys || nearbyDeliveryBoys.length === 0) {
-          nearbyDeliveryBoys = await User.find({ role: "deliveryBoy" });
+          nearbyDeliveryBoys = await User.find({
+            role: "deliveryBoy",
+            deliveryOnboardingStatus: "verified",
+            isDutyOnline: { $ne: false },
+          });
         }
 
         const nearbyIds = nearbyDeliveryBoys.map((boy) => boy._id);
@@ -1457,6 +1488,27 @@ export const getAssignment = async (req, res) => {
 export const getDeliveryAssignment = async (req, res) => {
   try {
     const deliveryBoyId = req.userId;
+    const rider = await User.findById(deliveryBoyId).select(
+      "deliveryOnboardingStatus deliveryVerificationNote isDutyOnline"
+    );
+
+    if (!rider || rider.deliveryOnboardingStatus !== "verified") {
+      return res.status(200).json({
+        success: true,
+        assignments: [],
+        verificationRequired: true,
+        deliveryOnboardingStatus: rider?.deliveryOnboardingStatus || "not_submitted",
+        deliveryVerificationNote: rider?.deliveryVerificationNote || "",
+      });
+    }
+
+    if (rider.isDutyOnline === false) {
+      return res.status(200).json({
+        success: true,
+        assignments: [],
+        dutyOffline: true,
+      });
+    }
 
     const assignments = await DeliverAssignment.find({
       broadcastedTo: deliveryBoyId,
@@ -1527,6 +1579,23 @@ export const acceptOrder = async (req, res) => {
   const session = await mongoose.startSession();
   try {
     session.startTransaction();
+    const rider = await User.findById(req.userId)
+      .select("deliveryOnboardingStatus isDutyOnline")
+      .session(session);
+    if (!rider || rider.deliveryOnboardingStatus !== "verified") {
+      await session.abortTransaction();
+      return res.status(403).json({
+        success: false,
+        message: "Your Delivery Partner KYC must be verified by Vingo Admin before accepting orders.",
+      });
+    }
+    if (rider.isDutyOnline === false) {
+      await session.abortTransaction();
+      return res.status(400).json({
+        success: false,
+        message: "Turn your duty status ON before accepting delivery requests.",
+      });
+    }
     const { assignmentId } = req.params;
     const assignment =
       await DeliverAssignment.findById(assignmentId).session(session);
@@ -1871,7 +1940,9 @@ export const verifyDeliveryOtp = async (req, res) => {
         message: "orderId, shopOrderId and OTP are required",
       });
     }
-    const order = await Order.findById(orderId);
+    const order = await Order.findById(orderId)
+      .populate("deliveryAddress")
+      .populate("shopOrders.shop");
     if (!order) {
       return res.status(404).json({
         success: false,
@@ -1909,15 +1980,32 @@ export const verifyDeliveryOtp = async (req, res) => {
     shopOrder.otpExpires = null;
     shopOrder.status = "delivered";
     shopOrder.deliveredAt = new Date();
-    if (order.paymentMethod?.toLowerCase() === "cod") {
-      const allDelivered = order.shopOrders.every(
-        (shopOrder) => shopOrder.status === "delivered",
-      );
-
-      if (allDelivered) {
+    const allDelivered = order.shopOrders.every(
+      (so) => so.status === "delivered",
+    );
+    if (allDelivered) {
+      order.orderStatus = "delivered";
+      if (order.paymentMethod?.toLowerCase() === "cod") {
         order.paymentStatus = "paid";
       }
     }
+
+    const { orderBreakdown, shopBreakdowns } = calculateOrderSettlement(order);
+    if (orderBreakdown) {
+      order.settlementBreakdown = {
+        ...orderBreakdown,
+        settledAt: allDelivered ? new Date() : order.settlementBreakdown?.settledAt || null,
+      };
+    }
+    order.shopOrders.forEach((so, idx) => {
+      if (shopBreakdowns[idx]) {
+        so.settlementBreakdown = {
+          ...shopBreakdowns[idx],
+          settledAt: so.status === "delivered" ? new Date() : null,
+        };
+      }
+    });
+
     await order.save();
     await DeliverAssignment.deleteOne({
       order: order._id,
@@ -1985,9 +2073,196 @@ const calculateGeoDistance = (lat1, lon1, lat2, lon2) => {
   return parseFloat((R * c).toFixed(1));
 };
 
+const computeRiderWalletData = async (riderId) => {
+  const [orders, payouts] = await Promise.all([
+    Order.find({
+      "shopOrders.assignDeliveryBoy": riderId,
+    })
+      .populate("deliveryAddress")
+      .populate("shopOrders.shop", "name address location city image commissionRate")
+      .populate("user", "fullName mobile")
+      .sort({ createdAt: -1 }),
+    Payout.find({
+      recipientRole: "deliveryBoy",
+      recipientUser: riderId,
+      status: "processed",
+    }).sort({ createdAt: -1 }),
+  ]);
+
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
+  const dayOfWeek = now.getDay();
+  const distanceToMonday = (dayOfWeek + 6) % 7;
+  const startOfWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() - distanceToMonday, 0, 0, 0);
+  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0);
+
+  const completedDeliveries = [];
+  const inProgressDeliveries = [];
+
+  orders.forEach((order) => {
+    const { shopBreakdowns } = resolveOrderSettlement(order);
+
+    order.shopOrders.forEach((shopOrder, idx) => {
+      if (shopOrder.assignDeliveryBoy?.toString() !== riderId.toString()) {
+        return;
+      }
+
+      const split = shopBreakdowns[idx] || {};
+      const distanceKm = Number(split.distanceKm) || 0;
+      const basePay = Number(split.riderBasePay) || Math.max(Number(shopOrder.deliveryFee) || 0, 40);
+      const distancePay = Number(split.riderDistancePay) || 0;
+      const tip = Number(split.riderTip) || 0;
+      const totalEarning = Number(split.riderTotalPayout) || (basePay + distancePay + tip);
+      const customerPaid = Number(split.customerPaid) || 0;
+      const isCod = order.paymentMethod?.toLowerCase() === "cod";
+      const codCashCollected = isCod ? Number(split.codCashCollected ?? customerPaid) : 0;
+
+      const deliveredAt = shopOrder.deliveredAt || shopOrder.updatedAt || order.updatedAt;
+
+      const itemRecord = {
+        orderId: order._id.toString(),
+        shopOrderId: shopOrder._id.toString(),
+        shopName: shopOrder.shop?.name || "Restaurant",
+        shopAddress: shopOrder.shop?.address || "",
+        shopImage: shopOrder.shop?.image || "",
+        customerName: order.deliveryAddress?.receiverName || order.user?.fullName || "Customer",
+        customerMobile: order.deliveryAddress?.mobileNumber || order.user?.mobile || "",
+        deliveryAddress: [order.deliveryAddress?.streetArea, order.deliveryAddress?.landmark, order.deliveryAddress?.city].filter(Boolean).join(", "),
+        itemCount: shopOrder.items?.reduce((s, it) => s + (Number(it.quantity) || 1), 0) || shopOrder.items?.length || 0,
+        items: shopOrder.items?.map((it) => ({ name: it.name, quantity: it.quantity, price: it.price })) || [],
+        distanceKm,
+        basePay,
+        distancePay,
+        tip,
+        totalEarning,
+        customerPaid,
+        codCashCollected,
+        paymentMethod: order.paymentMethod,
+        paymentStatus: order.paymentStatus,
+        status: shopOrder.status,
+        deliveredAt,
+        cookingInstruction: order.cookingInstruction,
+        isScheduled: order.isScheduled,
+        scheduledDate: order.scheduledDate,
+        scheduledTimeSlot: order.scheduledTimeSlot,
+        scheduledDeliveryTime: order.scheduledDeliveryTime,
+        scheduleNotes: order.scheduleNotes,
+        createdAt: order.createdAt,
+      };
+
+      if (shopOrder.status === "delivered") {
+        completedDeliveries.push(itemRecord);
+      } else if (shopOrder.status === "out for delivery" || shopOrder.status === "accepted") {
+        inProgressDeliveries.push(itemRecord);
+      }
+    });
+  });
+
+  let totalEarnings = 0;
+  let totalBasePay = 0;
+  let totalDistancePay = 0;
+  let todayEarnings = 0;
+  let weekEarnings = 0;
+  let monthEarnings = 0;
+  let totalTips = 0;
+  let totalDistanceKm = 0;
+  let codCashCollected = 0;
+
+  let todayDeliveriesCount = 0;
+  let weekDeliveriesCount = 0;
+  let monthDeliveriesCount = 0;
+
+  completedDeliveries.forEach((delivery) => {
+    const delDate = new Date(delivery.deliveredAt);
+    totalEarnings += delivery.totalEarning;
+    totalBasePay += delivery.basePay;
+    totalDistancePay += delivery.distancePay;
+    totalTips += delivery.tip;
+    totalDistanceKm += delivery.distanceKm;
+    codCashCollected += delivery.codCashCollected;
+
+    if (delDate >= startOfToday) {
+      todayEarnings += delivery.totalEarning;
+      todayDeliveriesCount++;
+    }
+    if (delDate >= startOfWeek) {
+      weekEarnings += delivery.totalEarning;
+      weekDeliveriesCount++;
+    }
+    if (delDate >= startOfMonth) {
+      monthEarnings += delivery.totalEarning;
+      monthDeliveriesCount++;
+    }
+  });
+
+  const totalWithdrawn = payouts
+    .filter((p) => p.type === "rider_cashout")
+    .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+  const codCashDeposited = payouts
+    .filter((p) => p.type === "cod_deposit")
+    .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+
+  const codCashInHand = Math.max(0, codCashCollected - codCashDeposited);
+  const netWalletBalance = totalEarnings - totalWithdrawn - codCashInHand;
+  const availableForCashout = Math.max(0, netWalletBalance);
+  const codSettlementDue = Math.max(0, -netWalletBalance);
+
+  const last7Days = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i, 0, 0, 0);
+    const nextDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i + 1, 0, 0, 0);
+    const dayDeliveries = completedDeliveries.filter((del) => {
+      const delTime = new Date(del.deliveredAt);
+      return delTime >= d && delTime < nextDay;
+    });
+    const dayEarnings = dayDeliveries.reduce((sum, del) => sum + del.totalEarning, 0);
+    last7Days.push({
+      date: d.toISOString().split("T")[0],
+      day: d.toLocaleDateString("en-US", { weekday: "short" }),
+      earnings: dayEarnings,
+      deliveries: dayDeliveries.length,
+    });
+  }
+
+  const totalDeliveries = completedDeliveries.length;
+  const avgPerOrder = totalDeliveries > 0 ? Math.round(totalEarnings / totalDeliveries) : 0;
+
+  return {
+    summary: {
+      totalEarnings,
+      totalBasePay,
+      totalDistancePay,
+      todayEarnings,
+      weekEarnings,
+      monthEarnings,
+      totalDeliveries,
+      todayDeliveries: todayDeliveriesCount,
+      weekDeliveries: weekDeliveriesCount,
+      monthDeliveries: monthDeliveriesCount,
+      totalTips,
+      totalDistanceKm: parseFloat(totalDistanceKm.toFixed(1)),
+      avgPerOrder,
+      inProgressCount: inProgressDeliveries.length,
+      codCashCollected,
+      codCashDeposited,
+      codCashInHand,
+      totalWithdrawn,
+      netWalletBalance,
+      availableForCashout,
+      codSettlementDue,
+    },
+    last7Days,
+    completedDeliveries,
+    inProgressDeliveries,
+    payoutHistory: payouts.slice(0, 20),
+  };
+};
+
 export const getDeliveryPartnerEarnings = async (req, res) => {
   try {
-    const user = await User.findById(req.userId).select("role fullName mobile email");
+    const user = await User.findById(req.userId).select(
+      "role fullName mobile email bankDetails vehicleType vehicleNumber deliveryOnboardingStatus"
+    );
     if (!user) {
       return res.status(404).json({
         success: false,
@@ -1995,130 +2270,7 @@ export const getDeliveryPartnerEarnings = async (req, res) => {
       });
     }
 
-    const orders = await Order.find({
-      "shopOrders.assignDeliveryBoy": req.userId,
-    })
-      .populate("deliveryAddress")
-      .populate("shopOrders.shop", "name address location city image")
-      .populate("user", "fullName mobile")
-      .sort({ createdAt: -1 });
-
-    const now = new Date();
-    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
-    const dayOfWeek = now.getDay();
-    const distanceToMonday = (dayOfWeek + 6) % 7;
-    const startOfWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() - distanceToMonday, 0, 0, 0);
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0);
-
-    const completedDeliveries = [];
-    const inProgressDeliveries = [];
-
-    orders.forEach((order) => {
-      order.shopOrders.forEach((shopOrder) => {
-        if (shopOrder.assignDeliveryBoy?.toString() !== req.userId.toString()) {
-          return;
-        }
-
-        const shopLat = shopOrder.shop?.location?.coordinates?.[1] || shopOrder.shop?.location?.latitude;
-        const shopLon = shopOrder.shop?.location?.coordinates?.[0] || shopOrder.shop?.location?.longitude;
-        const custLat = order.deliveryAddress?.latitude;
-        const custLon = order.deliveryAddress?.longitude;
-        const distanceKm = calculateGeoDistance(shopLat, shopLon, custLat, custLon);
-
-        const basePay = Math.max(Number(shopOrder.deliveryFee) || 0, 40);
-        const distancePay = distanceKm > 2 ? Math.round((distanceKm - 2) * 10) : 0;
-        const tip = order.shopOrders.length > 0 ? Math.round((Number(order.tipAmount) || 0) / order.shopOrders.length) : (Number(order.tipAmount) || 0);
-        const totalEarning = basePay + distancePay + tip;
-
-        const deliveredAt = shopOrder.deliveredAt || shopOrder.updatedAt || order.updatedAt;
-
-        const itemRecord = {
-          orderId: order._id.toString(),
-          shopOrderId: shopOrder._id.toString(),
-          shopName: shopOrder.shop?.name || "Restaurant",
-          shopAddress: shopOrder.shop?.address || "",
-          shopImage: shopOrder.shop?.image || "",
-          customerName: order.deliveryAddress?.receiverName || order.user?.fullName || "Customer",
-          customerMobile: order.deliveryAddress?.mobileNumber || order.user?.mobile || "",
-          deliveryAddress: [order.deliveryAddress?.streetArea, order.deliveryAddress?.landmark, order.deliveryAddress?.city].filter(Boolean).join(", "),
-          itemCount: shopOrder.items?.reduce((s, it) => s + (Number(it.quantity) || 1), 0) || shopOrder.items?.length || 0,
-          items: shopOrder.items?.map((it) => ({ name: it.name, quantity: it.quantity, price: it.price })) || [],
-          distanceKm,
-          basePay,
-          distancePay,
-          tip,
-          totalEarning,
-          paymentMethod: order.paymentMethod,
-          paymentStatus: order.paymentStatus,
-          status: shopOrder.status,
-          deliveredAt,
-          cookingInstruction: order.cookingInstruction,
-        isScheduled: order.isScheduled,
-        scheduledDate: order.scheduledDate,
-        scheduledTimeSlot: order.scheduledTimeSlot,
-        scheduledDeliveryTime: order.scheduledDeliveryTime,
-        scheduleNotes: order.scheduleNotes,
-        createdAt: order.createdAt,
-        };
-
-        if (shopOrder.status === "delivered") {
-          completedDeliveries.push(itemRecord);
-        } else if (shopOrder.status === "out for delivery" || shopOrder.status === "accepted") {
-          inProgressDeliveries.push(itemRecord);
-        }
-      });
-    });
-
-    let totalEarnings = 0;
-    let todayEarnings = 0;
-    let weekEarnings = 0;
-    let monthEarnings = 0;
-    let totalTips = 0;
-    let totalDistanceKm = 0;
-
-    let todayDeliveriesCount = 0;
-    let weekDeliveriesCount = 0;
-    let monthDeliveriesCount = 0;
-
-    completedDeliveries.forEach((delivery) => {
-      const delDate = new Date(delivery.deliveredAt);
-      totalEarnings += delivery.totalEarning;
-      totalTips += delivery.tip;
-      totalDistanceKm += delivery.distanceKm;
-
-      if (delDate >= startOfToday) {
-        todayEarnings += delivery.totalEarning;
-        todayDeliveriesCount++;
-      }
-      if (delDate >= startOfWeek) {
-        weekEarnings += delivery.totalEarning;
-        weekDeliveriesCount++;
-      }
-      if (delDate >= startOfMonth) {
-        monthEarnings += delivery.totalEarning;
-        monthDeliveriesCount++;
-      }
-    });
-
-    const last7Days = [];
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i, 0, 0, 0);
-      const nextDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i + 1, 0, 0, 0);
-      const dayDeliveries = completedDeliveries.filter((del) => {
-        const delTime = new Date(del.deliveredAt);
-        return delTime >= d && delTime < nextDay;
-      });
-      const dayEarnings = dayDeliveries.reduce((sum, del) => sum + del.totalEarning, 0);
-      last7Days.push({
-        date: d.toISOString().split("T")[0],
-        day: d.toLocaleDateString("en-US", { weekday: "short" }),
-        earnings: dayEarnings,
-        deliveries: dayDeliveries.length,
-      });
-    }
-
-    const totalDeliveries = completedDeliveries.length;
-    const avgPerOrder = totalDeliveries > 0 ? Math.round(totalEarnings / totalDeliveries) : 0;
+    const walletData = await computeRiderWalletData(req.userId);
 
     return res.status(200).json({
       success: true,
@@ -2126,24 +2278,12 @@ export const getDeliveryPartnerEarnings = async (req, res) => {
         id: user._id,
         name: user.fullName,
         mobile: user.mobile,
+        vehicleType: user.vehicleType || "",
+        vehicleNumber: user.vehicleNumber || "",
+        deliveryOnboardingStatus: user.deliveryOnboardingStatus || "not_submitted",
+        bankDetails: user.bankDetails || null,
       },
-      summary: {
-        totalEarnings,
-        todayEarnings,
-        weekEarnings,
-        monthEarnings,
-        totalDeliveries,
-        todayDeliveries: todayDeliveriesCount,
-        weekDeliveries: weekDeliveriesCount,
-        monthDeliveries: monthDeliveriesCount,
-        totalTips,
-        totalDistanceKm: parseFloat(totalDistanceKm.toFixed(1)),
-        avgPerOrder,
-        inProgressCount: inProgressDeliveries.length,
-      },
-      last7Days,
-      completedDeliveries,
-      inProgressDeliveries,
+      ...walletData,
     });
   } catch (error) {
     console.error("Get Delivery Partner Earnings Error:", error);
@@ -2151,6 +2291,113 @@ export const getDeliveryPartnerEarnings = async (req, res) => {
       success: false,
       message: "Failed to fetch delivery earnings",
       error: error.message,
+    });
+  }
+};
+
+export const requestDeliveryPayout = async (req, res) => {
+  try {
+    const { amount, accountDetails, note } = req.body;
+    const walletData = await computeRiderWalletData(req.userId);
+    const available = walletData.summary.availableForCashout;
+
+    const reqAmount =
+      amount !== undefined && amount !== "" ? Math.round(Number(amount)) : available;
+
+    if (!Number.isFinite(reqAmount) || reqAmount <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter a valid payout amount.",
+      });
+    }
+    if (reqAmount > available) {
+      return res.status(400).json({
+        success: false,
+        message: `Insufficient withdrawable balance. Available: ₹${available}`,
+      });
+    }
+    if (!String(accountDetails || "").trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid UPI ID or bank account.",
+      });
+    }
+
+    const payout = await Payout.create({
+      recipientRole: "deliveryBoy",
+      recipientUser: req.userId,
+      type: "rider_cashout",
+      amount: reqAmount,
+      accountDetails: String(accountDetails).trim(),
+      note: String(note || "Delivery Partner Instant Cashout").trim(),
+      status: "processed",
+      referenceId: `VINGO_RIDER_${Date.now()}`,
+      createdBy: req.userId,
+      processedAt: new Date(),
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: `₹${reqAmount.toLocaleString("en-IN")} transferred to ${accountDetails}!`,
+      payout,
+      availableForCashout: Math.max(0, available - reqAmount),
+    });
+  } catch (error) {
+    console.error("Rider Payout Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to process rider cashout: " + error.message,
+    });
+  }
+};
+
+export const settleDeliveryCodCash = async (req, res) => {
+  try {
+    const { amount, accountDetails, note } = req.body;
+    const walletData = await computeRiderWalletData(req.userId);
+    const dueAmount = walletData.summary.codSettlementDue;
+
+    if (dueAmount <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "No COD cash deposit is currently due.",
+      });
+    }
+
+    const depositAmount =
+      amount !== undefined && amount !== "" ? Math.round(Number(amount)) : dueAmount;
+
+    if (!Number.isFinite(depositAmount) || depositAmount <= 0 || depositAmount > dueAmount) {
+      return res.status(400).json({
+        success: false,
+        message: `Deposit amount must be between ₹1 and ₹${dueAmount}.`,
+      });
+    }
+
+    const payout = await Payout.create({
+      recipientRole: "deliveryBoy",
+      recipientUser: req.userId,
+      type: "cod_deposit",
+      amount: depositAmount,
+      accountDetails: String(accountDetails || "vingo.cod@icici").trim(),
+      note: String(note || "COD Floating Cash Settlement to Vingo").trim(),
+      status: "processed",
+      referenceId: `VINGO_COD_${Date.now()}`,
+      createdBy: req.userId,
+      processedAt: new Date(),
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: `COD cash deposit of ₹${depositAmount.toLocaleString("en-IN")} settled successfully!`,
+      payout,
+      codSettlementDue: Math.max(0, dueAmount - depositAmount),
+    });
+  } catch (error) {
+    console.error("Rider COD Deposit Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to settle COD cash: " + error.message,
     });
   }
 };

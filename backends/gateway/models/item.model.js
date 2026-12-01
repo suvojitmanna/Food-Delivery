@@ -7,39 +7,37 @@ const itemSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
-
     image: {
       type: String,
       required: true,
     },
-
     description: {
       type: String,
       trim: true,
       default: "",
     },
-
     price: {
       type: Number,
       required: true,
       min: 0,
     },
-
     originalPrice: {
       type: Number,
       default: 0,
     },
-
     gst: {
       type: Number,
-      default: 0, 
+      default: 0,
     },
-
     hasPackingFee: {
       type: Boolean,
       default: false,
     },
-
+    packingFee: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
     category: {
       type: String,
       required: true,
@@ -73,62 +71,51 @@ const itemSchema = new mongoose.Schema(
         "Italian",
       ],
     },
-
     shop: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Shop",
       required: true,
     },
-
     type: {
       type: String,
       enum: ["Veg", "Non-Veg"],
     },
-
     isAvailable: {
       type: Boolean,
       default: true,
     },
-
     isFeatured: {
       type: Boolean,
       default: false,
     },
-
     rating: {
       type: Number,
       default: 0,
       min: 0,
       max: 5,
     },
-
     totalReviews: {
       type: Number,
       default: 0,
     },
-
     preparationTime: {
       type: Number,
       default: 15,
     },
-
     dailyQuantity: {
       type: Number,
       default: null,
       min: 0,
     },
-
     remainingQuantity: {
       type: Number,
       default: null,
       min: 0,
     },
-
     lastQuantityResetDate: {
       type: String,
       default: "",
     },
-
     autoOutOfStock: {
       type: Boolean,
       default: false,
@@ -136,7 +123,7 @@ const itemSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-  }
+  },
 );
 
 const Item = mongoose.model("Item", itemSchema);

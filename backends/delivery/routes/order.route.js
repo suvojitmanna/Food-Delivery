@@ -9,6 +9,8 @@ import {
   getCurrentOrder,
   getDeliveryAssignment,
   getDeliveryPartnerEarnings,
+  requestDeliveryPayout,
+  settleDeliveryCodCash,
   getOrderById,
   getPlaceOrder,
   paymentFailed,
@@ -36,6 +38,8 @@ orderRouter.get("/my-orders", isAuth, getPlaceOrder);
 orderRouter.get("/get-assignment", isAuth, getDeliveryAssignment);
 orderRouter.get("/get-current-order", isAuth, getCurrentOrder);
 orderRouter.get("/delivery-earnings", isAuth, getDeliveryPartnerEarnings);
+orderRouter.post("/delivery-payout", isAuth, requestDeliveryPayout);
+orderRouter.post("/delivery-cod-settle", isAuth, settleDeliveryCodCash);
 orderRouter.post("/update-status/:orderId/:shopId", isAuth, updateOrderStatus);
 orderRouter.get("/assignment/:assignmentId", isAuth, getAssignment);
 orderRouter.get("/accept-order/:assignmentId", isAuth, acceptOrder);

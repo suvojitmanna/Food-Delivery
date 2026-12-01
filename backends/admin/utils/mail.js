@@ -423,3 +423,79 @@ export const sendDeliveryOtpMail = async (user, otp) => {
         return false;
     }
 };
+
+export const sendDeliveryVerificationEmail = async ({
+    email,
+    fullName = "Partner",
+    action = "verify",
+    note = "",
+}) => {
+    try {
+        if (!email) return false;
+        const isVerified = action === "verify";
+        const isRejected = action === "reject";
+        const statusTitle = isVerified
+            ? "Delivery Partner Account Verified!"
+            : isRejected
+                ? "Action Required: KYC Verification Rejected"
+                : "Delivery Partner Account Paused for Review";
+        const accentColor = isVerified ? "#10B981" : isRejected ? "#E23744" : "#F59E0B";
+        const bodyText = isVerified
+            ? "Congratulations! Vingo Admin has verified your KYC, vehicle, and bank payout documents. You are now LIVE and can turn on your duty status to receive and deliver orders."
+            : isRejected
+                ? "Your delivery partner application requires updates before activation. Please open the Vingo Delivery Partner portal, review the admin feedback below, and resubmit your details."
+                : "Your delivery partner account has been temporarily placed under review by Vingo Admin.";
+
+        await transporter.sendMail({
+            from: `"Vingo Fleet Operations" <${process.env.SMTP_USER}>`,
+            to: email,
+            subject: isVerified
+                ? "✅ You are Verified! Start Delivering on Vingo"
+                : isRejected
+                    ? "⚠️ Action Required on Your Vingo Rider KYC"
+                    : "⏸️ Vingo Rider Account Placed Under Review",
+            html: `
+                <!DOCTYPE html>
+                <html>
+                    <body style="margin:0;padding:0;background-color:#09090b;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+                        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color:#09090b;padding:40px 20px;">
+                            <tr>
+                                <td align="center">
+                                    <table width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width:480px;background-color:#18181b;border:1px solid rgba(255,255,255,0.08);border-radius:20px;padding:34px 28px;">
+                                        <tr>
+                                            <td align="center" style="padding-bottom:18px;">
+                                                <h1 style="margin:0;font-size:30px;font-weight:900;color:#E23744;">Vingo</h1>
+                                                <span style="display:inline-block;margin-top:8px;padding:4px 12px;border-radius:999px;background-color:${accentColor}20;border:1px solid ${accentColor}50;color:${accentColor};font-size:11px;font-weight:800;text-transform:uppercase;">
+                                                    🛵 Delivery Fleet Verification
+                                                </span>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td align="center" style="padding-bottom:16px;">
+                                                <h2 style="margin:0;font-size:20px;font-weight:800;color:#ffffff;">${statusTitle}</h2>
+                                                <p style="margin:10px 0 0 0;font-size:14px;color:#d4d4d8;line-height:1.6;">
+                                                    Hello <strong style="color:#ffffff;">${fullName}</strong>, ${bodyText}
+                                                </p>
+                                            </td>
+                                        </tr>
+                                        ${note ? `
+                                        <tr>
+                                            <td style="padding:14px 16px;background-color:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.1);border-radius:12px;">
+                                                <p style="margin:0;font-size:12px;color:#a1a1aa;font-weight:700;text-transform:uppercase;">Admin Note</p>
+                                                <p style="margin:6px 0 0 0;font-size:13px;color:#ffffff;line-height:1.5;">${note}</p>
+                                            </td>
+                                        </tr>` : ""}
+                                    </table>
+                                </td>
+                            </tr>
+                        </table>
+                    </body>
+                </html>
+            `,
+        });
+        return true;
+    } catch (error) {
+        console.error("sendDeliveryVerificationEmail Error:", error.message);
+        return false;
+    }
+};

@@ -8,6 +8,8 @@ const PaymentFailureModal = ({
   onPayWithCOD,
   onRetryOnline,
   isProcessing = false,
+  allowCOD = true,
+  codDisabledReason = "",
 }) => {
   if (!isOpen) return null;
 
@@ -62,25 +64,34 @@ const PaymentFailureModal = ({
               ₹{Number(totalAmount).toFixed(2)}
             </span>
           </div>
-          <div className="text-xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/40 rounded-xl px-3 py-2 font-medium flex items-center gap-2">
-            <span>💡</span>
-            <span>Don&apos;t let your food wait! Would you like to switch to Cash on Delivery (COD) instead?</span>
-          </div>
+          {allowCOD ? (
+            <div className="text-xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/40 rounded-xl px-3 py-2 font-medium flex items-center gap-2">
+              <span>💡</span>
+              <span>Don&apos;t let your food wait! Would you like to switch to Cash on Delivery (COD) instead?</span>
+            </div>
+          ) : (
+            <div className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/40 rounded-xl px-3 py-2 font-medium flex items-center gap-2">
+              <FiInfo className="shrink-0" size={14} />
+              <span>{codDisabledReason || "Cash on Delivery is currently disabled. Please retry online payment."}</span>
+            </div>
+          )}
         </div>
 
         <div className="space-y-2.5 pt-1">
-          <button
-            onClick={onPayWithCOD}
-            disabled={isProcessing}
-            className="w-full py-3.5 px-4 rounded-2xl bg-[#24963F] hover:bg-[#1f8236] disabled:opacity-50 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20 active:scale-[0.99] transition cursor-pointer"
-          >
-            <FaMoneyBillWave size={17} />
-            <span>
-              {isProcessing
-                ? "Placing Order with COD..."
-                : "Switch to Cash on Delivery (COD)"}
-            </span>
-          </button>
+          {allowCOD && (
+            <button
+              onClick={onPayWithCOD}
+              disabled={isProcessing}
+              className="w-full py-3.5 px-4 rounded-2xl bg-[#24963F] hover:bg-[#1f8236] disabled:opacity-50 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20 active:scale-[0.99] transition cursor-pointer"
+            >
+              <FaMoneyBillWave size={17} />
+              <span>
+                {isProcessing
+                  ? "Placing Order with COD..."
+                  : "Switch to Cash on Delivery (COD)"}
+              </span>
+            </button>
+          )}
 
           <button
             onClick={onRetryOnline}

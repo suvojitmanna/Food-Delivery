@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from "react";
+import axios from "axios";
 import { motion, AnimatePresence } from "framer-motion";
 import { FaStar } from "react-icons/fa";
 import {
@@ -13,13 +14,14 @@ import {
   FiChevronDown,
   FiNavigation,
   FiCheckCircle,
-  FiSun,
-  FiMoon,
+  FiTag,
+  FiInfo,
+  FiCopy,
+  FiCheck,
 } from "react-icons/fi";
 import { useNavigate, useParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { addToCart, removeFromCart, setShopSchedule, clearShopSchedule } from "../redux/cartSlice";
-import { toggleTheme } from "../redux/userSlice";
 import { calculateShopsDeliveryMetrics } from "../utils/location";
 import {
   getAvailableDates,
@@ -29,11 +31,11 @@ import {
   isShopCurrentlyOpen,
 } from "../utils/scheduleHelper";
 import ScheduleSlotPicker from "./ScheduleSlotPicker";
-import { glassToast } from "../config";
+import { glassToast, serverUrl } from "../config";
+import { normalizeCoupons } from "../utils/dummyCoupons";
 
 const MenuCard = () => {
   const { id, shopId } = useParams();
-  const { theme } = useSelector((state) => state.user);
   const modalRef = useRef();
   const searchInputRef = useRef();
   const [expandedItem, setExpandedItem] = useState(null);
@@ -292,6 +294,46 @@ const MenuCard = () => {
   }, [rawFilteredItems, searchQuery]);
 
   const targetShopId = shop?._id || id || shopId;
+  const [shopCoupons, setShopCoupons] = useState([]);
+  const [copiedCouponCode, setCopiedCouponCode] = useState("");
+  const [expandedCouponTerms, setExpandedCouponTerms] = useState({});
+  const [showOffers, setShowOffers] = useState(false);
+
+  useEffect(() => {
+    if (!targetShopId) return;
+    let ignore = false;
+    const fetchShopCoupons = async () => {
+      try {
+        const { data } = await axios.get(`${serverUrl}/api/coupon/available`, {
+          params: { shopId: targetShopId },
+          withCredentials: true,
+        });
+        if (!ignore && data.success && Array.isArray(data.coupons)) {
+          setShopCoupons(normalizeCoupons(data.coupons));
+        }
+      } catch {
+        if (!ignore) setShopCoupons([]);
+      }
+    };
+    fetchShopCoupons();
+    const handleRefresh = () => fetchShopCoupons();
+    window.addEventListener("coupons-updated", handleRefresh);
+    return () => {
+      ignore = true;
+      window.removeEventListener("coupons-updated", handleRefresh);
+    };
+  }, [targetShopId]);
+
+  const handleCopyCouponCode = (code) => {
+    navigator.clipboard?.writeText(code);
+    setCopiedCouponCode(code);
+    glassToast(`Code "${code}" copied to clipboard!`, "success");
+    setTimeout(() => setCopiedCouponCode(""), 2000);
+  };
+
+  const toggleCouponTerms = (couponId) => {
+    setExpandedCouponTerms((prev) => ({ ...prev, [couponId]: !prev[couponId] }));
+  };
   const cartCount = useMemo(
     () => carts[targetShopId]?.items || {},
     [carts, targetShopId],
@@ -440,19 +482,6 @@ const MenuCard = () => {
             )}
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => dispatch(toggleTheme())}
-              aria-label="Toggle theme"
-              title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
-              className="w-10 h-10 bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 rounded-full flex items-center justify-center text-gray-700 dark:text-zinc-200 transition-colors cursor-pointer"
-            >
-              {theme === "dark" ? (
-                <FiSun className="text-lg text-amber-400" />
-              ) : (
-                <FiMoon className="text-lg text-slate-700" />
-              )}
-            </button>
             <button
               type="button"
               onClick={handleShare}
@@ -624,11 +653,10 @@ const MenuCard = () => {
                         {showOtherBranches ? "Hide" : "Switch"}
                       </span>
                       <FiChevronDown
-                        className={`text-sm text-gray-500 dark:text-zinc-400 group-hover:text-[#ff4d2d] transition-transform duration-300 ${
-                          showOtherBranches
-                            ? "rotate-180 text-[#ff4d2d]"
-                            : ""
-                        }`}
+                        className={`text-sm text-gray-500 dark:text-zinc-400 group-hover:text-[#ff4d2d] transition-transform duration-300 ${showOtherBranches
+                          ? "rotate-180 text-[#ff4d2d]"
+                          : ""
+                          }`}
                       />
                     </div>
                   </button>
@@ -647,9 +675,9 @@ const MenuCard = () => {
                             const isBranchOpen = isShopCurrentlyOpen(outlet);
                             const hasDifferentBrand = Boolean(
                               outlet.name &&
-                                shop?.name &&
-                                outlet.name.toLowerCase().trim() !==
-                                  shop.name.toLowerCase().trim()
+                              shop?.name &&
+                              outlet.name.toLowerCase().trim() !==
+                              shop.name.toLowerCase().trim()
                             );
                             const branchTitle = hasDifferentBrand
                               ? outlet.outletName
@@ -689,18 +717,16 @@ const MenuCard = () => {
 
                                 <div className="flex items-center gap-1.5 shrink-0">
                                   <span
-                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                                      isBranchOpen
-                                        ? "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200/80 dark:border-emerald-800/60"
-                                        : "bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border-rose-200/80 dark:border-rose-800/60"
-                                    }`}
+                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${isBranchOpen
+                                      ? "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200/80 dark:border-emerald-800/60"
+                                      : "bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border-rose-200/80 dark:border-rose-800/60"
+                                      }`}
                                   >
                                     <span
-                                      className={`w-1.5 h-1.5 rounded-full ${
-                                        isBranchOpen
-                                          ? "bg-emerald-500"
-                                          : "bg-rose-500"
-                                      }`}
+                                      className={`w-1.5 h-1.5 rounded-full ${isBranchOpen
+                                        ? "bg-emerald-500"
+                                        : "bg-rose-500"
+                                        }`}
                                     />
                                     <span>{isBranchOpen ? "Open" : "Closed"}</span>
                                   </span>
@@ -995,6 +1021,110 @@ const MenuCard = () => {
                 )}
               </AnimatePresence>
             </div>
+
+            {shopCoupons.length > 0 && (
+              <div className="rounded-2xl w-full bg-white dark:bg-zinc-900/80 border border-slate-200/70 dark:border-zinc-800/80 p-3.5 sm:p-4 shadow-[0_4px_20px_rgba(0,0,0,0.03)] dark:shadow-none">
+                <button
+                  type="button"
+                  onClick={() => setShowOffers((prev) => !prev)}
+                  aria-expanded={showOffers}
+                  className="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="w-7 h-7 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-[#E23744] flex items-center justify-center">
+                      <FiTag size={14} />
+                    </span>
+                    <h3 className="text-xs sm:text-sm font-black text-gray-900 dark:text-white tracking-tight">
+                      Available Offers ({shopCoupons.length})
+                    </h3>
+                  </div>
+                  <FiChevronDown
+                    size={16}
+                    className={`text-gray-500 dark:text-zinc-400 transition-transform duration-200 ${showOffers ? "rotate-180 text-[#E23744] dark:text-rose-400" : ""
+                      }`}
+                  />
+                </button>
+
+                <AnimatePresence initial={false}>
+                  {showOffers && (
+                    <motion.div
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.2 }}
+                      className="overflow-hidden"
+                    >
+                      <div className="space-y-2.5 pt-3">
+                        {shopCoupons.map((coupon) => {
+                          const isTermsOpen = Boolean(expandedCouponTerms[coupon.id]);
+                          const isCopied = copiedCouponCode === coupon.code;
+                          return (
+                            <div
+                              key={coupon.id}
+                              className="rounded-xl border border-slate-200/80 dark:border-zinc-800 bg-slate-50/60 dark:bg-zinc-950/40 p-3 space-y-2"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <span className="px-2.5 py-0.5 rounded-lg border border-dashed border-[#E23744]/70 dark:border-rose-500/50 bg-red-50/80 dark:bg-rose-500/10 text-[#E23744] dark:text-rose-400 font-black text-[11px] font-mono uppercase tracking-wider truncate">
+                                    {coupon.code}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCopyCouponCode(coupon.code)}
+                                    title="Copy coupon code"
+                                    className="p-1 rounded-md text-gray-500 hover:text-[#E23744] dark:text-zinc-400 dark:hover:text-rose-300 cursor-pointer shrink-0"
+                                  >
+                                    {isCopied ? (
+                                      <FiCheck size={12} className="text-emerald-600 dark:text-emerald-400" />
+                                    ) : (
+                                      <FiCopy size={12} />
+                                    )}
+                                  </button>
+                                </div>
+                                {coupon.tag && (
+                                  <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 shrink-0">
+                                    {coupon.tag}
+                                  </span>
+                                )}
+                              </div>
+
+                              <div>
+                                <p className="text-xs font-extrabold text-gray-900 dark:text-zinc-100">
+                                  {coupon.title}
+                                </p>
+                                <p className="text-[11px] text-gray-600 dark:text-zinc-400 mt-0.5">
+                                  {coupon.description}
+                                </p>
+                              </div>
+
+                              <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-200/60 dark:border-zinc-800/80 text-[11px]">
+                                <span className="text-gray-500 dark:text-zinc-400 font-medium">
+                                  {coupon.expiry}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => toggleCouponTerms(coupon.id)}
+                                  className="font-bold text-[#E23744] dark:text-rose-400 hover:underline flex items-center gap-1 cursor-pointer"
+                                >
+                                  <FiInfo size={12} />
+                                  <span>{isTermsOpen ? "Hide Terms & Conditions" : "Terms & Conditions"}</span>
+                                </button>
+                              </div>
+
+                              {isTermsOpen && (
+                                <div className="p-2.5 rounded-lg bg-white dark:bg-zinc-900 text-[11px] text-gray-600 dark:text-zinc-300 border border-slate-200/80 dark:border-zinc-800 font-medium whitespace-pre-line leading-relaxed">
+                                  {coupon.terms}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            )}
           </div>
 
           <div className="lg:col-span-7 xl:col-span-8 space-y-4">
@@ -1374,9 +1504,16 @@ const MenuCard = () => {
                               <h3 className="text-[17px] sm:text-[19px] font-bold text-gray-800 dark:text-zinc-100 leading-snug">
                                 {item.name}
                               </h3>
-                              <p className="text-[15px] sm:text-[16px] font-bold text-gray-900 dark:text-white mt-1.5">
-                                ₹{item.price}
-                              </p>
+                              <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                                <p className="text-[15px] sm:text-[16px] font-bold text-gray-900 dark:text-white">
+                                  ₹{item.price}
+                                </p>
+                                {item.hasPackingFee && (
+                                  <span className="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/50 text-[10px] font-bold tabular-nums">
+                                    + ₹{Number(item.packingFee) > 0 ? item.packingFee : 10} packing
+                                  </span>
+                                )}
+                              </div>
                               <div className="flex flex-wrap items-center gap-2 mt-2.5">
                                 <div className={`flex items-center gap-1 px-1.5 py-0.5 rounded text-white text-[11px] font-bold ${item.type?.toLowerCase() === "veg" ? "bg-[#24963F]" : "bg-[#E23744]"}`}>
                                   <span>{item.rating || "4.0"}</span>
@@ -1392,8 +1529,8 @@ const MenuCard = () => {
                                 ) : hasDailyLimit ? (
                                   <span
                                     className={`px-2 py-0.5 rounded-md text-[11px] font-bold border tabular-nums ${remaining <= 5
-                                        ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800"
-                                        : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800"
+                                      ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800"
+                                      : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800"
                                       }`}
                                   >
                                     {remaining <= 5
@@ -1477,10 +1614,10 @@ const MenuCard = () => {
                                             : "Add one more"
                                       }
                                       className={`w-1/3 h-full flex items-center justify-center text-xl font-bold ${isOutOfStock || reachedMaxStock
-                                          ? "text-gray-300 dark:text-zinc-600 cursor-not-allowed"
-                                          : item.type?.toLowerCase() === "veg"
-                                            ? "text-[#1D8F24] hover:bg-green-50 dark:hover:bg-green-950/30 cursor-pointer"
-                                            : "text-[#E23744] hover:bg-red-50 dark:hover:bg-rose-950/30 cursor-pointer"
+                                        ? "text-gray-300 dark:text-zinc-600 cursor-not-allowed"
+                                        : item.type?.toLowerCase() === "veg"
+                                          ? "text-[#1D8F24] hover:bg-green-50 dark:hover:bg-green-950/30 cursor-pointer"
+                                          : "text-[#E23744] hover:bg-red-50 dark:hover:bg-rose-950/30 cursor-pointer"
                                         }`}
                                     >
                                       +
@@ -1670,10 +1807,10 @@ const MenuCard = () => {
                                 onClick={() => handleAdd(item)}
                                 disabled={isOutOfStock || reachedMaxStock}
                                 className={`w-1/3 h-full flex items-center justify-center text-xl font-bold ${isOutOfStock || reachedMaxStock
-                                    ? "text-gray-300 dark:text-zinc-600 cursor-not-allowed"
-                                    : item.type?.toLowerCase() === "veg"
-                                      ? "text-[#1D8F24] hover:bg-green-50 dark:hover:bg-green-950/30 cursor-pointer"
-                                      : "text-[#E23744] hover:bg-red-50 dark:hover:bg-rose-950/30 cursor-pointer"
+                                  ? "text-gray-300 dark:text-zinc-600 cursor-not-allowed"
+                                  : item.type?.toLowerCase() === "veg"
+                                    ? "text-[#1D8F24] hover:bg-green-50 dark:hover:bg-green-950/30 cursor-pointer"
+                                    : "text-[#E23744] hover:bg-red-50 dark:hover:bg-rose-950/30 cursor-pointer"
                                   }`}
                               >
                                 +
@@ -1822,6 +1959,11 @@ const MenuCard = () => {
                     <p className="text-lg font-bold text-gray-900 dark:text-white">
                       ₹{modalItem.price}
                     </p>
+                    {modalItem.hasPackingFee && (
+                      <span className="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/50 text-xs font-bold tabular-nums">
+                        + ₹{Number(modalItem.packingFee) > 0 ? modalItem.packingFee : 10} packing
+                      </span>
+                    )}
                     {isOutOfStock ? (
                       <span className="px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900 text-xs font-bold">
                         Out of Stock
@@ -1864,10 +2006,10 @@ const MenuCard = () => {
                           onClick={() => handleAdd(modalItem)}
                           disabled={isOutOfStock || reachedMaxStock}
                           className={`w-1/3 h-full flex items-center justify-center text-2xl font-bold ${isOutOfStock || reachedMaxStock
-                              ? "text-gray-300 dark:text-zinc-600 cursor-not-allowed"
-                              : modalItem.type?.toLowerCase() === "veg"
-                                ? "text-[#1D8F24] hover:bg-green-50 dark:hover:bg-green-950/30 cursor-pointer"
-                                : "text-[#E23744] hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
+                            ? "text-gray-300 dark:text-zinc-600 cursor-not-allowed"
+                            : modalItem.type?.toLowerCase() === "veg"
+                              ? "text-[#1D8F24] hover:bg-green-50 dark:hover:bg-green-950/30 cursor-pointer"
+                              : "text-[#E23744] hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
                             }`}
                         >
                           +

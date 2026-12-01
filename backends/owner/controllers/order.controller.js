@@ -4,14 +4,17 @@ import Item from "../models/item.model.js";
 import User from "../models/user.model.js";
 import DeliverAssignment from "../models/deliveryAssignment.model.js";
 import Coupon from "../models/coupon.model.js";
+import PlatformSettings from "../models/platformSettings.model.js";
 import "../models/address.model.js";
 import mongoose from "mongoose";
 import { sendDeliveryOtpMail } from "../utils/mail.js";
+import { validateCodAvailability } from "../../../shared/utils/platformSettings.js";
 import {
   emitItemStockUpdates,
   reserveOrderItemsStock,
   restoreOrderItemsStock,
 } from "../../../shared/utils/itemStock.js";
+import { calculateOrderSettlement } from "../../../shared/utils/moneyDistribution.js";
 import dotenv from "dotenv";
 import Razorpay from "razorpay";
 import crypto from "crypto";
@@ -210,9 +213,27 @@ export const placeOrder = async (req, res) => {
       }
     }
 
+    const groupedShopIds = Object.keys(groupedItems);
+    const shopDocs = await Shop.find({ _id: { $in: groupedShopIds } }).populate("owner");
+    const shopDocMap = new Map(shopDocs.map((s) => [s._id.toString(), s]));
+
+    if (paymentMethod === "cod") {
+      const codCheck = await validateCodAvailability(
+        PlatformSettings,
+        groupedShopIds.map((id) => shopDocMap.get(id)).filter(Boolean)
+      );
+      if (!codCheck.allowed) {
+        return res.status(400).json({
+          success: false,
+          code: codCheck.code,
+          message: codCheck.message,
+        });
+      }
+    }
+
     const shopOrders = await Promise.all(
-      Object.keys(groupedItems).map(async (shopId) => {
-        const shop = await Shop.findById(shopId).populate("owner");
+      groupedShopIds.map(async (shopId) => {
+        const shop = shopDocMap.get(shopId) || (await Shop.findById(shopId).populate("owner"));
         if (!shop) {
           throw new Error("Shop not found");
         }
@@ -1274,7 +1295,31 @@ export const updateOrderStatus = async (req, res) => {
     } else if (status === "ready" || status === "picked" || status === "picked_up") {
       order.orderStatus = "ready";
     } else if (status === "delivered") {
-      order.orderStatus = "delivered";
+      shopOrder.deliveredAt = shopOrder.deliveredAt || new Date();
+      const allDelivered = order.shopOrders.every(
+        (so) => so.status === "delivered"
+      );
+      if (allDelivered) {
+        order.orderStatus = "delivered";
+        if (order.paymentMethod?.toLowerCase() === "cod") {
+          order.paymentStatus = "paid";
+        }
+      }
+      const { orderBreakdown, shopBreakdowns } = calculateOrderSettlement(order);
+      if (orderBreakdown) {
+        order.settlementBreakdown = {
+          ...orderBreakdown,
+          settledAt: new Date(),
+        };
+      }
+      order.shopOrders.forEach((so, idx) => {
+        if (shopBreakdowns[idx]) {
+          so.settlementBreakdown = {
+            ...shopBreakdowns[idx],
+            settledAt: so.status === "delivered" ? new Date() : null,
+          };
+        }
+      });
     }
 
     let deliveryBoyPayload = [];
@@ -1308,6 +1353,8 @@ export const updateOrderStatus = async (req, res) => {
           try {
             nearbyDeliveryBoys = await User.find({
               role: "deliveryBoy",
+              deliveryOnboardingStatus: "verified",
+              isDutyOnline: { $ne: false },
               location: {
                 $near: {
                   $geometry: {
@@ -1324,7 +1371,11 @@ export const updateOrderStatus = async (req, res) => {
         }
 
         if (!nearbyDeliveryBoys || nearbyDeliveryBoys.length === 0) {
-          nearbyDeliveryBoys = await User.find({ role: "deliveryBoy" });
+          nearbyDeliveryBoys = await User.find({
+            role: "deliveryBoy",
+            deliveryOnboardingStatus: "verified",
+            isDutyOnline: { $ne: false },
+          });
         }
 
         const nearbyIds = nearbyDeliveryBoys.map((boy) => boy._id);

@@ -9,6 +9,8 @@ import {
   updateShopStatus,
   deleteShop,
   getAllDeliveryBoys,
+  getDeliveryBoyFullDetails,
+  verifyDeliveryBoy,
   updateDeliveryBoy,
   deleteDeliveryBoy,
   getAllUsers,
@@ -23,6 +25,8 @@ import {
   claimAdminRole,
   getAdminEarnings,
   processPlatformPayout,
+  getPlatformSettings,
+  updatePlatformSettings,
 } from "../controllers/admin.controller.js";
 
 const adminRouter = express.Router();
@@ -30,6 +34,8 @@ const adminRouter = express.Router();
 adminRouter.use(isAuth);
 
 adminRouter.get("/overview", getAdminOverview);
+adminRouter.get("/settings", getPlatformSettings);
+adminRouter.put("/settings", updatePlatformSettings);
 
 adminRouter.get("/earnings", getAdminEarnings);
 adminRouter.post("/payout", processPlatformPayout);
@@ -42,6 +48,8 @@ adminRouter.delete("/shops/:shopId", deleteShop);
 adminRouter.get("/owners/:ownerId/details", getOwnerFullDetails);
 
 adminRouter.get("/delivery-boys", getAllDeliveryBoys);
+adminRouter.get("/delivery-boys/:boyId/details", getDeliveryBoyFullDetails);
+adminRouter.put("/delivery-boys/:boyId/verify", verifyDeliveryBoy);
 adminRouter.put("/delivery-boys/:boyId", updateDeliveryBoy);
 adminRouter.delete("/delivery-boys/:boyId", deleteDeliveryBoy);
 

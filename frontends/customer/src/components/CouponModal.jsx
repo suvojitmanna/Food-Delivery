@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import axios from "axios";
 import {
   FiTag,
@@ -12,9 +12,7 @@ import {
   FiAward,
 } from "react-icons/fi";
 import {
-  DUMMY_COUPONS,
   calculateCouponDiscount,
-  findCouponByCode,
   normalizeCoupons,
   getMostValuableCoupon,
 } from "../utils/dummyCoupons";
@@ -24,6 +22,8 @@ const CouponModal = ({
   isOpen,
   onClose,
   shopId = null,
+  shopIds = "",
+  shopSubtotals = null,
   cartTotal = 0,
   appliedCoupon = null,
   onApplyCoupon,
@@ -36,6 +36,16 @@ const CouponModal = ({
   const [expandedTerms, setExpandedTerms] = useState({});
   const [serverCoupons, setServerCoupons] = useState([]);
   const [applying, setApplying] = useState(false);
+  const onCouponsLoadedRef = useRef(onCouponsLoaded);
+
+  useEffect(() => {
+    onCouponsLoadedRef.current = onCouponsLoaded;
+  }, [onCouponsLoaded]);
+
+  const serializedSubtotals = useMemo(
+    () => (shopSubtotals ? JSON.stringify(shopSubtotals) : ""),
+    [shopSubtotals]
+  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -45,13 +55,18 @@ const CouponModal = ({
         const { data } = await axios.get(
           `${serverUrl}/api/coupon/available`,
           {
-            params: { shopId: shopId || "", cartTotal: cartTotal || 0 },
+            params: {
+              shopId: shopId || "",
+              shopIds: shopIds || "",
+              cartTotal: cartTotal || 0,
+              ...(serializedSubtotals ? { shopSubtotals: serializedSubtotals } : {}),
+            },
             withCredentials: true,
           }
         );
         if (!ignore && data.success && data.coupons) {
           setServerCoupons(data.coupons);
-          onCouponsLoaded?.(data.coupons);
+          onCouponsLoadedRef.current?.(data.coupons);
         }
       } catch {
         if (!ignore) {
@@ -60,38 +75,62 @@ const CouponModal = ({
       }
     };
     fetchLiveCoupons();
+    const handleRefresh = () => fetchLiveCoupons();
+    window.addEventListener("coupons-updated", handleRefresh);
     return () => {
       ignore = true;
+      window.removeEventListener("coupons-updated", handleRefresh);
     };
-  }, [isOpen, shopId, cartTotal, onCouponsLoaded]);
+  }, [isOpen, shopId, shopIds, serializedSubtotals, cartTotal]);
 
   const combinedCoupons = useMemo(() => {
-    return normalizeCoupons(serverCoupons, DUMMY_COUPONS);
+    return normalizeCoupons(serverCoupons);
   }, [serverCoupons]);
 
   const numCartTotal = Number(cartTotal) || 0;
 
+  const getCouponEffectiveTotal = (coupon) => {
+    if (coupon?.scope === "shop" && shopSubtotals) {
+      const cShopId = (coupon.shop?._id || coupon.shop)?.toString();
+      if (cShopId && shopSubtotals[cShopId] != null) {
+        return Number(shopSubtotals[cShopId]) || 0;
+      }
+    }
+    return numCartTotal;
+  };
+
   const mostValuable = useMemo(() => {
-    return getMostValuableCoupon(combinedCoupons, numCartTotal);
-  }, [combinedCoupons, numCartTotal]);
+    return getMostValuableCoupon(combinedCoupons, numCartTotal, shopSubtotals);
+  }, [combinedCoupons, numCartTotal, shopSubtotals]);
 
   const applicableCoupons = useMemo(() => {
-    return combinedCoupons.filter(
-      (c) => numCartTotal >= (Number(c.minOrderValue) || 0)
-    );
-  }, [combinedCoupons, numCartTotal]);
+    return combinedCoupons.filter((c) => {
+      const effTotal =
+        c.scope === "shop" && shopSubtotals && (c.shop?._id || c.shop)
+          ? Number(shopSubtotals[(c.shop?._id || c.shop).toString()] ?? numCartTotal)
+          : numCartTotal;
+      return effTotal >= (Number(c.minOrderValue) || 0);
+    });
+  }, [combinedCoupons, numCartTotal, shopSubtotals]);
 
   const applicableCount = applicableCoupons.length;
 
   const filteredCoupons = useMemo(() => {
+    const effTotal = (c) => {
+      if (c.scope === "shop" && shopSubtotals) {
+        const sid = (c.shop?._id || c.shop)?.toString();
+        if (sid && shopSubtotals[sid] != null) return Number(shopSubtotals[sid]) || 0;
+      }
+      return numCartTotal;
+    };
     let list = [...combinedCoupons];
 
     if (filter === "applicable") {
-      list = list.filter((c) => numCartTotal >= (Number(c.minOrderValue) || 0));
+      list = list.filter((c) => effTotal(c) >= (Number(c.minOrderValue) || 0));
     } else if (filter === "best") {
       list.sort((a, b) => {
-        const discA = calculateCouponDiscount(a, numCartTotal);
-        const discB = calculateCouponDiscount(b, numCartTotal);
+        const discA = calculateCouponDiscount(a, numCartTotal, shopSubtotals);
+        const discB = calculateCouponDiscount(b, numCartTotal, shopSubtotals);
         if (discB !== discA) return discB - discA;
         return (Number(a.minOrderValue) || 0) - (Number(b.minOrderValue) || 0);
       });
@@ -100,29 +139,25 @@ const CouponModal = ({
       list = list.filter((c) => c.discountType === "percentage");
     } else if (filter === "flat") {
       list = list.filter((c) => c.discountType === "flat");
-    } else if (filter === "freedel") {
-      list = list.filter(
-        (c) => c.id === "freedel" || c.code?.toUpperCase() === "FREEDEL"
-      );
     }
 
     list.sort((a, b) => {
-      const canA = numCartTotal >= (Number(a.minOrderValue) || 0);
-      const canB = numCartTotal >= (Number(b.minOrderValue) || 0);
+      const canA = effTotal(a) >= (Number(a.minOrderValue) || 0);
+      const canB = effTotal(b) >= (Number(b.minOrderValue) || 0);
       if (canA && !canB) return -1;
       if (!canA && canB) return 1;
       if (canA && canB) {
-        const discA = calculateCouponDiscount(a, numCartTotal);
-        const discB = calculateCouponDiscount(b, numCartTotal);
+        const discA = calculateCouponDiscount(a, numCartTotal, shopSubtotals);
+        const discB = calculateCouponDiscount(b, numCartTotal, shopSubtotals);
         return discB - discA;
       }
-      const shortA = (Number(a.minOrderValue) || 0) - numCartTotal;
-      const shortB = (Number(b.minOrderValue) || 0) - numCartTotal;
+      const shortA = (Number(a.minOrderValue) || 0) - effTotal(a);
+      const shortB = (Number(b.minOrderValue) || 0) - effTotal(b);
       return shortA - shortB;
     });
 
     return list;
-  }, [combinedCoupons, filter, numCartTotal]);
+  }, [combinedCoupons, filter, numCartTotal, shopSubtotals]);
 
   if (!isOpen) return null;
 
@@ -138,7 +173,7 @@ const CouponModal = ({
       setApplying(true);
       const { data } = await axios.post(
         `${serverUrl}/api/coupon/apply`,
-        { code, cartTotal: numCartTotal, shopId },
+        { code, cartTotal: numCartTotal, shopId, shopIds, shopSubtotals },
         { withCredentials: true }
       );
 
@@ -149,29 +184,10 @@ const CouponModal = ({
         onClose();
         return;
       }
+      glassToast(data.message || `"${code}" is not a valid coupon.`, "error");
     } catch (error) {
       const serverMsg = error.response?.data?.message;
-      const matchedCoupon = findCouponByCode(code, combinedCoupons);
-      if (!matchedCoupon) {
-        glassToast(serverMsg || `"${code}" is not a valid coupon.`, "error");
-        return;
-      }
-
-      const minVal = Number(matchedCoupon.minOrderValue) || 0;
-      if (numCartTotal < minVal) {
-        const shortfall = minVal - numCartTotal;
-        glassToast(
-          `Add items worth ₹${shortfall} more to apply ${matchedCoupon.code}.`,
-          "error"
-        );
-        return;
-      }
-
-      const discount = calculateCouponDiscount(matchedCoupon, numCartTotal);
-      onApplyCoupon(matchedCoupon, discount);
-      glassToast(`🎉 "${matchedCoupon.code}" applied! You saved ₹${discount}!`, "success");
-      setInputCode("");
-      onClose();
+      glassToast(serverMsg || `"${code}" is not a valid coupon.`, "error");
     } finally {
       setApplying(false);
     }
@@ -179,10 +195,11 @@ const CouponModal = ({
 
   const handleApplyCard = async (coupon) => {
     const minVal = Number(coupon.minOrderValue) || 0;
-    if (numCartTotal < minVal) {
-      const shortfall = minVal - numCartTotal;
+    const effectiveCartVal = getCouponEffectiveTotal(coupon);
+    if (effectiveCartVal < minVal) {
+      const shortfall = minVal - effectiveCartVal;
       glassToast(
-        `Add items worth ₹${shortfall} more to unlock "${coupon.code}".`,
+        `Add items worth ₹${shortfall} more${coupon.scope === "shop" && coupon.shop?.name ? ` from ${coupon.shop.name}` : ""} to unlock "${coupon.code}".`,
         "error"
       );
       return;
@@ -192,7 +209,7 @@ const CouponModal = ({
       setApplying(true);
       const { data } = await axios.post(
         `${serverUrl}/api/coupon/apply`,
-        { code: coupon.code, cartTotal: numCartTotal, shopId },
+        { code: coupon.code, cartTotal: numCartTotal, shopId, shopIds, shopSubtotals },
         { withCredentials: true }
       );
 
@@ -202,11 +219,10 @@ const CouponModal = ({
         onClose();
         return;
       }
-    } catch {
-      const discount = calculateCouponDiscount(coupon, numCartTotal);
-      onApplyCoupon(coupon, discount);
-      glassToast(`🎉 "${coupon.code}" applied! You saved ₹${discount}!`, "success");
-      onClose();
+      glassToast(data.message || `Could not apply "${coupon.code}".`, "error");
+    } catch (error) {
+      const serverMsg = error.response?.data?.message;
+      glassToast(serverMsg || `Could not apply "${coupon.code}".`, "error");
     } finally {
       setApplying(false);
     }
@@ -359,7 +375,6 @@ const CouponModal = ({
               { id: "best", label: "⭐ Best Savings" },
               { id: "percentage", label: "Percentage %" },
               { id: "flat", label: "Flat ₹ OFF" },
-              { id: "freedel", label: "Free Delivery" },
             ].map((tab) => {
               const isActive = filter === tab.id;
               return (
@@ -388,14 +403,18 @@ const CouponModal = ({
                 <FiZap />
               </div>
               <h3 className="text-sm font-black text-gray-800 dark:text-zinc-200">
-                No coupons in this category
+                {combinedCoupons.length === 0
+                  ? "No active coupons available"
+                  : "No coupons in this category"}
               </h3>
               <p className="text-xs text-gray-500 dark:text-zinc-400 mt-1 max-w-xs mx-auto">
-                {filter === "applicable"
-                  ? `No coupons currently unlocked for cart value ₹${numCartTotal}. Add more items to unlock high-value deals!`
+                {combinedCoupons.length === 0
+                  ? "There are no live promo codes right now. If you have a promo code, enter it above to apply."
+                  : filter === "applicable"
+                  ? `No coupons currently unlocked for cart value ₹${numCartTotal}. Add more items to unlock available deals!`
                   : "Switch to 'All Offers' to see all available discounts."}
               </p>
-              {filter !== "all" && (
+              {combinedCoupons.length > 0 && filter !== "all" && (
                 <button
                   type="button"
                   onClick={() => setFilter("all")}
@@ -409,12 +428,13 @@ const CouponModal = ({
             filteredCoupons.map((coupon) => {
               const isApplied = appliedCoupon?.code === coupon.code;
               const minVal = Number(coupon.minOrderValue) || 0;
-              const canApply = numCartTotal >= minVal;
-              const shortfall = Math.max(0, minVal - numCartTotal);
-              const discountAmount = calculateCouponDiscount(coupon, numCartTotal);
+              const effectiveCartVal = getCouponEffectiveTotal(coupon);
+              const canApply = effectiveCartVal >= minVal;
+              const shortfall = Math.max(0, minVal - effectiveCartVal);
+              const discountAmount = calculateCouponDiscount(coupon, numCartTotal, shopSubtotals);
               const isTermsOpen = Boolean(expandedTerms[coupon.id]);
               const isBest = mostValuable?.coupon?.code === coupon.code && canApply;
-              const unlockPercent = minVal > 0 ? Math.min(100, Math.round((numCartTotal / minVal) * 100)) : 100;
+              const unlockPercent = minVal > 0 ? Math.min(100, Math.round((effectiveCartVal / minVal) * 100)) : 100;
 
               return (
                 <div
@@ -461,6 +481,11 @@ const CouponModal = ({
                         {coupon.tag && !isBest && (
                           <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-500/15 border border-transparent dark:border-amber-500/25 text-amber-800 dark:text-amber-300">
                             {coupon.tag}
+                          </span>
+                        )}
+                        {coupon.scope === "shop" && coupon.shop?.name && (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300">
+                            {coupon.shop.name}
                           </span>
                         )}
                       </div>
@@ -528,13 +553,13 @@ const CouponModal = ({
                         className="font-bold text-[#E23744] dark:text-rose-400 hover:underline flex items-center gap-1 cursor-pointer"
                       >
                         <FiInfo size={12} />
-                        {isTermsOpen ? "Hide Terms" : "View T&C"}
+                        {isTermsOpen ? "Hide Terms & Conditions" : "Terms & Conditions"}
                       </button>
                     </div>
 
                     {isTermsOpen && (
                       <div className="mt-2 p-2.5 rounded-xl bg-gray-50 dark:bg-zinc-800/80 text-[11px] text-gray-600 dark:text-zinc-300 border border-gray-200/80 dark:border-zinc-700/60 animate-fadeIn">
-                        <p className="font-semibold">{coupon.terms}</p>
+                        <p className="font-semibold whitespace-pre-line leading-relaxed">{coupon.terms}</p>
                       </div>
                     )}
                   </div>
