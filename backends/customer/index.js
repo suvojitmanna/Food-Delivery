@@ -23,6 +23,7 @@ import itemRouter from "./routes/item.route.js";
 import orderRouter from "./routes/order.route.js";
 import addressRouter from "./routes/address.route.js";
 import couponRouter from "./routes/coupon.route.js";
+import goldRouter from "./routes/gold.route.js";
 
 import { createSocketEmitter } from "../../shared/utils/socketEmitter.js";
 
@@ -65,6 +66,7 @@ app.use("/api/item", itemRouter);
 app.use("/api/delivery-address", addressRouter);
 app.use("/api/order", orderRouter);
 app.use("/api/coupon", couponRouter);
+app.use("/api/gold", goldRouter);
 
 app.get("/health", (req, res) => {
   res.status(200).json({

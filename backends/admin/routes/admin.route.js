@@ -27,6 +27,7 @@ import {
   processPlatformPayout,
   getPlatformSettings,
   updatePlatformSettings,
+  getAdminGoldOverview,
 } from "../controllers/admin.controller.js";
 
 const adminRouter = express.Router();
@@ -34,6 +35,7 @@ const adminRouter = express.Router();
 adminRouter.use(isAuth);
 
 adminRouter.get("/overview", getAdminOverview);
+adminRouter.get("/gold", getAdminGoldOverview);
 adminRouter.get("/settings", getPlatformSettings);
 adminRouter.put("/settings", updatePlatformSettings);
 

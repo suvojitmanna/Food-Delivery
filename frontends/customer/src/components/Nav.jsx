@@ -14,6 +14,7 @@ import { useNavigate } from "react-router-dom";
 import { RiEBikeLine } from "react-icons/ri";
 import { detectCurrentGPSLocation } from "../utils/location";
 import { getShopTimingInfo } from "../utils/scheduleHelper";
+import { isUserGoldActive } from "../utils/goldMembership";
 
 const LocationMenu = ({
   menuRef,
@@ -758,6 +759,7 @@ const Nav = () => {
 
             {userData?.role === "user" && (
               <>
+
                 <motion.button
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
@@ -948,6 +950,32 @@ const Nav = () => {
 
                       {userData?.role === "user" && (
                         <>
+                          <motion.button
+                            whileHover="hover"
+                            style={{ backgroundColor: "transparent" }}
+                            className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-2xl transition-all text-sm font-bold text-amber-700 dark:text-amber-300 cursor-pointer hover:bg-amber-50 dark:hover:bg-amber-950/30"
+                            onClick={() => {
+                              setShowInfo(false);
+                              navigate("/gold");
+                            }}
+                          >
+                            <span className="flex items-center gap-3">
+                              <span className="flex items-center justify-center text-lg text-amber-500">
+                                <FaCrown />
+                              </span>
+                              <span>Vingo Gold</span>
+                            </span>
+                            <span
+                              className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${
+                                isUserGoldActive(userData)
+                                  ? "bg-amber-400 text-zinc-950"
+                                  : "bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300"
+                              }`}
+                            >
+                              {isUserGoldActive(userData) ? "Active" : "Join"}
+                            </span>
+                          </motion.button>
+
                           <motion.button
                             whileHover="hover"
                             style={{ backgroundColor: "transparent" }}

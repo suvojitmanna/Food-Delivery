@@ -5,10 +5,15 @@ import Order from "../models/order.model.js";
 import DeliverAssignment from "../models/deliveryAssignment.model.js";
 import Payout from "../models/payout.model.js";
 import PlatformSettings from "../models/platformSettings.model.js";
+import GoldSubscription from "../models/goldSubscription.model.js";
 import "../models/brand.model.js";
 import "../models/address.model.js";
 import { sendDeliveryVerificationEmail } from "../utils/mail.js";
 import { getGlobalPlatformSettings } from "../../../shared/utils/platformSettings.js";
+import {
+  normalizeGoldConfig,
+  sanitizeUserGold,
+} from "../../../shared/utils/goldMembership.js";
 import {
   calculateOrderSettlement,
   resolveOrderSettlement,
@@ -154,6 +159,19 @@ export const getAdminOverview = async (req, res) => {
 
     const platformSettings = await getGlobalPlatformSettings(PlatformSettings);
 
+    const [activeGoldMembers, paidGoldSubs] = await Promise.all([
+      User.countDocuments({
+        role: "user",
+        "goldMembership.isActive": true,
+        "goldMembership.expiresAt": { $gt: new Date() },
+      }),
+      GoldSubscription.find({ paymentStatus: "paid" }).select("amountPaid").lean(),
+    ]);
+    const goldSubscriptionRevenue = paidGoldSubs.reduce(
+      (sum, s) => sum + Number(s.amountPaid || 0),
+      0
+    );
+
     return res.status(200).json({
       success: true,
       platformSettings,
@@ -176,6 +194,8 @@ export const getAdminOverview = async (req, res) => {
         cancelledOrders,
         totalRevenue,
         platformCommission,
+        activeGoldMembers,
+        goldSubscriptionRevenue,
       },
       recentOrders,
       recentShops,
@@ -529,7 +549,20 @@ export const verifyShop = async (req, res) => {
 export const updateShopStatus = async (req, res) => {
   try {
     const { shopId } = req.params;
-    const { isOpen, isCodEnabled, name, city, address, deliveryFee, deliveryTime } = req.body;
+    const {
+      isOpen,
+      isCodEnabled,
+      isGoldPartner,
+      goldExtraDiscountPercent,
+      goldExtraDiscountMaxCap,
+      goldMinOrderValue,
+      goldDineOutDiscountPercent,
+      name,
+      city,
+      address,
+      deliveryFee,
+      deliveryTime,
+    } = req.body;
 
     const shop = await Shop.findById(shopId);
     if (!shop) {
@@ -548,6 +581,19 @@ export const updateShopStatus = async (req, res) => {
 
     if (typeof isOpen === "boolean") shop.isOpen = isOpen;
     if (typeof isCodEnabled === "boolean") shop.isCodEnabled = isCodEnabled;
+    if (typeof isGoldPartner === "boolean") shop.isGoldPartner = isGoldPartner;
+    if (goldExtraDiscountPercent !== undefined) {
+      shop.goldExtraDiscountPercent = Math.max(0, Math.min(30, Number(goldExtraDiscountPercent) || 0));
+    }
+    if (goldExtraDiscountMaxCap !== undefined) {
+      shop.goldExtraDiscountMaxCap = Math.max(0, Number(goldExtraDiscountMaxCap) || 0);
+    }
+    if (goldMinOrderValue !== undefined) {
+      shop.goldMinOrderValue = Math.max(0, Number(goldMinOrderValue) || 0);
+    }
+    if (goldDineOutDiscountPercent !== undefined) {
+      shop.goldDineOutDiscountPercent = Math.max(0, Math.min(60, Number(goldDineOutDiscountPercent) || 0));
+    }
     if (name) shop.name = name;
     if (city) shop.city = city;
     if (address) shop.address = address;
@@ -564,6 +610,11 @@ export const updateShopStatus = async (req, res) => {
         ...(typeof isCodEnabled === "boolean"
           ? { isCodEnabled: shop.isCodEnabled !== false }
           : {}),
+        isGoldPartner: shop.isGoldPartner !== false,
+        goldExtraDiscountPercent: shop.goldExtraDiscountPercent ?? 10,
+        goldExtraDiscountMaxCap: shop.goldExtraDiscountMaxCap ?? 100,
+        goldMinOrderValue: shop.goldMinOrderValue ?? 199,
+        goldDineOutDiscountPercent: shop.goldDineOutDiscountPercent ?? 25,
         rushMode: shop.rushMode,
         name: shop.name,
       });
@@ -1397,7 +1448,7 @@ export const claimAdminRole = async (req, res) => {
 };
 
 const computeAdminFinancialSnapshot = async () => {
-  const [orders, payouts] = await Promise.all([
+  const [orders, payouts, paidGoldSubs, activeGoldMembersCount] = await Promise.all([
     Order.find()
       .populate("user", "fullName email mobile profilePic")
       .populate("deliveryAddress")
@@ -1405,7 +1456,17 @@ const computeAdminFinancialSnapshot = async () => {
       .populate("shopOrders.assignDeliveryBoy", "fullName mobile vehicleNumber")
       .sort({ createdAt: -1 }),
     Payout.find({ status: "processed" }).sort({ createdAt: -1 }).limit(100),
+    GoldSubscription.find({ paymentStatus: "paid" }).select("amountPaid").lean(),
+    User.countDocuments({
+      role: "user",
+      "goldMembership.isActive": true,
+      "goldMembership.expiresAt": { $gt: new Date() },
+    }),
   ]);
+  const totalGoldSubscriptionRevenue = paidGoldSubs.reduce(
+    (sum, s) => sum + Number(s.amountPaid || 0),
+    0
+  );
 
   const now = new Date();
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -1429,6 +1490,9 @@ const computeAdminFinancialSnapshot = async () => {
   let totalTips = 0;
   let totalAdminCouponCost = 0;
   let totalOwnerCouponCost = 0;
+  let totalGoldDiscounts = 0;
+  let totalGoldDeliverySaved = 0;
+  let totalGoldOrdersCount = 0;
   let totalMerchantPayouts = 0;
   let totalDeliveryPayouts = 0;
   let totalCodCashCollected = 0;
@@ -1589,6 +1653,9 @@ const computeAdminFinancialSnapshot = async () => {
       totalTips += orderTip;
       totalAdminCouponCost += orderAdminCoupon;
       totalOwnerCouponCost += orderOwnerCoupon;
+      totalGoldDiscounts += Number(ob.goldDiscount ?? order.goldDiscount ?? 0);
+      totalGoldDeliverySaved += Number(ob.goldDeliverySaved ?? order.goldDeliverySaved ?? 0);
+      if (order.isGoldOrder) totalGoldOrdersCount += 1;
       totalMerchantPayouts += orderMerchantNet;
       totalDeliveryPayouts += orderRiderPayout;
       totalCodCashCollected += orderCodCashCollected;
@@ -1702,7 +1769,13 @@ const computeAdminFinancialSnapshot = async () => {
       totalGMV,
       totalItemSales,
       totalPackingFees,
-      totalPlatformRevenue,
+      totalPlatformRevenue: totalPlatformRevenue + totalGoldSubscriptionRevenue,
+      totalOrderPlatformRevenue: totalPlatformRevenue,
+      totalGoldSubscriptionRevenue,
+      activeGoldMembersCount,
+      totalGoldOrdersCount,
+      totalGoldDiscounts,
+      totalGoldDeliverySaved,
       totalPlatformGrossIntake,
       totalCommission,
       totalCommissionGst,
@@ -1725,7 +1798,10 @@ const computeAdminFinancialSnapshot = async () => {
       merchantPending: Math.max(0, totalMerchantPayouts - merchantSettled),
       riderWithdrawn,
       platformWithdrawn,
-      availablePlatformProfit: Math.max(0, totalPlatformRevenue - platformWithdrawn),
+      availablePlatformProfit: Math.max(
+        0,
+        totalPlatformRevenue + totalGoldSubscriptionRevenue - platformWithdrawn
+      ),
       deliveredOrdersCount,
       pendingGMV,
       pendingOrdersCount,
@@ -1865,19 +1941,27 @@ export const getPlatformSettings = async (req, res) => {
 
 export const updatePlatformSettings = async (req, res) => {
   try {
-    const { isCodEnabled } = req.body;
-    if (typeof isCodEnabled !== "boolean") {
+    const { isCodEnabled, goldConfig } = req.body;
+    if (isCodEnabled !== undefined && typeof isCodEnabled !== "boolean") {
       return res.status(400).json({
         success: false,
         message: "isCodEnabled must be a boolean.",
       });
     }
 
+    const currentSettings = await getGlobalPlatformSettings(PlatformSettings);
+    const nextIsCod =
+      typeof isCodEnabled === "boolean" ? isCodEnabled : currentSettings.isCodEnabled;
+    const nextGoldConfig = goldConfig
+      ? normalizeGoldConfig({ ...currentSettings.goldConfig, ...goldConfig })
+      : currentSettings.goldConfig;
+
     const updated = await PlatformSettings.findOneAndUpdate(
       { key: "global" },
       {
         $set: {
-          isCodEnabled,
+          isCodEnabled: nextIsCod,
+          goldConfig: nextGoldConfig,
           updatedBy: req.user._id,
         },
       },
@@ -1886,6 +1970,7 @@ export const updatePlatformSettings = async (req, res) => {
 
     const platformSettings = {
       isCodEnabled: updated.isCodEnabled !== false,
+      goldConfig: normalizeGoldConfig(updated.goldConfig),
       updatedAt: updated.updatedAt,
     };
 
@@ -1896,7 +1981,9 @@ export const updatePlatformSettings = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: `Platform-wide Cash on Delivery (COD) turned ${platformSettings.isCodEnabled ? "ON" : "OFF"}!`,
+      message: goldConfig
+        ? "Vingo Gold membership configuration updated!"
+        : `Platform-wide Cash on Delivery (COD) turned ${platformSettings.isCodEnabled ? "ON" : "OFF"}!`,
       platformSettings,
     });
   } catch (error) {
@@ -1904,6 +1991,76 @@ export const updatePlatformSettings = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to update platform settings: " + error.message,
+    });
+  }
+};
+
+export const getAdminGoldOverview = async (req, res) => {
+  try {
+    const now = new Date();
+    const [platformSettings, subscriptions, goldUsers, goldOrders] = await Promise.all([
+      getGlobalPlatformSettings(PlatformSettings),
+      GoldSubscription.find()
+        .populate("user", "fullName email mobile profilePic goldMembership")
+        .sort({ createdAt: -1 })
+        .limit(100)
+        .lean(),
+      User.find({
+        role: "user",
+        "goldMembership.status": { $in: ["active", "expired", "cancelled"] },
+      })
+        .select("fullName email mobile profilePic goldMembership createdAt")
+        .sort({ "goldMembership.expiresAt": -1 })
+        .limit(100)
+        .lean(),
+      Order.find({ isGoldOrder: true })
+        .select("goldDeliverySaved goldDiscount totalAmount orderStatus createdAt")
+        .lean(),
+    ]);
+
+    const paidSubs = subscriptions.filter((s) => s.paymentStatus === "paid");
+    const totalSubscriptionRevenue = paidSubs.reduce(
+      (sum, s) => sum + Number(s.amountPaid || 0),
+      0
+    );
+    const activeMembers = goldUsers.filter(
+      (u) =>
+        u.goldMembership?.isActive &&
+        u.goldMembership?.expiresAt &&
+        new Date(u.goldMembership.expiresAt) > now
+    );
+    const totalGoldDeliveryWaived = goldOrders.reduce(
+      (sum, o) => sum + Number(o.goldDeliverySaved || 0),
+      0
+    );
+    const totalGoldExtraDiscounts = goldOrders.reduce(
+      (sum, o) => sum + Number(o.goldDiscount || 0),
+      0
+    );
+
+    return res.status(200).json({
+      success: true,
+      goldConfig: normalizeGoldConfig(platformSettings?.goldConfig),
+      stats: {
+        activeMembersCount: activeMembers.length,
+        totalSubscribersCount: goldUsers.length,
+        paidSubscriptionsCount: paidSubs.length,
+        totalSubscriptionRevenue,
+        goldOrdersCount: goldOrders.length,
+        totalGoldDeliveryWaived,
+        totalGoldExtraDiscounts,
+      },
+      members: goldUsers.map((u) => ({
+        ...u,
+        membership: sanitizeUserGold(u, now),
+      })),
+      subscriptions,
+    });
+  } catch (error) {
+    console.error("Get Admin Gold Overview Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to load Gold membership analytics: " + error.message,
     });
   }
 };

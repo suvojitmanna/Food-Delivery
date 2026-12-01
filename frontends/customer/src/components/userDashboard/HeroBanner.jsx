@@ -1,4 +1,14 @@
+import { useNavigate } from "react-router-dom";
+import { useSelector } from "react-redux";
+import { FaCrown } from "react-icons/fa6";
+import { sanitizeUserGold } from "../../utils/goldMembership";
+
 const HeroBanner = ({ greeting, userName, city }) => {
+  const navigate = useNavigate();
+  const { userData, platformSettings } = useSelector((state) => state.user);
+  const membership = sanitizeUserGold(userData);
+  const goldConfig = platformSettings?.goldConfig || { minOrderValue: 199, maxFreeDeliveryKm: 7, enabled: true };
+
   return (
     <div className="relative overflow-hidden rounded-[32px] bg-gradient-to-br from-white via-orange-50/50 to-amber-50/40 dark:from-zinc-900 dark:via-zinc-900/90 dark:to-orange-950/20 border border-orange-100/80 dark:border-zinc-800/80 p-6 sm:p-8 shadow-[0_8px_30px_rgba(255,77,45,0.05)] dark:shadow-none mt-10 sm:-mt-3">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8">
@@ -27,6 +37,24 @@ const HeroBanner = ({ greeting, userName, city }) => {
             <span className="px-2.5 py-1 rounded-xl bg-white/90 dark:bg-zinc-800/80 border border-slate-200/70 dark:border-zinc-700/60 flex items-center gap-1.5 shadow-xs">
               🛡️ Verified Kitchens
             </span>
+            {goldConfig?.enabled !== false && (
+              <button
+                type="button"
+                onClick={() => navigate("/gold")}
+                className={`px-3 py-1 rounded-xl border flex items-center gap-1.5 shadow-xs cursor-pointer transition-transform active:scale-95 ${
+                  membership.isActive
+                    ? "bg-gradient-to-r from-zinc-950 via-amber-950 to-zinc-950 text-amber-300 border-amber-400/60"
+                    : "bg-gradient-to-r from-amber-100 to-yellow-100 dark:from-amber-950/50 dark:to-yellow-950/30 text-amber-900 dark:text-amber-300 border-amber-300/80 dark:border-amber-700/50 hover:brightness-95"
+                }`}
+              >
+                <FaCrown className="text-amber-400" size={12} />
+                <span>
+                  {membership.isActive
+                    ? `Gold Active • ₹${membership.totalSaved} saved`
+                    : `Vingo Gold • Free delivery ₹${goldConfig.minOrderValue ?? 199}+`}
+                </span>
+              </button>
+            )}
           </div>
         </div>
       </div>

@@ -309,6 +309,21 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    goldMembership: {
+      isActive: { type: Boolean, default: false },
+      planId: { type: String, default: "", trim: true },
+      planName: { type: String, default: "", trim: true },
+      status: {
+        type: String,
+        enum: ["none", "active", "expired", "cancelled"],
+        default: "none",
+      },
+      startedAt: { type: Date, default: null },
+      expiresAt: { type: Date, default: null },
+      autoRenew: { type: Boolean, default: false },
+      totalSaved: { type: Number, default: 0 },
+      goldOrdersCount: { type: Number, default: 0 },
+    },
   },
   {
     timestamps: true,

@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useMemo } from "react";
 import axios from "axios";
 import { motion, AnimatePresence } from "framer-motion";
 import { FaStar } from "react-icons/fa";
+import { FaCrown } from "react-icons/fa6";
 import {
   FiX,
   FiArrowLeft,
@@ -33,6 +34,7 @@ import {
 import ScheduleSlotPicker from "./ScheduleSlotPicker";
 import { glassToast, serverUrl } from "../config";
 import { normalizeCoupons } from "../utils/dummyCoupons";
+import { isUserGoldActive } from "../utils/goldMembership";
 
 const MenuCard = () => {
   const { id, shopId } = useParams();
@@ -125,8 +127,11 @@ const MenuCard = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const carts = useSelector((state) => state.cart.carts);
-  const { itemsInMyCity, shopInMyCity, loading, userData } = useSelector((state) => state.user);
+  const { itemsInMyCity, shopInMyCity, loading, userData, platformSettings } = useSelector((state) => state.user);
   const shop = shopInMyCity?.find((item) => item._id === (id || shopId));
+  const goldConfig = platformSettings?.goldConfig || { enabled: true, minOrderValue: 199, maxFreeDeliveryKm: 7 };
+  const userGoldActive = goldConfig?.enabled !== false && isUserGoldActive(userData);
+  const isShopGoldPartner = goldConfig?.enabled !== false && shop?.isGoldPartner !== false;
 
   const siblingOutlets = useMemo(() => {
     if (!shop || !Array.isArray(shopInMyCity)) return [];
@@ -752,6 +757,36 @@ const MenuCard = () => {
                   {calculatedDistanceInfo.time}
                 </span>
               </div>
+
+              {isShopGoldPartner && (
+                <div
+                  onClick={() => navigate("/gold")}
+                  className="mt-3 p-3 rounded-xl bg-gradient-to-r from-zinc-950 via-[#1f1607] to-zinc-950 border border-amber-400/50 text-amber-200 flex items-center justify-between gap-2.5 cursor-pointer hover:brightness-110 transition shadow-sm"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-xl bg-amber-400/20 border border-amber-400/40 text-amber-300 flex items-center justify-center shrink-0">
+                      <FaCrown size={14} />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-black uppercase tracking-wider text-amber-300 truncate">
+                        {userGoldActive ? "Gold Active • VIP Benefits" : "Vingo Gold Partner"}
+                      </p>
+                      <p className="text-[11px] text-zinc-300 truncate">
+                        Free delivery ₹{goldConfig.minOrderValue ?? 199}+ (≤{goldConfig.maxFreeDeliveryKm ?? 7} km)
+                        {Number(shop?.goldExtraDiscountPercent ?? 10) > 0
+                          ? ` • Extra ${Number(shop?.goldExtraDiscountPercent ?? 10)}% OFF`
+                          : ""}
+                        {shop?.serviceType && shop.serviceType !== "delivery"
+                          ? ` • Dine-in ${Number(shop?.goldDineOutDiscountPercent ?? 25)}% OFF`
+                          : ""}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-lg bg-amber-400 text-zinc-950 text-[10px] font-black uppercase shrink-0">
+                    {userGoldActive ? "Applied" : "Join"}
+                  </span>
+                </div>
+              )}
 
               <div className="flex flex-wrap items-center gap-2 mt-2.5">
                 <button

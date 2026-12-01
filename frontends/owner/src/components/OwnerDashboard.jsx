@@ -21,10 +21,11 @@ import {
   FiClock,
   FiTag,
 } from "react-icons/fi";
-import { FaStore } from "react-icons/fa6";
+import { FaStore, FaCrown } from "react-icons/fa6";
 import { playNotificationSound } from "../config";
 import ShopOpenCloseToggle from "./common/ShopOpenCloseToggle";
 import ShopCodToggle from "./common/ShopCodToggle";
+import ShopGoldSettingsModal from "./common/ShopGoldSettingsModal";
 import { getOwnerShopStatusMeta } from "../utils/shopStatus";
 
 const containerVariants = {
@@ -84,6 +85,7 @@ const Dashboard = ({ shopData, onNavigate }) => {
   const [isAscending, setIsAscending] = useState(false);
   const [showCouponModal, setShowCouponModal] = useState(false);
   const [selectedCouponShop, setSelectedCouponShop] = useState(null);
+  const [showGoldModal, setShowGoldModal] = useState(false);
   const [, setScheduleTick] = useState(0);
 
   useEffect(() => {
@@ -370,6 +372,22 @@ const Dashboard = ({ shopData, onNavigate }) => {
         <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2.5 shrink-0">
           <button
             type="button"
+            onClick={() => setShowGoldModal(true)}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
+              shopData?.isGoldPartner !== false
+                ? "bg-gradient-to-r from-zinc-950 to-amber-950 text-amber-300 border-amber-400/60"
+                : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border-zinc-300 dark:border-zinc-700"
+            }`}
+          >
+            <FaCrown size={12} className="text-amber-400" />
+            <span>
+              {shopData?.isGoldPartner !== false
+                ? `Gold (${shopData?.goldExtraDiscountPercent ?? 10}% Off)`
+                : "Gold: OFF"}
+            </span>
+          </button>
+          <button
+            type="button"
             onClick={() => {
               setSelectedCouponShop(shopData);
               setShowCouponModal(true);
@@ -516,6 +534,14 @@ const Dashboard = ({ shopData, onNavigate }) => {
         }}
         shopData={selectedCouponShop || shopData}
       />
+      {showGoldModal && (
+        <ShopGoldSettingsModal
+          key={shopData?._id}
+          shop={shopData}
+          isOpen={showGoldModal}
+          onClose={() => setShowGoldModal(false)}
+        />
+      )}
     </motion.div>
   );
 };

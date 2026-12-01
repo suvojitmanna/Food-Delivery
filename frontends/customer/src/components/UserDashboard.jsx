@@ -24,6 +24,7 @@ const UserDashboard = () => {
   const [selectedRating, setSelectedRating] = useState("");
   const [selectedDeliveryTime, setSelectedDeliveryTime] = useState("");
   const [selectedVeg, setSelectedVeg] = useState("");
+  const [selectedGoldOnly, setSelectedGoldOnly] = useState(false);
   const [selectedSort, setSelectedSort] = useState("Relevance");
 
   const [openFilter, setOpenFilter] = useState(null);
@@ -195,6 +196,10 @@ const UserDashboard = () => {
       );
     }
 
+    if (selectedGoldOnly) {
+      result = result.filter((shop) => shop.isGoldPartner !== false);
+    }
+
 
     switch (selectedSort) {
       case "Rating":
@@ -239,6 +244,7 @@ const UserDashboard = () => {
     selectedRating,
     selectedDeliveryTime,
     selectedVeg,
+    selectedGoldOnly,
     selectedSort,
   ]);
 
@@ -248,6 +254,7 @@ const UserDashboard = () => {
     setSelectedRating("");
     setSelectedDeliveryTime("");
     setSelectedVeg("");
+    setSelectedGoldOnly(false);
     setSelectedSort("Relevance");
     setOpenFilter(null);
   };
@@ -258,6 +265,7 @@ const UserDashboard = () => {
     Boolean(selectedRating) ||
     Boolean(selectedDeliveryTime) ||
     Boolean(selectedVeg) ||
+    Boolean(selectedGoldOnly) ||
     selectedSort !== "Relevance";
 
   return (
@@ -290,6 +298,8 @@ const UserDashboard = () => {
           setSelectedDeliveryTime={setSelectedDeliveryTime}
           selectedVeg={selectedVeg}
           setSelectedVeg={setSelectedVeg}
+          selectedGoldOnly={selectedGoldOnly}
+          setSelectedGoldOnly={setSelectedGoldOnly}
           openFilter={openFilter}
           setOpenFilter={setOpenFilter}
           hasActiveFilters={hasActiveFilters}

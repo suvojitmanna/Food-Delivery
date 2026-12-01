@@ -49,6 +49,10 @@ const settlementBreakdownSchema = new mongoose.Schema(
     couponDiscount: { type: Number, default: 0 },
     ownerCouponDiscount: { type: Number, default: 0 },
     adminCouponDiscount: { type: Number, default: 0 },
+    goldDiscount: { type: Number, default: 0 },
+    ownerGoldDiscount: { type: Number, default: 0 },
+    adminGoldDiscount: { type: Number, default: 0 },
+    goldDeliverySaved: { type: Number, default: 0 },
     ownerGross: { type: Number, default: 0 },
     platformCommission: { type: Number, default: 0 },
     commissionGst: { type: Number, default: 0 },
@@ -96,6 +100,14 @@ const shopOrderSchema = new mongoose.Schema(
       default: 0,
     },
     deliveryFee: {
+      type: Number,
+      default: 0,
+    },
+    goldDeliverySaved: {
+      type: Number,
+      default: 0,
+    },
+    goldDiscount: {
       type: Number,
       default: 0,
     },
@@ -270,6 +282,30 @@ const orderSchema = new mongoose.Schema(
       type: String,
       enum: ["none", "owner", "admin"],
       default: "none",
+    },
+    isGoldOrder: {
+      type: Boolean,
+      default: false,
+    },
+    isVipPriority: {
+      type: Boolean,
+      default: false,
+    },
+    goldPlanName: {
+      type: String,
+      default: "",
+    },
+    goldDeliverySaved: {
+      type: Number,
+      default: 0,
+    },
+    goldDiscount: {
+      type: Number,
+      default: 0,
+    },
+    goldSavingsCredited: {
+      type: Boolean,
+      default: false,
     },
     totalAmount: {
       type: Number,

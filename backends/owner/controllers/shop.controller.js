@@ -291,6 +291,11 @@ export const createOrEditShop = async (req, res) => {
       closeTime,
       scheduleForLater,
       isCodEnabled,
+      isGoldPartner,
+      goldExtraDiscountPercent,
+      goldExtraDiscountMaxCap,
+      goldMinOrderValue,
+      goldDineOutDiscountPercent,
       categories,
       items,
     } = req.body;
@@ -683,6 +688,21 @@ export const createOrEditShop = async (req, res) => {
     if (closeTime !== undefined) shop.closeTime = closeTime;
     if (scheduleForLater !== undefined) shop.scheduleForLater = parsedScheduleForLater;
     if (isCodEnabled !== undefined) shop.isCodEnabled = parsedIsCodEnabled;
+    if (isGoldPartner !== undefined) {
+      shop.isGoldPartner = parseBooleanField(isGoldPartner, shop.isGoldPartner !== false);
+    }
+    if (goldExtraDiscountPercent !== undefined) {
+      shop.goldExtraDiscountPercent = Math.max(0, Math.min(30, Number(goldExtraDiscountPercent) || 0));
+    }
+    if (goldExtraDiscountMaxCap !== undefined) {
+      shop.goldExtraDiscountMaxCap = Math.max(0, Number(goldExtraDiscountMaxCap) || 0);
+    }
+    if (goldMinOrderValue !== undefined) {
+      shop.goldMinOrderValue = Math.max(0, Number(goldMinOrderValue) || 0);
+    }
+    if (goldDineOutDiscountPercent !== undefined) {
+      shop.goldDineOutDiscountPercent = Math.max(0, Math.min(60, Number(goldDineOutDiscountPercent) || 0));
+    }
     shop.items = items || shop.items;
     const parsedCategories = parseListField(categories, null);
     if (parsedCategories !== null) {
@@ -861,6 +881,8 @@ const computeShopFinancials = async (shop) => {
   let totalCommissionGst = 0;
   let totalPgFees = 0;
   let totalOwnerDiscounts = 0;
+  let totalOwnerGoldDiscounts = 0;
+  let goldOrdersCount = 0;
   let totalFoodGstCollected = 0;
   let todayEarnings = 0;
   let todayOrdersCount = 0;
@@ -901,6 +923,7 @@ const computeShopFinancials = async (shop) => {
     const commissionGst = Number(split.commissionGst ?? 0);
     const pgFee = Number(split.pgFee ?? 0);
     const ownerCouponDiscount = Number(split.ownerCouponDiscount ?? 0);
+    const ownerGoldDiscount = Number(split.ownerGoldDiscount ?? shopOrder.goldDiscount ?? 0);
     const foodGst = Number(split.foodGst ?? shopOrder.gst ?? 0);
     const orderNet = Number(split.ownerNetPayout ?? (ownerGross - commission - commissionGst - pgFee));
 
@@ -918,6 +941,8 @@ const computeShopFinancials = async (shop) => {
       totalCommissionGst += commissionGst;
       totalPgFees += pgFee;
       totalOwnerDiscounts += ownerCouponDiscount;
+      totalOwnerGoldDiscounts += ownerGoldDiscount;
+      if (order.isGoldOrder) goldOrdersCount += 1;
       totalFoodGstCollected += foodGst;
 
       if (order.paymentMethod?.toLowerCase() === "cod") {
@@ -974,6 +999,8 @@ const computeShopFinancials = async (shop) => {
         subtotal,
         packingFee,
         ownerCouponDiscount,
+        ownerGoldDiscount,
+        isGoldOrder: Boolean(order.isGoldOrder),
         commissionRate: split.commissionRate ?? shop.commissionRate ?? 20,
         platformFee: commission + commissionGst + pgFee,
         commission,
@@ -1012,6 +1039,8 @@ const computeShopFinancials = async (shop) => {
       totalPackingFees,
       grossRevenue,
       totalOwnerDiscounts,
+      totalOwnerGoldDiscounts,
+      goldOrdersCount,
       netEarnings,
       totalCommission,
       totalCommissionGst,
@@ -1173,7 +1202,18 @@ export const getPlatformSettings = async (req, res) => {
 
 export const toggleShopStatus = async (req, res) => {
   try {
-    const { shopId, isOpen, rushMode, deliveryTime, isCodEnabled } = req.body;
+    const {
+      shopId,
+      isOpen,
+      rushMode,
+      deliveryTime,
+      isCodEnabled,
+      isGoldPartner,
+      goldExtraDiscountPercent,
+      goldExtraDiscountMaxCap,
+      goldMinOrderValue,
+      goldDineOutDiscountPercent,
+    } = req.body;
     const targetShopId = shopId || req.body._id;
     const query = targetShopId
       ? { _id: targetShopId, owner: req.user._id }
@@ -1208,6 +1248,21 @@ export const toggleShopStatus = async (req, res) => {
     if (typeof isCodEnabled === "boolean") {
       shop.isCodEnabled = isCodEnabled;
     }
+    if (typeof isGoldPartner === "boolean") {
+      shop.isGoldPartner = isGoldPartner;
+    }
+    if (goldExtraDiscountPercent !== undefined) {
+      shop.goldExtraDiscountPercent = Math.max(0, Math.min(30, Number(goldExtraDiscountPercent) || 0));
+    }
+    if (goldExtraDiscountMaxCap !== undefined) {
+      shop.goldExtraDiscountMaxCap = Math.max(0, Number(goldExtraDiscountMaxCap) || 0);
+    }
+    if (goldMinOrderValue !== undefined) {
+      shop.goldMinOrderValue = Math.max(0, Number(goldMinOrderValue) || 0);
+    }
+    if (goldDineOutDiscountPercent !== undefined) {
+      shop.goldDineOutDiscountPercent = Math.max(0, Math.min(60, Number(goldDineOutDiscountPercent) || 0));
+    }
     if (deliveryTime != null) {
       shop.deliveryTime = Number(deliveryTime);
     }
@@ -1223,12 +1278,25 @@ export const toggleShopStatus = async (req, res) => {
         ...(typeof isCodEnabled === "boolean"
           ? { isCodEnabled: shop.isCodEnabled !== false }
           : {}),
+        isGoldPartner: shop.isGoldPartner !== false,
+        goldExtraDiscountPercent: shop.goldExtraDiscountPercent ?? 10,
+        goldExtraDiscountMaxCap: shop.goldExtraDiscountMaxCap ?? 100,
+        goldMinOrderValue: shop.goldMinOrderValue ?? 199,
+        goldDineOutDiscountPercent: shop.goldDineOutDiscountPercent ?? 25,
         name: shop.name,
       });
     }
 
-    const message =
-      typeof isCodEnabled === "boolean" && typeof isOpen !== "boolean" && typeof rushMode !== "boolean"
+    const isGoldUpdate =
+      typeof isGoldPartner === "boolean" ||
+      goldExtraDiscountPercent !== undefined ||
+      goldExtraDiscountMaxCap !== undefined ||
+      goldMinOrderValue !== undefined ||
+      goldDineOutDiscountPercent !== undefined;
+
+    const message = isGoldUpdate
+      ? `Vingo Gold Partner settings updated for ${shop.name}`
+      : typeof isCodEnabled === "boolean" && typeof isOpen !== "boolean" && typeof rushMode !== "boolean"
         ? `Cash on Delivery is now ${shop.isCodEnabled ? "ON" : "OFF"} for ${shop.name}`
         : `Restaurant is now ${shop.isOpen ? "ONLINE (Accepting Orders)" : "OFFLINE (Store Closed)"}`;
 

@@ -224,6 +224,9 @@ const TrackOrder = () => {
   const platformFee = order?.platformFee ?? 0;
   const tipAmount = order?.tipAmount ?? 0;
   const couponDiscount = order?.couponDiscount ?? 0;
+  const goldDiscount = order?.goldDiscount ?? 0;
+  const goldDeliverySaved = order?.goldDeliverySaved ?? 0;
+  const isGoldOrder = Boolean(order?.isGoldOrder);
   const deliveryFee = order?.deliveryFee ?? 0;
   const grandTotal = order?.totalAmount ?? 0;
 
@@ -1508,7 +1511,9 @@ const TrackOrder = () => {
                         <span className="text-emerald-600 dark:text-emerald-400 font-bold">
                           {deliveryFee > 0
                             ? `₹${deliveryFee.toLocaleString("en-IN")}`
-                            : "FREE"}
+                            : isGoldOrder && goldDeliverySaved > 0
+                              ? `FREE • GOLD (₹${goldDeliverySaved} saved)`
+                              : "FREE"}
                         </span>
                       </div>
 
@@ -1524,6 +1529,15 @@ const TrackOrder = () => {
                           <span>Coupon Savings</span>
                           <span>
                             -₹{couponDiscount.toLocaleString("en-IN")}
+                          </span>
+                        </div>
+                      )}
+
+                      {goldDiscount > 0 && (
+                        <div className="flex justify-between text-amber-600 dark:text-amber-400 font-bold">
+                          <span>👑 Gold Extra Discount</span>
+                          <span>
+                            -₹{goldDiscount.toLocaleString("en-IN")}
                           </span>
                         </div>
                       )}

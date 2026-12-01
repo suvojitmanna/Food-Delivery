@@ -21,6 +21,7 @@ import axios from "axios";
 import { glassToast, serverUrl } from "../config";
 import { addMyOrder, updateItemInMyCityStock } from "../redux/userSlice";
 import { IoIosArrowUp, IoIosArrowDown } from "react-icons/io";
+import { FaCrown } from "react-icons/fa6";
 import { TbEdit } from "react-icons/tb";
 import DeliveryModeCard from "./DeliveryModeCard";
 import CouponModal from "./CouponModal";
@@ -33,6 +34,7 @@ import {
 } from "../utils/dummyCoupons";
 import { isScheduleSlotAvailable, getShopTimingInfo, getDynamicLeadMinutes } from "../utils/scheduleHelper";
 import { calculateShopsDeliveryMetrics } from "../utils/location";
+import { evaluateShopGoldBenefits } from "../utils/goldMembership";
 import { VegIcon, CartEmptyState, CartHeader } from "./cart/index.js";
 
 const Cart = () => {
@@ -50,7 +52,7 @@ const Cart = () => {
       (c) => c && c.items && Object.keys(c.items).length > 0
     ).length;
   }, [allCarts]);
-  const { shopInMyCity, itemsInMyCity, platformSettings } = useSelector((state) => state.user);
+  const { userData, shopInMyCity, itemsInMyCity, platformSettings } = useSelector((state) => state.user);
   const shop = shopInMyCity?.find((item) => item._id === effectiveShopId) || cart?.shop;
   const targetShopId = effectiveShopId || shop?._id;
   const isPlatformCodEnabled = platformSettings?.isCodEnabled !== false;
@@ -388,7 +390,19 @@ const Cart = () => {
   }, [availableCoupons, itemTotal]);
 
   const platformFee = 8;
-  const deliveryFee = Number(shop?.deliveryFee || 0);
+  const goldPerks = useMemo(
+    () =>
+      evaluateShopGoldBenefits({
+        user: userData,
+        shop,
+        subtotal: itemTotal,
+        distanceKm: calculatedDistanceInfo.distanceKm ?? 0,
+        goldConfig: platformSettings?.goldConfig,
+      }),
+    [userData, shop, itemTotal, calculatedDistanceInfo.distanceKm, platformSettings?.goldConfig]
+  );
+  const deliveryFee = goldPerks.effectiveDeliveryFee;
+  const goldDiscount = goldPerks.goldDiscount;
   const couponDiscount = calculateCouponDiscount(appliedCoupon, itemTotal);
 
   const handleApplyCoupon = (coupon, discountAmount) => {
@@ -413,7 +427,8 @@ const Cart = () => {
       packingFeeTotal +
       deliveryFee +
       tipAmount -
-      couponDiscount,
+      couponDiscount -
+      goldDiscount,
     ),
   );
 
@@ -1319,6 +1334,96 @@ const Cart = () => {
             </div>
 
             <div className="bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-sm" ref={billRef}>
+              {goldPerks.goldEnabled && (
+                <div className="mb-4 pb-4 border-b border-gray-100 dark:border-zinc-800">
+                  {goldPerks.userGoldActive ? (
+                    goldPerks.freeDeliveryUnlocked || goldDiscount > 0 ? (
+                      <div className="rounded-2xl bg-gradient-to-r from-zinc-950 via-[#1f1607] to-zinc-950 border border-amber-400/50 p-3.5 text-amber-100 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-9 h-9 rounded-xl bg-amber-400/20 border border-amber-400/40 text-amber-300 flex items-center justify-center shrink-0">
+                            <FaCrown size={16} />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-black text-amber-300 uppercase tracking-wider">
+                              Vingo Gold Applied
+                            </p>
+                            <p className="text-[11px] text-zinc-300 font-medium truncate">
+                              {goldPerks.freeDeliveryUnlocked
+                                ? `Free Delivery (saved ₹${goldPerks.baseDeliveryFee})`
+                                : ""}
+                              {goldPerks.freeDeliveryUnlocked && goldDiscount > 0 ? " + " : ""}
+                              {goldDiscount > 0
+                                ? `Extra ${goldPerks.shopGoldDiscountPercent}% off (-₹${goldDiscount})`
+                                : ""}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="px-2.5 py-1 rounded-lg bg-amber-400 text-zinc-950 text-[11px] font-black shrink-0">
+                          -₹{goldPerks.goldDeliverySaved + goldDiscount}
+                        </span>
+                      </div>
+                    ) : !goldPerks.isGoldPartner ? (
+                      <div className="rounded-xl bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 px-3 py-2 text-[11px] text-zinc-500 dark:text-zinc-400 font-semibold flex items-center gap-2">
+                        <FaCrown className="text-amber-500 shrink-0" />
+                        <span>This outlet does not participate in Gold perks.</span>
+                      </div>
+                    ) : !goldPerks.withinDistance ? (
+                      <div className="rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-300 font-semibold flex items-center gap-2">
+                        <FaCrown className="text-amber-500 shrink-0" />
+                        <span>
+                          {calculatedDistanceInfo.distance} away — Gold free delivery applies within{" "}
+                          {goldPerks.maxFreeDeliveryKm} km.
+                        </span>
+                      </div>
+                    ) : goldPerks.shortfallForGold > 0 ? (
+                      <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300/80 dark:border-amber-700/50 p-3 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <FaCrown className="text-amber-500 shrink-0" size={16} />
+                          <p className="text-xs font-bold text-amber-900 dark:text-amber-200">
+                            Add items worth ₹{goldPerks.shortfallForGold} more to unlock{" "}
+                            <span className="font-black">Gold FREE Delivery</span>
+                            {goldPerks.shopGoldDiscountPercent > 0
+                              ? ` & ${goldPerks.shopGoldDiscountPercent}% Extra Off`
+                              : ""}
+                            !
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/menu/${shopId}`)}
+                          className="px-2.5 py-1 rounded-lg bg-amber-500 text-zinc-950 text-[11px] font-black shrink-0 cursor-pointer"
+                        >
+                          Add
+                        </button>
+                      </div>
+                    ) : null
+                  ) : (
+                    <div
+                      onClick={() => navigate("/gold")}
+                      className="rounded-2xl bg-gradient-to-r from-zinc-950 via-[#1f1607] to-zinc-950 border border-amber-400/50 p-3.5 text-amber-100 flex items-center justify-between gap-3 cursor-pointer hover:brightness-110 transition"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-9 h-9 rounded-xl bg-amber-400/20 border border-amber-400/40 text-amber-300 flex items-center justify-center shrink-0">
+                          <FaCrown size={16} />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-black text-amber-300">
+                            {goldPerks.potentialTotalSaving > 0
+                              ? `Save ₹${goldPerks.potentialTotalSaving} on this order with Gold`
+                              : "Get Free Delivery on ₹199+ with Vingo Gold"}
+                          </p>
+                          <p className="text-[11px] text-zinc-300 truncate">
+                            Unlimited free delivery within {goldPerks.maxFreeDeliveryKm} km + extra discounts
+                          </p>
+                        </div>
+                      </div>
+                      <span className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-300 to-yellow-500 text-zinc-950 text-[11px] font-black uppercase shrink-0">
+                        Join Gold
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
               <button
                 onClick={() => setShowBill(!showBill)}
                 className="w-full flex items-center justify-between text-left cursor-pointer"
@@ -1359,7 +1464,16 @@ const Cart = () => {
                         <span className="flex items-center gap-1 cursor-pointer border-b border-dashed border-gray-400 dark:border-zinc-600 truncate max-w-[70%]">
                           Delivery fee ({calculatedDistanceInfo.distance})
                         </span>
-                        {deliveryFee === 0 ? (
+                        {goldPerks.freeDeliveryUnlocked ? (
+                          <span className="flex items-center gap-1.5 shrink-0">
+                            <span className="line-through text-gray-400 text-xs">
+                              ₹{goldPerks.baseDeliveryFee}
+                            </span>
+                            <span className="text-amber-600 dark:text-amber-400 font-black">
+                              FREE • GOLD
+                            </span>
+                          </span>
+                        ) : deliveryFee === 0 ? (
                           <span className="text-blue-600 dark:text-blue-400 font-bold shrink-0">FREE</span>
                         ) : (
                           <span className="shrink-0">₹{deliveryFee}</span>
@@ -1400,6 +1514,15 @@ const Cart = () => {
                             <FiTag size={14} /> Coupon ({appliedCoupon?.code})
                           </span>
                           <span>-₹{couponDiscount}</span>
+                        </div>
+                      )}
+
+                      {goldDiscount > 0 && (
+                        <div className="flex justify-between items-center text-xs sm:text-sm font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 px-2.5 py-1.5 rounded-lg border border-amber-200/80 dark:border-amber-800/40">
+                          <span className="flex items-center gap-1.5">
+                            <FaCrown size={13} className="text-amber-500" /> Gold Extra Discount ({goldPerks.shopGoldDiscountPercent}% OFF)
+                          </span>
+                          <span>-₹{goldDiscount}</span>
                         </div>
                       )}
 

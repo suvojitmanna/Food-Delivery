@@ -378,7 +378,8 @@ const ShopEarnings = () => {
               </h3>
               <p className="text-[11px] text-slate-400 mt-0.5 tabular-nums">
                 Food ₹{(earningsData?.grossItemSales ?? 0).toLocaleString()} + Packing ₹{(earningsData?.totalPackingFees ?? 0).toLocaleString()}
-                {(earningsData?.totalOwnerDiscounts ?? 0) > 0 && ` − Discount ₹${earningsData.totalOwnerDiscounts.toLocaleString()}`}
+                {(earningsData?.totalOwnerDiscounts ?? 0) > 0 && ` − Coupon ₹${earningsData.totalOwnerDiscounts.toLocaleString()}`}
+                {(earningsData?.totalOwnerGoldDiscounts ?? 0) > 0 && ` − Gold ₹${earningsData.totalOwnerGoldDiscounts.toLocaleString()}`}
               </p>
             </div>
           </div>
