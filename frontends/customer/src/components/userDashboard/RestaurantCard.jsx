@@ -1,6 +1,7 @@
 import { FiStar, FiHeart, FiClock, FiChevronRight } from "react-icons/fi";
 import { motion } from "framer-motion";
 import { getShopTimingInfo } from "../../utils/scheduleHelper";
+import ShopOfferBadge from "../ShopOfferBadge";
 
 const cardVariants = {
   hidden: { opacity: 0, y: 16 },
@@ -134,6 +135,10 @@ const RestaurantCard = ({ shop, isFavorite, onToggleFavorite, onClick }) => {
               ₹{shop.priceForTwo || 300} for two
             </span>
           </div>
+
+          {!isOffline && shop.bestOffer && (
+            <ShopOfferBadge bestOffer={shop.bestOffer} className="mt-2.5" />
+          )}
         </div>
       </div>
 

@@ -3,7 +3,7 @@ import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import { useDispatch, useSelector } from "react-redux";
 import { addMyOrder, setTheme, updateRealtimeOrderStatus } from "./redux/userSlice";
-import { updateShopStatus, updateItemAvailability, updateItemStock, updateShopVerification } from "./redux/ownerSlice";
+import { updateShopStatus, updateItemAvailability, updateItemStock, updateShopVerification, setPlatformSettings } from "./redux/ownerSlice";
 import { glassToast, playNotificationSound } from "./config";
 
 import Signup from "./pages/signup";
@@ -117,13 +117,32 @@ const App = () => {
     };
 
     const handleShopStatusUpdated = (data) => {
-      const { shopId, isOpen, rushMode } = data || {};
-      dispatch(updateShopStatus({ shopId, isOpen, rushMode }));
+      const { shopId, isOpen, rushMode, isCodEnabled, name } = data || {};
+      dispatch(updateShopStatus({ shopId, isOpen, rushMode, isCodEnabled }));
       if (typeof isOpen === "boolean") {
         glassToast(
           `Shop is now ${isOpen ? "OPEN" : "CLOSED"}`,
           isOpen ? "success" : "error"
         );
+      } else if (typeof isCodEnabled === "boolean") {
+        glassToast(
+          `Cash on Delivery for ${name || "outlet"} is now ${isCodEnabled ? "ON" : "OFF"}`,
+          isCodEnabled ? "success" : "error"
+        );
+      }
+    };
+
+    const handlePlatformSettingsUpdated = (data) => {
+      if (data) {
+        dispatch(setPlatformSettings(data));
+        if (typeof data.isCodEnabled === "boolean") {
+          glassToast(
+            data.isCodEnabled
+              ? "💵 Vingo Admin enabled Cash on Delivery platform-wide"
+              : "💳 Vingo Admin paused Cash on Delivery platform-wide (Online Payment Only)",
+            data.isCodEnabled ? "success" : "error"
+          );
+        }
       }
     };
 
@@ -173,6 +192,7 @@ const App = () => {
     socket.on("update-status", handleUpdateStatus);
     socket.on("order-cancelled", handleOrderCancelled);
     socket.on("shop-status-updated", handleShopStatusUpdated);
+    socket.on("platform-settings-updated", handlePlatformSettingsUpdated);
     socket.on("shop-verification-updated", handleShopVerificationUpdated);
     socket.on("item-availability-updated", handleItemAvailabilityUpdated);
     socket.on("item-stock-updated", handleItemStockUpdated);
@@ -190,6 +210,7 @@ const App = () => {
       socket.off("update-status", handleUpdateStatus);
       socket.off("order-cancelled", handleOrderCancelled);
       socket.off("shop-status-updated", handleShopStatusUpdated);
+      socket.off("platform-settings-updated", handlePlatformSettingsUpdated);
       socket.off("shop-verification-updated", handleShopVerificationUpdated);
       socket.off("item-availability-updated", handleItemAvailabilityUpdated);
       socket.off("item-stock-updated", handleItemStockUpdated);

@@ -23,6 +23,7 @@ import {
 import { FaStore } from "react-icons/fa6";
 import { playNotificationSound } from "../config";
 import ShopOpenCloseToggle from "./common/ShopOpenCloseToggle";
+import ShopCodToggle from "./common/ShopCodToggle";
 import { getOwnerShopStatusMeta } from "../utils/shopStatus";
 
 const containerVariants = {
@@ -365,7 +366,8 @@ const Dashboard = ({ shopData, onNavigate }) => {
           </div>
         </div>
 
-        <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2.5 shrink-0">
+          <ShopCodToggle shop={shopData} />
           <ShopOpenCloseToggle
             shop={shopData}
             variant="segmented"

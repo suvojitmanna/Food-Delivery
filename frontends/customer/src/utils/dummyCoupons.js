@@ -1,6 +1,19 @@
-export const calculateCouponDiscount = (coupon, cartTotal) => {
-  if (!coupon || !cartTotal || cartTotal <= 0) return 0;
-  const numTotal = Number(cartTotal);
+const resolveEffectiveOrderTotal = (coupon, cartTotal, shopSubtotals = null) => {
+  const fallbackTotal = Number(cartTotal) || 0;
+  if (!coupon || coupon.scope !== "shop" || !shopSubtotals) {
+    return fallbackTotal;
+  }
+  const couponShopId = (coupon.shop?._id || coupon.shop)?.toString();
+  if (couponShopId && shopSubtotals[couponShopId] != null) {
+    return Number(shopSubtotals[couponShopId]) || 0;
+  }
+  return fallbackTotal;
+};
+
+export const calculateCouponDiscount = (coupon, cartTotal, shopSubtotals = null) => {
+  if (!coupon) return 0;
+  const numTotal = resolveEffectiveOrderTotal(coupon, cartTotal, shopSubtotals);
+  if (!numTotal || numTotal <= 0) return 0;
   if (numTotal < (coupon.minOrderValue || 0)) return 0;
 
   if (coupon.discountType === "flat") {
@@ -69,14 +82,17 @@ export const normalizeCoupons = (serverCoupons = []) => {
     }));
 };
 
-export const getMostValuableCoupon = (coupons = [], cartTotal = 0) => {
+export const getMostValuableCoupon = (coupons = [], cartTotal = 0, shopSubtotals = null) => {
   const total = Number(cartTotal) || 0;
   if (!Array.isArray(coupons) || coupons.length === 0 || total <= 0) return null;
 
   const applicable = coupons
-    .filter((c) => total >= (Number(c.minOrderValue) || 0))
+    .filter((c) => {
+      const effectiveTotal = resolveEffectiveOrderTotal(c, total, shopSubtotals);
+      return effectiveTotal >= (Number(c.minOrderValue) || 0);
+    })
     .map((c) => {
-      const discount = calculateCouponDiscount(c, total);
+      const discount = calculateCouponDiscount(c, total, shopSubtotals);
       return { coupon: c, discount };
     })
     .filter((item) => item.discount > 0);
@@ -91,19 +107,21 @@ export const getMostValuableCoupon = (coupons = [], cartTotal = 0) => {
   return applicable[0];
 };
 
-export const getNearUnlockCoupon = (coupons = [], cartTotal = 0, maxGap = 200) => {
+export const getNearUnlockCoupon = (coupons = [], cartTotal = 0, maxGap = 200, shopSubtotals = null) => {
   const total = Number(cartTotal) || 0;
   if (!Array.isArray(coupons) || coupons.length === 0) return null;
 
   const near = coupons
     .filter((c) => {
       const min = Number(c.minOrderValue) || 0;
-      const shortfall = min - total;
+      const effectiveTotal = resolveEffectiveOrderTotal(c, total, shopSubtotals);
+      const shortfall = min - effectiveTotal;
       return shortfall > 0 && shortfall <= maxGap;
     })
     .map((c) => {
       const min = Number(c.minOrderValue) || 0;
-      const shortfall = min - total;
+      const effectiveTotal = resolveEffectiveOrderTotal(c, total, shopSubtotals);
+      const shortfall = min - effectiveTotal;
       const potentialDiscount = calculateCouponDiscount(c, min);
       return {
         coupon: c,

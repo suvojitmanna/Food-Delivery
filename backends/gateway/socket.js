@@ -48,11 +48,12 @@ export const socketHandler = (io) => {
       }
     });
 
-    socket.on("update-shop-status", ({ shopId, isOpen, rushMode, name }) => {
+    socket.on("update-shop-status", ({ shopId, isOpen, rushMode, isCodEnabled, name }) => {
       io.emit("shop-status-updated", {
         shopId,
         isOpen,
         rushMode,
+        isCodEnabled,
         name,
       });
     });

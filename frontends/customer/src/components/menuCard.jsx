@@ -319,8 +319,11 @@ const MenuCard = () => {
       }
     };
     fetchShopCoupons();
+    const handleRefresh = () => fetchShopCoupons();
+    window.addEventListener("coupons-updated", handleRefresh);
     return () => {
       ignore = true;
+      window.removeEventListener("coupons-updated", handleRefresh);
     };
   }, [targetShopId]);
 

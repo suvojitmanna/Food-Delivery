@@ -5,11 +5,15 @@ import Item from "../models/item.model.js";
 import Brand from "../models/brand.model.js";
 import User from "../models/user.model.js";
 import Payout from "../models/payout.model.js";
+import PlatformSettings from "../models/platformSettings.model.js";
+import Coupon from "../models/coupon.model.js";
 import "../models/address.model.js";
 import uploadOnCloudinary from "../utils/cloudinary.js";
 import { sendBusinessEmailOtp } from "../utils/mail.js";
 import { syncDailyStockForShops } from "../../../shared/utils/itemStock.js";
 import { resolveOrderSettlement } from "../../../shared/utils/moneyDistribution.js";
+import { getGlobalPlatformSettings } from "../../../shared/utils/platformSettings.js";
+import { attachActiveCouponsToShops } from "../../../shared/utils/couponUtils.js";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -286,6 +290,7 @@ export const createOrEditShop = async (req, res) => {
       openTime,
       closeTime,
       scheduleForLater,
+      isCodEnabled,
       categories,
       items,
     } = req.body;
@@ -377,6 +382,10 @@ export const createOrEditShop = async (req, res) => {
     }
 
     const parsedScheduleForLater = parseBooleanField(scheduleForLater, true);
+    const parsedIsCodEnabled = parseBooleanField(
+      isCodEnabled,
+      shop ? shop.isCodEnabled !== false : true
+    );
     const parsedServiceType = ["delivery", "dining", "both"].includes(serviceType)
       ? serviceType
       : shop?.serviceType || "both";
@@ -507,6 +516,7 @@ export const createOrEditShop = async (req, res) => {
         openTime: openTime || sourceShop?.openTime || "09:00",
         closeTime: closeTime || sourceShop?.closeTime || "22:00",
         scheduleForLater: parsedScheduleForLater,
+        isCodEnabled: parsedIsCodEnabled,
         items: items || [],
         categories: resolvedCategories,
       });
@@ -672,6 +682,7 @@ export const createOrEditShop = async (req, res) => {
     if (openTime !== undefined) shop.openTime = openTime;
     if (closeTime !== undefined) shop.closeTime = closeTime;
     if (scheduleForLater !== undefined) shop.scheduleForLater = parsedScheduleForLater;
+    if (isCodEnabled !== undefined) shop.isCodEnabled = parsedIsCodEnabled;
     shop.items = items || shop.items;
     const parsedCategories = parseListField(categories, null);
     if (parsedCategories !== null) {
@@ -689,6 +700,7 @@ export const createOrEditShop = async (req, res) => {
         shopId: shop._id.toString(),
         isOpen: shop.isOpen,
         rushMode: shop.rushMode,
+        isCodEnabled: shop.isCodEnabled !== false,
         name: shop.name,
       });
     }
@@ -736,11 +748,14 @@ export const getMyShop = async (req, res) => {
       currentShop = shops[0];
     }
 
+    const platformSettings = await getGlobalPlatformSettings(PlatformSettings);
+
     return res.status(200).json({
       success: true,
       shop: currentShop || null,
       shops: shops || [],
       totalShops: shops.length,
+      platformSettings,
     });
   } catch (error) {
     console.error("Get My Shop Error:", error);
@@ -799,10 +814,15 @@ export const getShopByCity = async (req, res) => {
       .populate("items");
 
     await syncDailyStockForShops(Item, shops);
+    const [shopsWithCoupons, platformSettings] = await Promise.all([
+      attachActiveCouponsToShops(Coupon, shops),
+      getGlobalPlatformSettings(PlatformSettings),
+    ]);
 
     return res.status(200).json({
       success: true,
-      shops,
+      shops: shopsWithCoupons,
+      platformSettings,
     });
   } catch (error) {
     console.error("Create/edit shop error:", error);
@@ -1135,9 +1155,25 @@ export const requestShopPayout = async (req, res) => {
   }
 };
 
+export const getPlatformSettings = async (req, res) => {
+  try {
+    const platformSettings = await getGlobalPlatformSettings(PlatformSettings);
+    return res.status(200).json({
+      success: true,
+      platformSettings,
+    });
+  } catch (error) {
+    console.error("Get Platform Settings Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch platform settings",
+    });
+  }
+};
+
 export const toggleShopStatus = async (req, res) => {
   try {
-    const { shopId, isOpen, rushMode, deliveryTime } = req.body;
+    const { shopId, isOpen, rushMode, deliveryTime, isCodEnabled } = req.body;
     const targetShopId = shopId || req.body._id;
     const query = targetShopId
       ? { _id: targetShopId, owner: req.user._id }
@@ -1169,6 +1205,9 @@ export const toggleShopStatus = async (req, res) => {
     if (typeof rushMode === "boolean") {
       shop.rushMode = rushMode;
     }
+    if (typeof isCodEnabled === "boolean") {
+      shop.isCodEnabled = isCodEnabled;
+    }
     if (deliveryTime != null) {
       shop.deliveryTime = Number(deliveryTime);
     }
@@ -1179,15 +1218,23 @@ export const toggleShopStatus = async (req, res) => {
     if (io) {
       io.emit("shop-status-updated", {
         shopId: shop._id.toString(),
-        isOpen: shop.isOpen,
-        rushMode: shop.rushMode,
+        ...(typeof isOpen === "boolean" ? { isOpen: shop.isOpen } : {}),
+        ...(typeof rushMode === "boolean" ? { rushMode: shop.rushMode } : {}),
+        ...(typeof isCodEnabled === "boolean"
+          ? { isCodEnabled: shop.isCodEnabled !== false }
+          : {}),
         name: shop.name,
       });
     }
 
+    const message =
+      typeof isCodEnabled === "boolean" && typeof isOpen !== "boolean" && typeof rushMode !== "boolean"
+        ? `Cash on Delivery is now ${shop.isCodEnabled ? "ON" : "OFF"} for ${shop.name}`
+        : `Restaurant is now ${shop.isOpen ? "ONLINE (Accepting Orders)" : "OFFLINE (Store Closed)"}`;
+
     return res.status(200).json({
       success: true,
-      message: `Restaurant is now ${shop.isOpen ? "ONLINE (Accepting Orders)" : "OFFLINE (Store Closed)"}`,
+      message,
       shop,
     });
   } catch (error) {

@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import axios from "axios";
 import { useDispatch, useSelector } from "react-redux";
-import { setLoading, setMyShopData, setMyShops } from "../redux/ownerSlice";
+import { setLoading, setMyShopData, setMyShops, setPlatformSettings } from "../redux/ownerSlice";
 import { serverUrl } from "../config";
 
 const useGetMyShop = () => {
@@ -24,6 +24,9 @@ const useGetMyShop = () => {
         const allShops = result.data.shops || (currentShop ? [currentShop] : []);
         dispatch(setMyShopData(currentShop));
         dispatch(setMyShops(allShops));
+        if (result.data?.platformSettings) {
+          dispatch(setPlatformSettings(result.data.platformSettings));
+        }
       } catch {
         dispatch(setMyShopData(null));
         dispatch(setMyShops([]));

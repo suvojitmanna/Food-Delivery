@@ -29,6 +29,7 @@ const userSlice = createSlice({
         shopInMyCity: null,
         itemsInMyCity: null,
         myOrders: [],
+        platformSettings: { isCodEnabled: true },
         socket: null,
         theme: getInitialTheme()
     },
@@ -163,8 +164,16 @@ const userSlice = createSlice({
         setSocket: (state, action) => {
             state.socket = action.payload;
         },
+        setPlatformSettings: (state, action) => {
+            if (action.payload && typeof action.payload.isCodEnabled === "boolean") {
+                state.platformSettings = {
+                    ...state.platformSettings,
+                    ...action.payload,
+                };
+            }
+        },
         updateShopInMyCityStatus: (state, action) => {
-            const { shopId, isOpen, rushMode } = action.payload || {};
+            const { shopId, isOpen, rushMode, isCodEnabled } = action.payload || {};
             if (Array.isArray(state.shopInMyCity)) {
                 state.shopInMyCity = state.shopInMyCity.map((s) => {
                     if ((s._id || s.id)?.toString() === shopId?.toString()) {
@@ -172,6 +181,7 @@ const userSlice = createSlice({
                             ...s,
                             ...(typeof isOpen === "boolean" ? { isOpen } : {}),
                             ...(typeof rushMode === "boolean" ? { rushMode } : {}),
+                            ...(typeof isCodEnabled === "boolean" ? { isCodEnabled } : {}),
                         };
                     }
                     return s;
@@ -239,6 +249,7 @@ export const {
     addMyOrder,
     updateOrderStatus,
     setSocket,
+    setPlatformSettings,
     updateRealtimeOrderStatus,
     setUserLocation,
     toggleTheme,

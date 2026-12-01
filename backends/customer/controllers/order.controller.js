@@ -5,8 +5,10 @@ import User from "../models/user.model.js";
 import DeliverAssignment from "../models/deliveryAssignment.model.js";
 import Coupon from "../models/coupon.model.js";
 import DeliveryAddress from "../models/address.model.js";
+import PlatformSettings from "../models/platformSettings.model.js";
 import mongoose from "mongoose";
 import { sendDeliveryOtpMail } from "../utils/mail.js";
+import { getGlobalPlatformSettings, validateCodAvailability } from "../../../shared/utils/platformSettings.js";
 import {
   emitItemStockUpdates,
   reserveOrderItemsStock,
@@ -53,6 +55,22 @@ const isShopCurrentlyOpen = (shop) => {
     return currentMins >= openMins && currentMins < closeMins;
   } else {
     return currentMins >= openMins || currentMins < closeMins;
+  }
+};
+
+export const getPaymentSettings = async (req, res) => {
+  try {
+    const platformSettings = await getGlobalPlatformSettings(PlatformSettings);
+    return res.status(200).json({
+      success: true,
+      platformSettings,
+    });
+  } catch (error) {
+    console.error("Get Payment Settings Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch payment settings",
+    });
   }
 };
 
@@ -232,9 +250,27 @@ export const placeOrder = async (req, res) => {
     ]);
     const dbItemMap = new Map(dbItems.map((it) => [it._id.toString(), it]));
 
+    const groupedShopIds = Object.keys(groupedItems);
+    const shopDocs = await Shop.find({ _id: { $in: groupedShopIds } }).populate("owner");
+    const shopDocMap = new Map(shopDocs.map((s) => [s._id.toString(), s]));
+
+    if (paymentMethod === "cod") {
+      const codCheck = await validateCodAvailability(
+        PlatformSettings,
+        groupedShopIds.map((id) => shopDocMap.get(id)).filter(Boolean)
+      );
+      if (!codCheck.allowed) {
+        return res.status(400).json({
+          success: false,
+          code: codCheck.code,
+          message: codCheck.message,
+        });
+      }
+    }
+
     const shopOrders = await Promise.all(
-      Object.keys(groupedItems).map(async (shopId) => {
-        const shop = await Shop.findById(shopId).populate("owner");
+      groupedShopIds.map(async (shopId) => {
+        const shop = shopDocMap.get(shopId) || (await Shop.findById(shopId).populate("owner"));
         if (!shop) {
           throw new Error("Shop not found");
         }

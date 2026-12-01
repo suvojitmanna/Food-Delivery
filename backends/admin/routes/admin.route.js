@@ -25,6 +25,8 @@ import {
   claimAdminRole,
   getAdminEarnings,
   processPlatformPayout,
+  getPlatformSettings,
+  updatePlatformSettings,
 } from "../controllers/admin.controller.js";
 
 const adminRouter = express.Router();
@@ -32,6 +34,8 @@ const adminRouter = express.Router();
 adminRouter.use(isAuth);
 
 adminRouter.get("/overview", getAdminOverview);
+adminRouter.get("/settings", getPlatformSettings);
+adminRouter.put("/settings", updatePlatformSettings);
 
 adminRouter.get("/earnings", getAdminEarnings);
 adminRouter.post("/payout", processPlatformPayout);

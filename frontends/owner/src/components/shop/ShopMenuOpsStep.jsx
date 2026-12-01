@@ -43,6 +43,8 @@ const ShopMenuOpsStep = ({
   setOpenDays,
   scheduleForLater,
   setScheduleForLater,
+  isCodEnabled = true,
+  setIsCodEnabled,
   canToggleShopOpen = false,
   isOpen = true,
   setIsOpen,
@@ -641,6 +643,45 @@ const ShopMenuOpsStep = ({
             />
           </button>
         </div>
+
+        {setIsCodEnabled && (
+          <div className="pt-3 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-extrabold text-xs sm:text-sm text-slate-900 dark:text-white">
+                  Accept Cash on Delivery (COD)
+                </span>
+                <span
+                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                    isCodEnabled
+                      ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400"
+                      : "bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300"
+                  }`}
+                >
+                  {isCodEnabled ? "COD ON" : "COD OFF"}
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+                Allow customers to pay cash upon delivery, or turn OFF to accept only online payments
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setIsCodEnabled(!isCodEnabled)}
+              className={`w-12 h-7 flex items-center rounded-full p-1 transition-colors cursor-pointer shrink-0 ${
+                isCodEnabled ? "bg-emerald-500" : "bg-slate-300 dark:bg-zinc-700"
+              }`}
+              aria-label="Toggle Cash on Delivery"
+            >
+              <div
+                className={`bg-white w-5 h-5 rounded-full shadow-sm transform transition-transform ${
+                  isCodEnabled ? "translate-x-5" : "translate-x-0"
+                }`}
+              />
+            </button>
+          </div>
+        )}
 
         {canToggleShopOpen && setIsOpen && (
           <div className="pt-3 border-t border-slate-100 dark:border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">

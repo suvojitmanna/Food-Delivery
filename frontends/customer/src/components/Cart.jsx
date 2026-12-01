@@ -50,9 +50,17 @@ const Cart = () => {
       (c) => c && c.items && Object.keys(c.items).length > 0
     ).length;
   }, [allCarts]);
-  const { shopInMyCity, itemsInMyCity } = useSelector((state) => state.user);
+  const { shopInMyCity, itemsInMyCity, platformSettings } = useSelector((state) => state.user);
   const shop = shopInMyCity?.find((item) => item._id === effectiveShopId) || cart?.shop;
   const targetShopId = effectiveShopId || shop?._id;
+  const isPlatformCodEnabled = platformSettings?.isCodEnabled !== false;
+  const isShopCodEnabled = shop?.isCodEnabled !== false;
+  const isCodAllowed = isPlatformCodEnabled && isShopCodEnabled;
+  const codDisabledReason = !isPlatformCodEnabled
+    ? "Cash on Delivery is currently disabled by Vingo Admin."
+    : !isShopCodEnabled
+      ? `${shop?.name || "This restaurant"} Cash on delivery not available right now.`
+      : "";
 
   const getLiveItemStock = (cartItem) => {
     const liveItem =
@@ -85,6 +93,8 @@ const Cart = () => {
   };
 
   const [paymentMethod, setPaymentMethod] = useState("COD");
+  const effectivePaymentMethod =
+    paymentMethod === "COD" && !isCodAllowed ? "Online" : paymentMethod;
   const [tipAmount, setTipAmount] = useState(0);
   const [showCustomTip, setShowCustomTip] = useState(false);
   const [customTipValue, setCustomTipValue] = useState("");
@@ -341,8 +351,11 @@ const Cart = () => {
       }
     };
     fetchCoupons();
+    const handleRefresh = () => fetchCoupons();
+    window.addEventListener("coupons-updated", handleRefresh);
     return () => {
       ignore = true;
+      window.removeEventListener("coupons-updated", handleRefresh);
     };
   }, [targetShopId, itemTotal]);
 
@@ -419,7 +432,13 @@ const Cart = () => {
   };
 
   const handlePlaceOrder = async (overrideMethod) => {
-    const activePaymentMethod = overrideMethod || paymentMethod;
+    const requestedMethod =
+      typeof overrideMethod === "string" ? overrideMethod : effectivePaymentMethod;
+    if (requestedMethod === "COD" && !isCodAllowed) {
+      glassToast(codDisabledReason || "Cash on Delivery is currently disabled.", "error");
+      return;
+    }
+    const activePaymentMethod = requestedMethod;
     try {
       if (isRestaurantOffline && deliveryMode !== "schedule") {
         glassToast(
@@ -1384,21 +1403,37 @@ const Cart = () => {
                   Payment Method
                 </span>
                 <div className="flex items-center gap-2">
-                  {["Online", "COD"].map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => setPaymentMethod(m)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${paymentMethod === m
-                        ? "bg-green-600 text-white shadow-xs"
-                        : "bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700"
+                  {["Online", "COD"].map((m) => {
+                    const isCodBtn = m === "COD";
+                    const isDisabled = isCodBtn && !isCodAllowed;
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        disabled={isDisabled}
+                        title={isDisabled ? codDisabledReason : undefined}
+                        onClick={() => {
+                          if (!isDisabled) setPaymentMethod(m);
+                        }}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                          isDisabled
+                            ? "bg-gray-100 dark:bg-zinc-800/60 text-gray-400 dark:text-zinc-600 line-through cursor-not-allowed opacity-70"
+                            : effectivePaymentMethod === m
+                              ? "bg-green-600 text-white shadow-xs cursor-pointer"
+                              : "bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700 cursor-pointer"
                         }`}
-                    >
-                      {m === "COD" ? "Cash" : "Online"}
-                    </button>
-                  ))}
+                      >
+                        {m === "COD" ? "Cash" : "Online"}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
+              {!isCodAllowed && (
+                <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-900/40 rounded-xl px-3 py-2">
+                  {codDisabledReason}
+                </p>
+              )}
 
               {isRestaurantOffline && deliveryMode !== "schedule" && (
                 <div className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 rounded-2xl p-4 flex items-center gap-3 text-rose-700 dark:text-rose-300 mb-4 shadow-sm">
@@ -1433,7 +1468,7 @@ const Cart = () => {
               )}
 
               <button
-                onClick={handlePlaceOrder}
+                onClick={() => handlePlaceOrder()}
                 disabled={!canCheckout}
                 className={`w-full rounded-2xl py-4 px-5 font-bold text-base flex items-center justify-between transition-all shadow-md ${canCheckout
                   ? "bg-green-600 hover:bg-green-700 text-white shadow-green-600/25 active:scale-[0.99] cursor-pointer"
@@ -1445,10 +1480,10 @@ const Cart = () => {
                     ? deliveryMode === "schedule" && selectedSchedule
                       ? !scheduleAvailability.available
                         ? "Slot Expired - Select New Slot"
-                        : paymentMethod === "COD"
+                        : effectivePaymentMethod === "COD"
                           ? "Place Scheduled Order"
                           : "Pay & Schedule Order"
-                      : paymentMethod === "COD"
+                      : effectivePaymentMethod === "COD"
                         ? "Place Order"
                         : "Pay Online"
                     : isRestaurantOffline && deliveryMode !== "schedule"
@@ -1523,7 +1558,7 @@ const Cart = () => {
               />
             </div>
             <div className="font-black text-xs sm:text-sm text-gray-900 dark:text-white mt-0.5">
-              {paymentMethod === "COD" ? "Cash" : "Online"}
+              {effectivePaymentMethod === "COD" ? "Cash" : "Online"}
             </div>
           </div>
 
@@ -1541,33 +1576,50 @@ const Cart = () => {
                     Select Payment Method
                   </h3>
                 </div>
-                {["Online", "COD"].map((method) => (
-                  <button
-                    key={method}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setPaymentMethod(method);
-                      setShowPaymentMenu(false);
-                    }}
-                    className={`w-full flex items-center justify-between px-3 py-3 rounded-xl transition-colors cursor-pointer ${paymentMethod === method
-                      ? "bg-red-50/50 dark:bg-red-950/40 text-[#E23744] dark:text-red-400"
-                      : "text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-800"
+                {["Online", "COD"].map((method) => {
+                  const isCodBtn = method === "COD";
+                  const isDisabled = isCodBtn && !isCodAllowed;
+                  return (
+                    <button
+                      key={method}
+                      type="button"
+                      disabled={isDisabled}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (isDisabled) return;
+                        setPaymentMethod(method);
+                        setShowPaymentMenu(false);
+                      }}
+                      className={`w-full flex items-center justify-between px-3 py-3 rounded-xl transition-colors ${
+                        isDisabled
+                          ? "text-gray-400 dark:text-zinc-600 cursor-not-allowed opacity-70"
+                          : effectivePaymentMethod === method
+                            ? "bg-red-50/50 dark:bg-red-950/40 text-[#E23744] dark:text-red-400 cursor-pointer"
+                            : "text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-800 cursor-pointer"
                       }`}
-                  >
-                    <span className="font-bold text-sm">
-                      {method === "COD" ? "Cash on Delivery" : "Pay Online"}
-                    </span>
-                    {paymentMethod === method && (
-                      <div className="w-4 h-4 rounded-full border-4 border-[#E23744]"></div>
-                    )}
-                  </button>
-                ))}
+                    >
+                      <div className="text-left">
+                        <span className="font-bold text-sm block">
+                          {method === "COD" ? "Cash on Delivery" : "Pay Online"}
+                        </span>
+                        {isDisabled && (
+                          <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 block">
+                            {codDisabledReason}
+                          </span>
+                        )}
+                      </div>
+                      {effectivePaymentMethod === method && (
+                        <div className="w-4 h-4 rounded-full border-4 border-[#E23744] shrink-0"></div>
+                      )}
+                    </button>
+                  );
+                })}
               </motion.div>
             )}
           </AnimatePresence>
 
           <button
-            onClick={handlePlaceOrder}
+            onClick={() => handlePlaceOrder()}
             disabled={!canCheckout}
             className={`flex-1 min-w-0 rounded-xl py-3 sm:py-3.5 px-3 sm:px-4 font-bold text-sm sm:text-base flex items-center justify-between transition-transform shadow-lg ${canCheckout
               ? "bg-green-600 hover:bg-green-700 text-white shadow-green-600/20 active:scale-[0.98] cursor-pointer"
@@ -1580,10 +1632,10 @@ const Cart = () => {
                   ? deliveryMode === "schedule" && selectedSchedule
                     ? !scheduleAvailability.available
                       ? "Slot Expired - Select New Slot"
-                      : paymentMethod === "COD"
+                      : effectivePaymentMethod === "COD"
                         ? "Place Scheduled Order"
                         : "Pay & Schedule Order"
-                    : paymentMethod === "COD"
+                    : effectivePaymentMethod === "COD"
                       ? "Place Order"
                       : "Pay Online"
                   : isRestaurantOffline && deliveryMode !== "schedule"
@@ -1620,9 +1672,11 @@ const Cart = () => {
         isOpen={showPaymentFailureModal}
         onClose={() => {
           setShowPaymentFailureModal(false);
-          setPaymentMethod("COD");
+          setPaymentMethod(isCodAllowed ? "COD" : "Online");
         }}
         totalAmount={grandTotal}
+        allowCOD={isCodAllowed}
+        codDisabledReason={codDisabledReason}
         onPayWithCOD={() => {
           setShowPaymentFailureModal(false);
           setPaymentMethod("COD");

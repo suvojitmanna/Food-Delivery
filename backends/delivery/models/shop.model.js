@@ -121,6 +121,10 @@ const shopSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    isCodEnabled: {
+      type: Boolean,
+      default: true,
+    },
     items: [
       {
         type: mongoose.Schema.Types.ObjectId,

@@ -4,9 +4,11 @@ import Item from "../models/item.model.js";
 import Order from "../models/order.model.js";
 import DeliverAssignment from "../models/deliveryAssignment.model.js";
 import Payout from "../models/payout.model.js";
+import PlatformSettings from "../models/platformSettings.model.js";
 import "../models/brand.model.js";
 import "../models/address.model.js";
 import { sendDeliveryVerificationEmail } from "../utils/mail.js";
+import { getGlobalPlatformSettings } from "../../../shared/utils/platformSettings.js";
 import {
   calculateOrderSettlement,
   resolveOrderSettlement,
@@ -150,8 +152,11 @@ export const getAdminOverview = async (req, res) => {
       .sort({ createdAt: -1 })
       .limit(5);
 
+    const platformSettings = await getGlobalPlatformSettings(PlatformSettings);
+
     return res.status(200).json({
       success: true,
+      platformSettings,
       stats: {
         totalUsers,
         totalOwners,
@@ -524,7 +529,7 @@ export const verifyShop = async (req, res) => {
 export const updateShopStatus = async (req, res) => {
   try {
     const { shopId } = req.params;
-    const { isOpen, name, city, address, deliveryFee, deliveryTime } = req.body;
+    const { isOpen, isCodEnabled, name, city, address, deliveryFee, deliveryTime } = req.body;
 
     const shop = await Shop.findById(shopId);
     if (!shop) {
@@ -541,7 +546,8 @@ export const updateShopStatus = async (req, res) => {
       });
     }
 
-    if (isOpen !== undefined) shop.isOpen = isOpen;
+    if (typeof isOpen === "boolean") shop.isOpen = isOpen;
+    if (typeof isCodEnabled === "boolean") shop.isCodEnabled = isCodEnabled;
     if (name) shop.name = name;
     if (city) shop.city = city;
     if (address) shop.address = address;
@@ -554,7 +560,11 @@ export const updateShopStatus = async (req, res) => {
     if (io) {
       io.emit("shop-status-updated", {
         shopId: shop._id.toString(),
-        isOpen: shop.isOpen,
+        ...(typeof isOpen === "boolean" ? { isOpen: shop.isOpen } : {}),
+        ...(typeof isCodEnabled === "boolean"
+          ? { isCodEnabled: shop.isCodEnabled !== false }
+          : {}),
+        rushMode: shop.rushMode,
         name: shop.name,
       });
     }
@@ -1833,6 +1843,67 @@ export const processPlatformPayout = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Payout failed: " + error.message,
+    });
+  }
+};
+
+export const getPlatformSettings = async (req, res) => {
+  try {
+    const platformSettings = await getGlobalPlatformSettings(PlatformSettings);
+    return res.status(200).json({
+      success: true,
+      platformSettings,
+    });
+  } catch (error) {
+    console.error("Get Platform Settings Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch platform settings: " + error.message,
+    });
+  }
+};
+
+export const updatePlatformSettings = async (req, res) => {
+  try {
+    const { isCodEnabled } = req.body;
+    if (typeof isCodEnabled !== "boolean") {
+      return res.status(400).json({
+        success: false,
+        message: "isCodEnabled must be a boolean.",
+      });
+    }
+
+    const updated = await PlatformSettings.findOneAndUpdate(
+      { key: "global" },
+      {
+        $set: {
+          isCodEnabled,
+          updatedBy: req.user._id,
+        },
+      },
+      { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
+    );
+
+    const platformSettings = {
+      isCodEnabled: updated.isCodEnabled !== false,
+      updatedAt: updated.updatedAt,
+    };
+
+    const io = req.app.get("io");
+    if (io) {
+      io.emit("platform-settings-updated", platformSettings);
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: `Platform-wide Cash on Delivery (COD) turned ${platformSettings.isCodEnabled ? "ON" : "OFF"}!`,
+      platformSettings,
+    });
+  } catch (error) {
+    console.error("Update Platform Settings Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update platform settings: " + error.message,
     });
   }
 };

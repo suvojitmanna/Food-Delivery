@@ -13,6 +13,7 @@ import {
   sendBusinessEmailOtpCode,
   verifyBusinessEmailOtpCode,
   removeExtraBusinessEmail,
+  getPlatformSettings,
 } from "../controllers/shop.controller.js";
 import upload from "../middleware/multer.js";
 
@@ -27,6 +28,7 @@ const shopUploadFields = upload.fields([
 
 const shopRouter = express.Router();
 shopRouter.get("/brands", getBrands);
+shopRouter.get("/platform-settings", getPlatformSettings);
 shopRouter.get("/available-shops", isAuth, getAvailableShops);
 shopRouter.post("/create-edit", isAuth, shopUploadFields, createOrEditShop);
 shopRouter.post("/send-business-email-otp", isAuth, sendBusinessEmailOtpCode);

@@ -14,6 +14,7 @@ import {
   FiMapPin,
   FiArrowRight,
 } from "react-icons/fi";
+import ShopOfferBadge from "./ShopOfferBadge";
 import { MdOutlineDirectionsBike } from "react-icons/md";
 import { useNavigate } from "react-router-dom";
 import { calculateShopsDeliveryMetrics } from "../utils/location";
@@ -598,6 +599,10 @@ const RestaurantCard = ({
           <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed line-clamp-1 font-medium">
             {shop.address || [shop.city, shop.state].filter(Boolean).join(", ")}
           </p>
+
+          {!isOffline && shop.bestOffer && (
+            <ShopOfferBadge bestOffer={shop.bestOffer} />
+          )}
         </div>
 
         <div className="flex items-center justify-between pt-1">

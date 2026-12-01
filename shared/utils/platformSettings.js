@@ -1,0 +1,34 @@
+export const getGlobalPlatformSettings = async (PlatformSettingsModel) => {
+  if (!PlatformSettingsModel) {
+    return { isCodEnabled: true };
+  }
+  const settings = await PlatformSettingsModel.findOneAndUpdate(
+    { key: "global" },
+    { $setOnInsert: { key: "global", isCodEnabled: true } },
+    { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
+  );
+  return {
+    isCodEnabled: settings?.isCodEnabled !== false,
+    updatedAt: settings?.updatedAt || null,
+  };
+};
+
+export const validateCodAvailability = async (PlatformSettingsModel, shops = []) => {
+  const settings = await getGlobalPlatformSettings(PlatformSettingsModel);
+  if (!settings.isCodEnabled) {
+    return {
+      allowed: false,
+      code: "COD_DISABLED_ADMIN",
+      message: "Cash on Delivery is currently disabled by Vingo Admin. Please pay online.",
+    };
+  }
+  const disabledShop = (shops || []).find((shop) => shop && shop.isCodEnabled === false);
+  if (disabledShop) {
+    return {
+      allowed: false,
+      code: "COD_DISABLED_SHOP",
+      message: `Cash on Delivery is currently turned off for "${disabledShop.name}". Please choose Online Payment.`,
+    };
+  }
+  return { allowed: true };
+};

@@ -90,6 +90,8 @@ const AdminShopInspector = ({
   backLabel = "Back to All Shops",
   onVerifyAction,
   onToggleShopStatus,
+  onToggleShopCod,
+  platformCodEnabled = true,
   onSelectShopId,
   onToggleItemAvailability,
   onDeleteItem,
@@ -334,6 +336,20 @@ const AdminShopInspector = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {onToggleShopCod && (
+                <button
+                  type="button"
+                  disabled={actionLoading}
+                  onClick={() => onToggleShopCod(shop)}
+                  className={`px-4 h-10 rounded-xl text-xs font-extrabold cursor-pointer transition border ${
+                    shop.isCodEnabled !== false
+                      ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-100"
+                      : "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60 hover:bg-amber-100"
+                  }`}
+                >
+                  {shop.isCodEnabled !== false ? "COD: ON" : "COD: OFF"}
+                </button>
+              )}
               {!isVerified && (
                 <button
                   type="button"
@@ -478,7 +494,21 @@ const AdminShopInspector = ({
                 </p>
                 <p className="text-gray-600 dark:text-zinc-300">
                   <strong>Branch:</strong> {shop.outletName || "Main Branch"} •{" "}
-                  <strong>Prep Time:</strong> {shop.deliveryTime || 30} mins
+                  <strong>Prep Time:</strong> {shop.deliveryTime || 30} mins •{" "}
+                  <strong>COD:</strong>{" "}
+                  <span
+                    className={
+                      platformCodEnabled && shop.isCodEnabled !== false
+                        ? "text-emerald-600 dark:text-emerald-400 font-bold"
+                        : "text-amber-600 dark:text-amber-400 font-bold"
+                    }
+                  >
+                    {!platformCodEnabled
+                      ? "Paused Globally by Admin"
+                      : shop.isCodEnabled !== false
+                        ? "Enabled"
+                        : "Turned Off"}
+                  </span>
                 </p>
                 {shop.description && (
                   <p className="text-gray-500 dark:text-zinc-400 leading-relaxed">

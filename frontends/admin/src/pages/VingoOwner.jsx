@@ -132,6 +132,8 @@ const VingoOwner = () => {
   );
 
   const [refreshing, setRefreshing] = useState(false);
+  const [platformCodEnabled, setPlatformCodEnabled] = useState(true);
+  const [togglingPlatformCod, setTogglingPlatformCod] = useState(false);
 
   const [stats, setStats] = useState({
     totalUsers: 0,
@@ -206,6 +208,9 @@ const VingoOwner = () => {
         setStats(data.stats);
         setRecentOrders(data.recentOrders || []);
         setRecentShops(data.recentShops || []);
+        if (data.platformSettings && typeof data.platformSettings.isCodEnabled === "boolean") {
+          setPlatformCodEnabled(data.platformSettings.isCodEnabled);
+        }
       }
     } catch (error) {
       console.error("Failed to fetch admin overview:", error);
@@ -475,9 +480,66 @@ const VingoOwner = () => {
       fetchDeliveryBoys();
     };
 
+    const handlePlatformSettingsUpdated = (data) => {
+      if (data && typeof data.isCodEnabled === "boolean") {
+        setPlatformCodEnabled(data.isCodEnabled);
+      }
+    };
+
+    const handleShopStatusUpdated = (data) => {
+      if (!data?.shopId) return;
+      const sid = data.shopId.toString();
+      setShops((prev) =>
+        prev.map((s) =>
+          s._id === sid
+            ? {
+                ...s,
+                ...(typeof data.isOpen === "boolean" ? { isOpen: data.isOpen } : {}),
+                ...(typeof data.rushMode === "boolean" ? { rushMode: data.rushMode } : {}),
+                ...(typeof data.isCodEnabled === "boolean"
+                  ? { isCodEnabled: data.isCodEnabled }
+                  : {}),
+              }
+            : s
+        )
+      );
+      setInspectorDetails((prev) =>
+        prev
+          ? {
+              ...prev,
+              shop:
+                prev.shop?._id === sid
+                  ? {
+                      ...prev.shop,
+                      ...(typeof data.isOpen === "boolean" ? { isOpen: data.isOpen } : {}),
+                      ...(typeof data.isCodEnabled === "boolean"
+                        ? { isCodEnabled: data.isCodEnabled }
+                        : {}),
+                    }
+                  : prev.shop,
+              ownerShops: Array.isArray(prev.ownerShops)
+                ? prev.ownerShops.map((os) =>
+                    os._id === sid
+                      ? {
+                          ...os,
+                          ...(typeof data.isOpen === "boolean" ? { isOpen: data.isOpen } : {}),
+                          ...(typeof data.isCodEnabled === "boolean"
+                            ? { isCodEnabled: data.isCodEnabled }
+                            : {}),
+                        }
+                      : os
+                  )
+                : prev.ownerShops,
+            }
+          : prev
+      );
+    };
+
     socket.on("newOrder", handleNewOrder);
     socket.on("update-status", handleUpdateStatus);
     socket.on("shop-verification-updated", handleShopVerificationUpdated);
+    socket.on("shop-status-updated", handleShopStatusUpdated);
+    socket.on("platform-settings-updated", handlePlatformSettingsUpdated);
     socket.on(
       "delivery-verification-updated",
       handleDeliveryVerificationUpdated
@@ -488,6 +550,8 @@ const VingoOwner = () => {
       socket.off("newOrder", handleNewOrder);
       socket.off("update-status", handleUpdateStatus);
       socket.off("shop-verification-updated", handleShopVerificationUpdated);
+      socket.off("shop-status-updated", handleShopStatusUpdated);
+      socket.off("platform-settings-updated", handlePlatformSettingsUpdated);
       socket.off(
         "delivery-verification-updated",
         handleDeliveryVerificationUpdated
@@ -746,6 +810,77 @@ const VingoOwner = () => {
         error.response?.data?.message || "Failed to update shop status",
         "error"
       );
+    }
+  };
+
+  const handleToggleShopCod = async (shop) => {
+    if (!shop?._id) return;
+    const nextCod = !(shop.isCodEnabled !== false);
+    try {
+      const { data } = await axios.put(
+        `${serverUrl}/api/admin/shops/${shop._id}`,
+        { isCodEnabled: nextCod },
+        { withCredentials: true }
+      );
+      if (data.success) {
+        setShops((prev) =>
+          prev.map((s) => (s._id === shop._id ? { ...s, isCodEnabled: nextCod } : s))
+        );
+        setInspectorDetails((prev) =>
+          prev
+            ? {
+                ...prev,
+                shop:
+                  prev.shop?._id === shop._id
+                    ? { ...prev.shop, isCodEnabled: nextCod }
+                    : prev.shop,
+                ownerShops: Array.isArray(prev.ownerShops)
+                  ? prev.ownerShops.map((os) =>
+                      os._id === shop._id ? { ...os, isCodEnabled: nextCod } : os
+                    )
+                  : prev.ownerShops,
+              }
+            : prev
+        );
+        glassToast(
+          `Cash on Delivery for ${shop.name} is now ${nextCod ? "ON" : "OFF"}`,
+          nextCod ? "success" : "error"
+        );
+      }
+    } catch (error) {
+      glassToast(
+        error.response?.data?.message || "Failed to update shop COD setting",
+        "error"
+      );
+    }
+  };
+
+  const handleTogglePlatformCod = async (nextState) => {
+    if (togglingPlatformCod || nextState === platformCodEnabled) return;
+    setTogglingPlatformCod(true);
+    try {
+      const { data } = await axios.put(
+        `${serverUrl}/api/admin/settings`,
+        { isCodEnabled: nextState },
+        { withCredentials: true }
+      );
+      if (data.success) {
+        const resolved = data.platformSettings?.isCodEnabled !== false;
+        setPlatformCodEnabled(resolved);
+        glassToast(
+          resolved
+            ? "💵 Global Cash on Delivery turned ON across all outlets"
+            : "💳 Global Cash on Delivery turned OFF (Online Payment Only)",
+          resolved ? "success" : "error"
+        );
+      }
+    } catch (error) {
+      glassToast(
+        error.response?.data?.message || "Failed to update global COD setting",
+        "error"
+      );
+    } finally {
+      setTogglingPlatformCod(false);
     }
   };
 
@@ -1295,6 +1430,8 @@ const VingoOwner = () => {
               backLabel={inspectBackLabel}
               onVerifyAction={handleVerifyShop}
               onToggleShopStatus={handleToggleShopStatus}
+              onToggleShopCod={handleToggleShopCod}
+              platformCodEnabled={platformCodEnabled}
               onSelectShopId={openShopInspector}
               onToggleItemAvailability={handleToggleItemAvailability}
               onDeleteItem={handleDeleteItem}
@@ -1410,6 +1547,39 @@ const VingoOwner = () => {
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-3">
+                <div
+                  role="group"
+                  aria-label="Global Cash on Delivery toggle"
+                  className="inline-flex items-center rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-100 dark:bg-zinc-800 p-0.5"
+                >
+                  <span className="px-2.5 text-[11px] font-black uppercase tracking-wider text-slate-600 dark:text-zinc-300">
+                    Global COD
+                  </span>
+                  <button
+                    type="button"
+                    disabled={togglingPlatformCod}
+                    onClick={() => handleTogglePlatformCod(true)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer ${
+                      platformCodEnabled
+                        ? "bg-emerald-600 text-white shadow-xs"
+                        : "text-slate-600 dark:text-zinc-400 hover:text-emerald-600"
+                    }`}
+                  >
+                    ON
+                  </button>
+                  <button
+                    type="button"
+                    disabled={togglingPlatformCod}
+                    onClick={() => handleTogglePlatformCod(false)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer ${
+                      !platformCodEnabled
+                        ? "bg-amber-600 text-white shadow-xs"
+                        : "text-slate-600 dark:text-zinc-400 hover:text-amber-600"
+                    }`}
+                  >
+                    OFF
+                  </button>
+                </div>
                 <button
                   onClick={() => {
                     setActiveTab("menu");
@@ -1789,6 +1959,39 @@ const VingoOwner = () => {
                     </button>
                   ))}
                 </div>
+                <div
+                  role="group"
+                  aria-label="Platform Cash on Delivery toggle"
+                  className="inline-flex items-center rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-100 dark:bg-zinc-800 p-0.5"
+                >
+                  <span className="px-2.5 text-[10px] font-black uppercase tracking-wider text-slate-600 dark:text-zinc-300">
+                    Platform COD
+                  </span>
+                  <button
+                    type="button"
+                    disabled={togglingPlatformCod}
+                    onClick={() => handleTogglePlatformCod(true)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition cursor-pointer ${
+                      platformCodEnabled
+                        ? "bg-emerald-600 text-white shadow-xs"
+                        : "text-slate-600 dark:text-zinc-400 hover:text-emerald-600"
+                    }`}
+                  >
+                    ON
+                  </button>
+                  <button
+                    type="button"
+                    disabled={togglingPlatformCod}
+                    onClick={() => handleTogglePlatformCod(false)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition cursor-pointer ${
+                      !platformCodEnabled
+                        ? "bg-amber-600 text-white shadow-xs"
+                        : "text-slate-600 dark:text-zinc-400 hover:text-amber-600"
+                    }`}
+                  >
+                    OFF
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -1934,6 +2137,22 @@ const VingoOwner = () => {
                         </div>
 
                         <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleShopCod(shop)}
+                            title={
+                              platformCodEnabled
+                                ? "Toggle Cash on Delivery for this shop"
+                                : "Global COD is OFF by Admin; toggling updates shop preference"
+                            }
+                            className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                              shop.isCodEnabled !== false
+                                ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100"
+                                : "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 hover:bg-amber-100"
+                            }`}
+                          >
+                            {shop.isCodEnabled !== false ? "COD ON" : "COD OFF"}
+                          </button>
                           {isVerified && (
                             <button
                               type="button"
