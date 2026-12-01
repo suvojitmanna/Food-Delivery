@@ -223,14 +223,14 @@ const GoldMembership = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-[#0B0B0E] text-white font-sans pb-20">
+    <div className="min-h-screen bg-[#FAF9F6] text-slate-900 dark:bg-[#0B0B0E] dark:text-white font-sans pb-20 transition-colors">
       <Nav />
 
       <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-22 sm:pt-26 space-y-8">
         <button
           type="button"
           onClick={() => navigate(-1)}
-          className="inline-flex items-center gap-2 text-xs font-bold text-amber-200/80 hover:text-amber-300 transition-colors cursor-pointer"
+          className="inline-flex items-center gap-2 text-xs font-bold text-amber-700 hover:text-amber-900 dark:text-amber-200/80 dark:hover:text-amber-300 transition-colors cursor-pointer"
         >
           <FiArrowLeft size={15} />
           <span>Back</span>
@@ -240,26 +240,26 @@ const GoldMembership = () => {
         <motion.div
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
-          className="relative overflow-hidden rounded-[32px] border border-amber-500/30 bg-gradient-to-br from-[#1A1409] via-[#121016] to-[#0C0C0F] p-6 sm:p-10 shadow-[0_24px_80px_-20px_rgba(245,158,11,0.28)]"
+          className="relative overflow-hidden rounded-[32px] border border-amber-300/80 dark:border-amber-500/30 bg-gradient-to-br from-amber-50 via-yellow-50/80 to-orange-50 dark:from-[#1A1409] dark:via-[#121016] dark:to-[#0C0C0F] p-6 sm:p-10 shadow-[0_24px_60px_-20px_rgba(217,119,6,0.22)] dark:shadow-[0_24px_80px_-20px_rgba(245,158,11,0.28)]"
         >
-          <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-amber-500/15 blur-3xl pointer-events-none" />
-          <div className="absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-yellow-500/10 blur-3xl pointer-events-none" />
+          <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-amber-400/20 dark:bg-amber-500/15 blur-3xl pointer-events-none" />
+          <div className="absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-yellow-400/20 dark:bg-yellow-500/10 blur-3xl pointer-events-none" />
 
           <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
             <div className="space-y-4 max-w-xl">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-amber-500/20 to-yellow-500/10 border border-amber-400/40 text-amber-300 text-xs font-black uppercase tracking-widest">
-                <FaCrown className="text-amber-400" />
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-100/90 dark:bg-gradient-to-r dark:from-amber-500/20 dark:to-yellow-500/10 border border-amber-300 dark:border-amber-400/40 text-amber-800 dark:text-amber-300 text-xs font-black uppercase tracking-widest">
+                <FaCrown className="text-amber-600 dark:text-amber-400" />
                 <span>Vingo Gold Membership</span>
               </div>
 
-              <h1 className="text-3xl sm:text-5xl font-black tracking-tight leading-tight">
-                <span className="bg-gradient-to-r from-amber-200 via-yellow-400 to-amber-500 bg-clip-text text-transparent">
+              <h1 className="text-3xl sm:text-5xl font-black tracking-tight leading-tight text-slate-900 dark:text-white">
+                <span className="bg-gradient-to-r from-amber-600 via-yellow-600 to-orange-600 dark:from-amber-200 dark:via-yellow-400 dark:to-amber-500 bg-clip-text text-transparent">
                   Unlimited Free Delivery
                 </span>{" "}
                 &amp; Extra VIP Discounts
               </h1>
 
-              <p className="text-sm sm:text-base text-zinc-300 leading-relaxed">
+              <p className="text-sm sm:text-base text-slate-600 dark:text-zinc-300 leading-relaxed">
                 Pays for itself in just 2–3 orders. Enjoy ₹0 delivery fee on orders ₹
                 {goldConfig.minOrderValue}+ within {goldConfig.maxFreeDeliveryKm} km, extra
                 restaurant discounts, and priority VIP handling.
@@ -321,18 +321,21 @@ const GoldMembership = () => {
                 )}
               </div>
             ) : (
-              <div className="w-full lg:w-[320px] rounded-3xl p-5 bg-zinc-900/90 border border-amber-500/25 shrink-0 space-y-3">
-                <div className="flex items-center gap-2 text-amber-300 text-xs font-black uppercase tracking-wider">
+              <div className="w-full lg:w-[320px] rounded-3xl p-5 bg-white/95 dark:bg-zinc-900/90 border border-amber-200 dark:border-amber-500/25 shadow-sm dark:shadow-none shrink-0 space-y-3">
+                <div className="flex items-center gap-2 text-amber-700 dark:text-amber-300 text-xs font-black uppercase tracking-wider">
                   <FiTrendingUp />
                   <span>Average Member Savings</span>
                 </div>
-                <p className="text-3xl font-black text-white tabular-nums">
-                  ₹500+ <span className="text-sm font-semibold text-zinc-400">/ month</span>
+                <p className="text-3xl font-black text-slate-900 dark:text-white tabular-nums">
+                  ₹500+{" "}
+                  <span className="text-sm font-semibold text-slate-500 dark:text-zinc-400">
+                    / month
+                  </span>
                 </p>
-                <p className="text-xs text-zinc-400 leading-relaxed">
+                <p className="text-xs text-slate-600 dark:text-zinc-400 leading-relaxed">
                   Save ₹25–₹65 on every delivery fee plus extra Gold partner discounts on food.
                 </p>
-                <div className="pt-1 flex items-center gap-2 text-[11px] font-bold text-emerald-400">
+                <div className="pt-1 flex items-center gap-2 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
                   <FiCheckCircle />
                   <span>Instant activation via Razorpay</span>
                 </div>
@@ -346,37 +349,37 @@ const GoldMembership = () => {
           {benefits.map((b) => (
             <div
               key={b.title}
-              className="rounded-2xl bg-zinc-900/80 border border-zinc-800/90 p-5 space-y-3 hover:border-amber-500/40 transition-colors"
+              className="rounded-2xl bg-white dark:bg-zinc-900/80 border border-amber-200/70 dark:border-zinc-800/90 p-5 space-y-3 hover:border-amber-400 dark:hover:border-amber-500/40 shadow-xs dark:shadow-none transition-colors"
             >
               <div
                 className={`w-11 h-11 rounded-2xl bg-gradient-to-br ${b.accent} text-zinc-950 flex items-center justify-center shadow-lg`}
               >
                 {b.icon}
               </div>
-              <h3 className="font-black text-sm text-white">{b.title}</h3>
-              <p className="text-xs text-zinc-400 leading-relaxed">{b.desc}</p>
+              <h3 className="font-black text-sm text-slate-900 dark:text-white">{b.title}</h3>
+              <p className="text-xs text-slate-600 dark:text-zinc-400 leading-relaxed">{b.desc}</p>
             </div>
           ))}
         </div>
 
         {/* Plan Selection */}
-        <div className="rounded-[28px] bg-zinc-900/70 border border-zinc-800 p-5 sm:p-8 space-y-6">
+        <div className="rounded-[28px] bg-white dark:bg-zinc-900/70 border border-slate-200/90 dark:border-zinc-800 p-5 sm:p-8 shadow-sm dark:shadow-none space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <h2 className="text-xl sm:text-2xl font-black text-white flex items-center gap-2">
-                <FiAward className="text-amber-400" />
+              <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2">
+                <FiAward className="text-amber-500 dark:text-amber-400" />
                 <span>
                   {membership.isActive ? "Extend Your Gold Plan" : "Choose Your Gold Plan"}
                 </span>
               </h2>
-              <p className="text-xs sm:text-sm text-zinc-400 mt-1">
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400 mt-1">
                 {membership.isActive
                   ? "Buying another plan extends validity from your current expiry date."
                   : "No hidden charges. Benefits auto-apply at checkout on eligible restaurants."}
               </p>
             </div>
             {!goldConfig.enabled && (
-              <span className="px-3 py-1 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-bold">
+              <span className="px-3 py-1 rounded-full bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-bold">
                 New signups paused
               </span>
             )}
@@ -387,7 +390,7 @@ const GoldMembership = () => {
               {[1, 2, 3].map((k) => (
                 <div
                   key={k}
-                  className="h-44 rounded-2xl bg-zinc-800/60 animate-pulse border border-zinc-800"
+                  className="h-44 rounded-2xl bg-slate-100 dark:bg-zinc-800/60 animate-pulse border border-slate-200 dark:border-zinc-800"
                 />
               ))}
             </div>
@@ -406,8 +409,8 @@ const GoldMembership = () => {
                     onClick={() => setSelectedPlanId(plan.id)}
                     className={`relative text-left rounded-2xl p-5 border transition-all cursor-pointer flex flex-col justify-between gap-4 ${
                       isSelected
-                        ? "border-amber-400 bg-gradient-to-br from-amber-500/15 via-zinc-900 to-yellow-500/10 ring-2 ring-amber-400/30 shadow-xl shadow-amber-500/10"
-                        : "border-zinc-800 bg-zinc-950/60 hover:border-zinc-700"
+                        ? "border-amber-500 dark:border-amber-400 bg-gradient-to-br from-amber-50 via-yellow-50/90 to-amber-100/70 dark:from-amber-500/15 dark:via-zinc-900 dark:to-yellow-500/10 ring-2 ring-amber-400/40 dark:ring-amber-400/30 shadow-xl shadow-amber-500/10"
+                        : "border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60 hover:border-amber-300 dark:hover:border-zinc-700"
                     }`}
                   >
                     {plan.badge && (
@@ -415,7 +418,7 @@ const GoldMembership = () => {
                         className={`self-start px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
                           isSelected
                             ? "bg-amber-400 text-zinc-950"
-                            : "bg-zinc-800 text-amber-300"
+                            : "bg-amber-100 dark:bg-zinc-800 text-amber-800 dark:text-amber-300"
                         }`}
                       >
                         {plan.badge}
@@ -423,23 +426,27 @@ const GoldMembership = () => {
                     )}
 
                     <div>
-                      <h3 className="text-base font-black text-white">{plan.name}</h3>
-                      <p className="text-xs text-zinc-400 mt-1">{plan.tagline}</p>
+                      <h3 className="text-base font-black text-slate-900 dark:text-white">
+                        {plan.name}
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">
+                        {plan.tagline}
+                      </p>
                     </div>
 
-                    <div className="pt-2 border-t border-zinc-800/80 flex items-baseline justify-between gap-2">
+                    <div className="pt-2 border-t border-slate-200/80 dark:border-zinc-800/80 flex items-baseline justify-between gap-2">
                       <div className="flex items-baseline gap-2">
-                        <span className="text-2xl font-black text-amber-300 tabular-nums">
+                        <span className="text-2xl font-black text-amber-700 dark:text-amber-300 tabular-nums">
                           ₹{plan.price}
                         </span>
                         {plan.originalPrice > plan.price && (
-                          <span className="text-xs text-zinc-500 line-through tabular-nums">
+                          <span className="text-xs text-slate-400 dark:text-zinc-500 line-through tabular-nums">
                             ₹{plan.originalPrice}
                           </span>
                         )}
                       </div>
                       {savingsPct > 0 && (
-                        <span className="text-[11px] font-extrabold text-emerald-400">
+                        <span className="text-[11px] font-extrabold text-emerald-600 dark:text-emerald-400">
                           {savingsPct}% OFF
                         </span>
                       )}
@@ -451,8 +458,8 @@ const GoldMembership = () => {
           )}
 
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2">
-            <div className="flex items-center gap-2 text-xs text-zinc-400">
-              <FiShield className="text-amber-400 shrink-0" />
+            <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-zinc-400">
+              <FiShield className="text-amber-500 dark:text-amber-400 shrink-0" />
               <span>
                 Account-bound &amp; non-transferable • Non-refundable once activated
               </span>
@@ -464,7 +471,7 @@ const GoldMembership = () => {
               onClick={handleJoinGold}
               className={`w-full sm:w-auto px-8 py-4 rounded-2xl font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg ${
                 !selectedPlan || isPurchasing || !goldConfig.enabled
-                  ? "bg-zinc-800 text-zinc-500 cursor-not-allowed"
+                  ? "bg-slate-200 dark:bg-zinc-800 text-slate-400 dark:text-zinc-500 cursor-not-allowed shadow-none"
                   : "bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-500 text-zinc-950 hover:brightness-105 active:scale-[0.98] cursor-pointer shadow-amber-500/25"
               }`}
             >
@@ -481,37 +488,41 @@ const GoldMembership = () => {
         </div>
 
         {/* Rules & Exclusions */}
-        <div className="rounded-2xl bg-zinc-900/50 border border-zinc-800/80 p-5 sm:p-6 space-y-3">
-          <h3 className="text-sm font-black text-amber-300 flex items-center gap-2 uppercase tracking-wider">
+        <div className="rounded-2xl bg-amber-50/70 dark:bg-zinc-900/50 border border-amber-200/80 dark:border-zinc-800/80 p-5 sm:p-6 space-y-3">
+          <h3 className="text-sm font-black text-amber-800 dark:text-amber-300 flex items-center gap-2 uppercase tracking-wider">
             <FiAlertCircle />
             <span>Gold Membership Rules &amp; Terms</span>
           </h3>
-          <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-zinc-400 leading-relaxed">
+          <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-slate-600 dark:text-zinc-400 leading-relaxed">
             <li className="flex items-start gap-2">
-              <span className="text-amber-400 font-bold">•</span>
+              <span className="text-amber-600 dark:text-amber-400 font-bold">•</span>
               <span>
                 Free delivery applies on item subtotal of{" "}
-                <strong className="text-zinc-200">₹{goldConfig.minOrderValue}+</strong>{" "}
+                <strong className="text-slate-900 dark:text-zinc-200">
+                  ₹{goldConfig.minOrderValue}+
+                </strong>{" "}
                 (excludes platform fee, GST, packaging &amp; tips).
               </span>
             </li>
             <li className="flex items-start gap-2">
-              <span className="text-amber-400 font-bold">•</span>
+              <span className="text-amber-600 dark:text-amber-400 font-bold">•</span>
               <span>
                 Free delivery covers partner restaurants within{" "}
-                <strong className="text-zinc-200">{goldConfig.maxFreeDeliveryKm} km</strong>{" "}
+                <strong className="text-slate-900 dark:text-zinc-200">
+                  {goldConfig.maxFreeDeliveryKm} km
+                </strong>{" "}
                 radius of your delivery address.
               </span>
             </li>
             <li className="flex items-start gap-2">
-              <span className="text-amber-400 font-bold">•</span>
+              <span className="text-amber-600 dark:text-amber-400 font-bold">•</span>
               <span>
                 Extra Gold discounts stack on top of restaurant coupons at participating
                 Gold partner outlets.
               </span>
             </li>
             <li className="flex items-start gap-2">
-              <span className="text-amber-400 font-bold">•</span>
+              <span className="text-amber-600 dark:text-amber-400 font-bold">•</span>
               <span>
                 Membership is bound to one Vingo account, non-transferable, and
                 non-refundable after purchase.
@@ -522,19 +533,19 @@ const GoldMembership = () => {
 
         {/* Subscription History */}
         {subscriptions.length > 0 && (
-          <div className="rounded-2xl bg-zinc-900/60 border border-zinc-800 p-5 sm:p-6 space-y-4">
-            <h3 className="text-sm font-black text-white uppercase tracking-wider">
+          <div className="rounded-2xl bg-white dark:bg-zinc-900/60 border border-slate-200/90 dark:border-zinc-800 p-5 sm:p-6 shadow-xs dark:shadow-none space-y-4">
+            <h3 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider">
               Membership Payment History
             </h3>
             <div className="space-y-2.5">
               {subscriptions.map((sub) => (
                 <div
                   key={sub._id}
-                  className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-zinc-950/70 border border-zinc-800/80 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-950/70 border border-slate-200/80 dark:border-zinc-800/80 text-xs"
                 >
                   <div>
-                    <p className="font-bold text-white">{sub.planName}</p>
-                    <p className="text-[11px] text-zinc-500 mt-0.5">
+                    <p className="font-bold text-slate-900 dark:text-white">{sub.planName}</p>
+                    <p className="text-[11px] text-slate-500 dark:text-zinc-500 mt-0.5">
                       {new Date(sub.createdAt).toLocaleDateString("en-IN", {
                         day: "numeric",
                         month: "short",
@@ -544,16 +555,16 @@ const GoldMembership = () => {
                     </p>
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="font-black text-amber-300 tabular-nums">
+                    <span className="font-black text-amber-700 dark:text-amber-300 tabular-nums">
                       ₹{sub.amountPaid}
                     </span>
                     <span
                       className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
                         sub.paymentStatus === "paid"
-                          ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+                          ? "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30"
                           : sub.paymentStatus === "failed"
-                            ? "bg-rose-500/15 text-rose-400 border border-rose-500/30"
-                            : "bg-amber-500/15 text-amber-300 border border-amber-500/30"
+                            ? "bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-500/30"
+                            : "bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30"
                       }`}
                     >
                       {sub.paymentStatus}

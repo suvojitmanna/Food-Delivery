@@ -560,8 +560,8 @@ const RestaurantCard = ({
               </span>
             )}
             {shop.isGoldPartner !== false && (
-              <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wider text-amber-300 bg-zinc-950/90 backdrop-blur-xs px-2 py-0.5 rounded-full border border-amber-400/60 shadow-xs">
-                <FaCrown size={9} className="text-amber-400" />
+              <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wider text-amber-950 dark:text-amber-300 bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-300 dark:bg-none dark:bg-zinc-950/90 backdrop-blur-xs px-2 py-0.5 rounded-full border border-amber-400 dark:border-amber-400/60 shadow-xs">
+                <FaCrown size={9} className="text-amber-900 dark:text-amber-400" />
                 GOLD{Number(shop.goldExtraDiscountPercent ?? 10) > 0 ? ` • ${Number(shop.goldExtraDiscountPercent ?? 10)}% OFF` : ""}
               </span>
             )}

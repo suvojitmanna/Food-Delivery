@@ -1338,16 +1338,16 @@ const Cart = () => {
                 <div className="mb-4 pb-4 border-b border-gray-100 dark:border-zinc-800">
                   {goldPerks.userGoldActive ? (
                     goldPerks.freeDeliveryUnlocked || goldDiscount > 0 ? (
-                      <div className="rounded-2xl bg-gradient-to-r from-zinc-950 via-[#1f1607] to-zinc-950 border border-amber-400/50 p-3.5 text-amber-100 flex items-center justify-between gap-3">
+                      <div className="rounded-2xl bg-gradient-to-r from-amber-50 via-yellow-50/90 to-amber-100/80 dark:from-zinc-950 dark:via-[#1f1607] dark:to-zinc-950 border border-amber-300 dark:border-amber-400/50 p-3.5 text-amber-950 dark:text-amber-100 flex items-center justify-between gap-3">
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="w-9 h-9 rounded-xl bg-amber-400/20 border border-amber-400/40 text-amber-300 flex items-center justify-center shrink-0">
+                          <div className="w-9 h-9 rounded-xl bg-amber-400/25 dark:bg-amber-400/20 border border-amber-400/60 dark:border-amber-400/40 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
                             <FaCrown size={16} />
                           </div>
                           <div className="min-w-0">
-                            <p className="text-xs font-black text-amber-300 uppercase tracking-wider">
+                            <p className="text-xs font-black text-amber-900 dark:text-amber-300 uppercase tracking-wider">
                               Vingo Gold Applied
                             </p>
-                            <p className="text-[11px] text-zinc-300 font-medium truncate">
+                            <p className="text-[11px] text-amber-800/90 dark:text-zinc-300 font-medium truncate">
                               {goldPerks.freeDeliveryUnlocked
                                 ? `Free Delivery (saved ₹${goldPerks.baseDeliveryFee})`
                                 : ""}
@@ -1400,19 +1400,19 @@ const Cart = () => {
                   ) : (
                     <div
                       onClick={() => navigate("/gold")}
-                      className="rounded-2xl bg-gradient-to-r from-zinc-950 via-[#1f1607] to-zinc-950 border border-amber-400/50 p-3.5 text-amber-100 flex items-center justify-between gap-3 cursor-pointer hover:brightness-110 transition"
+                      className="rounded-2xl bg-gradient-to-r from-amber-50 via-yellow-50/90 to-amber-100/80 dark:from-zinc-950 dark:via-[#1f1607] dark:to-zinc-950 border border-amber-300 dark:border-amber-400/50 p-3.5 text-amber-950 dark:text-amber-100 flex items-center justify-between gap-3 cursor-pointer hover:brightness-98 dark:hover:brightness-110 transition"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-9 h-9 rounded-xl bg-amber-400/20 border border-amber-400/40 text-amber-300 flex items-center justify-center shrink-0">
+                        <div className="w-9 h-9 rounded-xl bg-amber-400/25 dark:bg-amber-400/20 border border-amber-400/60 dark:border-amber-400/40 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
                           <FaCrown size={16} />
                         </div>
                         <div className="min-w-0">
-                          <p className="text-xs font-black text-amber-300">
+                          <p className="text-xs font-black text-amber-900 dark:text-amber-300">
                             {goldPerks.potentialTotalSaving > 0
                               ? `Save ₹${goldPerks.potentialTotalSaving} on this order with Gold`
                               : "Get Free Delivery on ₹199+ with Vingo Gold"}
                           </p>
-                          <p className="text-[11px] text-zinc-300 truncate">
+                          <p className="text-[11px] text-amber-800/90 dark:text-zinc-300 truncate">
                             Unlimited free delivery within {goldPerks.maxFreeDeliveryKm} km + extra discounts
                           </p>
                         </div>

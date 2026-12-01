@@ -69,16 +69,16 @@ const ShopGoldSettingsModal = ({ shop, isOpen, onClose }) => {
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-md rounded-3xl bg-white dark:bg-zinc-900 border border-amber-300/60 dark:border-amber-700/40 shadow-2xl overflow-hidden"
       >
-        <div className="bg-gradient-to-r from-zinc-950 via-[#1f1607] to-zinc-950 p-5 text-white flex items-center justify-between">
+        <div className="bg-gradient-to-r from-amber-50 via-yellow-50 to-amber-100/80 dark:from-zinc-950 dark:via-[#1f1607] dark:to-zinc-950 border-b border-amber-200/80 dark:border-amber-500/20 p-5 text-amber-950 dark:text-white flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-amber-400/20 border border-amber-400/40 text-amber-300 flex items-center justify-center">
+            <div className="w-9 h-9 rounded-xl bg-amber-400/25 dark:bg-amber-400/20 border border-amber-400/60 dark:border-amber-400/40 text-amber-700 dark:text-amber-300 flex items-center justify-center">
               <FaCrown size={16} />
             </div>
             <div>
-              <h3 className="font-black text-sm text-amber-300 uppercase tracking-wider">
+              <h3 className="font-black text-sm text-amber-900 dark:text-amber-300 uppercase tracking-wider">
                 Vingo Gold Partner
               </h3>
-              <p className="text-[11px] text-zinc-300 truncate max-w-[230px]">
+              <p className="text-[11px] text-amber-800/85 dark:text-zinc-300 truncate max-w-[230px]">
                 {shop.name}
               </p>
             </div>
@@ -86,7 +86,7 @@ const ShopGoldSettingsModal = ({ shop, isOpen, onClose }) => {
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-white cursor-pointer"
+            className="p-1.5 rounded-lg text-amber-700 hover:text-amber-950 dark:text-zinc-400 dark:hover:text-white cursor-pointer"
           >
             <FiX size={18} />
           </button>

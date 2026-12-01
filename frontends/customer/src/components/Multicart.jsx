@@ -1446,14 +1446,14 @@ const MultiCart = () => {
                 <div className="mb-4 pb-4 border-b border-gray-100 dark:border-zinc-800">
                   {goldSummary.userGoldActive ? (
                     goldSummary.goldDeliverySaved > 0 || goldDiscount > 0 ? (
-                      <div className="rounded-2xl bg-gradient-to-r from-zinc-950 via-[#1f1607] to-zinc-950 border border-amber-400/50 p-3.5 text-amber-100 flex items-center justify-between gap-3">
+                      <div className="rounded-2xl bg-gradient-to-r from-amber-50 via-yellow-50/90 to-amber-100/80 dark:from-zinc-950 dark:via-[#1f1607] dark:to-zinc-950 border border-amber-300 dark:border-amber-400/50 p-3.5 text-amber-950 dark:text-amber-100 flex items-center justify-between gap-3">
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <FaCrown className="text-amber-400 shrink-0" size={16} />
+                          <FaCrown className="text-amber-600 dark:text-amber-400 shrink-0" size={16} />
                           <div className="min-w-0">
-                            <p className="text-xs font-black text-amber-300 uppercase tracking-wider">
+                            <p className="text-xs font-black text-amber-900 dark:text-amber-300 uppercase tracking-wider">
                               Vingo Gold Applied
                             </p>
-                            <p className="text-[11px] text-zinc-300 truncate">
+                            <p className="text-[11px] text-amber-800/90 dark:text-zinc-300 truncate">
                               Saved ₹{goldSummary.goldDeliverySaved} delivery + ₹{goldDiscount} extra Gold off
                             </p>
                           </div>
@@ -1474,11 +1474,11 @@ const MultiCart = () => {
                   ) : (
                     <div
                       onClick={() => navigate("/gold")}
-                      className="rounded-2xl bg-gradient-to-r from-zinc-950 via-[#1f1607] to-zinc-950 border border-amber-400/50 p-3.5 text-amber-100 flex items-center justify-between gap-3 cursor-pointer hover:brightness-110 transition"
+                      className="rounded-2xl bg-gradient-to-r from-amber-50 via-yellow-50/90 to-amber-100/80 dark:from-zinc-950 dark:via-[#1f1607] dark:to-zinc-950 border border-amber-300 dark:border-amber-400/50 p-3.5 text-amber-950 dark:text-amber-100 flex items-center justify-between gap-3 cursor-pointer hover:brightness-98 dark:hover:brightness-110 transition"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <FaCrown className="text-amber-400 shrink-0" size={16} />
-                        <p className="text-xs font-black text-amber-300 truncate">
+                        <FaCrown className="text-amber-600 dark:text-amber-400 shrink-0" size={16} />
+                        <p className="text-xs font-black text-amber-900 dark:text-amber-300 truncate">
                           {goldSummary.potentialTotalSaving > 0
                             ? `Save ₹${goldSummary.potentialTotalSaving} with Vingo Gold`
                             : "Unlock Free Delivery & Extra Off with Gold"}

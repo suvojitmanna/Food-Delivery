@@ -375,11 +375,11 @@ const Dashboard = ({ shopData, onNavigate }) => {
             onClick={() => setShowGoldModal(true)}
             className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
               shopData?.isGoldPartner !== false
-                ? "bg-gradient-to-r from-zinc-950 to-amber-950 text-amber-300 border-amber-400/60"
+                ? "bg-gradient-to-r from-amber-100 via-yellow-50 to-amber-100 dark:from-zinc-950 dark:to-amber-950 text-amber-900 dark:text-amber-300 border-amber-300 dark:border-amber-400/60 hover:border-amber-400"
                 : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border-zinc-300 dark:border-zinc-700"
             }`}
           >
-            <FaCrown size={12} className="text-amber-400" />
+            <FaCrown size={12} className="text-amber-500 dark:text-amber-400" />
             <span>
               {shopData?.isGoldPartner !== false
                 ? `Gold (${shopData?.goldExtraDiscountPercent ?? 10}% Off)`

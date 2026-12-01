@@ -151,11 +151,14 @@ const FilterBar = ({
             onClick={() => setSelectedGoldOnly?.(!selectedGoldOnly)}
             className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition-all cursor-pointer shrink-0 whitespace-nowrap border shadow-xs ${
               selectedGoldOnly
-                ? "bg-gradient-to-r from-zinc-950 via-amber-950 to-zinc-950 text-amber-300 border-amber-400/80"
+                ? "bg-gradient-to-r from-amber-400 to-yellow-400 dark:from-zinc-950 dark:via-amber-950 dark:to-zinc-950 text-zinc-950 dark:text-amber-300 border-amber-500 dark:border-amber-400/80"
                 : "bg-white dark:bg-zinc-900 text-amber-700 dark:text-amber-300 border-amber-300/70 dark:border-amber-800/50 hover:bg-amber-50 dark:hover:bg-amber-950/30"
             }`}
           >
-            <FaCrown className="text-amber-400" size={12} />
+            <FaCrown
+              className={selectedGoldOnly ? "text-zinc-950 dark:text-amber-400" : "text-amber-500 dark:text-amber-400"}
+              size={12}
+            />
             <span>Gold Offers</span>
           </button>
 

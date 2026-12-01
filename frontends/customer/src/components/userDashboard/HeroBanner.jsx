@@ -43,11 +43,11 @@ const HeroBanner = ({ greeting, userName, city }) => {
                 onClick={() => navigate("/gold")}
                 className={`px-3 py-1 rounded-xl border flex items-center gap-1.5 shadow-xs cursor-pointer transition-transform active:scale-95 ${
                   membership.isActive
-                    ? "bg-gradient-to-r from-zinc-950 via-amber-950 to-zinc-950 text-amber-300 border-amber-400/60"
+                    ? "bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-300 dark:from-zinc-950 dark:via-amber-950 dark:to-zinc-950 text-amber-950 dark:text-amber-300 border-amber-400 dark:border-amber-400/60"
                     : "bg-gradient-to-r from-amber-100 to-yellow-100 dark:from-amber-950/50 dark:to-yellow-950/30 text-amber-900 dark:text-amber-300 border-amber-300/80 dark:border-amber-700/50 hover:brightness-95"
                 }`}
               >
-                <FaCrown className="text-amber-400" size={12} />
+                <FaCrown className="text-amber-600 dark:text-amber-400" size={12} />
                 <span>
                   {membership.isActive
                     ? `Gold Active • ₹${membership.totalSaved} saved`

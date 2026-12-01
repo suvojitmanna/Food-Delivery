@@ -761,17 +761,17 @@ const MenuCard = () => {
               {isShopGoldPartner && (
                 <div
                   onClick={() => navigate("/gold")}
-                  className="mt-3 p-3 rounded-xl bg-gradient-to-r from-zinc-950 via-[#1f1607] to-zinc-950 border border-amber-400/50 text-amber-200 flex items-center justify-between gap-2.5 cursor-pointer hover:brightness-110 transition shadow-sm"
+                  className="mt-3 p-3 rounded-xl bg-gradient-to-r from-amber-50 via-yellow-50/90 to-orange-50 dark:from-zinc-950 dark:via-[#1f1607] dark:to-zinc-950 border border-amber-300 dark:border-amber-400/50 text-amber-950 dark:text-amber-200 flex items-center justify-between gap-2.5 cursor-pointer hover:brightness-98 dark:hover:brightness-110 transition shadow-sm"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-xl bg-amber-400/20 border border-amber-400/40 text-amber-300 flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 rounded-xl bg-amber-400/25 dark:bg-amber-400/20 border border-amber-400/50 dark:border-amber-400/40 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
                       <FaCrown size={14} />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-[11px] font-black uppercase tracking-wider text-amber-300 truncate">
+                      <p className="text-[11px] font-black uppercase tracking-wider text-amber-900 dark:text-amber-300 truncate">
                         {userGoldActive ? "Gold Active • VIP Benefits" : "Vingo Gold Partner"}
                       </p>
-                      <p className="text-[11px] text-zinc-300 truncate">
+                      <p className="text-[11px] text-amber-800/90 dark:text-zinc-300 truncate">
                         Free delivery ₹{goldConfig.minOrderValue ?? 199}+ (≤{goldConfig.maxFreeDeliveryKm ?? 7} km)
                         {Number(shop?.goldExtraDiscountPercent ?? 10) > 0
                           ? ` • Extra ${Number(shop?.goldExtraDiscountPercent ?? 10)}% OFF`

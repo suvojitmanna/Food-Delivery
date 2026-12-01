@@ -167,15 +167,15 @@ const AdminGoldTab = () => {
 
       {/* KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-5 rounded-2xl bg-gradient-to-br from-zinc-950 via-[#1f1607] to-zinc-950 border border-amber-400/40 text-white shadow-sm">
-          <div className="flex items-center justify-between text-amber-300 text-xs font-bold">
+        <div className="p-5 rounded-2xl bg-gradient-to-br from-amber-50 via-yellow-50/90 to-amber-100/70 dark:from-zinc-950 dark:via-[#1f1607] dark:to-zinc-950 border border-amber-300 dark:border-amber-400/40 text-amber-950 dark:text-white shadow-sm">
+          <div className="flex items-center justify-between text-amber-800 dark:text-amber-300 text-xs font-bold">
             <span>Active Gold Members</span>
             <FiUsers />
           </div>
-          <p className="text-2xl sm:text-3xl font-black text-amber-300 mt-2 tabular-nums">
+          <p className="text-2xl sm:text-3xl font-black text-amber-900 dark:text-amber-300 mt-2 tabular-nums">
             {stats.activeMembersCount || 0}
           </p>
-          <p className="text-[11px] text-zinc-400 mt-1">
+          <p className="text-[11px] text-amber-800/80 dark:text-zinc-400 mt-1">
             {stats.totalSubscribersCount || 0} total lifetime subscribers
           </p>
         </div>

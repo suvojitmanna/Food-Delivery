@@ -417,7 +417,7 @@ const VingoLiveOrdersKDS = ({ shopData }) => {
                         </span>
                       )}
                       {order.isGoldOrder && (
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-zinc-950 text-amber-300 border border-amber-400/60">
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-300 dark:bg-zinc-950 dark:text-amber-300 dark:border-amber-400/60">
                           👑 GOLD VIP
                         </span>
                       )}

@@ -95,8 +95,8 @@ const RestaurantCard = ({ shop, isFavorite, onToggleFavorite, onClick }) => {
 
           <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10">
             {isGoldPartner && (
-              <div className="bg-gradient-to-r from-zinc-950 via-amber-950 to-zinc-950 text-amber-300 border border-amber-400/50 px-2.5 py-0.5 rounded-full text-[10px] font-black flex items-center gap-1 shadow-md uppercase tracking-wider">
-                <FaCrown size={9} className="text-amber-400" />
+              <div className="bg-gradient-to-r from-amber-300 via-yellow-300 to-amber-400 dark:from-zinc-950 dark:via-amber-950 dark:to-zinc-950 text-amber-950 dark:text-amber-300 border border-amber-500/60 dark:border-amber-400/50 px-2.5 py-0.5 rounded-full text-[10px] font-black flex items-center gap-1 shadow-md uppercase tracking-wider">
+                <FaCrown size={9} className="text-amber-900 dark:text-amber-400" />
                 <span>
                   GOLD{goldDiscountPct > 0 ? ` • ${goldDiscountPct}% OFF` : ""}
                 </span>
