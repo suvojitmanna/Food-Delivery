@@ -78,7 +78,7 @@ const MultiCart = () => {
     .filter((s) => s && s.isCodEnabled === false);
   const isCodAllowed = isPlatformCodEnabled && shopsWithCodDisabled.length === 0;
   const codDisabledReason = !isPlatformCodEnabled
-    ? "Cash on Delivery is currently disabled by Vingo Admin."
+    ? "Cash on delivery not available right now."
     : shopsWithCodDisabled.length > 0
       ? `Cash on Delivery is turned off for ${shopsWithCodDisabled.map((s) => s.name).join(", ")}.`
       : "";
@@ -360,9 +360,22 @@ const MultiCart = () => {
 
     activeCarts.forEach(([shopId, cart]) => {
       shopIdsList.push(shopId);
+      const liveShop = shopInMyCity?.find((s) => s._id === shopId) || cart?.shop;
       let shopSubtotal = 0;
-      Object.values(cart.items || {}).forEach((item) => {
-        const lineTotal = item.price * item.quantity;
+      Object.values(cart.items || {}).forEach((cartItem) => {
+        const live =
+          itemsInMyCity?.find((it) => it._id?.toString() === cartItem?._id?.toString()) ||
+          liveShop?.items?.find((it) => it._id?.toString() === cartItem?._id?.toString());
+        const item = live
+          ? {
+            ...cartItem,
+            price: live.price ?? cartItem.price,
+            gst: live.gst ?? cartItem.gst,
+            hasPackingFee: Boolean(live.hasPackingFee),
+            packingFee: live.packingFee ?? cartItem.packingFee,
+          }
+          : cartItem;
+        const lineTotal = (Number(item.price) || 0) * (Number(item.quantity) || 0);
         shopSubtotal += lineTotal;
         itemTotal += lineTotal;
         gstTotal += (lineTotal * (Number(item.gst) || 0)) / 100;
@@ -371,7 +384,7 @@ const MultiCart = () => {
             ? Number(item.packingFee)
             : 10
           : 0;
-        packingFeeTotal += perUnitPacking * item.quantity;
+        packingFeeTotal += perUnitPacking * (Number(item.quantity) || 0);
 
         items.push({
           _id: item._id,
@@ -393,7 +406,7 @@ const MultiCart = () => {
       activeShopIdsParam: shopIdsList.join(","),
       shopSubtotalsMap: subtotals,
     };
-  }, [activeCarts]);
+  }, [activeCarts, itemsInMyCity, shopInMyCity]);
 
   const serializedShopSubtotals = useMemo(
     () => JSON.stringify(shopSubtotalsMap),
@@ -1036,8 +1049,8 @@ const MultiCart = () => {
                                     onClick={() => handleIncrementCartItem(item, shopId)}
                                     disabled={isOutOfStock || reachedMax}
                                     className={`w-7 sm:w-8 h-full flex items-center justify-center transition-colors ${isOutOfStock || reachedMax
-                                        ? "text-gray-300 dark:text-zinc-600 cursor-not-allowed"
-                                        : "text-[#E23744] active:bg-red-100 dark:active:bg-red-900/40 cursor-pointer"
+                                      ? "text-gray-300 dark:text-zinc-600 cursor-not-allowed"
+                                      : "text-[#E23744] active:bg-red-100 dark:active:bg-red-900/40 cursor-pointer"
                                       }`}>
                                     <FiPlus size={13} />
                                   </button>
@@ -1437,14 +1450,19 @@ const MultiCart = () => {
                         <span className="text-gray-800 dark:text-zinc-200">₹{platformFee}</span>
                       </div>
                       <div className="flex justify-between">
-                        <span>GST and Restaurant Charges</span>
+                        <span>Food GST</span>
                         <span className="text-gray-800 dark:text-zinc-200">
-                          ₹
-                          {Math.round(
-                            globalGstTotal + globalPackingFeeTotal,
-                          ).toLocaleString("en-IN")}
+                          ₹{Math.round(globalGstTotal).toLocaleString("en-IN")}
                         </span>
                       </div>
+                      {globalPackingFeeTotal > 0 && (
+                        <div className="flex justify-between">
+                          <span>Packaging Charges</span>
+                          <span className="text-gray-800 dark:text-zinc-200">
+                            ₹{Math.round(globalPackingFeeTotal).toLocaleString("en-IN")}
+                          </span>
+                        </div>
+                      )}
                       {tipAmount > 0 && (
                         <div className="flex justify-between text-gray-800 dark:text-zinc-200">
                           <span>Delivery Tip</span>
@@ -1492,13 +1510,12 @@ const MultiCart = () => {
                         onClick={() => {
                           if (!isDisabled) setPaymentMethod(m);
                         }}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                          isDisabled
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${isDisabled
                             ? "bg-gray-100 dark:bg-zinc-800/60 text-gray-400 dark:text-zinc-600 line-through cursor-not-allowed opacity-70"
                             : effectivePaymentMethod === m
                               ? "bg-green-600 text-white shadow-xs cursor-pointer"
                               : "bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700 cursor-pointer"
-                        }`}
+                          }`}
                       >
                         {m === "COD" ? "Cash" : "Online"}
                       </button>
@@ -1597,13 +1614,12 @@ const MultiCart = () => {
                         setPaymentMethod(method);
                         setShowPaymentMenu(false);
                       }}
-                      className={`w-full flex items-center justify-between px-3 py-3 rounded-xl transition-colors ${
-                        isDisabled
+                      className={`w-full flex items-center justify-between px-3 py-3 rounded-xl transition-colors ${isDisabled
                           ? "text-gray-400 dark:text-zinc-500 cursor-not-allowed opacity-70"
                           : effectivePaymentMethod === method
                             ? "bg-red-50/50 dark:bg-red-950/40 text-[#E23744] cursor-pointer"
                             : "text-gray-700 dark:text-zinc-200 hover:bg-gray-50 dark:hover:bg-zinc-700/50 cursor-pointer"
-                      }`}>
+                        }`}>
                       <div className="text-left">
                         <span className="font-bold text-sm block">
                           {method === "COD" ? "Cash on Delivery" : "Pay Online"}

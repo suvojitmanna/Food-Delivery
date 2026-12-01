@@ -168,37 +168,34 @@ export const placeOrder = async (req, res) => {
           const openStr = targetShop.openTime || "09:00";
           const closeStr = targetShop.closeTime || "22:00";
 
-          const [oH, oM] = openStr.split(":").map(Number);
-          const [cH, cM] = closeStr.split(":").map(Number);
-
-          const openMin = oH * 60 + (oM || 0);
-          const closeMin = cH * 60 + (cM || 0);
+          const openMin = parseTimeToMinutes(openStr);
+          const rawCloseMin = parseTimeToMinutes(closeStr);
+          const isOvernight = rawCloseMin <= openMin;
+          const effectiveCloseMin = isOvernight ? rawCloseMin + 1440 : rawCloseMin;
 
           const earliestAllowedMin = openMin + 30;
-          const latestAllowedMin = closeMin - 30;
+          const latestAllowedMin = effectiveCloseMin - 30;
+          const dynamicLeadMinutes = Math.max(60, (Number(targetShop.deliveryTime) || 30) + 30);
 
           const times = scheduledTimeSlot.split("-").map((s) => s.trim());
           if (times.length >= 2) {
-            const parseTimeToMinutes = (tStr) => {
-              const isPM = /pm/i.test(tStr);
-              const isAM = /am/i.test(tStr);
-              const clean = tStr.replace(/(am|pm)/i, "").trim();
-              let [h, m] = clean.split(":").map(Number);
-              if (isPM && h < 12) h += 12;
-              if (isAM && h === 12) h = 0;
-              return h * 60 + (m || 0);
-            };
-
-            const slotStartMin = parseTimeToMinutes(times[0]);
-            const slotEndMin = parseTimeToMinutes(times[1]);
-
             const formatMinTo12h = (totalMins) => {
-              const h24 = Math.floor(totalMins / 60) % 24;
-              const mins = totalMins % 60;
+              const normalized = ((totalMins % 1440) + 1440) % 1440;
+              const h24 = Math.floor(normalized / 60);
+              const mins = normalized % 60;
               const period = h24 >= 12 ? "PM" : "AM";
               const h12 = h24 % 12 || 12;
               return `${h12.toString().padStart(2, "0")}:${mins.toString().padStart(2, "0")} ${period}`;
             };
+
+            let slotStartMin = parseTimeToMinutes(times[0]);
+            let slotEndMin = parseTimeToMinutes(times[1]);
+            if (isOvernight && slotStartMin < openMin) {
+              slotStartMin += 1440;
+            }
+            if (slotEndMin <= slotStartMin) {
+              slotEndMin += 1440;
+            }
 
             if (isToday) {
               if (currentMin >= slotStartMin) {
@@ -208,11 +205,10 @@ export const placeOrder = async (req, res) => {
                 });
               }
 
-              const minLeadMinutes = 60;
-              if (slotStartMin < currentMin + minLeadMinutes) {
+              if (slotStartMin < currentMin + dynamicLeadMinutes) {
                 return res.status(400).json({
                   success: false,
-                  message: `This schedule slot (${scheduledTimeSlot}) is no longer available as scheduled orders require at least 1 hour advance notice. Please select a later delivery slot.`,
+                  message: `This schedule slot (${scheduledTimeSlot}) is no longer available as scheduled orders require at least ${dynamicLeadMinutes} minutes advance notice. Please select a later delivery slot.`,
                 });
               }
             }
@@ -228,6 +224,22 @@ export const placeOrder = async (req, res) => {
               return res.status(400).json({
                 success: false,
                 message: `Scheduled delivery for ${targetShop.name} must end at least 30 minutes before closing (${closeStr}). Latest allowed slot ends by ${formatMinTo12h(latestAllowedMin)}.`,
+              });
+            }
+
+            const MAX_ORDERS_PER_SLOT = 10;
+            const slotBookedCount = await Order.countDocuments({
+              isScheduled: true,
+              scheduledDate,
+              scheduledTimeSlot,
+              "shopOrders.shop": targetShop._id,
+              "shopOrders.status": { $ne: "cancelled" },
+            });
+
+            if (slotBookedCount >= MAX_ORDERS_PER_SLOT) {
+              return res.status(400).json({
+                success: false,
+                message: `The delivery slot (${scheduledTimeSlot}) for ${targetShop.name} is full. Please choose another slot.`,
               });
             }
           }
@@ -2480,5 +2492,143 @@ export const rateOrder = async (req, res) => {
       success: false,
       message: error.message,
     });
+  }
+};
+
+export const getScheduleSlots = async (req, res) => {
+  try {
+    const { shopId } = req.params;
+    const { date: targetDateStr, dateLabel } = req.query;
+
+    const shop = await Shop.findById(shopId).select("name openTime closeTime deliveryTime isOpen");
+    if (!shop) {
+      return res.status(404).json({ success: false, message: "Shop not found" });
+    }
+
+    const now = new Date();
+    let todayDateStr;
+    let currentMin;
+    try {
+      const formatter = new Intl.DateTimeFormat("en-US", {
+        timeZone: "Asia/Kolkata",
+        hour12: false,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "numeric",
+        minute: "numeric",
+      });
+      const parts = formatter.formatToParts(now);
+      const map = {};
+      parts.forEach((p) => { map[p.type] = p.value; });
+      const h = parseInt(map.hour, 10) || 0;
+      const m = parseInt(map.minute, 10) || 0;
+      todayDateStr = `${map.year}-${map.month}-${map.day}`;
+      currentMin = h * 60 + m;
+    } catch {
+      todayDateStr = now.toISOString().split("T")[0];
+      currentMin = now.getHours() * 60 + now.getMinutes();
+    }
+
+    const openStr = shop.openTime || "09:00";
+    const closeStr = shop.closeTime || "22:00";
+    const openMin = parseTimeToMinutes(openStr);
+    const rawCloseMin = parseTimeToMinutes(closeStr);
+    const isOvernight = rawCloseMin <= openMin;
+    const effectiveCloseMin = isOvernight ? rawCloseMin + 1440 : rawCloseMin;
+
+    const earliestAllowedStart = openMin + 30;
+    const latestAllowedEnd = effectiveCloseMin - 30;
+    const slotInterval = 30;
+    const minLeadMinutes = Math.max(60, (Number(shop.deliveryTime) || 30) + 30);
+    const isToday = !targetDateStr || targetDateStr === todayDateStr;
+
+    const formatMinTo12h = (totalMins) => {
+      const normalized = ((totalMins % 1440) + 1440) % 1440;
+      const h24 = Math.floor(normalized / 60);
+      const mins = normalized % 60;
+      const period = h24 >= 12 ? "PM" : "AM";
+      const h12 = h24 % 12 || 12;
+      return `${h12.toString().padStart(2, "0")}:${mins.toString().padStart(2, "0")} ${period}`;
+    };
+
+    const getCategory = (startMins) => {
+      const n = ((startMins % 1440) + 1440) % 1440;
+      if (n >= 360 && n < 720) return "Morning";
+      if (n >= 720 && n < 960) return "Afternoon";
+      if (n >= 960 && n < 1140) return "Evening";
+      return "Night";
+    };
+
+    const MAX_ORDERS_PER_SLOT = 10;
+    const matchQuery = {
+      isScheduled: true,
+      "shopOrders.shop": shop._id,
+      "shopOrders.status": { $ne: "cancelled" },
+    };
+    if (dateLabel) {
+      matchQuery.scheduledDate = dateLabel;
+    }
+
+    const bookedOrders = await Order.aggregate([
+      { $match: matchQuery },
+      { $group: { _id: "$scheduledTimeSlot", count: { $sum: 1 } } },
+    ]);
+    const slotCounts = {};
+    bookedOrders.forEach((b) => {
+      if (b._id) slotCounts[b._id] = b.count;
+    });
+
+    const slots = [];
+    let fastestMarked = false;
+    let curStart = earliestAllowedStart;
+
+    while (curStart + slotInterval <= latestAllowedEnd) {
+      const curEnd = curStart + slotInterval;
+      const label = `${formatMinTo12h(curStart)} - ${formatMinTo12h(curEnd)}`;
+      const isPast = isToday && curStart < currentMin + minLeadMinutes;
+      const bookedCount = slotCounts[label] || 0;
+      const isFull = bookedCount >= MAX_ORDERS_PER_SLOT;
+      const disabled = isPast || isFull;
+      const isFastest = !disabled && !fastestMarked;
+      if (isFastest) fastestMarked = true;
+
+      slots.push({
+        startMinutes: curStart,
+        endMinutes: curEnd,
+        label,
+        startTime: formatMinTo12h(curStart),
+        endTime: formatMinTo12h(curEnd),
+        category: getCategory(curStart),
+        isFastest,
+        isFull,
+        bookedCount,
+        maxCapacity: MAX_ORDERS_PER_SLOT,
+        disabled,
+        reason: isPast
+          ? `Requires at least ${minLeadMinutes} mins advance scheduling`
+          : isFull
+            ? "Slot full"
+            : null,
+      });
+
+      curStart += slotInterval;
+    }
+
+    const firstAvailable = slots.find((s) => !s.disabled);
+
+    return res.status(200).json({
+      success: true,
+      shopId: shop._id,
+      openTimeFormatted: formatMinTo12h(openMin),
+      closeTimeFormatted: formatMinTo12h(rawCloseMin),
+      earliestOneHourTime: firstAvailable ? firstAvailable.startTime : formatMinTo12h(earliestAllowedStart),
+      minLeadMinutes,
+      slots,
+      hasAvailableSlots: slots.some((s) => !s.disabled),
+    });
+  } catch (error) {
+    console.error("getScheduleSlots error:", error);
+    return res.status(500).json({ success: false, message: error.message });
   }
 };

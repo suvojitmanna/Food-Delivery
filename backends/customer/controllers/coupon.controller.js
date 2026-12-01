@@ -3,6 +3,7 @@ import Shop from "../models/shop.model.js";
 import {
   buildActiveCouponQuery,
   computeCouponDiscountAmount,
+  deleteExpiredCoupons,
   parseCouponExpiryDate,
   parseShopIdsParam,
   parseShopSubtotalsParam,
@@ -49,6 +50,8 @@ export const createCoupon = async (req, res) => {
         message: "Coupon code must be 3-20 characters long and contain only letters, numbers, hyphens, and underscores.",
       });
     }
+
+    await deleteExpiredCoupons(Coupon);
 
     const existingCoupon = await Coupon.findOne({ code: cleanCode });
     if (existingCoupon) {
@@ -168,6 +171,7 @@ export const getAvailableCoupons = async (req, res) => {
   try {
     const { shopId, shopIds, cartTotal, shopSubtotals, includeShopOffers } = req.query;
     const now = new Date();
+    await deleteExpiredCoupons(Coupon, now);
     const query = buildActiveCouponQuery({
       now,
       shopId,
@@ -278,6 +282,7 @@ export const applyCoupon = async (req, res) => {
 
     const now = new Date();
     if (coupon.expiryDate <= now) {
+      await Coupon.deleteOne({ _id: coupon._id });
       return res.status(400).json({
         success: false,
         message: "This coupon has expired",
@@ -374,6 +379,8 @@ export const getAllAdminCoupons = async (req, res) => {
       });
     }
 
+    await deleteExpiredCoupons(Coupon);
+
     const coupons = await Coupon.find()
       .populate("shop", "name city address image")
       .populate("createdBy", "fullName role email")
@@ -400,6 +407,8 @@ export const getOwnerCoupons = async (req, res) => {
         message: "Access denied. Restaurant Owner rights required.",
       });
     }
+
+    await deleteExpiredCoupons(Coupon);
 
     const ownedShops = await Shop.find({ owner: user._id }).select("_id name city address");
     const shopIds = ownedShops.map((s) => s._id);

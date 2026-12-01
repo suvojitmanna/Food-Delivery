@@ -31,7 +31,7 @@ import {
   getMostValuableCoupon,
   getNearUnlockCoupon,
 } from "../utils/dummyCoupons";
-import { isScheduleSlotAvailable, getShopTimingInfo } from "../utils/scheduleHelper";
+import { isScheduleSlotAvailable, getShopTimingInfo, getDynamicLeadMinutes } from "../utils/scheduleHelper";
 import { calculateShopsDeliveryMetrics } from "../utils/location";
 import { VegIcon, CartEmptyState, CartHeader } from "./cart/index.js";
 
@@ -57,7 +57,7 @@ const Cart = () => {
   const isShopCodEnabled = shop?.isCodEnabled !== false;
   const isCodAllowed = isPlatformCodEnabled && isShopCodEnabled;
   const codDisabledReason = !isPlatformCodEnabled
-    ? "Cash on Delivery is currently disabled by Vingo Admin."
+    ? "Cash on delivery not available right now."
     : !isShopCodEnabled
       ? `${shop?.name || "This restaurant"} Cash on delivery not available right now.`
       : "";
@@ -205,7 +205,7 @@ const Cart = () => {
       selectedSchedule,
       openTime: shop?.openTime || "09:00",
       closeTime: shop?.closeTime || "22:00",
-      minLeadMinutes: 60,
+      minLeadMinutes: getDynamicLeadMinutes(shop),
     });
   }, [deliveryMode, selectedSchedule, shop?.openTime, shop?.closeTime]);
 
@@ -306,7 +306,23 @@ const Cart = () => {
   const deliveryAvailable = shopDistance !== null ? shopDistance <= 7 : true;
   const canCheckout = deliveryAvailable && !(isRestaurantOffline && deliveryMode !== "schedule");
 
-  const items = useMemo(() => Object.values(cart?.items || {}), [cart?.items]);
+  const items = useMemo(
+    () =>
+      Object.values(cart?.items || {}).map((cartItem) => {
+        const live =
+          itemsInMyCity?.find((it) => it._id?.toString() === cartItem?._id?.toString()) ||
+          shop?.items?.find((it) => it._id?.toString() === cartItem?._id?.toString());
+        if (!live) return cartItem;
+        return {
+          ...cartItem,
+          price: live.price ?? cartItem.price,
+          gst: live.gst ?? cartItem.gst,
+          hasPackingFee: Boolean(live.hasPackingFee),
+          packingFee: live.packingFee ?? cartItem.packingFee,
+        };
+      }),
+    [cart?.items, itemsInMyCity, shop?.items],
+  );
 
   const itemTotal = useMemo(
     () => items.reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.quantity) || 0), 0),
@@ -463,7 +479,7 @@ const Cart = () => {
           selectedSchedule,
           openTime: shop?.openTime || "09:00",
           closeTime: shop?.closeTime || "22:00",
-          minLeadMinutes: 60,
+          minLeadMinutes: getDynamicLeadMinutes(shop),
         });
 
         if (!availability.available) {
@@ -1356,14 +1372,20 @@ const Cart = () => {
                       </div>
 
                       <div className="flex justify-between">
-                        <span>GST & Restaurant Charges</span>
+                        <span>Food GST</span>
                         <span>
-                          ₹
-                          {Math.round(gstTotal + packingFeeTotal).toLocaleString(
-                            "en-IN",
-                          )}
+                          ₹{Math.round(gstTotal).toLocaleString("en-IN")}
                         </span>
                       </div>
+
+                      {packingFeeTotal > 0 && (
+                        <div className="flex justify-between">
+                          <span>Packaging Charges</span>
+                          <span>
+                            ₹{Math.round(packingFeeTotal).toLocaleString("en-IN")}
+                          </span>
+                        </div>
+                      )}
 
                       {tipAmount > 0 && (
                         <div className="flex justify-between text-gray-800 dark:text-zinc-200">

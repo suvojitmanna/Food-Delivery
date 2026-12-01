@@ -105,11 +105,12 @@ const couponSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-  }
+  },
 );
 
 couponSchema.index({ scope: 1, shop: 1 });
 couponSchema.index({ isActive: 1, expiryDate: 1 });
+couponSchema.index({ expiryDate: 1 }, { expireAfterSeconds: 0 });
 
 const Coupon = mongoose.model("Coupon", couponSchema);
 

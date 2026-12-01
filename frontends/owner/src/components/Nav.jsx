@@ -710,11 +710,10 @@ const Nav = ({
         className={
           insideOwnerLayout
             ? "sticky top-0 left-0 w-full z-30 transition-all duration-300"
-            : `fixed top-0 left-0 w-full z-50 transition-all duration-300 transform ${
-                showResponsiveSearch || showSearch
-                  ? "translate-y-0 opacity-100 pointer-events-auto"
-                  : "-translate-y-full opacity-0 pointer-events-none"
-              }`
+            : `fixed top-0 left-0 w-full z-50 transition-all duration-300 transform ${showResponsiveSearch || showSearch
+              ? "translate-y-0 opacity-100 pointer-events-auto"
+              : "-translate-y-full opacity-0 pointer-events-none"
+            }`
         }
       >
         <nav className="w-full bg-white/80 dark:bg-zinc-950/80 backdrop-blur-xl border-b border-slate-200/70 dark:border-zinc-800/80 shadow-[0_4px_24px_-8px_rgba(15,23,42,0.06)] dark:shadow-none transition-colors duration-200">
@@ -736,9 +735,8 @@ const Nav = ({
               <motion.div
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
-                className={`${
-                  insideOwnerLayout ? "flex lg:hidden" : "flex"
-                } items-center gap-2.5 cursor-pointer select-none shrink-0`}
+                className={`${insideOwnerLayout ? "flex lg:hidden" : "flex"
+                  } items-center gap-2.5 cursor-pointer select-none shrink-0`}
                 onClick={() => navigate("/")}
               >
                 <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#ff4d2d] to-rose-600 flex items-center justify-center shadow-md shadow-orange-500/20 dark:shadow-none">
@@ -857,13 +855,12 @@ const Nav = ({
                                     <p className="text-xs font-bold truncate">{s.name}</p>
                                     <p className="text-[10px] text-slate-500 dark:text-zinc-400 truncate flex items-center gap-1">
                                       <span
-                                        className={`w-1.5 h-1.5 rounded-full ${
-                                          !isShopVerifiedStatus(s)
+                                        className={`w-1.5 h-1.5 rounded-full ${!isShopVerifiedStatus(s)
                                             ? "bg-amber-500"
                                             : isShopOpenStatus(s)
                                               ? "bg-emerald-500"
                                               : "bg-rose-500"
-                                        }`}
+                                          }`}
                                       />
                                       <span className="truncate">
                                         {s.outletName || s.city || "Branch"} ·{" "}
@@ -1060,14 +1057,12 @@ const Nav = ({
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.97 }}
                   onClick={() => setShowInfo(!showInfo)}
-                  className={`relative h-9 sm:h-10 rounded-xl bg-slate-100/80 dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 hover:border-[#ff4d2d]/50 transition-all flex items-center cursor-pointer ${
-                    insideOwnerLayout ? "gap-2 p-1 sm:pr-2.5" : "w-9 sm:w-10 justify-center overflow-hidden"
-                  }`}
+                  className={`relative h-9 sm:h-10 rounded-xl bg-slate-100/80 dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 hover:border-[#ff4d2d]/50 transition-all flex items-center cursor-pointer ${insideOwnerLayout ? "gap-2 p-1 sm:pr-2.5" : "w-9 sm:w-10 justify-center overflow-hidden"
+                    }`}
                 >
                   <div
-                    className={`rounded-lg bg-gradient-to-br from-slate-100 to-slate-200 dark:from-zinc-800 dark:to-zinc-700 overflow-hidden flex items-center justify-center shrink-0 ${
-                      insideOwnerLayout ? "w-7 h-7 sm:w-8 sm:h-8" : "w-full h-full"
-                    }`}
+                    className={`rounded-lg bg-gradient-to-br from-slate-100 to-slate-200 dark:from-zinc-800 dark:to-zinc-700 overflow-hidden flex items-center justify-center shrink-0 ${insideOwnerLayout ? "w-7 h-7 sm:w-8 sm:h-8" : "w-full h-full"
+                      }`}
                   >
                     {!userData?.profilePic ? (
                       <span className="font-bold text-slate-700 dark:text-zinc-200 text-xs">
@@ -1088,9 +1083,8 @@ const Nav = ({
                         {userData?.fullName?.split(" ")[0] || "Partner"}
                       </span>
                       <FaChevronDown
-                        className={`hidden sm:block text-[9px] text-slate-400 transition-transform duration-200 ${
-                          showInfo ? "rotate-180 text-[#ff4d2d]" : ""
-                        }`}
+                        className={`hidden sm:block text-[9px] text-slate-400 transition-transform duration-200 ${showInfo ? "rotate-180 text-[#ff4d2d]" : ""
+                          }`}
                       />
                     </>
                   )}
@@ -1150,7 +1144,6 @@ const Nav = ({
                           <span>Account Settings</span>
                         </button>
 
-
                         <button
                           onClick={() => dispatch(toggleTheme())}
                           aria-label="Toggle dark mode"
@@ -1165,7 +1158,6 @@ const Nav = ({
                             <span>Light Mode</span>
                           </>)}
                         </button>
-
 
                         {userData?.role === "user" && (
                           <>

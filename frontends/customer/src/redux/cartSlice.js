@@ -33,7 +33,11 @@ const cartSlice = createSlice({
             const shopCart = state.carts[shopId];
 
             if (shopCart.items[item._id]) {
-                shopCart.items[item._id].quantity += 1;
+                shopCart.items[item._id] = {
+                    ...shopCart.items[item._id],
+                    ...item,
+                    quantity: shopCart.items[item._id].quantity + 1,
+                };
             } else {
                 shopCart.items[item._id] = {
                     ...item,

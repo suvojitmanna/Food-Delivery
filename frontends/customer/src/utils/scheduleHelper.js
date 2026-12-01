@@ -1,3 +1,9 @@
+const toLocalDateStr = (date = new Date()) => {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+};
 
 export const parseTimeToMinutes = (timeStr = "09:00") => {
   if (!timeStr) return 540;
@@ -13,11 +19,17 @@ export const parseTimeToMinutes = (timeStr = "09:00") => {
 };
 
 export const formatMinutesTo12h = (totalMins) => {
-  const h24 = Math.floor(totalMins / 60) % 24;
-  const mins = totalMins % 60;
+  const normalized = ((totalMins % 1440) + 1440) % 1440;
+  const h24 = Math.floor(normalized / 60);
+  const mins = normalized % 60;
   const period = h24 >= 12 ? "PM" : "AM";
   const h12 = h24 % 12 || 12;
   return `${h12.toString().padStart(2, "0")}:${mins.toString().padStart(2, "0")} ${period}`;
+};
+
+export const getDynamicLeadMinutes = (shop) => {
+  const deliveryMins = Number(shop?.deliveryTime) || 30;
+  return Math.max(60, deliveryMins + 30);
 };
 
 export const getShopTimingInfo = (shop) => {
@@ -104,17 +116,17 @@ export const isShopCurrentlyOpen = (shop) => {
   return getShopTimingInfo(shop).isCurrentlyOpen;
 };
 
-export const getAvailableDates = () => {
+export const getAvailableDates = (daysCount = 2) => {
   const dates = [];
   const now = new Date();
 
-  for (let i = 0; i < 3; i++) {
-    const d = new Date(now.getTime() + i * 24 * 60 * 60 * 1000);
-    const dateStr = d.toISOString().split("T")[0];
+  for (let i = 0; i < daysCount; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+    const dateStr = toLocalDateStr(d);
     let label = "Today";
     if (i === 1) label = "Tomorrow";
-    if (i === 2) {
-      label = d.toLocaleDateString("en-US", { weekday: "short", day: "numeric", month: "short" });
+    if (i >= 2) {
+      label = d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
     }
 
     dates.push({
@@ -132,6 +144,14 @@ export const getAvailableDates = () => {
   return dates;
 };
 
+const getSlotCategory = (startMins) => {
+  const normalized = ((startMins % 1440) + 1440) % 1440;
+  if (normalized >= 360 && normalized < 720) return "Morning";
+  if (normalized >= 720 && normalized < 960) return "Afternoon";
+  if (normalized >= 960 && normalized < 1140) return "Evening";
+  return "Night";
+};
+
 export const getScheduleSlotsForShop = ({
   openTime = "09:00",
   closeTime = "22:00",
@@ -140,28 +160,30 @@ export const getScheduleSlotsForShop = ({
   minLeadMinutes = 60,
 }) => {
   const openMins = parseTimeToMinutes(openTime);
-  const closeMins = parseTimeToMinutes(closeTime);
+  const rawCloseMins = parseTimeToMinutes(closeTime);
+  const isOvernight = rawCloseMins <= openMins;
+  const effectiveCloseMins = isOvernight ? rawCloseMins + 1440 : rawCloseMins;
 
   const earliestAllowedSlotStart = openMins + 30;
-  const latestAllowedSlotEnd = closeMins - 30;
+  const latestAllowedSlotEnd = effectiveCloseMins - 30;
 
   const now = new Date();
-  const isToday = !targetDateStr || targetDateStr === now.toISOString().split("T")[0];
+  const todayStr = toLocalDateStr(now);
+  const isToday = !targetDateStr || targetDateStr === todayStr;
   const currentTotalMins = now.getHours() * 60 + now.getMinutes();
 
   const slots = [];
+  let fastestMarked = false;
 
   let curStart = earliestAllowedSlotStart;
   while (curStart + slotInterval <= latestAllowedSlotEnd) {
     const curEnd = curStart + slotInterval;
     const timeSlotLabel = `${formatMinutesTo12h(curStart)} - ${formatMinutesTo12h(curEnd)}`;
-
-    let category = "Morning";
-    if (curStart >= 720 && curStart < 960) category = "Afternoon";
-    else if (curStart >= 960 && curStart < 1140) category = "Evening";
-    else if (curStart >= 1140) category = "Night";
+    const category = getSlotCategory(curStart);
 
     const isPast = isToday && curStart < currentTotalMins + minLeadMinutes;
+    const isFastest = !isPast && !fastestMarked;
+    if (isFastest) fastestMarked = true;
 
     slots.push({
       startMinutes: curStart,
@@ -170,21 +192,27 @@ export const getScheduleSlotsForShop = ({
       startTime: formatMinutesTo12h(curStart),
       endTime: formatMinutesTo12h(curEnd),
       category,
+      isFastest,
+      isFull: false,
       disabled: isPast,
-      reason: isPast ? "Requires at least 1 hour advance scheduling" : null,
+      reason: isPast ? `Requires at least ${minLeadMinutes} mins advance scheduling` : null,
     });
 
     curStart += slotInterval;
   }
 
-  const oneHourLaterMins = Math.ceil((currentTotalMins + minLeadMinutes) / slotInterval) * slotInterval;
+  const leadRoundedMins = Math.ceil((currentTotalMins + minLeadMinutes) / slotInterval) * slotInterval;
+  const firstAvailable = slots.find((s) => !s.disabled);
 
   return {
     openTimeFormatted: formatMinutesTo12h(openMins),
-    closeTimeFormatted: formatMinutesTo12h(closeMins),
+    closeTimeFormatted: formatMinutesTo12h(rawCloseMins),
     earliestDeliveryFormatted: formatMinutesTo12h(earliestAllowedSlotStart),
     latestDeliveryFormatted: formatMinutesTo12h(latestAllowedSlotEnd),
-    earliestOneHourTime: formatMinutesTo12h(Math.max(earliestAllowedSlotStart, oneHourLaterMins)),
+    earliestOneHourTime: firstAvailable
+      ? firstAvailable.startTime
+      : formatMinutesTo12h(Math.max(earliestAllowedSlotStart, leadRoundedMins)),
+    minLeadMinutes,
     slots,
     availableSlots: slots.filter((s) => !s.disabled),
     hasAvailableSlots: slots.some((s) => !s.disabled),
@@ -205,7 +233,7 @@ export const isScheduleSlotAvailable = ({
   }
 
   const now = new Date();
-  const todayStr = now.toISOString().split("T")[0];
+  const todayStr = toLocalDateStr(now);
   const targetDateStr = selectedSchedule.dateStr;
 
   if (targetDateStr && targetDateStr < todayStr) {
@@ -228,8 +256,20 @@ export const isScheduleSlotAvailable = ({
     };
   }
 
-  const slotStartMin = parseTimeToMinutes(times[0]);
-  const slotEndMin = parseTimeToMinutes(times[1]);
+  const openMins = parseTimeToMinutes(openTime);
+  const rawCloseMins = parseTimeToMinutes(closeTime);
+  const isOvernight = rawCloseMins <= openMins;
+  const effectiveCloseMins = isOvernight ? rawCloseMins + 1440 : rawCloseMins;
+
+  let slotStartMin = parseTimeToMinutes(times[0]);
+  let slotEndMin = parseTimeToMinutes(times[1]);
+  if (isOvernight && slotStartMin < openMins) {
+    slotStartMin += 1440;
+  }
+  if (slotEndMin <= slotStartMin) {
+    slotEndMin += 1440;
+  }
+
   const currentTotalMins = now.getHours() * 60 + now.getMinutes();
 
   if (isToday) {
@@ -243,15 +283,13 @@ export const isScheduleSlotAvailable = ({
     if (slotStartMin < currentTotalMins + minLeadMinutes) {
       return {
         available: false,
-        reason: `This schedule slot (${selectedSchedule.timeSlot}) is no longer available as scheduled orders require at least 1 hour advance notice. Please select a later delivery time.`,
+        reason: `This schedule slot (${selectedSchedule.timeSlot}) is no longer available as scheduled orders require at least ${minLeadMinutes} mins advance notice. Please select a later delivery time.`,
       };
     }
   }
 
-  const openMins = parseTimeToMinutes(openTime);
-  const closeMins = parseTimeToMinutes(closeTime);
   const earliestAllowedSlotStart = openMins + 30;
-  const latestAllowedSlotEnd = closeMins - 30;
+  const latestAllowedSlotEnd = effectiveCloseMins - 30;
 
   if (slotStartMin < earliestAllowedSlotStart) {
     return {

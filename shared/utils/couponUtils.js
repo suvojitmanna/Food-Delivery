@@ -59,6 +59,13 @@ export const computeCouponDiscountAmount = (coupon, orderAmount) => {
   return Math.round(Math.max(0, discount));
 };
 
+export const deleteExpiredCoupons = async (CouponModel, now = new Date()) => {
+  if (!CouponModel || typeof CouponModel.deleteMany !== "function") {
+    return { deletedCount: 0 };
+  }
+  return CouponModel.deleteMany({ expiryDate: { $lte: now } });
+};
+
 export const buildActiveCouponQuery = ({
   now = new Date(),
   shopId,
@@ -78,7 +85,10 @@ export const buildActiveCouponQuery = ({
 
   if (validShopIds.length > 0) {
     andConditions.push({
-      $or: [{ scope: "global" }, { scope: "shop", shop: { $in: validShopIds } }],
+      $or: [
+        { scope: "global" },
+        { scope: "shop", shop: { $in: validShopIds } },
+      ],
     });
   } else if (includeShopOffers !== "true" && includeShopOffers !== true) {
     andConditions.push({ scope: "global" });
@@ -104,17 +114,21 @@ export const attachActiveCouponsToShops = async (CouponModel, shops = []) => {
     return shops;
   }
   const now = new Date();
+  await deleteExpiredCoupons(CouponModel, now);
   const shopIds = shops.map((s) => s?._id).filter(Boolean);
   const query = buildActiveCouponQuery({ now, shopIds });
   const activeCoupons = await CouponModel.find(query)
     .select(
-      "code title description terms discountType discountValue maxDiscount minOrderValue scope shop expiryDate usageLimit usedCount"
+      "code title description terms discountType discountValue maxDiscount minOrderValue scope shop expiryDate usageLimit usedCount",
     )
     .sort({ createdAt: -1 })
     .lean();
 
   const usableCoupons = activeCoupons.filter(
-    (c) => !(Number(c.usageLimit) > 0 && Number(c.usedCount) >= Number(c.usageLimit))
+    (c) =>
+      !(
+        Number(c.usageLimit) > 0 && Number(c.usedCount) >= Number(c.usageLimit)
+      ),
   );
 
   const globalCoupons = usableCoupons.filter((c) => c.scope === "global");
@@ -128,7 +142,10 @@ export const attachActiveCouponsToShops = async (CouponModel, shops = []) => {
   });
 
   return shops.map((shopDoc) => {
-    const plain = typeof shopDoc?.toObject === "function" ? shopDoc.toObject() : { ...shopDoc };
+    const plain =
+      typeof shopDoc?.toObject === "function"
+        ? shopDoc.toObject()
+        : { ...shopDoc };
     const sid = plain?._id?.toString();
     const ownOffers = (sid && shopCouponMap.get(sid)) || [];
     const combinedOffers = [...ownOffers, ...globalCoupons];

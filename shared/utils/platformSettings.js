@@ -5,7 +5,7 @@ export const getGlobalPlatformSettings = async (PlatformSettingsModel) => {
   const settings = await PlatformSettingsModel.findOneAndUpdate(
     { key: "global" },
     { $setOnInsert: { key: "global", isCodEnabled: true } },
-    { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
+    { upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
   );
   return {
     isCodEnabled: settings?.isCodEnabled !== false,
@@ -13,16 +13,21 @@ export const getGlobalPlatformSettings = async (PlatformSettingsModel) => {
   };
 };
 
-export const validateCodAvailability = async (PlatformSettingsModel, shops = []) => {
+export const validateCodAvailability = async (
+  PlatformSettingsModel,
+  shops = [],
+) => {
   const settings = await getGlobalPlatformSettings(PlatformSettingsModel);
   if (!settings.isCodEnabled) {
     return {
       allowed: false,
       code: "COD_DISABLED_ADMIN",
-      message: "Cash on Delivery is currently disabled by Vingo Admin. Please pay online.",
+      message: "Cash on delivery not available right now. Please pay online.",
     };
   }
-  const disabledShop = (shops || []).find((shop) => shop && shop.isCodEnabled === false);
+  const disabledShop = (shops || []).find(
+    (shop) => shop && shop.isCodEnabled === false,
+  );
   if (disabledShop) {
     return {
       allowed: false,

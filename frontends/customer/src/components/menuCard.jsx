@@ -487,19 +487,6 @@ const MenuCard = () => {
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => dispatch(toggleTheme())}
-              aria-label="Toggle theme"
-              title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
-              className="w-10 h-10 bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 rounded-full flex items-center justify-center text-gray-700 dark:text-zinc-200 transition-colors cursor-pointer"
-            >
-              {theme === "dark" ? (
-                <FiSun className="text-lg text-amber-400" />
-              ) : (
-                <FiMoon className="text-lg text-slate-700" />
-              )}
-            </button>
-            <button
-              type="button"
               onClick={handleShare}
               aria-label="Share restaurant"
               title="Share"

@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect } from "react";
 import { FiClock, FiZap, FiCalendar, FiAlertCircle, FiChevronRight } from "react-icons/fi";
 import { MdOutlineDeliveryDining } from "react-icons/md";
 import ScheduleSlotPicker from "./ScheduleSlotPicker";
-import { isScheduleSlotAvailable, isShopCurrentlyOpen } from "../utils/scheduleHelper";
+import { isScheduleSlotAvailable, isShopCurrentlyOpen, getDynamicLeadMinutes } from "../utils/scheduleHelper";
 import { glassToast } from "../config";
 
 const DeliveryModeCard = ({
@@ -30,9 +30,9 @@ const DeliveryModeCard = ({
       selectedSchedule,
       openTime,
       closeTime,
-      minLeadMinutes: 60,
+      minLeadMinutes: getDynamicLeadMinutes(shop),
     });
-  }, [selectedSchedule, openTime, closeTime]);
+  }, [selectedSchedule, openTime, closeTime, shop]);
 
   return (
     <>
