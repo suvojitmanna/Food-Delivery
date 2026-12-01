@@ -1,6 +1,11 @@
-import { FiClock, FiPower, FiShield, FiXCircle } from "react-icons/fi";
+import { useState } from "react";
+import { FiClock, FiMapPin, FiPower, FiShield, FiXCircle } from "react-icons/fi";
+import { RiEBike2Fill } from "react-icons/ri";
 
 const DeliveryStatusHeader = ({
+  riderName,
+  riderPhoto,
+  vehicleType,
   locationName,
   requestsCount,
   deliveryOnboardingStatus = "not_submitted",
@@ -9,79 +14,86 @@ const DeliveryStatusHeader = ({
   onToggleDuty,
   onOpenRegistration,
 }) => {
+  const [failedSrc, setFailedSrc] = useState("");
   const isVerified = deliveryOnboardingStatus === "verified";
   const onDuty = isVerified && isDutyOnline;
+  const firstName = riderName ? riderName.split(" ")[0] : "Partner";
+  const showPhoto = Boolean(riderPhoto && riderPhoto !== failedSrc);
 
   return (
-    <div className="bg-white dark:bg-zinc-900 rounded-2xl shadow-sm p-4 flex flex-wrap justify-between items-center gap-3 border border-gray-100 dark:border-zinc-800">
-      <div className="flex items-center gap-3 min-w-0">
-        {onDuty ? (
-          <div className="relative flex h-3 w-3 shrink-0">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-3 w-3 bg-green-500"></span>
+    <div className="rounded-3xl overflow-hidden bg-white dark:bg-zinc-900 border border-gray-200/80 dark:border-zinc-800 shadow-sm sm:-mt-8">
+      <div
+        className={`px-4 py-3.5 flex items-center justify-between gap-3 transition-colors ${onDuty
+            ? "bg-gradient-to-r from-[#111827] via-[#18181b] to-[#111827] text-white"
+            : "bg-gradient-to-r from-zinc-900 to-zinc-800 text-white"
+          }`}
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <div
+            className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 border overflow-hidden ${onDuty
+                ? "bg-emerald-500/20 border-emerald-400/40 text-emerald-400"
+                : "bg-white/10 border-white/15 text-zinc-300"
+              }`}
+          >
+            {showPhoto ? (
+              <img
+                src={riderPhoto}
+                alt={firstName}
+                onError={() => setFailedSrc(riderPhoto)}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <RiEBike2Fill size={20} />
+            )}
           </div>
-        ) : (
-          <span
-            className={`inline-flex rounded-full h-3 w-3 shrink-0 ${
-              isVerified
-                ? "bg-amber-400"
-                : deliveryOnboardingStatus === "under_review"
-                  ? "bg-amber-500"
-                  : "bg-rose-500"
-            }`}
-          />
-        )}
-
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <h1 className="text-base font-black text-gray-900 dark:text-white leading-tight">
-              {isVerified
-                ? onDuty
-                  ? "On Duty (Live)"
-                  : "Off Duty"
-                : deliveryOnboardingStatus === "under_review"
-                  ? "Under Admin Review"
-                  : deliveryOnboardingStatus === "rejected"
-                    ? "KYC Rejected"
-                    : deliveryOnboardingStatus === "suspended"
-                      ? "Account Suspended"
-                      : "KYC Incomplete"}
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-black uppercase tracking-widest text-[#E23744]">
+                Vingo Fleet
+              </span>
+              {vehicleType && (
+                <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-white/10 text-zinc-300">
+                  {vehicleType}
+                </span>
+              )}
+            </div>
+            <h1 className="text-base font-black tracking-tight text-white truncate">
+              Hi, {firstName}
             </h1>
           </div>
-          <p className="text-[10px] font-bold text-gray-400 dark:text-zinc-400 uppercase tracking-wide mt-0.5 truncate max-w-[220px]">
-            {locationName || "GPS Location"}
-          </p>
         </div>
-      </div>
 
-      <div className="flex items-center gap-2">
         {isVerified ? (
-          <>
-            <button
-              type="button"
-              disabled={togglingDuty}
-              onClick={onToggleDuty}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold border transition cursor-pointer disabled:opacity-60 ${
-                onDuty
-                  ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-100"
-                  : "bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 border-gray-200 dark:border-zinc-700 hover:bg-gray-200"
+          <button
+            type="button"
+            disabled={togglingDuty}
+            onClick={onToggleDuty}
+            aria-pressed={onDuty}
+            className={`relative inline-flex items-center gap-2 pl-2.5 pr-3.5 py-1.5 rounded-full text-xs font-black uppercase tracking-wider transition-all cursor-pointer disabled:opacity-60 border ${onDuty
+                ? "bg-emerald-500 text-white border-emerald-400 shadow-[0_0_20px_rgba(16,185,129,0.4)]"
+                : "bg-zinc-800 text-zinc-300 border-zinc-700 hover:bg-zinc-700"
               }`}
-              title={onDuty ? "Go Off Duty" : "Go On Duty"}
-            >
-              <FiPower size={12} />
-              <span>
-                {togglingDuty ? "Updating..." : onDuty ? "Go Offline" : "Go Online"}
-              </span>
-            </button>
-            <div className="bg-red-50 dark:bg-rose-950/40 text-[#E23744] dark:text-rose-400 px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider border border-transparent dark:border-rose-900/30">
-              {requestsCount} Requests
-            </div>
-          </>
+            title={onDuty ? "Go Off Duty" : "Go On Duty"}
+          >
+            <span className="relative flex h-2.5 w-2.5">
+              {onDuty && (
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75" />
+              )}
+              <span
+                className={`relative inline-flex rounded-full h-2.5 w-2.5 ${onDuty ? "bg-white" : "bg-zinc-500"
+                  }`}
+              />
+            </span>
+            <span>
+              {togglingDuty ? "Updating..." : onDuty ? "On Duty" : "Off Duty"}
+            </span>
+            <FiPower size={12} className="opacity-90" />
+          </button>
         ) : (
           <button
             type="button"
             onClick={onOpenRegistration}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold bg-rose-50 dark:bg-rose-950/40 text-[#E23744] dark:text-rose-400 border border-rose-200 dark:border-rose-900/40 hover:bg-rose-100 cursor-pointer transition"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-black bg-[#E23744] hover:bg-rose-600 text-white cursor-pointer transition shadow-sm"
           >
             {deliveryOnboardingStatus === "under_review" ? (
               <FiClock size={12} />
@@ -93,12 +105,32 @@ const DeliveryStatusHeader = ({
             )}
             <span>
               {deliveryOnboardingStatus === "under_review"
-                ? "View Application"
+                ? "Under Review"
                 : deliveryOnboardingStatus === "not_submitted"
                   ? "Complete KYC"
-                  : "Fix & Resubmit"}
+                  : "Fix KYC"}
             </span>
           </button>
+        )}
+      </div>
+
+      <div className="px-4 py-2.5 bg-gray-50/80 dark:bg-zinc-950/60 flex items-center justify-between gap-2 border-t border-gray-100 dark:border-zinc-800">
+        <div className="flex items-center gap-1.5 min-w-0 text-gray-600 dark:text-zinc-300">
+          <FiMapPin size={13} className="text-[#E23744] shrink-0" />
+          <p className="text-xs font-semibold truncate">
+            {locationName || "Detecting GPS zone..."}
+          </p>
+        </div>
+
+        {isVerified && (
+          <div
+            className={`shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider ${onDuty && requestsCount > 0
+                ? "bg-[#E23744] text-white animate-pulse"
+                : "bg-gray-200/80 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300"
+              }`}
+          >
+            {requestsCount} {requestsCount === 1 ? "Order" : "Orders"} Live
+          </div>
         )}
       </div>
     </div>

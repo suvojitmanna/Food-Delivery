@@ -892,24 +892,41 @@ const Nav = () => {
                       </div>
                     </div>
 
-                    <div className="p-2"><button
-                      onClick={() => dispatch(toggleTheme())}
-                      aria-label="Toggle dark mode"
-                      title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
-                      className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl transition-all text-xs font-medium text-slate-700 dark:text-zinc-200 cursor-pointer hover:bg-slate-100/80 dark:hover:bg-zinc-800"
-                    >
-                      {theme === "dark" ? (
-                        <>
-                        <FiSun className="text-lg text-amber-400" />
-                        <span>Dark Mode</span>
-                      </>
-                    ) : (
-                    <>
-                        <FiMoon className="text-lg text-blue-700" />
-                        <span>Light Mode</span>
-                      </>
-                    )}
-                    </button>
+                    <div className="p-2">
+                      <motion.button
+                        whileHover="hover"
+                        whileTap={{ scale: 0.98 }}
+                        onClick={() => dispatch(toggleTheme())}
+                        aria-label="Toggle dark mode"
+                        title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+                        className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl transition-all text-xs font-medium text-slate-700 dark:text-zinc-200 cursor-pointer hover:bg-slate-100/80 dark:hover:bg-zinc-800"
+                      >
+                        <motion.div
+                          key={theme}
+                          initial={{ rotate: -30, opacity: 0, scale: 0.8 }}
+                          animate={{ rotate: 0, opacity: 1, scale: 1 }}
+                          variants={{
+                            hover: {
+                              rotate: theme === "dark" ? 45 : -20,
+                              scale: 1.15,
+                            },
+                          }}
+                          transition={{
+                            type: "spring",
+                            stiffness: 260,
+                            damping: 16,
+                          }}
+                          className="flex items-center justify-center text-lg"
+                        >
+                          {theme === "dark" ? (
+                            <FiSun className="text-amber-400" />
+                          ) : (
+                            <FiMoon className="text-blue-700" />
+                          )}
+                        </motion.div>
+                        <span>{theme === "dark" ? "Dark Mode" : "Light Mode"}</span>
+                      </motion.button>
+
                       <motion.button
                         whileHover="hover"
                         style={{ backgroundColor: "transparent" }}

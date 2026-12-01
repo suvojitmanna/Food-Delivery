@@ -109,13 +109,13 @@ const SidebarBody = ({
   const currentStats = isInspectMode
     ? isDeliveryInspect
       ? {
-          tripsCount: inspectContext?.tripStats?.totalTrips ?? 0,
-        }
+        tripsCount: inspectContext?.tripStats?.totalTrips ?? 0,
+      }
       : {
-          menuCount: inspectShop?.items?.length ?? 0,
-          ordersCount: inspectShop?.orderStats?.totalOrders ?? 0,
-          ownerShopsCount: inspectContext?.ownerShops?.length ?? 0,
-        }
+        menuCount: inspectShop?.items?.length ?? 0,
+        ordersCount: inspectShop?.orderStats?.totalOrders ?? 0,
+        ownerShopsCount: inspectContext?.ownerShops?.length ?? 0,
+      }
     : stats;
 
   const backLabel =
@@ -164,8 +164,8 @@ const SidebarBody = ({
               <p className="text-[11px] text-gray-500 dark:text-zinc-400 truncate mt-1">
                 {isInspectMode
                   ? isDeliveryInspect
-                    ? "Rider A–Z Inspector"
-                    : "Shop A–Z Inspector"
+                    ? "Rider A-Z Inspector"
+                    : "Shop A-Z Inspector"
                   : "HQ Control Center"}
               </p>
             </div>
@@ -253,7 +253,7 @@ const SidebarBody = ({
               <div className="relative w-10 h-10 rounded-xl overflow-hidden bg-rose-50 dark:bg-rose-950/50 border border-gray-200 dark:border-zinc-700 flex items-center justify-center text-[#E23744]">
                 {isDeliveryInspect ? (
                   inspectRider?.deliveryDocuments?.profilePhoto ||
-                  inspectRider?.profilePic ? (
+                    inspectRider?.profilePic ? (
                     <img
                       src={
                         inspectRider.deliveryDocuments?.profilePhoto ||
@@ -285,7 +285,7 @@ const SidebarBody = ({
                 <div className="relative w-10 h-10 rounded-xl overflow-hidden bg-rose-100 dark:bg-rose-950/50 border border-gray-200/80 dark:border-zinc-700 flex items-center justify-center text-[#E23744] shrink-0">
                   {isDeliveryInspect ? (
                     inspectRider?.deliveryDocuments?.profilePhoto ||
-                    inspectRider?.profilePic ? (
+                      inspectRider?.profilePic ? (
                       <img
                         src={
                           inspectRider.deliveryDocuments?.profilePhoto ||
@@ -323,12 +323,12 @@ const SidebarBody = ({
                   <p className="text-[10px] font-medium text-gray-500 dark:text-zinc-400 truncate mt-0.5">
                     {isDeliveryInspect
                       ? [inspectRider?.workZone || inspectRider?.city, inspectRider?.vehicleNumber]
-                          .filter(Boolean)
-                          .join(" • ") || inspectRider?.email || "Rider Profile"
+                        .filter(Boolean)
+                        .join(" • ") || inspectRider?.email || "Rider Profile"
                       : inspectShop
                         ? [inspectShop.outletName, inspectShop.city]
-                            .filter(Boolean)
-                            .join(" • ") || "Main Outlet"
+                          .filter(Boolean)
+                          .join(" • ") || "Main Outlet"
                         : inspectOwner?.email || "Inspector Mode"}
                   </p>
                 </div>
@@ -420,7 +420,7 @@ const SidebarBody = ({
                             layoutId={`${isMobile
                               ? "adminSidebarActivePillMobile"
                               : "adminSidebarActivePill"
-                            }-${isInspectMode ? "inspect" : "main"}`}
+                              }-${isInspectMode ? "inspect" : "main"}`}
                             transition={{
                               type: "spring",
                               stiffness: 380,
@@ -661,7 +661,7 @@ const AdminSidebar = ({
       const next = !prev;
       try {
         localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next));
-      } catch (e){
+      } catch (e) {
         console.log(e);
       }
       return next;

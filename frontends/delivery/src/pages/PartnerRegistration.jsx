@@ -16,6 +16,7 @@ import { MdOutlineDeliveryDining } from "react-icons/md";
 import { serverUrl, glassToast } from "../config";
 import { setUserData } from "../redux/userSlice";
 import Nav from "../components/Nav";
+import { RiderBottomNav } from "../components/deliveryBoyDashboard/index.js";
 import DeliveryOnboardingStepper from "../components/partner/DeliveryOnboardingStepper";
 import PartnerPersonalStep from "../components/partner/PartnerPersonalStep";
 import PartnerVehicleStep from "../components/partner/PartnerVehicleStep";
@@ -450,7 +451,7 @@ const PartnerRegistrationStudio = ({ userData }) => {
 
   if (submittedSuccess) {
     return (
-      <div className="min-h-screen bg-[#f8f9fa] dark:bg-[black] pb-16">
+      <div className="min-h-screen bg-[#F4F5F7] dark:bg-[black] pb-28">
         <Nav />
         <div className="max-w-2xl mx-auto px-4 pt-24">
           <motion.div
@@ -514,6 +515,7 @@ const PartnerRegistrationStudio = ({ userData }) => {
             </div>
           </motion.div>
         </div>
+        <RiderBottomNav isDutyOnline={userData?.deliveryOnboardingStatus === "verified" && userData?.isDutyOnline !== false} />
       </div>
     );
   }
@@ -521,10 +523,10 @@ const PartnerRegistrationStudio = ({ userData }) => {
   const currentStepMeta = DELIVERY_STEPS[step - 1] || DELIVERY_STEPS[0];
 
   return (
-    <div className="min-h-screen bg-[#f8f9fa] dark:bg-[black] pb-20">
+    <div className="min-h-screen bg-[#F4F5F7] dark:bg-[black] pb-28">
       <Nav />
 
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-20 sm:pt-24 space-y-6">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-20 sm:pt-20 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <button
@@ -702,6 +704,7 @@ const PartnerRegistrationStudio = ({ userData }) => {
           </div>
         </div>
       </div>
+      <RiderBottomNav isDutyOnline={onboardingStatus === "verified" && userData?.isDutyOnline !== false} />
     </div>
   );
 };

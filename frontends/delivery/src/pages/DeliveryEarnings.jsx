@@ -21,6 +21,7 @@ import { MdOutlineDeliveryDining, MdOutlineAccountBalanceWallet } from "react-ic
 import { serverUrl } from "../config";
 import toast from "react-hot-toast";
 import Nav from "../components/Nav";
+import { RiderBottomNav } from "../components/deliveryBoyDashboard/index.js";
 
 const DeliveryEarnings = () => {
   const navigate = useNavigate();
@@ -274,10 +275,10 @@ const DeliveryEarnings = () => {
   const targetProgress = Math.min(100, Math.round((todayDeliveriesCount / nextTarget) * 100));
 
   return (
-    <div className="w-full min-h-screen bg-[#FAF9F6] dark:bg-[black] text-slate-800 dark:text-zinc-100 transition-colors duration-200 pb-20 font-sans">
+    <div className="w-full min-h-screen bg-[#F4F5F7] dark:bg-[black] text-slate-800 dark:text-zinc-100 transition-colors duration-200 pb-28 font-sans">
       <Nav />
 
-      <main className="w-full max-w-5xl mx-auto px-4 sm:px-6 pt-24 sm:pt-28">
+      <main className="w-full max-w-5xl mx-auto px-4 sm:px-6 pt-24 sm:pt-18">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-gray-200 dark:border-zinc-800">
           <div className="flex items-center gap-3">
             <button
@@ -294,18 +295,16 @@ const DeliveryEarnings = () => {
                 </h1>
                 {userData?.deliveryOnboardingStatus === "verified" ? (
                   <span
-                    className={`flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
-                      userData?.isDutyOnline !== false
+                    className={`flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${userData?.isDutyOnline !== false
                         ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/40"
                         : "bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-800/40"
-                    }`}
+                      }`}
                   >
                     <span
-                      className={`h-1.5 w-1.5 rounded-full ${
-                        userData?.isDutyOnline !== false
+                      className={`h-1.5 w-1.5 rounded-full ${userData?.isDutyOnline !== false
                           ? "bg-emerald-500 animate-pulse"
                           : "bg-amber-500"
-                      }`}
+                        }`}
                     ></span>
                     {userData?.isDutyOnline !== false
                       ? "Verified • On Duty"
@@ -343,11 +342,10 @@ const DeliveryEarnings = () => {
             </button>
             <button
               onClick={() => setShowPayoutModal(true)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-white text-xs font-bold transition shadow-sm active:scale-95 cursor-pointer ${
-                (summary.codSettlementDue || 0) > 0
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-white text-xs font-bold transition shadow-sm active:scale-95 cursor-pointer ${(summary.codSettlementDue || 0) > 0
                   ? "bg-amber-600 hover:bg-amber-700"
                   : "bg-[#E23744] hover:bg-[#c92f3b]"
-              }`}
+                }`}
             >
               <MdOutlineAccountBalanceWallet size={16} />
               <span>
@@ -369,11 +367,10 @@ const DeliveryEarnings = () => {
             <button
               key={item.id}
               onClick={() => setPeriod(item.id)}
-              className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition cursor-pointer text-center ${
-                period === item.id
+              className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition cursor-pointer text-center ${period === item.id
                   ? "bg-white dark:bg-zinc-800 text-[#E23744] dark:text-white shadow-sm"
                   : "text-gray-600 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-zinc-200"
-              }`}
+                }`}
             >
               {item.label}
             </button>
@@ -527,11 +524,10 @@ const DeliveryEarnings = () => {
               {(summary.codSettlementDue || 0) > 0 ? "COD Cash to Deposit" : "Withdrawable Wallet"}
             </p>
             <h3
-              className={`text-xl font-black mt-0.5 ${
-                (summary.codSettlementDue || 0) > 0
+              className={`text-xl font-black mt-0.5 ${(summary.codSettlementDue || 0) > 0
                   ? "text-amber-600 dark:text-amber-400"
                   : "text-emerald-600 dark:text-emerald-400"
-              }`}
+                }`}
             >
               ₹{((summary.codSettlementDue || 0) > 0
                 ? summary.codSettlementDue
@@ -575,11 +571,10 @@ const DeliveryEarnings = () => {
                   </div>
                   <div className="w-full max-w-[38px] bg-gray-100 dark:bg-zinc-800 rounded-xl overflow-hidden flex flex-col justify-end h-28 relative">
                     <div
-                      className={`w-full rounded-xl transition-all duration-500 ${
-                        isToday
+                      className={`w-full rounded-xl transition-all duration-500 ${isToday
                           ? "bg-gradient-to-t from-[#E23744] to-rose-400"
                           : "bg-gray-300 dark:bg-zinc-700 hover:bg-[#E23744]/70"
-                      }`}
+                        }`}
                       style={{ height: `${heightPercent}%` }}
                     ></div>
                   </div>
@@ -624,11 +619,10 @@ const DeliveryEarnings = () => {
                   <button
                     key={tab.id}
                     onClick={() => setDeliveryFilter(tab.id)}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                      deliveryFilter === tab.id
+                    className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${deliveryFilter === tab.id
                         ? "bg-white dark:bg-zinc-700 text-gray-900 dark:text-white shadow-xs"
                         : "text-gray-500 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-zinc-200"
-                    }`}
+                      }`}
                   >
                     {tab.label}
                   </button>
@@ -664,11 +658,10 @@ const DeliveryEarnings = () => {
                           #{delivery.orderId?.slice(-6).toUpperCase()}
                         </span>
                         <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${
-                            delivery.status === "delivered"
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${delivery.status === "delivered"
                               ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400"
                               : "bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400"
-                          }`}
+                            }`}
                         >
                           {delivery.status}
                         </span>
@@ -824,11 +817,10 @@ const DeliveryEarnings = () => {
                   <div
                     key={acc.id}
                     onClick={() => setSelectedUpi(acc.id)}
-                    className={`p-3 rounded-xl border flex items-center justify-between cursor-pointer transition ${
-                      activePayoutId === acc.id
+                    className={`p-3 rounded-xl border flex items-center justify-between cursor-pointer transition ${activePayoutId === acc.id
                         ? "border-[#E23744] bg-red-50/50 dark:bg-rose-950/20 text-gray-900 dark:text-white"
                         : "border-gray-200 dark:border-zinc-800 hover:border-gray-300 dark:hover:border-zinc-700"
-                    }`}
+                      }`}
                   >
                     <div className="flex items-center gap-2.5">
                       <FiCreditCard className={activePayoutId === acc.id ? "text-[#E23744]" : "text-gray-400"} />
@@ -838,9 +830,8 @@ const DeliveryEarnings = () => {
                       </div>
                     </div>
                     <div
-                      className={`w-4 h-4 rounded-full border flex items-center justify-center ${
-                        activePayoutId === acc.id ? "border-[#E23744] bg-[#E23744]" : "border-gray-300 dark:border-zinc-700"
-                      }`}
+                      className={`w-4 h-4 rounded-full border flex items-center justify-center ${activePayoutId === acc.id ? "border-[#E23744] bg-[#E23744]" : "border-gray-300 dark:border-zinc-700"
+                        }`}
                     >
                       {activePayoutId === acc.id && <div className="w-1.5 h-1.5 bg-white rounded-full"></div>}
                     </div>
@@ -878,6 +869,13 @@ const DeliveryEarnings = () => {
           </div>
         </div>
       )}
+
+      <RiderBottomNav
+        isDutyOnline={
+          userData?.deliveryOnboardingStatus === "verified" &&
+          userData?.isDutyOnline !== false
+        }
+      />
     </div>
   );
 };
