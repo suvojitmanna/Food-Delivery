@@ -14,8 +14,6 @@ import {
   FiChevronDown,
   FiNavigation,
   FiCheckCircle,
-  FiSun,
-  FiMoon,
   FiTag,
   FiInfo,
   FiCopy,
@@ -24,7 +22,6 @@ import {
 import { useNavigate, useParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { addToCart, removeFromCart, setShopSchedule, clearShopSchedule } from "../redux/cartSlice";
-import { toggleTheme } from "../redux/userSlice";
 import { calculateShopsDeliveryMetrics } from "../utils/location";
 import {
   getAvailableDates,
@@ -39,7 +36,6 @@ import { normalizeCoupons } from "../utils/dummyCoupons";
 
 const MenuCard = () => {
   const { id, shopId } = useParams();
-  const { theme } = useSelector((state) => state.user);
   const modalRef = useRef();
   const searchInputRef = useRef();
   const [expandedItem, setExpandedItem] = useState(null);
@@ -301,6 +297,7 @@ const MenuCard = () => {
   const [shopCoupons, setShopCoupons] = useState([]);
   const [copiedCouponCode, setCopiedCouponCode] = useState("");
   const [expandedCouponTerms, setExpandedCouponTerms] = useState({});
+  const [showOffers, setShowOffers] = useState(false);
 
   useEffect(() => {
     if (!targetShopId) return;
@@ -1026,8 +1023,13 @@ const MenuCard = () => {
             </div>
 
             {shopCoupons.length > 0 && (
-              <div className="rounded-2xl w-full bg-white dark:bg-zinc-900/80 border border-slate-200/70 dark:border-zinc-800/80 p-3.5 sm:p-4 shadow-[0_4px_20px_rgba(0,0,0,0.03)] dark:shadow-none space-y-3">
-                <div className="flex items-center justify-between">
+              <div className="rounded-2xl w-full bg-white dark:bg-zinc-900/80 border border-slate-200/70 dark:border-zinc-800/80 p-3.5 sm:p-4 shadow-[0_4px_20px_rgba(0,0,0,0.03)] dark:shadow-none">
+                <button
+                  type="button"
+                  onClick={() => setShowOffers((prev) => !prev)}
+                  aria-expanded={showOffers}
+                  className="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
+                >
                   <div className="flex items-center gap-2">
                     <span className="w-7 h-7 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-[#E23744] flex items-center justify-center">
                       <FiTag size={14} />
@@ -1036,74 +1038,91 @@ const MenuCard = () => {
                       Available Offers ({shopCoupons.length})
                     </h3>
                   </div>
-                </div>
+                  <FiChevronDown
+                    size={16}
+                    className={`text-gray-500 dark:text-zinc-400 transition-transform duration-200 ${showOffers ? "rotate-180 text-[#E23744] dark:text-rose-400" : ""
+                      }`}
+                  />
+                </button>
 
-                <div className="space-y-2.5">
-                  {shopCoupons.map((coupon) => {
-                    const isTermsOpen = Boolean(expandedCouponTerms[coupon.id]);
-                    const isCopied = copiedCouponCode === coupon.code;
-                    return (
-                      <div
-                        key={coupon.id}
-                        className="rounded-xl border border-slate-200/80 dark:border-zinc-800 bg-slate-50/60 dark:bg-zinc-950/40 p-3 space-y-2"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            <span className="px-2.5 py-0.5 rounded-lg border border-dashed border-[#E23744]/70 dark:border-rose-500/50 bg-red-50/80 dark:bg-rose-500/10 text-[#E23744] dark:text-rose-400 font-black text-[11px] font-mono uppercase tracking-wider truncate">
-                              {coupon.code}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => handleCopyCouponCode(coupon.code)}
-                              title="Copy coupon code"
-                              className="p-1 rounded-md text-gray-500 hover:text-[#E23744] dark:text-zinc-400 dark:hover:text-rose-300 cursor-pointer shrink-0"
+                <AnimatePresence initial={false}>
+                  {showOffers && (
+                    <motion.div
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.2 }}
+                      className="overflow-hidden"
+                    >
+                      <div className="space-y-2.5 pt-3">
+                        {shopCoupons.map((coupon) => {
+                          const isTermsOpen = Boolean(expandedCouponTerms[coupon.id]);
+                          const isCopied = copiedCouponCode === coupon.code;
+                          return (
+                            <div
+                              key={coupon.id}
+                              className="rounded-xl border border-slate-200/80 dark:border-zinc-800 bg-slate-50/60 dark:bg-zinc-950/40 p-3 space-y-2"
                             >
-                              {isCopied ? (
-                                <FiCheck size={12} className="text-emerald-600 dark:text-emerald-400" />
-                              ) : (
-                                <FiCopy size={12} />
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <span className="px-2.5 py-0.5 rounded-lg border border-dashed border-[#E23744]/70 dark:border-rose-500/50 bg-red-50/80 dark:bg-rose-500/10 text-[#E23744] dark:text-rose-400 font-black text-[11px] font-mono uppercase tracking-wider truncate">
+                                    {coupon.code}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCopyCouponCode(coupon.code)}
+                                    title="Copy coupon code"
+                                    className="p-1 rounded-md text-gray-500 hover:text-[#E23744] dark:text-zinc-400 dark:hover:text-rose-300 cursor-pointer shrink-0"
+                                  >
+                                    {isCopied ? (
+                                      <FiCheck size={12} className="text-emerald-600 dark:text-emerald-400" />
+                                    ) : (
+                                      <FiCopy size={12} />
+                                    )}
+                                  </button>
+                                </div>
+                                {coupon.tag && (
+                                  <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 shrink-0">
+                                    {coupon.tag}
+                                  </span>
+                                )}
+                              </div>
+
+                              <div>
+                                <p className="text-xs font-extrabold text-gray-900 dark:text-zinc-100">
+                                  {coupon.title}
+                                </p>
+                                <p className="text-[11px] text-gray-600 dark:text-zinc-400 mt-0.5">
+                                  {coupon.description}
+                                </p>
+                              </div>
+
+                              <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-200/60 dark:border-zinc-800/80 text-[11px]">
+                                <span className="text-gray-500 dark:text-zinc-400 font-medium">
+                                  {coupon.expiry}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => toggleCouponTerms(coupon.id)}
+                                  className="font-bold text-[#E23744] dark:text-rose-400 hover:underline flex items-center gap-1 cursor-pointer"
+                                >
+                                  <FiInfo size={12} />
+                                  <span>{isTermsOpen ? "Hide Terms & Conditions" : "Terms & Conditions"}</span>
+                                </button>
+                              </div>
+
+                              {isTermsOpen && (
+                                <div className="p-2.5 rounded-lg bg-white dark:bg-zinc-900 text-[11px] text-gray-600 dark:text-zinc-300 border border-slate-200/80 dark:border-zinc-800 font-medium whitespace-pre-line leading-relaxed">
+                                  {coupon.terms}
+                                </div>
                               )}
-                            </button>
-                          </div>
-                          {coupon.tag && (
-                            <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 shrink-0">
-                              {coupon.tag}
-                            </span>
-                          )}
-                        </div>
-
-                        <div>
-                          <p className="text-xs font-extrabold text-gray-900 dark:text-zinc-100">
-                            {coupon.title}
-                          </p>
-                          <p className="text-[11px] text-gray-600 dark:text-zinc-400 mt-0.5">
-                            {coupon.description}
-                          </p>
-                        </div>
-
-                        <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-200/60 dark:border-zinc-800/80 text-[11px]">
-                          <span className="text-gray-500 dark:text-zinc-400 font-medium">
-                            {coupon.expiry}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => toggleCouponTerms(coupon.id)}
-                            className="font-bold text-[#E23744] dark:text-rose-400 hover:underline flex items-center gap-1 cursor-pointer"
-                          >
-                            <FiInfo size={12} />
-                            <span>{isTermsOpen ? "Hide Terms & Conditions" : "Terms & Conditions"}</span>
-                          </button>
-                        </div>
-
-                        {isTermsOpen && (
-                          <div className="p-2.5 rounded-lg bg-white dark:bg-zinc-900 text-[11px] text-gray-600 dark:text-zinc-300 border border-slate-200/80 dark:border-zinc-800 font-medium whitespace-pre-line leading-relaxed">
-                            {coupon.terms}
-                          </div>
-                        )}
+                            </div>
+                          );
+                        })}
                       </div>
-                    );
-                  })}
-                </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
             )}
           </div>

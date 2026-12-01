@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useSelector } from "react-redux";
 import axios from "axios";
 import {
   FiTag,
@@ -25,17 +26,21 @@ const DEFAULT_COUPON_FORM = {
   discountValue: "",
   maxDiscount: "",
   minOrderValue: "",
+  shopId: "",
   expiryDate: "",
   usageLimit: "",
   perUserLimit: 1,
 };
 
 const OwnerCouponModalInner = ({ isOpen, onClose, shopData }) => {
+  const { myShops } = useSelector((state) => state.owner);
   const couponDraftKey = DRAFT_KEYS.coupon(shopData?._id);
   const [initialDraft] = useState(() => readDraft(couponDraftKey));
   const isSubmittedRef = useRef(false);
 
   const [coupons, setCoupons] = useState([]);
+  const [ownedShopsFromApi, setOwnedShopsFromApi] = useState([]);
+  const [shopFilter, setShopFilter] = useState("all");
   const [loading, setLoading] = useState(true);
   const [showCreateForm, setShowCreateForm] = useState(() =>
     Boolean(initialDraft?.showCreateForm)
@@ -43,11 +48,30 @@ const OwnerCouponModalInner = ({ isOpen, onClose, shopData }) => {
   const [submitting, setSubmitting] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
+  const availableShops = useMemo(() => {
+    const map = new Map();
+    [shopData, ...(Array.isArray(myShops) ? myShops : []), ...ownedShopsFromApi]
+      .filter((s) => s && s._id)
+      .forEach((s) => {
+        if (!map.has(s._id.toString())) {
+          map.set(s._id.toString(), s);
+        }
+      });
+    return Array.from(map.values()).sort((a, b) =>
+      (a.name || "").localeCompare(b.name || "")
+    );
+  }, [shopData, myShops, ownedShopsFromApi]);
+
   const [formData, setFormData] = useState(() => {
     const saved = initialDraft?.formData;
-    return saved && typeof saved === "object"
-      ? { ...DEFAULT_COUPON_FORM, ...saved }
-      : { ...DEFAULT_COUPON_FORM };
+    const base =
+      saved && typeof saved === "object"
+        ? { ...DEFAULT_COUPON_FORM, ...saved }
+        : { ...DEFAULT_COUPON_FORM };
+    if (!base.shopId && shopData?._id) {
+      base.shopId = shopData._id;
+    }
+    return base;
   });
 
   const defaultFormJson = useMemo(
@@ -68,27 +92,26 @@ const OwnerCouponModalInner = ({ isOpen, onClose, shopData }) => {
   }, [couponDraftKey, hasCouponDraft, showCreateForm, formData]);
 
   const fetchCoupons = useCallback(async () => {
-    if (!shopData?._id) return;
     try {
       setLoading(true);
       const { data } = await axios.get(`${serverUrl}/api/coupon/owner/my-coupons`, {
         withCredentials: true,
       });
       if (data.success) {
-        const shopCoupons = (data.coupons || []).filter(
-          (c) => c.shop?._id === shopData._id || c.shop === shopData._id
-        );
-        setCoupons(shopCoupons);
+        setCoupons(data.coupons || []);
+        if (Array.isArray(data.ownedShops)) {
+          setOwnedShopsFromApi(data.ownedShops);
+        }
       }
     } catch (error) {
       glassToast(error.response?.data?.message || "Failed to load offers", "error");
     } finally {
       setLoading(false);
     }
-  }, [shopData]);
+  }, []);
 
   useEffect(() => {
-    if (!isOpen || !shopData?._id) return;
+    if (!isOpen) return;
     let ignore = false;
     const init = async () => {
       try {
@@ -97,10 +120,10 @@ const OwnerCouponModalInner = ({ isOpen, onClose, shopData }) => {
           withCredentials: true,
         });
         if (!ignore && data.success) {
-          const shopCoupons = (data.coupons || []).filter(
-            (c) => c.shop?._id === shopData._id || c.shop === shopData._id
-          );
-          setCoupons(shopCoupons);
+          setCoupons(data.coupons || []);
+          if (Array.isArray(data.ownedShops)) {
+            setOwnedShopsFromApi(data.ownedShops);
+          }
         }
       } catch (error) {
         if (!ignore) {
@@ -166,6 +189,12 @@ const OwnerCouponModalInner = ({ isOpen, onClose, shopData }) => {
       return;
     }
 
+    const targetShopId = formData.shopId || shopData?._id || availableShops[0]?._id;
+    if (!targetShopId) {
+      glassToast("Please select a restaurant", "error");
+      return;
+    }
+
     try {
       setSubmitting(true);
       const payload = {
@@ -178,7 +207,7 @@ const OwnerCouponModalInner = ({ isOpen, onClose, shopData }) => {
         maxDiscount: formData.maxDiscount ? Number(formData.maxDiscount) : 0,
         minOrderValue: formData.minOrderValue ? Number(formData.minOrderValue) : 0,
         scope: "shop",
-        shopId: shopData._id,
+        shopId: targetShopId,
         expiryDate: formData.expiryDate,
         usageLimit: formData.usageLimit ? Number(formData.usageLimit) : 0,
         perUserLimit: formData.perUserLimit ? Number(formData.perUserLimit) : 1,
@@ -194,17 +223,8 @@ const OwnerCouponModalInner = ({ isOpen, onClose, shopData }) => {
         setCoupons((prev) => [data.coupon, ...prev]);
         setShowCreateForm(false);
         setFormData({
-          code: "",
-          title: "",
-          description: "",
-          terms: "",
-          discountType: "percentage",
-          discountValue: "",
-          maxDiscount: "",
-          minOrderValue: "",
-          expiryDate: "",
-          usageLimit: "",
-          perUserLimit: 1,
+          ...DEFAULT_COUPON_FORM,
+          shopId: shopData?._id || availableShops[0]?._id || "",
         });
         glassToast(data.message, "success");
       }
@@ -254,13 +274,36 @@ const OwnerCouponModalInner = ({ isOpen, onClose, shopData }) => {
           </button>
         </div>
 
-        <div className="px-5 sm:px-6 py-3 flex items-center justify-between border-b border-slate-100 dark:border-zinc-800/80 bg-slate-50/50 dark:bg-zinc-950/30">
-          <span className="text-xs font-bold text-slate-500 dark:text-zinc-400">
-            Active Offers:{" "}
-            <strong className="text-slate-900 dark:text-white">
-              {coupons.filter((c) => c.isActive).length}
-            </strong>
-          </span>
+        <div className="px-5 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-zinc-800/80 bg-slate-50/50 dark:bg-zinc-950/30">
+          <div className="flex items-center gap-3 flex-wrap">
+            <span className="text-xs font-bold text-slate-500 dark:text-zinc-400">
+              Active Offers:{" "}
+              <strong className="text-slate-900 dark:text-white">
+                {coupons.filter((c) => c.isActive).length}
+              </strong>
+            </span>
+            {availableShops.length > 1 && (
+              <select
+                value={shopFilter}
+                onChange={(e) => setShopFilter(e.target.value)}
+                className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-200 focus:outline-none focus:border-[#ff4d2d]"
+              >
+                <option value="all">All Restaurants ({availableShops.length})</option>
+                {availableShops.map((s) => {
+                  const outletLabel =
+                    s.outletName?.trim() ||
+                    s.address?.split(",")[0]?.trim() ||
+                    "";
+                  return (
+                    <option key={s._id} value={s._id}>
+                      {s.name}
+                      {outletLabel ? ` — ${outletLabel}` : ""} ({s.city || "N/A"})
+                    </option>
+                  );
+                })}
+              </select>
+            )}
+          </div>
 
           <div className="flex items-center gap-2">
             <button
@@ -316,12 +359,37 @@ const OwnerCouponModalInner = ({ isOpen, onClose, shopData }) => {
                     </button>
                   )}
                   <span className="text-[11px] font-bold text-orange-600 dark:text-orange-400">
-                    Target: {shopData.name} ({shopData.city})
+                    {(availableShops.find((s) => s._id === (formData.shopId || shopData?._id)) || shopData)?.name || "Select Restaurant"}
                   </span>
                 </div>
               </div>
 
               <form onSubmit={handleCreateCoupon} className="space-y-3.5 text-xs sm:text-sm">
+                <div>
+                  <label className="block font-bold text-slate-700 dark:text-zinc-300 mb-1">
+                    Select Restaurant * ({availableShops.length} available)
+                  </label>
+                  <select
+                    required
+                    value={formData.shopId || shopData?._id || ""}
+                    onChange={(e) => setFormData({ ...formData, shopId: e.target.value })}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-800 dark:text-zinc-100 focus:outline-none focus:border-[#ff4d2d]"
+                  >
+                    <option value="">Choose a Restaurant</option>
+                    {availableShops.map((s) => {
+                      const outletLabel =
+                        s.outletName?.trim() ||
+                        s.address?.split(",")[0]?.trim() ||
+                        "";
+                      return (
+                        <option key={s._id} value={s._id}>
+                          {s.name}
+                          {outletLabel ? ` — ${outletLabel}` : ""} ({s.city || "N/A"})
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block font-bold text-slate-700 dark:text-zinc-300 mb-1">
@@ -514,7 +582,7 @@ const OwnerCouponModalInner = ({ isOpen, onClose, shopData }) => {
             </div>
           )}
 
-          {coupons.length === 0 ? (
+          {coupons.filter((c) => shopFilter === "all" || (c.shop?._id || c.shop)?.toString() === shopFilter).length === 0 ? (
             <div className="py-12 text-center text-slate-400">
               <div className="w-16 h-16 rounded-3xl bg-orange-50 dark:bg-zinc-800 flex items-center justify-center mx-auto mb-3 text-orange-500">
                 <FiTag size={28} />
@@ -523,12 +591,14 @@ const OwnerCouponModalInner = ({ isOpen, onClose, shopData }) => {
                 No active promo codes yet
               </h3>
               <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-                Boost your order volume! Click "Create New Offer" to give diners a great discount code for {shopData?.name}.
+                Boost your order volume! Click "Create New Offer" to give diners a great discount code.
               </p>
             </div>
           ) : (
             <div className="space-y-3">
-              {coupons.map((coupon) => (
+              {coupons
+                .filter((c) => shopFilter === "all" || (c.shop?._id || c.shop)?.toString() === shopFilter)
+                .map((coupon) => (
                 <div
                   key={coupon._id}
                   className="p-4 rounded-2xl bg-white dark:bg-zinc-800/70 border border-slate-200/70 dark:border-zinc-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-2xs hover:border-orange-200 dark:hover:border-zinc-700 transition"
@@ -547,6 +617,11 @@ const OwnerCouponModalInner = ({ isOpen, onClose, shopData }) => {
                             ? `${coupon.discountValue}% OFF`
                             : `₹${coupon.discountValue} OFF`}
                         </span>
+                        {coupon.shop?.name && (
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 border border-orange-200/70 dark:border-orange-900/50">
+                            {coupon.shop.name}
+                          </span>
+                        )}
                       </div>
                       <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
                         {coupon.description || `Valid on orders above ₹${coupon.minOrderValue}`}

@@ -5,4 +5,3 @@ export { default as TopChainsSection } from "./TopChainsSection";
 export { default as FilterBar } from "./FilterBar";
 export { default as RestaurantCard } from "./RestaurantCard";
 export { default as RestaurantGrid } from "./RestaurantGrid";
-export { default as LiveOffersBanner } from "./LiveOffersBanner";

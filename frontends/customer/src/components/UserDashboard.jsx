@@ -10,7 +10,6 @@ import {
   TopChainsSection,
   FilterBar,
   RestaurantGrid,
-  LiveOffersBanner,
 } from "./userDashboard/index.js";
 
 const UserDashboard = () => {
@@ -270,8 +269,6 @@ const UserDashboard = () => {
           userName={userData?.fullName}
           city={city}
         />
-
-        <LiveOffersBanner onNavigate={navigate} />
 
         <TopChainsSection
           shops={shops}

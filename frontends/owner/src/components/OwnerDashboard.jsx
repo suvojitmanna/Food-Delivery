@@ -19,6 +19,7 @@ import {
   FiStar,
   FiShoppingBag,
   FiClock,
+  FiTag,
 } from "react-icons/fi";
 import { FaStore } from "react-icons/fa6";
 import { playNotificationSound } from "../config";
@@ -367,6 +368,17 @@ const Dashboard = ({ shopData, onNavigate }) => {
         </div>
 
         <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedCouponShop(shopData);
+              setShowCouponModal(true);
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-extrabold bg-orange-50 dark:bg-orange-950/40 text-[#ff4d2d] border border-orange-200/80 dark:border-orange-900/50 hover:bg-orange-100 dark:hover:bg-orange-950/70 transition cursor-pointer"
+          >
+            <FiTag size={13} />
+            <span>Offers & Coupons</span>
+          </button>
           <ShopCodToggle shop={shopData} />
           <ShopOpenCloseToggle
             shop={shopData}

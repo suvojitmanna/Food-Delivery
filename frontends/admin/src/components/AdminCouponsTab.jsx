@@ -14,6 +14,7 @@ import { serverUrl, glassToast } from "../config";
 
 const AdminCouponsTab = ({ shops = [] }) => {
   const [coupons, setCoupons] = useState([]);
+  const [fallbackShops, setFallbackShops] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [scopeFilter, setScopeFilter] = useState("all");
@@ -178,6 +179,32 @@ const AdminCouponsTab = ({ shops = [] }) => {
       setSubmitting(false);
     }
   };
+
+  useEffect(() => {
+    if (Array.isArray(shops) && shops.length > 0) return;
+    let ignore = false;
+    const loadShops = async () => {
+      try {
+        const { data } = await axios.get(`${serverUrl}/api/admin/shops`, {
+          withCredentials: true,
+        });
+        if (!ignore && data.success && Array.isArray(data.shops)) {
+          setFallbackShops(data.shops);
+        }
+      } catch {
+        // Ignore; parent VingoOwner also fetches shops
+      }
+    };
+    loadShops();
+    return () => {
+      ignore = true;
+    };
+  }, [shops]);
+
+  const availableShops = useMemo(() => {
+    const source = Array.isArray(shops) && shops.length > 0 ? shops : fallbackShops;
+    return [...source].sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+  }, [shops, fallbackShops]);
 
   const filteredCoupons = useMemo(() => {
     return coupons.filter((c) => {
@@ -404,16 +431,14 @@ const AdminCouponsTab = ({ shops = [] }) => {
                     <td className="px-5 py-4">
                       <button
                         onClick={() => handleToggleStatus(coupon._id)}
-                        className={`px-3 py-1 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                          coupon.isActive
-                            ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 border border-emerald-200 dark:border-emerald-800"
-                            : "bg-gray-100 dark:bg-zinc-800 text-gray-400 border border-gray-200 dark:border-zinc-700"
-                        }`}
+                        className={`px-3 py-1 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${coupon.isActive
+                          ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 border border-emerald-200 dark:border-emerald-800"
+                          : "bg-gray-100 dark:bg-zinc-800 text-gray-400 border border-gray-200 dark:border-zinc-700"
+                          }`}
                       >
                         <span
-                          className={`w-1.5 h-1.5 rounded-full ${
-                            coupon.isActive ? "bg-emerald-500 animate-pulse" : "bg-gray-400"
-                          }`}
+                          className={`w-1.5 h-1.5 rounded-full ${coupon.isActive ? "bg-emerald-500 animate-pulse" : "bg-gray-400"
+                            }`}
                         />
                         <span>{coupon.isActive ? "Active" : "Paused"}</span>
                       </button>
@@ -461,7 +486,7 @@ const AdminCouponsTab = ({ shops = [] }) => {
               </div>
               <button
                 onClick={() => setShowModal(false)}
-                className="p-1.5 rounded-xl text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200 bg-gray-100 dark:bg-zinc-800"
+                className="p-1.5 rounded-xl text-gray-400 hover:text-gray-600 dark:hover:text-zinc-200 bg-gray-100 dark:bg-zinc-800 cursor-pointer"
               >
                 <FiX size={16} />
               </button>
@@ -537,11 +562,10 @@ const AdminCouponsTab = ({ shops = [] }) => {
                   <button
                     type="button"
                     onClick={() => setFormData({ ...formData, scope: "global", shopId: "" })}
-                    className={`p-3 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition cursor-pointer ${
-                      formData.scope === "global"
-                        ? "bg-rose-50 dark:bg-rose-950/40 border-[#E23744] text-[#E23744]"
-                        : "bg-white dark:bg-zinc-800 border-gray-200 dark:border-zinc-700 text-gray-600 dark:text-zinc-400"
-                    }`}
+                    className={`p-3 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition cursor-pointer ${formData.scope === "global"
+                      ? "bg-rose-50 dark:bg-rose-950/40 border-[#E23744] text-[#E23744]"
+                      : "bg-white dark:bg-zinc-800 border-gray-200 dark:border-zinc-700 text-gray-600 dark:text-zinc-400"
+                      }`}
                   >
                     <span>🌐 Platform Global</span>
                     <span className="text-[10px] font-normal opacity-80">
@@ -552,11 +576,10 @@ const AdminCouponsTab = ({ shops = [] }) => {
                   <button
                     type="button"
                     onClick={() => setFormData({ ...formData, scope: "shop" })}
-                    className={`p-3 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition cursor-pointer ${
-                      formData.scope === "shop"
-                        ? "bg-rose-50 dark:bg-rose-950/40 border-[#E23744] text-[#E23744]"
-                        : "bg-white dark:bg-zinc-800 border-gray-200 dark:border-zinc-700 text-gray-600 dark:text-zinc-400"
-                    }`}
+                    className={`p-3 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition cursor-pointer ${formData.scope === "shop"
+                      ? "bg-rose-50 dark:bg-rose-950/40 border-[#E23744] text-[#E23744]"
+                      : "bg-white dark:bg-zinc-800 border-gray-200 dark:border-zinc-700 text-gray-600 dark:text-zinc-400"
+                      }`}
                   >
                     <span>🍽️ Specific Restaurant</span>
                     <span className="text-[10px] font-normal opacity-80">
@@ -577,11 +600,18 @@ const AdminCouponsTab = ({ shops = [] }) => {
                       className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-800 dark:text-zinc-100 focus:outline-none focus:border-[#E23744]"
                     >
                       <option value="">Select a Restaurant</option>
-                      {shops.map((s) => (
-                        <option key={s._id} value={s._id}>
-                          {s.name} ({s.city})
-                        </option>
-                      ))}
+                      {availableShops.map((s) => {
+                        const outletLabel =
+                          s.outletName?.trim() ||
+                          s.address?.split(",")[0]?.trim() ||
+                          "";
+                        return (
+                          <option key={s._id} value={s._id}>
+                            {s.name}
+                            {outletLabel ? ` — ${outletLabel}` : ""} ({s.city || "N/A"})
+                          </option>
+                        );
+                      })}
                     </select>
                   </div>
                 )}
