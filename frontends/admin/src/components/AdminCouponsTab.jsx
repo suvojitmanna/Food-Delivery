@@ -191,8 +191,8 @@ const AdminCouponsTab = ({ shops = [] }) => {
         if (!ignore && data.success && Array.isArray(data.shops)) {
           setFallbackShops(data.shops);
         }
-      } catch {
-        // Ignore; parent VingoOwner also fetches shops
+      } catch (e){
+        console.log(e);
       }
     };
     loadShops();

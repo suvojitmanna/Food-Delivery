@@ -165,7 +165,6 @@ const AdminGoldTab = () => {
         </button>
       </div>
 
-      {/* KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-5 rounded-2xl bg-gradient-to-br from-amber-50 via-yellow-50/90 to-amber-100/70 dark:from-zinc-950 dark:via-[#1f1607] dark:to-zinc-950 border border-amber-300 dark:border-amber-400/40 text-amber-950 dark:text-white shadow-sm">
           <div className="flex items-center justify-between text-amber-800 dark:text-amber-300 text-xs font-bold">
@@ -220,7 +219,6 @@ const AdminGoldTab = () => {
         </div>
       </div>
 
-      {/* Rules & Plans Form */}
       <form
         onSubmit={handleSaveConfig}
         className="rounded-3xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 p-5 sm:p-6 shadow-sm space-y-6"
@@ -323,7 +321,6 @@ const AdminGoldTab = () => {
           </div>
         </div>
 
-        {/* Plans Editor */}
         <div className="space-y-3">
           <h4 className="font-black text-xs uppercase tracking-wider text-gray-500 dark:text-zinc-400">
             Subscription Tiers
@@ -415,7 +412,6 @@ const AdminGoldTab = () => {
         </div>
       </form>
 
-      {/* Subscribers & Payments */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 p-5 shadow-sm space-y-3">
           <h3 className="font-black text-sm text-gray-900 dark:text-white">

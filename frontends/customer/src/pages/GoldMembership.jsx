@@ -226,30 +226,32 @@ const GoldMembership = () => {
     <div className="min-h-screen bg-[#FAF9F6] text-slate-900 dark:bg-[#0B0B0E] dark:text-white font-sans pb-20 transition-colors">
       <Nav />
 
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-22 sm:pt-26 space-y-8">
-        <button
-          type="button"
-          onClick={() => navigate(-1)}
-          className="inline-flex items-center gap-2 text-xs font-bold text-amber-700 hover:text-amber-900 dark:text-amber-200/80 dark:hover:text-amber-300 transition-colors cursor-pointer"
-        >
-          <FiArrowLeft size={15} />
-          <span>Back</span>
-        </button>
-
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-18 space-y-6 sm:space-y-8">
         {/* Hero Card */}
         <motion.div
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
-          className="relative overflow-hidden rounded-[32px] border border-amber-300/80 dark:border-amber-500/30 bg-gradient-to-br from-amber-50 via-yellow-50/80 to-orange-50 dark:from-[#1A1409] dark:via-[#121016] dark:to-[#0C0C0F] p-6 sm:p-10 shadow-[0_24px_60px_-20px_rgba(217,119,6,0.22)] dark:shadow-[0_24px_80px_-20px_rgba(245,158,11,0.28)]"
+          className="relative overflow-hidden rounded-[32px] border border-amber-300/80 dark:border-amber-500/30 bg-gradient-to-br from-amber-50 via-yellow-50/80 to-orange-50 dark:from-[#1A1409] dark:via-[#121016] dark:to-[#0C0C0F] p-6 sm:p-8 lg:px-10 lg:py-5 shadow-[0_24px_60px_-20px_rgba(217,119,6,0.22)] dark:shadow-[0_24px_80px_-20px_rgba(245,158,11,0.28)]"
         >
           <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-amber-400/20 dark:bg-amber-500/15 blur-3xl pointer-events-none" />
           <div className="absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-yellow-400/20 dark:bg-yellow-500/10 blur-3xl pointer-events-none" />
 
           <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
-            <div className="space-y-4 max-w-xl">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-100/90 dark:bg-gradient-to-r dark:from-amber-500/20 dark:to-yellow-500/10 border border-amber-300 dark:border-amber-400/40 text-amber-800 dark:text-amber-300 text-xs font-black uppercase tracking-widest">
-                <FaCrown className="text-amber-600 dark:text-amber-400" />
-                <span>Vingo Gold Membership</span>
+            <div className="space-y-2 max-w-xl">
+              <button
+                type="button"
+                onClick={() => navigate(-1)}
+                aria-label="Go back"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/85 hover:bg-white dark:bg-zinc-900/75 dark:hover:bg-zinc-800 border border-amber-300/80 dark:border-amber-500/30 text-xs font-bold text-amber-800 hover:text-amber-950 dark:text-amber-200 dark:hover:text-amber-300 shadow-xs transition-all active:scale-95 cursor-pointer sm:-mt-10"
+              >
+                <FiArrowLeft size={14} />
+                <span>Back</span>
+              </button>
+              <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-100/10 dark:bg-gradient-to-r dark:from-amber-500/20 dark:to-yellow-500/10 border border-amber-300 dark:border-amber-400/40 text-amber-800 dark:text-amber-300 text-[11px] sm:text-xs font-black uppercase tracking-wider sm:tracking-widest">
+                  <FaCrown className="text-amber-600 dark:text-amber-400" />
+                  <span>Vingo Gold Membership</span>
+                </div>
               </div>
 
               <h1 className="text-3xl sm:text-5xl font-black tracking-tight leading-tight text-slate-900 dark:text-white">
@@ -344,7 +346,6 @@ const GoldMembership = () => {
           </div>
         </motion.div>
 
-        {/* Core Benefits */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {benefits.map((b) => (
             <div
@@ -362,7 +363,6 @@ const GoldMembership = () => {
           ))}
         </div>
 
-        {/* Plan Selection */}
         <div className="rounded-[28px] bg-white dark:bg-zinc-900/70 border border-slate-200/90 dark:border-zinc-800 p-5 sm:p-8 shadow-sm dark:shadow-none space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
@@ -407,19 +407,17 @@ const GoldMembership = () => {
                     key={plan.id}
                     type="button"
                     onClick={() => setSelectedPlanId(plan.id)}
-                    className={`relative text-left rounded-2xl p-5 border transition-all cursor-pointer flex flex-col justify-between gap-4 ${
-                      isSelected
-                        ? "border-amber-500 dark:border-amber-400 bg-gradient-to-br from-amber-50 via-yellow-50/90 to-amber-100/70 dark:from-amber-500/15 dark:via-zinc-900 dark:to-yellow-500/10 ring-2 ring-amber-400/40 dark:ring-amber-400/30 shadow-xl shadow-amber-500/10"
-                        : "border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60 hover:border-amber-300 dark:hover:border-zinc-700"
-                    }`}
+                    className={`relative text-left rounded-2xl p-5 border transition-all cursor-pointer flex flex-col justify-between gap-4 ${isSelected
+                      ? "border-amber-500 dark:border-amber-400 bg-gradient-to-br from-amber-50 via-yellow-50/90 to-amber-100/70 dark:from-amber-500/15 dark:via-zinc-900 dark:to-yellow-500/10 ring-2 ring-amber-400/40 dark:ring-amber-400/30 shadow-xl shadow-amber-500/10"
+                      : "border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60 hover:border-amber-300 dark:hover:border-zinc-700"
+                      }`}
                   >
                     {plan.badge && (
                       <span
-                        className={`self-start px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
-                          isSelected
-                            ? "bg-amber-400 text-zinc-950"
-                            : "bg-amber-100 dark:bg-zinc-800 text-amber-800 dark:text-amber-300"
-                        }`}
+                        className={`self-start px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${isSelected
+                          ? "bg-amber-400 text-zinc-950"
+                          : "bg-amber-100 dark:bg-zinc-800 text-amber-800 dark:text-amber-300"
+                          }`}
                       >
                         {plan.badge}
                       </span>
@@ -469,11 +467,10 @@ const GoldMembership = () => {
               type="button"
               disabled={!selectedPlan || isPurchasing || !goldConfig.enabled}
               onClick={handleJoinGold}
-              className={`w-full sm:w-auto px-8 py-4 rounded-2xl font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg ${
-                !selectedPlan || isPurchasing || !goldConfig.enabled
-                  ? "bg-slate-200 dark:bg-zinc-800 text-slate-400 dark:text-zinc-500 cursor-not-allowed shadow-none"
-                  : "bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-500 text-zinc-950 hover:brightness-105 active:scale-[0.98] cursor-pointer shadow-amber-500/25"
-              }`}
+              className={`w-full sm:w-auto px-8 py-4 rounded-2xl font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-lg ${!selectedPlan || isPurchasing || !goldConfig.enabled
+                ? "bg-slate-200 dark:bg-zinc-800 text-slate-400 dark:text-zinc-500 cursor-not-allowed shadow-none"
+                : "bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-500 text-zinc-950 hover:brightness-105 active:scale-[0.98] cursor-pointer shadow-amber-500/25"
+                }`}
             >
               <FaCrown />
               <span>
@@ -487,7 +484,6 @@ const GoldMembership = () => {
           </div>
         </div>
 
-        {/* Rules & Exclusions */}
         <div className="rounded-2xl bg-amber-50/70 dark:bg-zinc-900/50 border border-amber-200/80 dark:border-zinc-800/80 p-5 sm:p-6 space-y-3">
           <h3 className="text-sm font-black text-amber-800 dark:text-amber-300 flex items-center gap-2 uppercase tracking-wider">
             <FiAlertCircle />
@@ -531,7 +527,6 @@ const GoldMembership = () => {
           </ul>
         </div>
 
-        {/* Subscription History */}
         {subscriptions.length > 0 && (
           <div className="rounded-2xl bg-white dark:bg-zinc-900/60 border border-slate-200/90 dark:border-zinc-800 p-5 sm:p-6 shadow-xs dark:shadow-none space-y-4">
             <h3 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider">
@@ -559,13 +554,12 @@ const GoldMembership = () => {
                       ₹{sub.amountPaid}
                     </span>
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
-                        sub.paymentStatus === "paid"
-                          ? "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30"
-                          : sub.paymentStatus === "failed"
-                            ? "bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-500/30"
-                            : "bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30"
-                      }`}
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${sub.paymentStatus === "paid"
+                        ? "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30"
+                        : sub.paymentStatus === "failed"
+                          ? "bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-500/30"
+                          : "bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30"
+                        }`}
                     >
                       {sub.paymentStatus}
                     </span>

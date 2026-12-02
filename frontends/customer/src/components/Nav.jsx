@@ -762,25 +762,6 @@ const Nav = () => {
                 <motion.button
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
-                  className={`relative hidden lg:flex items-center gap-2 h-11 px-4 rounded-3xl border transition-all duration-300 font-bold text-sm cursor-pointer shrink-0 ${
-                    isUserGoldActive(userData)
-                      ? "border-amber-400/80 dark:border-amber-400/60 bg-gradient-to-r from-amber-100 via-yellow-50 to-amber-100 dark:from-zinc-950 dark:via-amber-950/90 dark:to-zinc-950 text-amber-900 dark:text-amber-300 shadow-xs hover:border-amber-500"
-                      : "border-amber-200 dark:border-amber-800/60 bg-amber-50/90 dark:bg-amber-950/30 hover:border-amber-400 text-amber-700 dark:text-amber-300"
-                  }`}
-                  onClick={() => navigate("/gold")}
-                >
-                  <FaCrown size={15} className="text-amber-500 dark:text-amber-400 shrink-0" />
-                  <span>{isUserGoldActive(userData) ? "Gold" : "Vingo Gold"}</span>
-                  {isUserGoldActive(userData) && (
-                    <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-zinc-950 text-[9px] font-black uppercase tracking-wider">
-                      VIP
-                    </span>
-                  )}
-                </motion.button>
-
-                <motion.button
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
                   className="relative hidden lg:flex items-center gap-2 h-11 px-5 rounded-3xl border border-gray-200 dark:border-zinc-800 bg-[#ff4d2d]/10 dark:bg-[#ff4d2d]/15 hover:border-[#ff4d2d] text-[#ff4d2d] transition-all duration-300 font-semibold text-sm cursor-pointer"
                   onClick={() => navigate("/my-order")}
                 >
@@ -984,11 +965,10 @@ const Nav = () => {
                               <span>Vingo Gold</span>
                             </span>
                             <span
-                              className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${
-                                isUserGoldActive(userData)
+                              className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${isUserGoldActive(userData)
                                   ? "bg-amber-400 text-zinc-950"
                                   : "bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300"
-                              }`}
+                                }`}
                             >
                               {isUserGoldActive(userData) ? "Active" : "Join"}
                             </span>
