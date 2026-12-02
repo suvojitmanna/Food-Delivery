@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import { useDispatch, useSelector } from "react-redux";
@@ -27,7 +27,13 @@ import socket from "./socket";
 
 const App = () => {
   const location = useLocation();
-  const { userData, userLoading, shopLoading, theme } = useSelector((state) => state.user);
+  const { userData, userLoading, theme } = useSelector((state) => state.user);
+  const { myShopData, myShops, platformSettings } = useSelector((state) => state.owner);
+  const ownerStateRef = useRef({ myShopData, myShops, platformSettings });
+
+  useEffect(() => {
+    ownerStateRef.current = { myShopData, myShops, platformSettings };
+  }, [myShopData, myShops, platformSettings]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -74,7 +80,10 @@ const App = () => {
   }, [dispatch]);
 
   useEffect(() => {
-    if (!userData?._id) return;
+    if (!userData?._id) {
+      if (socket.connected) socket.disconnect();
+      return;
+    }
 
     const handleConnect = () => {
       socket.emit("identity", {
@@ -117,31 +126,102 @@ const App = () => {
     };
 
     const handleShopStatusUpdated = (data) => {
-      const { shopId, isOpen, rushMode, isCodEnabled, name } = data || {};
-      dispatch(updateShopStatus({ shopId, isOpen, rushMode, isCodEnabled }));
-      if (typeof isOpen === "boolean") {
+      const {
+        shopId,
+        isOpen,
+        rushMode,
+        isCodEnabled,
+        isGoldPartner,
+        goldExtraDiscountPercent,
+        goldExtraDiscountMaxCap,
+        goldMinOrderValue,
+        goldDineOutDiscountPercent,
+        name,
+      } = data || {};
+      const stateSnap = ownerStateRef.current;
+      const allOwnerShops = [
+        ...(Array.isArray(stateSnap.myShops) ? stateSnap.myShops : []),
+        ...(stateSnap.myShopData ? [stateSnap.myShopData] : []),
+      ];
+      const existingShop = allOwnerShops.find(
+        (s) => s?._id?.toString() === shopId?.toString()
+      );
+      if (!existingShop) return;
+
+      const patch = {
+        shopId,
+        ...(typeof isOpen === "boolean" ? { isOpen } : {}),
+        ...(typeof rushMode === "boolean" ? { rushMode } : {}),
+        ...(typeof isCodEnabled === "boolean" ? { isCodEnabled } : {}),
+        ...(typeof isGoldPartner === "boolean" ? { isGoldPartner } : {}),
+        ...(goldExtraDiscountPercent !== undefined ? { goldExtraDiscountPercent } : {}),
+        ...(goldExtraDiscountMaxCap !== undefined ? { goldExtraDiscountMaxCap } : {}),
+        ...(goldMinOrderValue !== undefined ? { goldMinOrderValue } : {}),
+        ...(goldDineOutDiscountPercent !== undefined ? { goldDineOutDiscountPercent } : {}),
+      };
+      dispatch(updateShopStatus(patch));
+
+      const openChanged = typeof isOpen === "boolean" && existingShop.isOpen !== isOpen;
+      const codChanged =
+        typeof isCodEnabled === "boolean" &&
+        (existingShop.isCodEnabled !== false) !== isCodEnabled;
+      const goldChanged =
+        (typeof isGoldPartner === "boolean" &&
+          (existingShop.isGoldPartner !== false) !== isGoldPartner) ||
+        (goldExtraDiscountPercent !== undefined &&
+          Number(existingShop.goldExtraDiscountPercent ?? 10) !== Number(goldExtraDiscountPercent)) ||
+        (goldExtraDiscountMaxCap !== undefined &&
+          Number(existingShop.goldExtraDiscountMaxCap ?? 100) !== Number(goldExtraDiscountMaxCap)) ||
+        (goldMinOrderValue !== undefined &&
+          Number(existingShop.goldMinOrderValue ?? 199) !== Number(goldMinOrderValue)) ||
+        (goldDineOutDiscountPercent !== undefined &&
+          Number(existingShop.goldDineOutDiscountPercent ?? 25) !== Number(goldDineOutDiscountPercent));
+
+      if (openChanged) {
         glassToast(
-          `Shop is now ${isOpen ? "OPEN" : "CLOSED"}`,
+          `${name || existingShop.name || "Shop"} is now ${isOpen ? "OPEN" : "CLOSED"}`,
           isOpen ? "success" : "error"
         );
-      } else if (typeof isCodEnabled === "boolean") {
+      } else if (codChanged) {
         glassToast(
-          `Cash on Delivery for ${name || "outlet"} is now ${isCodEnabled ? "ON" : "OFF"}`,
+          `Cash on Delivery for ${name || existingShop.name || "outlet"} is now ${isCodEnabled ? "ON" : "OFF"}`,
           isCodEnabled ? "success" : "error"
+        );
+      } else if (goldChanged) {
+        glassToast(
+          typeof isGoldPartner === "boolean" && !isGoldPartner
+            ? `👑 Vingo Gold Partner paused for ${name || existingShop.name || "outlet"}`
+            : `👑 Vingo Gold Partner settings updated for ${name || existingShop.name || "outlet"}`,
+          typeof isGoldPartner === "boolean" && !isGoldPartner ? "info" : "success"
         );
       }
     };
 
     const handlePlatformSettingsUpdated = (data) => {
       if (data) {
+        const prevCod = ownerStateRef.current.platformSettings?.isCodEnabled !== false;
         dispatch(setPlatformSettings(data));
-        if (typeof data.isCodEnabled === "boolean") {
+
+        const codExplicitlyUpdated =
+          data.codUpdated === true ||
+          data.updatedSection === "isCodEnabled" ||
+          data.updatedSection === "all" ||
+          (!data.goldConfigUpdated &&
+            data.updatedSection !== "goldConfig" &&
+            typeof data.isCodEnabled === "boolean" &&
+            data.isCodEnabled !== prevCod);
+
+        if (codExplicitlyUpdated && typeof data.isCodEnabled === "boolean" && data.isCodEnabled !== prevCod) {
           glassToast(
             data.isCodEnabled
               ? "💵 Vingo Admin enabled Cash on Delivery platform-wide"
               : "💳 Vingo Admin paused Cash on Delivery platform-wide (Online Payment Only)",
             data.isCodEnabled ? "success" : "error"
           );
+        }
+
+        if (data.goldConfigUpdated || data.updatedSection === "goldConfig" || data.updatedSection === "all") {
+          glassToast("👑 Vingo Admin updated Vingo Gold program settings", "info");
         }
       }
     };
@@ -215,13 +295,13 @@ const App = () => {
       socket.off("item-availability-updated", handleItemAvailabilityUpdated);
       socket.off("item-stock-updated", handleItemStockUpdated);
     };
-  }, [userData?._id, dispatch]);
+  }, [userData?._id, userData?.role, dispatch]);
 
   useGetCurrentUser();
   useGetMyShop();
   useGetMyOrders();
 
-  const loading = userLoading || shopLoading;
+  const loading = userLoading;
   const needsMobileCompletion = Boolean(userData && !userData.mobile);
 
   const renderProtected = (element) => {

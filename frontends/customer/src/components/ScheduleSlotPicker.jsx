@@ -20,8 +20,7 @@ import {
   getScheduleSlotsForShop,
 } from "../utils/scheduleHelper";
 
-const ScheduleSlotPicker = ({
-  open,
+const ScheduleSlotPickerModal = ({
   onClose,
   shop,
   selectedDate,
@@ -59,23 +58,18 @@ const ScheduleSlotPicker = ({
 
   const [activeDate, setActiveDate] = useState(initialDate);
   const [tempSlot, setTempSlot] = useState(selectedSlot || null);
-  const [remoteSlotData, setRemoteSlotData] = useState(null);
+  const [remoteSlotState, setRemoteSlotState] = useState(null);
+
+  const remoteRequestKey = shop?._id && activeDate ? `${shop._id}:${activeDate}` : "";
 
   useEffect(() => {
-    if (open) {
-      setActiveDate(initialDate);
-      setTempSlot(selectedSlot || null);
-    }
-  }, [open, initialDate, selectedSlot]);
-
-  useEffect(() => {
-    if (!open || !shop?._id || !activeDate) {
-      setRemoteSlotData(null);
+    if (!shop?._id || !activeDate) {
       return;
     }
 
     let cancelled = false;
     const activeDateObj = dates.find((d) => d.dateStr === activeDate);
+    const requestKey = `${shop._id}:${activeDate}`;
 
     axios
       .get(`${serverUrl}/api/order/schedule-slots/${shop._id}`, {
@@ -86,17 +80,22 @@ const ScheduleSlotPicker = ({
       })
       .then((res) => {
         if (!cancelled && res.data?.success) {
-          setRemoteSlotData(res.data);
+          setRemoteSlotState({ key: requestKey, data: res.data });
         }
       })
       .catch(() => {
-        if (!cancelled) setRemoteSlotData(null);
+        if (!cancelled) setRemoteSlotState(null);
       });
 
     return () => {
       cancelled = true;
     };
-  }, [open, shop?._id, activeDate, dates]);
+  }, [shop?._id, activeDate, dates]);
+
+  const remoteSlotData =
+    remoteSlotState && remoteSlotState.key === remoteRequestKey
+      ? remoteSlotState.data
+      : null;
 
   const localSlotData = useMemo(() => {
     return getScheduleSlotsForShop({
@@ -126,14 +125,11 @@ const ScheduleSlotPicker = ({
       };
     });
 
-    let fastestAssigned = false;
-    const finalSlots = mergedSlots.map((slot) => {
-      if (!slot.disabled && !fastestAssigned) {
-        fastestAssigned = true;
-        return { ...slot, isFastest: true };
-      }
-      return { ...slot, isFastest: false };
-    });
+    const fastestIdx = mergedSlots.findIndex((slot) => !slot.disabled);
+    const finalSlots = mergedSlots.map((slot, idx) => ({
+      ...slot,
+      isFastest: idx === fastestIdx,
+    }));
 
     const firstAvailable = finalSlots.find((s) => !s.disabled);
 
@@ -181,8 +177,6 @@ const ScheduleSlotPicker = ({
     });
     onClose();
   };
-
-  if (!open) return null;
 
   const modalContent = (
     <AnimatePresence>
@@ -427,6 +421,26 @@ const ScheduleSlotPicker = ({
   return typeof document !== "undefined"
     ? createPortal(modalContent, document.body)
     : modalContent;
+};
+
+const ScheduleSlotPicker = ({
+  open,
+  onClose,
+  shop,
+  selectedDate,
+  selectedSlot,
+  onSelectSlot,
+}) => {
+  if (!open) return null;
+  return (
+    <ScheduleSlotPickerModal
+      onClose={onClose}
+      shop={shop}
+      selectedDate={selectedDate}
+      selectedSlot={selectedSlot}
+      onSelectSlot={onSelectSlot}
+    />
+  );
 };
 
 export default ScheduleSlotPicker;

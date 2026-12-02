@@ -18,9 +18,10 @@ import {
   FiLayers,
   FiSearch,
   FiTrash2,
+  FiSliders,
 } from "react-icons/fi";
 import { MdStorefront, MdOutlineDeliveryDining } from "react-icons/md";
-import { FaUtensils } from "react-icons/fa6";
+import { FaUtensils, FaCrown } from "react-icons/fa6";
 import { SHOP_INSPECT_NAV_SECTIONS } from "../constants/adminNav";
 import { getAdminShopStatusMeta } from "../utils/scheduleHelper";
 
@@ -92,6 +93,7 @@ const AdminShopInspector = ({
   onToggleShopStatus,
   onToggleShopCod,
   onToggleShopGold,
+  onUpdateShopGoldSettings,
   platformCodEnabled = true,
   onSelectShopId,
   onToggleItemAvailability,
@@ -104,8 +106,30 @@ const AdminShopInspector = ({
   const [menuStockFilter, setMenuStockFilter] = useState("all");
   const [orderSearch, setOrderSearch] = useState("");
   const [orderStatusFilter, setOrderStatusFilter] = useState("all");
+  const [showGoldEditor, setShowGoldEditor] = useState(false);
+  const [goldForm, setGoldForm] = useState({
+    isGoldPartner: true,
+    goldExtraDiscountPercent: 10,
+    goldExtraDiscountMaxCap: 100,
+    goldMinOrderValue: 199,
+    goldDineOutDiscountPercent: 25,
+  });
+  const [savingGoldSettings, setSavingGoldSettings] = useState(false);
 
   const shop = details?.shop;
+
+  const openGoldEditorWithShop = () => {
+    if (!showGoldEditor && shop) {
+      setGoldForm({
+        isGoldPartner: shop.isGoldPartner !== false,
+        goldExtraDiscountPercent: shop.goldExtraDiscountPercent ?? 10,
+        goldExtraDiscountMaxCap: shop.goldExtraDiscountMaxCap ?? 100,
+        goldMinOrderValue: shop.goldMinOrderValue ?? 199,
+        goldDineOutDiscountPercent: shop.goldDineOutDiscountPercent ?? 25,
+      });
+    }
+    setShowGoldEditor((prev) => !prev);
+  };
   const owner = details?.owner || shop?.owner;
   const ownerShops = useMemo(
     () => details?.ownerShops || [],
@@ -311,8 +335,8 @@ const AdminShopInspector = ({
                   type="button"
                   onClick={() => onSelectTab(tab.id)}
                   className={`px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition cursor-pointer ${isActive
-                      ? "bg-[#E23744] text-white shadow-xs"
-                      : "bg-white dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 border border-gray-200/70 dark:border-zinc-700"
+                    ? "bg-[#E23744] text-white shadow-xs"
+                    : "bg-white dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 border border-gray-200/70 dark:border-zinc-700"
                     }`}
                 >
                   {tab.shortLabel}
@@ -342,30 +366,40 @@ const AdminShopInspector = ({
                   type="button"
                   disabled={actionLoading}
                   onClick={() => onToggleShopCod(shop)}
-                  className={`px-4 h-10 rounded-xl text-xs font-extrabold cursor-pointer transition border ${
-                    shop.isCodEnabled !== false
+                  className={`px-4 h-10 rounded-xl text-xs font-extrabold cursor-pointer transition border ${shop.isCodEnabled !== false
                       ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-100"
                       : "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60 hover:bg-amber-100"
-                  }`}
+                    }`}
                 >
                   {shop.isCodEnabled !== false ? "COD: ON" : "COD: OFF"}
                 </button>
               )}
               {onToggleShopGold && (
-                <button
-                  type="button"
-                  disabled={actionLoading}
-                  onClick={() => onToggleShopGold(shop)}
-                  className={`px-4 h-10 rounded-xl text-xs font-extrabold cursor-pointer transition border ${
-                    shop.isGoldPartner !== false
-                      ? "bg-amber-100 dark:bg-zinc-950 text-amber-900 dark:text-amber-300 border-amber-300 dark:border-amber-400/60 hover:brightness-95 dark:hover:brightness-110"
-                      : "bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 border-gray-200 dark:border-zinc-700"
-                  }`}
-                >
-                  {shop.isGoldPartner !== false
-                    ? `👑 Gold: ON (${shop.goldExtraDiscountPercent ?? 10}%)`
-                    : "Gold: OFF"}
-                </button>
+                <div className="inline-flex items-center gap-1">
+                  <button
+                    type="button"
+                    disabled={actionLoading}
+                    onClick={() => onToggleShopGold(shop)}
+                    className={`px-4 h-10 rounded-xl text-xs font-extrabold cursor-pointer transition border ${shop.isGoldPartner !== false
+                        ? "bg-amber-100 dark:bg-zinc-950 text-amber-900 dark:text-amber-300 border-amber-300 dark:border-amber-400/60 hover:brightness-95 dark:hover:brightness-110"
+                        : "bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 border-gray-200 dark:border-zinc-700"
+                      }`}
+                  >
+                    {shop.isGoldPartner !== false
+                      ? `👑 Gold: ON (${shop.goldExtraDiscountPercent ?? 10}%)`
+                      : "Gold: OFF"}
+                  </button>
+                  {onUpdateShopGoldSettings && (
+                    <button
+                      type="button"
+                      onClick={openGoldEditorWithShop}
+                      title="Configure Gold discounts & limits"
+                      className="h-10 px-2.5 rounded-xl border border-amber-300/70 dark:border-amber-500/40 bg-amber-50 dark:bg-zinc-900 text-amber-800 dark:text-amber-300 hover:bg-amber-100 cursor-pointer transition"
+                    >
+                      <FiSliders size={14} />
+                    </button>
+                  )}
+                </div>
               )}
               {!isVerified && (
                 <button
@@ -386,8 +420,8 @@ const AdminShopInspector = ({
                     disabled={actionLoading}
                     onClick={() => onToggleShopStatus?.(shop)}
                     className={`px-4 h-10 rounded-xl text-xs font-extrabold cursor-pointer transition border ${shop.isOpen
-                        ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60 hover:bg-amber-100"
-                        : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-100"
+                      ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60 hover:bg-amber-100"
+                      : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-100"
                       }`}
                   >
                     {shop.isOpen ? "Force Close" : "Mark Open"}
@@ -418,6 +452,109 @@ const AdminShopInspector = ({
               )}
             </div>
           </div>
+        )}
+
+        {shop && showGoldEditor && onUpdateShopGoldSettings && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setSavingGoldSettings(true);
+              const ok = await onUpdateShopGoldSettings(shop, {
+                isGoldPartner: Boolean(goldForm.isGoldPartner),
+                goldExtraDiscountPercent: Math.max(
+                  0,
+                  Math.min(30, Number(goldForm.goldExtraDiscountPercent) || 0)
+                ),
+                goldExtraDiscountMaxCap: Math.max(
+                  0,
+                  Number(goldForm.goldExtraDiscountMaxCap) || 0
+                ),
+                goldMinOrderValue: Math.max(
+                  0,
+                  Number(goldForm.goldMinOrderValue) || 0
+                ),
+                goldDineOutDiscountPercent: Math.max(
+                  0,
+                  Math.min(60, Number(goldForm.goldDineOutDiscountPercent) || 0)
+                ),
+              });
+              setSavingGoldSettings(false);
+              if (ok) setShowGoldEditor(false);
+            }}
+            className="px-5 sm:px-6 py-4 border-t border-amber-200/70 dark:border-amber-500/20 bg-amber-50/60 dark:bg-zinc-950/70 flex flex-wrap items-end gap-3 text-xs"
+          >
+            <div className="flex items-center gap-2 mr-2 self-center">
+              <FaCrown className="text-amber-500" />
+              <span className="font-black text-amber-900 dark:text-amber-300">
+                Shop Gold Rules:
+              </span>
+            </div>
+            <div>
+              <label className="block text-[10px] font-bold text-gray-500 dark:text-zinc-400">
+                Extra Off (%)
+              </label>
+              <input
+                type="number"
+                min="0"
+                max="30"
+                value={goldForm.goldExtraDiscountPercent}
+                onChange={(e) =>
+                  setGoldForm((p) => ({ ...p, goldExtraDiscountPercent: e.target.value }))
+                }
+                className="w-20 mt-0.5 px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 font-bold text-gray-900 dark:text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-[10px] font-bold text-gray-500 dark:text-zinc-400">
+                Max Cap (₹)
+              </label>
+              <input
+                type="number"
+                min="0"
+                value={goldForm.goldExtraDiscountMaxCap}
+                onChange={(e) =>
+                  setGoldForm((p) => ({ ...p, goldExtraDiscountMaxCap: e.target.value }))
+                }
+                className="w-24 mt-0.5 px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 font-bold text-gray-900 dark:text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-[10px] font-bold text-gray-500 dark:text-zinc-400">
+                Min Order (₹)
+              </label>
+              <input
+                type="number"
+                min="0"
+                value={goldForm.goldMinOrderValue}
+                onChange={(e) =>
+                  setGoldForm((p) => ({ ...p, goldMinOrderValue: e.target.value }))
+                }
+                className="w-24 mt-0.5 px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 font-bold text-gray-900 dark:text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-[10px] font-bold text-gray-500 dark:text-zinc-400">
+                Dine-Out (%)
+              </label>
+              <input
+                type="number"
+                min="0"
+                max="60"
+                value={goldForm.goldDineOutDiscountPercent}
+                onChange={(e) =>
+                  setGoldForm((p) => ({ ...p, goldDineOutDiscountPercent: e.target.value }))
+                }
+                className="w-20 mt-0.5 px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 font-bold text-gray-900 dark:text-white"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={savingGoldSettings}
+              className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-500 text-zinc-950 font-black cursor-pointer disabled:opacity-60"
+            >
+              {savingGoldSettings ? "Saving..." : "Save Gold"}
+            </button>
+          </form>
         )}
       </div>
 
@@ -628,8 +765,8 @@ const AdminShopInspector = ({
                     type="button"
                     onClick={() => setMenuStockFilter(pill.id)}
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition ${menuStockFilter === pill.id
-                        ? "bg-[#E23744] text-white shadow-xs"
-                        : "bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700"
+                      ? "bg-[#E23744] text-white shadow-xs"
+                      : "bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700"
                       }`}
                   >
                     {pill.label}
@@ -687,8 +824,8 @@ const AdminShopInspector = ({
                             type="button"
                             onClick={() => onToggleItemAvailability(item)}
                             className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition cursor-pointer ${isAvailable
-                                ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100"
-                                : "bg-rose-50 dark:bg-rose-950/40 text-[#E23744] hover:bg-rose-100"
+                              ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100"
+                              : "bg-rose-50 dark:bg-rose-950/40 text-[#E23744] hover:bg-rose-100"
                               }`}
                           >
                             {isAvailable
@@ -698,8 +835,8 @@ const AdminShopInspector = ({
                         ) : (
                           <span
                             className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${isAvailable
-                                ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600"
-                                : "bg-rose-50 dark:bg-rose-950/40 text-rose-600"
+                              ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600"
+                              : "bg-rose-50 dark:bg-rose-950/40 text-rose-600"
                               }`}
                           >
                             {isAvailable ? "In Stock" : "Out of Stock"}
@@ -878,8 +1015,8 @@ const AdminShopInspector = ({
                     type="button"
                     onClick={() => setOrderStatusFilter(st)}
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize whitespace-nowrap cursor-pointer transition ${orderStatusFilter === st
-                        ? "bg-[#E23744] text-white shadow-xs"
-                        : "bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700"
+                      ? "bg-[#E23744] text-white shadow-xs"
+                      : "bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700"
                       }`}
                   >
                     {st}
@@ -1003,8 +1140,8 @@ const AdminShopInspector = ({
                 <div
                   key={owned._id}
                   className={`p-5 rounded-2xl bg-white dark:bg-zinc-900 border space-y-4 shadow-sm flex flex-col justify-between ${isCurrent
-                      ? "border-[#E23744] ring-2 ring-[#E23744]/15"
-                      : "border-gray-100 dark:border-zinc-800"
+                    ? "border-[#E23744] ring-2 ring-[#E23744]/15"
+                    : "border-gray-100 dark:border-zinc-800"
                     }`}
                 >
                   <div className="space-y-3">

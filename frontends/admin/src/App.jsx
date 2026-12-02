@@ -65,7 +65,10 @@ const App = () => {
   }, [dispatch]);
 
   useEffect(() => {
-    if (!userData?._id) return;
+    if (!userData?._id) {
+      if (socket.connected) socket.disconnect();
+      return;
+    }
 
     const handleConnect = () => {
       socket.emit("identity", {
@@ -84,7 +87,7 @@ const App = () => {
     return () => {
       socket.off("connect", handleConnect);
     };
-  }, [userData?._id]);
+  }, [userData?._id, userData?.role]);
 
   useGetCurrentUser();
 

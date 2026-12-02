@@ -48,9 +48,9 @@ const calculateDistance = (lat1, lon1, lat2, lon2) => {
   const a =
     Math.sin(dLat / 2) * Math.sin(dLat / 2) +
     Math.cos(lat1 * (Math.PI / 180)) *
-      Math.cos(lat2 * (Math.PI / 180)) *
-      Math.sin(dLon / 2) *
-      Math.sin(dLon / 2);
+    Math.cos(lat2 * (Math.PI / 180)) *
+    Math.sin(dLon / 2) *
+    Math.sin(dLon / 2);
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   return R * c;
 };
@@ -221,7 +221,7 @@ const DeliveryBoyTrackOrder = ({ currentOrder }) => {
 
   const expectedDeliveryTime = new Date(
     currentTime.getTime() +
-      (durationInMinutes === "--" ? 0 : durationInMinutes) * 60000,
+    (durationInMinutes === "--" ? 0 : durationInMinutes) * 60000,
   );
 
   const formatTime = (date) => {
@@ -250,6 +250,11 @@ const DeliveryBoyTrackOrder = ({ currentOrder }) => {
                   <FiCheckCircle size={12} />
                   {statusLabel}
                 </span>
+                {(currentOrder?.isGoldOrder || currentOrder?.isVipPriority) && (
+                  <span className="text-[10px] font-black uppercase tracking-wider text-amber-950 bg-gradient-to-r from-amber-300 to-yellow-400 border border-amber-200 px-2.5 py-0.5 rounded-full">
+                    👑 GOLD VIP
+                  </span>
+                )}
                 {shopOrder?.updatedAt && (
                   <span className="text-zinc-300 text-[11px] font-semibold bg-white/10 px-2 py-0.5 rounded-full border border-white/10">
                     {new Date(shopOrder.updatedAt).toLocaleTimeString([], {
@@ -268,14 +273,13 @@ const DeliveryBoyTrackOrder = ({ currentOrder }) => {
                   <p className="text-lg sm:text-xl font-black tabular-nums">
                     {routeInfo.distance > 0
                       ? `${routeInfo.distance.toFixed(1)} km`
-                      : `${
-                          calculateDistance(
-                            deliveryBoyLat,
-                            deliveryBoyLon,
-                            customerLat,
-                            customerLon,
-                          )?.toFixed(1) || 0
-                        } km`}
+                      : `${calculateDistance(
+                        deliveryBoyLat,
+                        deliveryBoyLon,
+                        customerLat,
+                        customerLon,
+                      )?.toFixed(1) || 0
+                      } km`}
                   </p>
                 </div>
                 <div>

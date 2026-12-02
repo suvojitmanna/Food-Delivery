@@ -1,4 +1,4 @@
-export const DEFAULT_GOLD_PLANS = [
+const DEFAULT_GOLD_PLANS = [
   {
     id: "gold_1m",
     name: "1 Month Gold",
@@ -40,7 +40,7 @@ export const DEFAULT_GOLD_CONFIG = {
   plans: DEFAULT_GOLD_PLANS,
 };
 
-export const normalizeGoldPlan = (plan = {}, fallback = {}) => {
+const normalizeGoldPlan = (plan = {}, fallback = {}) => {
   const id = String(plan.id || fallback.id || "").trim();
   if (!id) return null;
   const price = Math.max(1, Math.round(Number(plan.price ?? fallback.price ?? 99) || 99));
@@ -122,7 +122,7 @@ export const sanitizeUserGold = (user, now = new Date()) => {
   };
 };
 
-export const resolveBaseDeliveryFee = (shopDeliveryFee, distanceKm = 0) => {
+const resolveBaseDeliveryFee = (shopDeliveryFee, distanceKm = 0) => {
   const explicit = Number(shopDeliveryFee);
   if (Number.isFinite(explicit) && explicit > 0) {
     return Math.round(explicit);

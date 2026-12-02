@@ -683,8 +683,8 @@ const MultiCart = () => {
         description: "Food Order Payment",
         order_id: data.razorpay.orderId,
         prefill: {
-          name: selectedAddress?.name || "",
-          contact: selectedAddress?.phone || "",
+          name: selectedAddress?.receiverName || selectedAddress?.name || "",
+          contact: selectedAddress?.mobileNumber || selectedAddress?.phone || "",
         },
         theme: { color: "#00a63e" },
         handler: async function (response) {
@@ -1617,10 +1617,10 @@ const MultiCart = () => {
                           if (!isDisabled) setPaymentMethod(m);
                         }}
                         className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${isDisabled
-                            ? "bg-gray-100 dark:bg-zinc-800/60 text-gray-400 dark:text-zinc-600 line-through cursor-not-allowed opacity-70"
-                            : effectivePaymentMethod === m
-                              ? "bg-green-600 text-white shadow-xs cursor-pointer"
-                              : "bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700 cursor-pointer"
+                          ? "bg-gray-100 dark:bg-zinc-800/60 text-gray-400 dark:text-zinc-600 line-through cursor-not-allowed opacity-70"
+                          : effectivePaymentMethod === m
+                            ? "bg-green-600 text-white shadow-xs cursor-pointer"
+                            : "bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700 cursor-pointer"
                           }`}
                       >
                         {m === "COD" ? "Cash" : "Online"}
@@ -1721,10 +1721,10 @@ const MultiCart = () => {
                         setShowPaymentMenu(false);
                       }}
                       className={`w-full flex items-center justify-between px-3 py-3 rounded-xl transition-colors ${isDisabled
-                          ? "text-gray-400 dark:text-zinc-500 cursor-not-allowed opacity-70"
-                          : effectivePaymentMethod === method
-                            ? "bg-red-50/50 dark:bg-red-950/40 text-[#E23744] cursor-pointer"
-                            : "text-gray-700 dark:text-zinc-200 hover:bg-gray-50 dark:hover:bg-zinc-700/50 cursor-pointer"
+                        ? "text-gray-400 dark:text-zinc-500 cursor-not-allowed opacity-70"
+                        : effectivePaymentMethod === method
+                          ? "bg-red-50/50 dark:bg-red-950/40 text-[#E23744] cursor-pointer"
+                          : "text-gray-700 dark:text-zinc-200 hover:bg-gray-50 dark:hover:bg-zinc-700/50 cursor-pointer"
                         }`}>
                       <div className="text-left">
                         <span className="font-bold text-sm block">

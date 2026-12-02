@@ -91,7 +91,7 @@ const LocationMenu = ({
 );
 
 const Nav = () => {
-  const { userData, city, myOrders, theme } = useSelector((state) => state.user);
+  const { userData, city, myOrders, theme, platformSettings } = useSelector((state) => state.user);
   const { myShopData } = useSelector((state) => state.owner);
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -380,7 +380,7 @@ const Nav = () => {
         withCredentials: true,
       });
       dispatch(setUserData(null));
-      navigate("/login");
+      navigate("/signin");
     } catch (error) {
       console.error("Logout failed:", error);
     }
@@ -834,7 +834,10 @@ const Nav = () => {
                 whileHover={{ scale: 1.03 }}
                 whileTap={{ scale: 0.97 }}
                 onClick={() => setShowInfo(!showInfo)}
-                className="relative w-12 h-12 rounded-full bg-gradient-to-br from-gray-100 to-gray-200 dark:from-zinc-800 dark:to-zinc-700 overflow-hidden border-2 border-transparent hover:border-[#ff4d2d]/30 transition-all duration-300 shadow-sm flex items-center justify-center cursor-pointer"
+                className={`relative w-12 h-12 rounded-full bg-gradient-to-br from-gray-100 to-gray-200 dark:from-zinc-800 dark:to-zinc-700 overflow-hidden border-2 transition-all duration-300 shadow-sm flex items-center justify-center cursor-pointer ${userData?.role === "user" && isUserGoldActive(userData)
+                    ? "border-amber-400 ring-2 ring-amber-400/30"
+                    : "border-transparent hover:border-[#ff4d2d]/30"
+                  }`}
               >
                 {!userData?.profilePic ? (
                   <span className="font-bold text-gray-700 dark:text-zinc-200 text-sm">
@@ -849,6 +852,14 @@ const Nav = () => {
                   />
                 )}
               </motion.button>
+              {userData?.role === "user" && isUserGoldActive(userData) && (
+                <span
+                  title="Vingo Gold Active"
+                  className="pointer-events-none absolute -top-1 -right-1 w-5 h-5 rounded-full bg-gradient-to-br from-amber-300 to-amber-500 text-zinc-950 flex items-center justify-center shadow-md border border-white dark:border-zinc-950"
+                >
+                  <FaCrown size={10} />
+                </span>
+              )}
 
               <AnimatePresence>
                 {showInfo && (
@@ -966,11 +977,17 @@ const Nav = () => {
                             </span>
                             <span
                               className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${isUserGoldActive(userData)
-                                  ? "bg-amber-400 text-zinc-950"
+                                ? "bg-amber-400 text-zinc-950"
+                                : platformSettings?.goldConfig?.enabled === false
+                                  ? "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300"
                                   : "bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300"
                                 }`}
                             >
-                              {isUserGoldActive(userData) ? "Active" : "Join"}
+                              {isUserGoldActive(userData)
+                                ? "Active"
+                                : platformSettings?.goldConfig?.enabled === false
+                                  ? "Paused"
+                                  : "Join"}
                             </span>
                           </motion.button>
 

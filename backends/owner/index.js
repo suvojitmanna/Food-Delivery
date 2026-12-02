@@ -7,75 +7,25 @@ const __dirname = path.dirname(__filename);
 dotenv.config({ path: path.resolve(__dirname, ".env") });
 dotenv.config();
 
-import express from "express";
-import cors from "cors";
-import cookieParser from "cookie-parser";
-import session from "express-session";
-import passport from "passport";
-
-import connectDb from "./config/db.js";
 import "./config/passport.js";
-
 import authRouter from "./routes/auth.route.js";
 import userRouter from "./routes/user.route.js";
 import shopRouter from "./routes/shop.route.js";
 import itemRouter from "./routes/item.route.js";
 import orderRouter from "./routes/order.route.js";
 import couponRouter from "./routes/coupon.route.js";
+import { createServiceApp } from "../../shared/appFactory.js";
 
-import { createSocketEmitter } from "../../shared/utils/socketEmitter.js";
-
-const app = express();
-const port = process.env.PORT || 8002;
-
-const io = createSocketEmitter(process.env.GATEWAY_URL || "http://localhost:8000");
-app.set("io", io);
-
-app.use(
-  cors({
-    origin: (origin, callback) => callback(null, true),
-    credentials: true,
-  })
-);
-
-app.use(express.json({ limit: "50mb" }));
-app.use(express.urlencoded({ extended: true, limit: "50mb" }));
-app.use(cookieParser());
-
-app.use(
-  session({
-    secret: process.env.SESSION_SECRET || "vingo_owner_secret_key",
-    resave: false,
-    saveUninitialized: false,
-    cookie: {
-      secure: process.env.NODE_ENV === "production",
-      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-    },
-  })
-);
-
-app.use(passport.initialize());
-app.use(passport.session());
-
-app.use("/api/auth", authRouter);
-app.use("/api/user", userRouter);
-app.use("/api/shop", shopRouter);
-app.use("/api/item", itemRouter);
-app.use("/api/order", orderRouter);
-app.use("/api/coupon", couponRouter);
-
-app.get("/health", (req, res) => {
-  res.status(200).json({
-    status: "ok",
-    service: "backend-owner",
-    port,
-    uptime: process.uptime(),
-    timestamp: new Date().toISOString(),
-  });
-});
-
-connectDb().then(() => {
-  app.listen(port, () => {
-    console.log(`🏪 [Restaurant Owner Service] Running on http://localhost:${port}`);
-  });
+await createServiceApp({
+  serviceName: "backend-owner",
+  defaultPort: 8002,
+  startupLabel: "🏪 [Restaurant Owner Service]",
+  routes: [
+    { path: "/api/auth", router: authRouter },
+    { path: "/api/user", router: userRouter },
+    { path: "/api/shop", router: shopRouter },
+    { path: "/api/item", router: itemRouter },
+    { path: "/api/order", router: orderRouter },
+    { path: "/api/coupon", router: couponRouter },
+  ],
 });

@@ -13,6 +13,7 @@ import {
   FiTrendingUp,
   FiAward,
   FiAlertCircle,
+  FiRefreshCw,
 } from "react-icons/fi";
 import { FaCrown, FaUtensils } from "react-icons/fa6";
 import { MdOutlineDeliveryDining } from "react-icons/md";
@@ -21,20 +22,38 @@ import { setUserData, updateUserGoldMembership, setPlatformSettings } from "../r
 import { DEFAULT_GOLD_CONFIG, normalizeGoldConfig, sanitizeUserGold } from "../utils/goldMembership";
 import Nav from "../components/Nav";
 
+const upsertSubscription = (list, nextSub) => {
+  if (!nextSub?._id) return list;
+  const targetId = nextSub._id.toString();
+  const idx = list.findIndex((s) => s._id?.toString() === targetId);
+  if (idx >= 0) {
+    return list.map((s) => (s._id?.toString() === targetId ? { ...s, ...nextSub } : s));
+  }
+  return [nextSub, ...list];
+};
+
 const GoldMembership = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const { userData, platformSettings } = useSelector((state) => state.user);
 
   const [loading, setLoading] = useState(true);
-  const [goldConfig, setGoldConfig] = useState(() =>
-    normalizeGoldConfig(platformSettings?.goldConfig || DEFAULT_GOLD_CONFIG)
-  );
   const [subscriptions, setSubscriptions] = useState([]);
   const [selectedPlanId, setSelectedPlanId] = useState("gold_3m");
   const [isPurchasing, setIsPurchasing] = useState(false);
+  const [togglingAutoRenew, setTogglingAutoRenew] = useState(false);
+  const [cancellingMembership, setCancellingMembership] = useState(false);
+  const [expiryNowTick, setExpiryNowTick] = useState(() => Date.now());
 
-  const membership = useMemo(() => sanitizeUserGold(userData), [userData]);
+  const goldConfig = useMemo(
+    () => normalizeGoldConfig(platformSettings?.goldConfig || DEFAULT_GOLD_CONFIG),
+    [platformSettings?.goldConfig]
+  );
+
+  const membership = useMemo(
+    () => sanitizeUserGold(userData, new Date(expiryNowTick)),
+    [userData, expiryNowTick]
+  );
   const activePlans = useMemo(
     () => (goldConfig?.plans || []).filter((p) => p.isActive !== false),
     [goldConfig]
@@ -55,7 +74,6 @@ const GoldMembership = () => {
         });
         if (!ignore && data?.success) {
           const cfg = normalizeGoldConfig(data.goldConfig);
-          setGoldConfig(cfg);
           dispatch(setPlatformSettings({ goldConfig: cfg }));
           setSubscriptions(data.subscriptions || []);
           const popular =
@@ -77,6 +95,103 @@ const GoldMembership = () => {
       ignore = true;
     };
   }, [dispatch]);
+
+  useEffect(() => {
+    const handleGoldSubEvent = (event) => {
+      const sub = event?.detail?.subscription;
+      if (sub?._id) {
+        setSubscriptions((prev) => upsertSubscription(prev, sub));
+      }
+    };
+    const handleGoldMemberEvent = (event) => {
+      const detail = event?.detail;
+      if (detail?.subscription?._id) {
+        setSubscriptions((prev) => upsertSubscription(prev, detail.subscription));
+      }
+      setExpiryNowTick(Date.now());
+    };
+    const handlePlatformEvent = (event) => {
+      const detail = event?.detail;
+      if (detail?.goldConfigUpdated || detail?.updatedSection === "goldConfig" || detail?.goldConfig) {
+        glassToast("👑 Vingo Gold plans & rules updated live!", "info");
+      }
+    };
+
+    window.addEventListener("gold-subscription-updated", handleGoldSubEvent);
+    window.addEventListener("gold-membership-updated", handleGoldMemberEvent);
+    window.addEventListener("platform-settings-updated", handlePlatformEvent);
+    return () => {
+      window.removeEventListener("gold-subscription-updated", handleGoldSubEvent);
+      window.removeEventListener("gold-membership-updated", handleGoldMemberEvent);
+      window.removeEventListener("platform-settings-updated", handlePlatformEvent);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!membership.isActive || !membership.expiresAt) return;
+    const msLeft = new Date(membership.expiresAt).getTime() - Date.now();
+    if (msLeft > 0 && msLeft <= 24 * 60 * 60 * 1000) {
+      const timer = setTimeout(() => {
+        setExpiryNowTick(Date.now());
+      }, msLeft + 500);
+      return () => clearTimeout(timer);
+    }
+  }, [membership.isActive, membership.expiresAt]);
+
+  const handleToggleAutoRenew = async () => {
+    if (togglingAutoRenew || !membership.isActive) return;
+    try {
+      setTogglingAutoRenew(true);
+      const { data } = await axios.patch(
+        `${serverUrl}/api/gold/membership/auto-renew`,
+        { autoRenew: !membership.autoRenew },
+        { withCredentials: true }
+      );
+      if (data?.success) {
+        if (data.user) {
+          dispatch(setUserData(data.user));
+        } else if (data.membership) {
+          dispatch(updateUserGoldMembership(data.membership));
+        }
+        glassToast(data.message || "Auto-renew preference updated", "success");
+      }
+    } catch (err) {
+      glassToast(err.response?.data?.message || "Failed to update auto-renew", "error");
+    } finally {
+      setTogglingAutoRenew(false);
+    }
+  };
+
+  const handleCancelMembership = async () => {
+    if (cancellingMembership || !membership.isActive) return;
+    if (
+      !window.confirm(
+        "Cancel your active Vingo Gold membership? Gold benefits are non-refundable and will stop immediately."
+      )
+    ) {
+      return;
+    }
+    try {
+      setCancellingMembership(true);
+      const { data } = await axios.post(
+        `${serverUrl}/api/gold/membership/cancel`,
+        {},
+        { withCredentials: true }
+      );
+      if (data?.success) {
+        if (data.user) {
+          dispatch(setUserData(data.user));
+        } else if (data.membership) {
+          dispatch(updateUserGoldMembership(data.membership));
+        }
+        glassToast(data.message || "Gold membership cancelled.", "info");
+      }
+    } catch (err) {
+      glassToast(err.response?.data?.message || "Failed to cancel membership", "error");
+    } finally {
+      setCancellingMembership(false);
+    }
+  };
 
   const handleJoinGold = async () => {
     if (!selectedPlan || isPurchasing) return;
@@ -320,6 +435,26 @@ const GoldMembership = () => {
                     </span>
                   </p>
                 )}
+
+                <div className="mt-3 pt-3 border-t border-zinc-950/15 flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    disabled={togglingAutoRenew}
+                    onClick={handleToggleAutoRenew}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-950/15 hover:bg-zinc-950/25 text-zinc-950 text-[10px] font-black uppercase tracking-wider cursor-pointer transition disabled:opacity-60"
+                  >
+                    <FiRefreshCw size={10} className={togglingAutoRenew ? "animate-spin" : ""} />
+                    <span>Auto-Renew: {membership.autoRenew ? "ON" : "OFF"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={cancellingMembership}
+                    onClick={handleCancelMembership}
+                    className="text-[10px] font-black uppercase tracking-wider text-zinc-900/70 hover:text-rose-900 underline cursor-pointer transition disabled:opacity-60"
+                  >
+                    {cancellingMembership ? "Cancelling..." : "Cancel"}
+                  </button>
+                </div>
               </div>
             ) : (
               <div className="w-full lg:w-[320px] rounded-3xl p-5 bg-white/95 dark:bg-zinc-900/90 border border-amber-200 dark:border-amber-500/25 shadow-sm dark:shadow-none shrink-0 space-y-3">

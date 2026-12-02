@@ -40,7 +40,8 @@ const CATEGORY_STRIP = [
 const AllRestaurantCard = () => {
   const navigate = useNavigate();
   const userState = useSelector((state) => state.user);
-  const { userData } = useSelector((state) => state.user);
+  const { userData, platformSettings } = useSelector((state) => state.user);
+  const goldEnabled = platformSettings?.goldConfig?.enabled !== false;
   const [selectedLocation, setSelectedLocation] = useState(() => {
     try {
       const saved = localStorage.getItem("selectedLocation");
@@ -190,7 +191,7 @@ const AllRestaurantCard = () => {
   const filteredRestaurants = useMemo(() => {
     let data = [...shops];
     const isSearching = Boolean(search.trim());
-    
+
     if (!isSearching) {
       data = data.filter((shop) => isShopCurrentlyOpen(shop));
     }
@@ -226,11 +227,10 @@ const AllRestaurantCard = () => {
     <div className="min-h-screen bg-[#faf9f6] dark:bg-[black] antialiased text-gray-800 dark:text-zinc-200 transition-colors duration-200 pb-20">
       <Nav />
       <div
-        className={`fixed top-16 left-0 w-full z-40 px-3.5 sm:px-6 lg:px-8 transition-all duration-300 transform ${
-          showStickySearch
+        className={`fixed top-16 left-0 w-full z-40 px-3.5 sm:px-6 lg:px-8 transition-all duration-300 transform ${showStickySearch
             ? "translate-y-0 opacity-100 pointer-events-auto"
             : "-translate-y-24 opacity-0 pointer-events-none"
-        }`}
+          }`}
       >
         <div className="max-w-xl mx-auto bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xl rounded-2xl shadow-xl border border-gray-200/80 dark:border-zinc-800 p-2">
           <div className="relative flex items-center h-11 rounded-xl bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 px-3 focus-within:border-[#E23744]">
@@ -254,9 +254,8 @@ const AllRestaurantCard = () => {
             <button
               type="button"
               onClick={toggleListening}
-              className={`p-1.5 rounded-lg transition cursor-pointer ${
-                isListening ? "bg-red-100 text-[#E23744]" : "text-zinc-400 hover:text-[#E23744]"
-              }`}
+              className={`p-1.5 rounded-lg transition cursor-pointer ${isListening ? "bg-red-100 text-[#E23744]" : "text-zinc-400 hover:text-[#E23744]"
+                }`}
             >
               <FiMic className={`text-sm ${isListening ? "animate-pulse" : ""}`} />
             </button>
@@ -265,147 +264,148 @@ const AllRestaurantCard = () => {
       </div>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 sm:pt-28">
         <div className="relative overflow-hidden rounded-[32px] bg-gradient-to-br from-zinc-950 via-zinc-900 to-black p-8 md:p-14 text-white mb-10 shadow-2xl border border-zinc-800">
-        <div className="flex items-center gap-3 sm:gap-4 relative z-20">
-          <button
-            onClick={() => navigate(-1)}
-            className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/10 backdrop-blur-md shadow-lg flex shrink-0 items-center justify-center text-white transition-all duration-300 hover:scale-105 active:scale-95 cursor-pointer"
-          >
-            <FiArrowLeft className="text-lg sm:text-xl" />
-          </button>
-
-          <span className="px-4 py-1.5 sm:py-2 rounded-full bg-[#E23744]/20 border border-[#E23744]/40 text-[9px] sm:text-[10px] tracking-[0.2em] uppercase font-bold text-[#FF5A60] backdrop-blur-md whitespace-nowrap shadow-sm">
-            Vingo Food Discovery
-          </span>
-        </div>
-
-        <div className="absolute top-0 right-0 w-80 h-80 bg-[#E23744]/15 blur-[120px] rounded-full pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col gap-6 max-w-4xl mt-8 md:mt-10">
-          <h1 className="text-4xl md:text-6xl font-black tracking-tight leading-[1.1]">
-            Explore the best <br className="hidden sm:inline" />
-            restaurants in{" "}
-            <span className="text-[#FF5A60]">{municipality}</span>
-          </h1>
-
-          <p className="text-zinc-300 max-w-xl text-base md:text-lg leading-relaxed font-normal">
-            Discover premium dining experiences, lightning-fast delivery,
-            trending cafés, and handpicked local favorites.
-          </p>
-
-          <div className="relative w-full max-w-xl mt-2 group flex items-center">
-            <FaSearch className="absolute left-5 text-zinc-400 transition-colors group-focus-within:text-[#E23744] z-10" />
-            <input
-              type="text"
-              placeholder="Search restaurants, cuisines or dishes..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full h-14 rounded-2xl bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white pl-14 pr-16 outline-none transition-all duration-300 focus:ring-4 focus:ring-[#E23744]/20 shadow-lg font-medium placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-transparent dark:border-zinc-700"
-            />
+          <div className="flex items-center gap-3 sm:gap-4 relative z-20">
             <button
-              onClick={toggleListening}
-              className={`absolute right-3 p-2.5 rounded-xl transition-all duration-300 flex items-center justify-center z-10 cursor-pointer ${isListening
-                ? "bg-red-100 dark:bg-red-950/60 text-[#E23744]"
-                : "text-zinc-400 hover:text-[#E23744] hover:bg-zinc-100 dark:hover:bg-zinc-700"
-                }`}
+              onClick={() => navigate(-1)}
+              className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/10 backdrop-blur-md shadow-lg flex shrink-0 items-center justify-center text-white transition-all duration-300 hover:scale-105 active:scale-95 cursor-pointer"
             >
-              <FiMic
-                className={`text-lg ${isListening ? "animate-pulse scale-110" : ""}`}
-              />
+              <FiArrowLeft className="text-lg sm:text-xl" />
             </button>
+
+            <span className="px-4 py-1.5 sm:py-2 rounded-full bg-[#E23744]/20 border border-[#E23744]/40 text-[9px] sm:text-[10px] tracking-[0.2em] uppercase font-bold text-[#FF5A60] backdrop-blur-md whitespace-nowrap shadow-sm">
+              Vingo Food Discovery
+            </span>
+          </div>
+
+          <div className="absolute top-0 right-0 w-80 h-80 bg-[#E23744]/15 blur-[120px] rounded-full pointer-events-none" />
+
+          <div className="relative z-10 flex flex-col gap-6 max-w-4xl mt-8 md:mt-10">
+            <h1 className="text-4xl md:text-6xl font-black tracking-tight leading-[1.1]">
+              Explore the best <br className="hidden sm:inline" />
+              restaurants in{" "}
+              <span className="text-[#FF5A60]">{municipality}</span>
+            </h1>
+
+            <p className="text-zinc-300 max-w-xl text-base md:text-lg leading-relaxed font-normal">
+              Discover premium dining experiences, lightning-fast delivery,
+              trending cafés, and handpicked local favorites.
+            </p>
+
+            <div className="relative w-full max-w-xl mt-2 group flex items-center">
+              <FaSearch className="absolute left-5 text-zinc-400 transition-colors group-focus-within:text-[#E23744] z-10" />
+              <input
+                type="text"
+                placeholder="Search restaurants, cuisines or dishes..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full h-14 rounded-2xl bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white pl-14 pr-16 outline-none transition-all duration-300 focus:ring-4 focus:ring-[#E23744]/20 shadow-lg font-medium placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-transparent dark:border-zinc-700"
+              />
+              <button
+                onClick={toggleListening}
+                className={`absolute right-3 p-2.5 rounded-xl transition-all duration-300 flex items-center justify-center z-10 cursor-pointer ${isListening
+                  ? "bg-red-100 dark:bg-red-950/60 text-[#E23744]"
+                  : "text-zinc-400 hover:text-[#E23744] hover:bg-zinc-100 dark:hover:bg-zinc-700"
+                  }`}
+              >
+                <FiMic
+                  className={`text-lg ${isListening ? "animate-pulse scale-110" : ""}`}
+                />
+              </button>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div className="flex items-center justify-between gap-4 flex-wrap mb-8">
-        <div
-          ref={filterScrollRef}
-          onMouseDown={handleMouseDown}
-          onMouseLeave={handleMouseLeave}
-          onMouseUp={handleMouseUp}
-          onMouseMove={handleMouseMove}
-          className={`flex gap-2.5 overflow-x-auto pb-2 -mb-2 scrollbar-none snap-x mask-gradient transition-all ${isDragging ? "cursor-grabbing select-none" : "cursor-grab"
-            }`}
-        >
-          {FILTER_OPTIONS.map((filter, index) => (
-            <button
-              key={index}
-              onClick={() => {
-                if (!isDragging) setActiveFilter(filter);
-              }}
-              className={`whitespace-nowrap px-5 py-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all duration-300 snap-center cursor-pointer ${isDragging ? "pointer-events-none" : ""
-                }
+        <div className="flex items-center justify-between gap-4 flex-wrap mb-8">
+          <div
+            ref={filterScrollRef}
+            onMouseDown={handleMouseDown}
+            onMouseLeave={handleMouseLeave}
+            onMouseUp={handleMouseUp}
+            onMouseMove={handleMouseMove}
+            className={`flex gap-2.5 overflow-x-auto pb-2 -mb-2 scrollbar-none snap-x mask-gradient transition-all ${isDragging ? "cursor-grabbing select-none" : "cursor-grab"
+              }`}
+          >
+            {FILTER_OPTIONS.map((filter, index) => (
+              <button
+                key={index}
+                onClick={() => {
+                  if (!isDragging) setActiveFilter(filter);
+                }}
+                className={`whitespace-nowrap px-5 py-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all duration-300 snap-center cursor-pointer ${isDragging ? "pointer-events-none" : ""
+                  }
               ${activeFilter === filter
-                  ? "bg-[#E23744] text-white shadow-lg shadow-[#E23744]/25"
-                  : "bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 border border-zinc-200/60 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800"
-                }`}
+                    ? "bg-[#E23744] text-white shadow-lg shadow-[#E23744]/25"
+                    : "bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 border border-zinc-200/60 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800"
+                  }`}
+              >
+                {filter}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+            <FiGrid className="text-sm" />
+            <span>
+              {isLoading ? "..." : filteredRestaurants.length} Restaurants Found
+            </span>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-14">
+          {CATEGORY_STRIP.map((item, idx) => (
+            <div
+              key={idx}
+              className="bg-white dark:bg-zinc-900 rounded-2xl p-5 border border-zinc-100 dark:border-zinc-800 shadow-sm hover:shadow-md transition-shadow duration-300 flex flex-col sm:flex-row sm:items-center gap-4"
             >
-              {filter}
-            </button>
+              <div className="w-12 h-12 rounded-xl bg-red-50 dark:bg-red-950/40 text-[#E23744] flex items-center justify-center text-lg shrink-0">
+                {item.icon}
+              </div>
+              <div>
+                <h3 className="font-bold text-zinc-900 dark:text-white text-sm">{item.title}</h3>
+                <p className="text-xs text-zinc-400 dark:text-zinc-500 mt-0.5">{item.desc}</p>
+              </div>
+            </div>
           ))}
         </div>
 
-        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
-          <FiGrid className="text-sm" />
-          <span>
-            {isLoading ? "..." : filteredRestaurants.length} Restaurants Found
-          </span>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 ">
+          <AnimatePresence mode="popLayout">
+            {isLoading
+              ? Array.from({ length: 8 }).map((_, idx) => (
+                <SkeletonCard key={`skeleton-${idx}`} />
+              ))
+              : filteredRestaurants.map((shop, index) => (
+                <RestaurantCard
+                  key={shop._id || index}
+                  shop={shop}
+                  index={index}
+                  municipality={municipality}
+                  goldEnabled={goldEnabled}
+                  isFavorite={!!favorites[shop._id || index]}
+                  onToggleFavorite={() => toggleFavorite(shop._id || index)}
+                />
+              ))}
+          </AnimatePresence>
         </div>
-      </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-14">
-        {CATEGORY_STRIP.map((item, idx) => (
-          <div
-            key={idx}
-            className="bg-white dark:bg-zinc-900 rounded-2xl p-5 border border-zinc-100 dark:border-zinc-800 shadow-sm hover:shadow-md transition-shadow duration-300 flex flex-col sm:flex-row sm:items-center gap-4"
+        {!isLoading && filteredRestaurants.length === 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="flex flex-col items-center justify-center py-20 text-center max-w-sm mx-auto"
           >
-            <div className="w-12 h-12 rounded-xl bg-red-50 dark:bg-red-950/40 text-[#E23744] flex items-center justify-center text-lg shrink-0">
-              {item.icon}
+            <div className="w-16 h-16 rounded-full bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-zinc-400 dark:text-zinc-500 mb-4 text-xl">
+              <FiFilter />
             </div>
-            <div>
-              <h3 className="font-bold text-zinc-900 dark:text-white text-sm">{item.title}</h3>
-              <p className="text-xs text-zinc-400 dark:text-zinc-500 mt-0.5">{item.desc}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 ">
-        <AnimatePresence mode="popLayout">
-          {isLoading
-            ? Array.from({ length: 8 }).map((_, idx) => (
-              <SkeletonCard key={`skeleton-${idx}`} />
-            ))
-            : filteredRestaurants.map((shop, index) => (
-              <RestaurantCard
-                key={shop._id || index}
-                shop={shop}
-                index={index}
-                municipality={municipality}
-                isFavorite={!!favorites[shop._id || index]}
-                onToggleFavorite={() => toggleFavorite(shop._id || index)}
-              />
-            ))}
-        </AnimatePresence>
-      </div>
-
-      {!isLoading && filteredRestaurants.length === 0 && (
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="flex flex-col items-center justify-center py-20 text-center max-w-sm mx-auto"
-        >
-          <div className="w-16 h-16 rounded-full bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-zinc-400 dark:text-zinc-500 mb-4 text-xl">
-            <FiFilter />
-          </div>
-          <h2 className="text-xl font-bold text-zinc-900 dark:text-white">
-            No restaurants match
-          </h2>
-          <p className="text-zinc-400 dark:text-zinc-500 text-sm mt-1">
-            We couldn't find anything matching your filters. Try adjusting your
-            search query or criteria.
-          </p>
-        </motion.div>
-      )}
+            <h2 className="text-xl font-bold text-zinc-900 dark:text-white">
+              No restaurants match
+            </h2>
+            <p className="text-zinc-400 dark:text-zinc-500 text-sm mt-1">
+              We couldn't find anything matching your filters. Try adjusting your
+              search query or criteria.
+            </p>
+          </motion.div>
+        )}
       </div>
     </div>
   );
@@ -445,6 +445,7 @@ const SkeletonCard = () => {
 const RestaurantCard = ({
   shop,
   municipality,
+  goldEnabled = true,
   isFavorite,
   onToggleFavorite,
 }) => {
@@ -473,11 +474,10 @@ const RestaurantCard = ({
         layout: { type: "spring", stiffness: 500, damping: 40 },
       }}
       whileHover={{ y: isOffline ? 0 : -6 }}
-      className={`group bg-white dark:bg-zinc-900 rounded-3xl overflow-hidden border ${
-        isOffline
+      className={`group bg-white dark:bg-zinc-900 rounded-3xl overflow-hidden border ${isOffline
           ? "border-rose-200 dark:border-rose-950/40 opacity-90"
           : "border-zinc-100 dark:border-zinc-800 hover:border-orange-300 dark:hover:border-zinc-700"
-      } shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col h-full`}
+        } shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col h-full`}
     >
       <div
         className="relative h-52 overflow-hidden bg-zinc-100 dark:bg-zinc-800 shrink-0 cursor-pointer"
@@ -488,9 +488,8 @@ const RestaurantCard = ({
             src={shop.image}
             alt={shop.name}
             loading="lazy"
-            className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out ${
-              isOffline ? "grayscale contrast-75 brightness-75" : ""
-            }`}
+            className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out ${isOffline ? "grayscale contrast-75 brightness-75" : ""
+              }`}
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-zinc-800 to-zinc-900 text-zinc-400 text-3xl font-black">
@@ -559,7 +558,7 @@ const RestaurantCard = ({
                 ⭐ Official Franchise
               </span>
             )}
-            {shop.isGoldPartner !== false && (
+            {goldEnabled && shop.isGoldPartner !== false && (
               <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wider text-amber-950 dark:text-amber-300 bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-300 dark:bg-none dark:bg-zinc-950/90 backdrop-blur-xs px-2 py-0.5 rounded-full border border-amber-400 dark:border-amber-400/60 shadow-xs">
                 <FaCrown size={9} className="text-amber-900 dark:text-amber-400" />
                 GOLD{Number(shop.goldExtraDiscountPercent ?? 10) > 0 ? ` • ${Number(shop.goldExtraDiscountPercent ?? 10)}% OFF` : ""}
@@ -633,11 +632,10 @@ const RestaurantCard = ({
           </div>
 
           <button
-            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold transition-all duration-300 shadow-md group/btn cursor-pointer ${
-              isOffline
+            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold transition-all duration-300 shadow-md group/btn cursor-pointer ${isOffline
                 ? "bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900 shadow-none hover:bg-rose-100"
                 : "bg-[#E23744] hover:bg-[#d02835] text-white shadow-[#E23744]/20"
-            }`}
+              }`}
             onClick={() => navigate(`/menu/${shop._id}`)}
           >
             {isOffline ? "Closed • View" : "View Menu"}

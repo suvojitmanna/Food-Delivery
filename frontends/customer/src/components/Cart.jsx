@@ -209,7 +209,7 @@ const Cart = () => {
       closeTime: shop?.closeTime || "22:00",
       minLeadMinutes: getDynamicLeadMinutes(shop),
     });
-  }, [deliveryMode, selectedSchedule, shop?.openTime, shop?.closeTime]);
+  }, [deliveryMode, selectedSchedule, shop]);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -600,8 +600,8 @@ const Cart = () => {
         description: "Food Order Payment",
         order_id: data.razorpay.orderId,
         prefill: {
-          name: selectedAddress?.name || "",
-          contact: selectedAddress?.phone || "",
+          name: selectedAddress?.receiverName || selectedAddress?.name || "",
+          contact: selectedAddress?.mobileNumber || selectedAddress?.phone || "",
         },
         theme: {
           color: "#00a63e",
@@ -916,87 +916,86 @@ const Cart = () => {
                     const { hasDailyLimit, remaining, isOutOfStock } = getLiveItemStock(item);
                     const reachedMax = hasDailyLimit && Number(item.quantity || 0) >= remaining;
                     return (
-                    <motion.div
-                      key={item._id}
-                      layout
-                      className="flex flex-col gap-2"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-start gap-2.5 sm:gap-3 flex-1 min-w-0">
-                          {item.image && (
-                            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden shrink-0 border border-gray-100 dark:border-zinc-800 bg-gray-50 dark:bg-zinc-800">
-                              <img
-                                src={item.image}
-                                alt={item.name}
-                                className="w-full h-full object-cover"
-                              />
-                            </div>
-                          )}
-                          <div className="flex-1 min-w-0">
-                            <div className="flex mt-1 items-center gap-1.5">
-                              <VegIcon size={10} />
-                              <h4 className="font-semibold text-gray-800 dark:text-zinc-100 text-xs sm:text-sm leading-snug truncate">
-                                {item.name}
-                              </h4>
-                            </div>
-                            {item.addons && (
-                              <p className="text-gray-400 dark:text-zinc-500 text-[11px] sm:text-xs mt-0.5 truncate">
-                                {item.addons}
-                              </p>
+                      <motion.div
+                        key={item._id}
+                        layout
+                        className="flex flex-col gap-2"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-start gap-2.5 sm:gap-3 flex-1 min-w-0">
+                            {item.image && (
+                              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden shrink-0 border border-gray-100 dark:border-zinc-800 bg-gray-50 dark:bg-zinc-800">
+                                <img
+                                  src={item.image}
+                                  alt={item.name}
+                                  className="w-full h-full object-cover"
+                                />
+                              </div>
                             )}
-                            {isOutOfStock ? (
-                              <p className="text-[11px] font-bold text-rose-600 dark:text-rose-400 mt-0.5">
-                                Sold out today — remove item to proceed
+                            <div className="flex-1 min-w-0">
+                              <div className="flex mt-1 items-center gap-1.5">
+                                <VegIcon size={10} />
+                                <h4 className="font-semibold text-gray-800 dark:text-zinc-100 text-xs sm:text-sm leading-snug truncate">
+                                  {item.name}
+                                </h4>
+                              </div>
+                              {item.addons && (
+                                <p className="text-gray-400 dark:text-zinc-500 text-[11px] sm:text-xs mt-0.5 truncate">
+                                  {item.addons}
+                                </p>
+                              )}
+                              {isOutOfStock ? (
+                                <p className="text-[11px] font-bold text-rose-600 dark:text-rose-400 mt-0.5">
+                                  Sold out today — remove item to proceed
+                                </p>
+                              ) : hasDailyLimit && (remaining <= 5 || Number(item.quantity || 0) > remaining) ? (
+                                <p className="text-[11px] font-bold text-amber-600 dark:text-amber-400 mt-0.5">
+                                  Only {remaining} left today
+                                </p>
+                              ) : null}
+                              <p className="font-bold text-xs sm:text-sm text-gray-800 dark:text-zinc-200 mt-1 sm:hidden">
+                                ₹{(item.price * item.quantity).toLocaleString("en-IN")}
                               </p>
-                            ) : hasDailyLimit && (remaining <= 5 || Number(item.quantity || 0) > remaining) ? (
-                              <p className="text-[11px] font-bold text-amber-600 dark:text-amber-400 mt-0.5">
-                                Only {remaining} left today
-                              </p>
-                            ) : null}
-                            <p className="font-bold text-xs sm:text-sm text-gray-800 dark:text-zinc-200 mt-1 sm:hidden">
+                            </div>
+                          </div>
+
+                          <div className="flex flex-col items-end gap-1.5 shrink-0">
+                            <div className="flex items-center bg-[#FFF1F2] dark:bg-red-950/40 border border-[#F43F5E] dark:border-red-900/50 rounded-lg overflow-hidden shadow-xs h-7 sm:h-8">
+                              <button
+                                onClick={() =>
+                                  dispatch(
+                                    removeFromCart({ shopId, itemId: item._id }),
+                                  )
+                                }
+                                className="w-7 sm:w-8 h-full flex items-center justify-center text-[#E23744] active:bg-red-100 dark:active:bg-red-900/50 transition-colors cursor-pointer"
+                              >
+                                {item.quantity === 1 ? (
+                                  <FiTrash2 size={13} />
+                                ) : (
+                                  <FiMinus size={13} />
+                                )}
+                              </button>
+                              <span className="font-bold text-xs sm:text-sm text-[#E23744] w-5 sm:w-6 text-center">
+                                {item.quantity}
+                              </span>
+                              <button
+                                onClick={() => handleIncrementCartItem(item)}
+                                disabled={isOutOfStock || reachedMax}
+                                className={`w-7 sm:w-8 h-full flex items-center justify-center transition-colors ${isOutOfStock || reachedMax
+                                    ? "text-gray-300 dark:text-zinc-600 cursor-not-allowed"
+                                    : "text-[#E23744] active:bg-red-100 dark:active:bg-red-900/50 cursor-pointer"
+                                  }`}
+                              >
+                                <FiPlus size={13} />
+                              </button>
+                            </div>
+                            <p className="hidden sm:block font-bold text-sm text-gray-800 dark:text-zinc-200">
                               ₹{(item.price * item.quantity).toLocaleString("en-IN")}
                             </p>
                           </div>
                         </div>
-
-                        <div className="flex flex-col items-end gap-1.5 shrink-0">
-                          <div className="flex items-center bg-[#FFF1F2] dark:bg-red-950/40 border border-[#F43F5E] dark:border-red-900/50 rounded-lg overflow-hidden shadow-xs h-7 sm:h-8">
-                            <button
-                              onClick={() =>
-                                dispatch(
-                                  removeFromCart({ shopId, itemId: item._id }),
-                                )
-                              }
-                              className="w-7 sm:w-8 h-full flex items-center justify-center text-[#E23744] active:bg-red-100 dark:active:bg-red-900/50 transition-colors cursor-pointer"
-                            >
-                              {item.quantity === 1 ? (
-                                <FiTrash2 size={13} />
-                              ) : (
-                                <FiMinus size={13} />
-                              )}
-                            </button>
-                            <span className="font-bold text-xs sm:text-sm text-[#E23744] w-5 sm:w-6 text-center">
-                              {item.quantity}
-                            </span>
-                            <button
-                              onClick={() => handleIncrementCartItem(item)}
-                              disabled={isOutOfStock || reachedMax}
-                              className={`w-7 sm:w-8 h-full flex items-center justify-center transition-colors ${
-                                isOutOfStock || reachedMax
-                                  ? "text-gray-300 dark:text-zinc-600 cursor-not-allowed"
-                                  : "text-[#E23744] active:bg-red-100 dark:active:bg-red-900/50 cursor-pointer"
-                              }`}
-                            >
-                              <FiPlus size={13} />
-                            </button>
-                          </div>
-                          <p className="hidden sm:block font-bold text-sm text-gray-800 dark:text-zinc-200">
-                            ₹{(item.price * item.quantity).toLocaleString("en-IN")}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="border-b border-gray-100 dark:border-zinc-800 border-dashed mt-2"></div>
-                    </motion.div>
+                        <div className="border-b border-gray-100 dark:border-zinc-800 border-dashed mt-2"></div>
+                      </motion.div>
                     );
                   })}
                 </AnimatePresence>
@@ -1410,7 +1409,7 @@ const Cart = () => {
                           <p className="text-xs font-black text-amber-900 dark:text-amber-300">
                             {goldPerks.potentialTotalSaving > 0
                               ? `Save ₹${goldPerks.potentialTotalSaving} on this order with Gold`
-                              : "Get Free Delivery on ₹199+ with Vingo Gold"}
+                              : `Get Free Delivery on ₹${goldPerks.minOrderValue}+ with Vingo Gold`}
                           </p>
                           <p className="text-[11px] text-amber-800/90 dark:text-zinc-300 truncate">
                             Unlimited free delivery within {goldPerks.maxFreeDeliveryKm} km + extra discounts
@@ -1560,13 +1559,12 @@ const Cart = () => {
                         onClick={() => {
                           if (!isDisabled) setPaymentMethod(m);
                         }}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                          isDisabled
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${isDisabled
                             ? "bg-gray-100 dark:bg-zinc-800/60 text-gray-400 dark:text-zinc-600 line-through cursor-not-allowed opacity-70"
                             : effectivePaymentMethod === m
                               ? "bg-green-600 text-white shadow-xs cursor-pointer"
                               : "bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 hover:bg-gray-200 dark:hover:bg-zinc-700 cursor-pointer"
-                        }`}
+                          }`}
                       >
                         {m === "COD" ? "Cash" : "Online"}
                       </button>
@@ -1735,13 +1733,12 @@ const Cart = () => {
                         setPaymentMethod(method);
                         setShowPaymentMenu(false);
                       }}
-                      className={`w-full flex items-center justify-between px-3 py-3 rounded-xl transition-colors ${
-                        isDisabled
+                      className={`w-full flex items-center justify-between px-3 py-3 rounded-xl transition-colors ${isDisabled
                           ? "text-gray-400 dark:text-zinc-600 cursor-not-allowed opacity-70"
                           : effectivePaymentMethod === method
                             ? "bg-red-50/50 dark:bg-red-950/40 text-[#E23744] dark:text-red-400 cursor-pointer"
                             : "text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-800 cursor-pointer"
-                      }`}
+                        }`}
                     >
                       <div className="text-left">
                         <span className="font-bold text-sm block">

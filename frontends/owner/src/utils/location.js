@@ -33,137 +33,7 @@ export const calculateDistance = (lat1, lon1, lat2, lon2) => {
   return R * c;
 };
 
-export const extractUserCoordinates = (source) => {
-  let coords = null;
-
-  if (Array.isArray(source) && source.length >= 2) {
-    const lng = Number(source[0]);
-    const lat = Number(source[1]);
-    if (Number.isFinite(lng) && Number.isFinite(lat) && (Math.abs(lng) > 0.0001 || Math.abs(lat) > 0.0001)) {
-      coords = [lng, lat];
-    }
-  } else if (source && typeof source === "object") {
-    if (Array.isArray(source.coordinates) && source.coordinates.length >= 2) {
-      const lng = Number(source.coordinates[0]);
-      const lat = Number(source.coordinates[1]);
-      if (Number.isFinite(lng) && Number.isFinite(lat)) {
-        coords = [lng, lat];
-      }
-    } else if (source.longitude != null && source.latitude != null) {
-      coords = [Number(source.longitude), Number(source.latitude)];
-    } else if (source.lng != null && source.lat != null) {
-      coords = [Number(source.lng), Number(source.lat)];
-    } else if (source.location) {
-      return extractUserCoordinates(source.location);
-    }
-  }
-
-  if (!coords) {
-    try {
-      const saved = localStorage.getItem("selectedLocation");
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed.longitude != null && parsed.latitude != null) {
-          coords = [Number(parsed.longitude), Number(parsed.latitude)];
-        } else if (Array.isArray(parsed.coordinates) && parsed.coordinates.length >= 2) {
-          coords = [Number(parsed.coordinates[0]), Number(parsed.coordinates[1])];
-        }
-      }
-    } catch {
-      coords = null;
-    }
-  }
-
-  return coords;
-};
-
-export const extractShopCoordinates = (shop) => {
-  if (!shop) return null;
-
-  const lat = shop?.location?.latitude ?? shop?.location?.lat ?? shop?.latitude ?? shop?.lat;
-  const lng = shop?.location?.longitude ?? shop?.location?.lng ?? shop?.longitude ?? shop?.lng;
-
-  if (Number.isFinite(Number(lat)) && Number.isFinite(Number(lng))) {
-    return [Number(lat), Number(lng)];
-  }
-
-  if (Array.isArray(shop?.location?.coordinates) && shop.location.coordinates.length >= 2) {
-    const geoLng = Number(shop.location.coordinates[0]);
-    const geoLat = Number(shop.location.coordinates[1]);
-    if (Number.isFinite(geoLat) && Number.isFinite(geoLng)) {
-      return [geoLat, geoLng];
-    }
-  }
-
-  return null;
-};
-
-export const calculateDeliveryFee = (distanceKm) => {
-  if (!Number.isFinite(distanceKm) || distanceKm <= 0) return 25;
-  if (distanceKm <= 3) return 25;
-  const extraKm = distanceKm - 3;
-  return Math.round(25 + extraKm * 10);
-};
-
-export const calculateShopsDeliveryMetrics = (shops, userCoordinates) => {
-  if (!shops || !Array.isArray(shops)) return [];
-
-  const resolvedUserCoords = extractUserCoordinates(userCoordinates);
-  const userLng = resolvedUserCoords?.[0];
-  const userLat = resolvedUserCoords?.[1];
-
-  return shops.map((shop) => {
-    const shopCoords = extractShopCoordinates(shop);
-    const shopLat = shopCoords?.[0];
-    const shopLng = shopCoords?.[1];
-
-    const prepTime = Number(shop.preparationTime) || 15;
-    const bufferTime = 5;
-    const minsPerKm = 3;
-    let dynamicTime = Number(shop.deliveryTime) || 30;
-    let displayDistance = null;
-    let distanceKmVal = null;
-    let fee = 25;
-
-    if (
-      Number.isFinite(userLat) &&
-      Number.isFinite(userLng) &&
-      Number.isFinite(shopLat) &&
-      Number.isFinite(shopLng)
-    ) {
-      const distanceKm = calculateDistance(userLat, userLng, shopLat, shopLng);
-
-      if (distanceKm !== null) {
-        distanceKmVal = Number(distanceKm.toFixed(1));
-        const distanceMeters = Math.round(distanceKm * 1000);
-
-        if (distanceMeters <= 50) {
-          displayDistance = "Nearby (<100 m)";
-        } else if (distanceKm < 1) {
-          displayDistance = `${distanceMeters} m`;
-        } else {
-          displayDistance = `${distanceKm.toFixed(1)} km`;
-        }
-
-        const travelTime = distanceKm * minsPerKm;
-        const estimatedTime = Math.ceil(prepTime + travelTime + bufferTime);
-
-        dynamicTime = Math.min(Math.max(estimatedTime, prepTime), 120);
-        fee = calculateDeliveryFee(distanceKm);
-      }
-    }
-
-    return {
-      ...shop,
-      deliveryTime: dynamicTime,
-      distance: displayDistance,
-      distanceKm: distanceKmVal,
-      deliveryFee: fee,
-    };
-  });
-};
-
-export const saveSelectedLocation = (locationData) => {
+const saveSelectedLocation = (locationData) => {
   if (!locationData) return null;
 
   const lat = Number(locationData.latitude ?? locationData.lat ?? locationData.coordinates?.[1]);
@@ -199,7 +69,7 @@ export const saveSelectedLocation = (locationData) => {
   return normalized;
 };
 
-export const reverseGeocodeCoordinates = async (latitude, longitude, apiKey) => {
+const reverseGeocodeCoordinates = async (latitude, longitude, apiKey) => {
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
     throw new Error("Invalid latitude or longitude provided.");
   }

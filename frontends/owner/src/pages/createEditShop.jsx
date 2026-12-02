@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState, useMemo } from "react";
 import { FaUtensils, FaCrown } from "react-icons/fa6";
 import { IoArrowBackOutline } from "react-icons/io5";
-import { FiCheck, FiSun, FiMoon, FiCheckCircle, FiPlus, FiArrowRight, FiRotateCcw } from "react-icons/fi";
+import { FiCheck, FiCheckCircle, FiPlus, FiArrowRight, FiRotateCcw } from "react-icons/fi";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import axios from "axios";
 import { glassToast, serverUrl } from "../config";
 import { setMyShopData, setMyShops } from "../redux/ownerSlice";
-import { toggleTheme } from "../redux/userSlice";
 import {
   DRAFT_KEYS,
   clearDraft,
@@ -1264,9 +1263,7 @@ const CreateEditShop = () => {
   const shopIdParam = searchParams.get("shopId");
 
   const { myShopData, myShops } = useSelector((state) => state.owner);
-  const { userData, city, theme } = useSelector((state) => state.user);
-  const navigate = useNavigate();
-  const dispatch = useDispatch();
+  const { userData, city } = useSelector((state) => state.user);
 
   const isNewMode =
     modeParam === "new" || (!myShopData && (!myShops || myShops.length === 0));

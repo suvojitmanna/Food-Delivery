@@ -15,7 +15,6 @@ import {
   FiSun,
   FiMoon,
   FiDollarSign,
-  FiTag,
   FiCrosshair,
   FiCheck,
   FiMail,

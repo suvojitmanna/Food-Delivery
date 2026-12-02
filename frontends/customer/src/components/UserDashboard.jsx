@@ -16,7 +16,8 @@ const UserDashboard = () => {
   const navigate = useNavigate();
 
   const userState = useSelector((state) => state.user);
-  const { userData } = useSelector((state) => state.user);
+  const { userData, platformSettings } = useSelector((state) => state.user);
+  const goldEnabled = platformSettings?.goldConfig?.enabled !== false;
 
   const [dashboardSearch, setDashboardSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
@@ -196,7 +197,7 @@ const UserDashboard = () => {
       );
     }
 
-    if (selectedGoldOnly) {
+    if (goldEnabled && selectedGoldOnly) {
       result = result.filter((shop) => shop.isGoldPartner !== false);
     }
 
@@ -245,6 +246,7 @@ const UserDashboard = () => {
     selectedDeliveryTime,
     selectedVeg,
     selectedGoldOnly,
+    goldEnabled,
     selectedSort,
   ]);
 
@@ -300,6 +302,7 @@ const UserDashboard = () => {
           setSelectedVeg={setSelectedVeg}
           selectedGoldOnly={selectedGoldOnly}
           setSelectedGoldOnly={setSelectedGoldOnly}
+          goldEnabled={goldEnabled}
           openFilter={openFilter}
           setOpenFilter={setOpenFilter}
           hasActiveFilters={hasActiveFilters}

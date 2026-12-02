@@ -1,8 +1,15 @@
-import crypto from "crypto";
 import User from "../models/user.model.js";
-import DeliverAssignment from "../models/deliveryAssignment.model.js";
 import uploadOnCloudinary from "../utils/cloudinary.js";
 import { sendDeliveryContactEmailOtp } from "../utils/mail.js";
+import { createUserController } from "../../../shared/controllers/user.controller.js";
+import {
+  generateNumericOtp,
+  timingSafeEqualStr,
+} from "../../../shared/utils/cryptoUtils.js";
+import { sanitizeUser } from "../../../shared/utils/sanitize.js";
+import { isProduction } from "../../../shared/config/env.js";
+
+const baseUserController = createUserController({ serviceRole: "deliveryBoy" });
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_REGEX = /^\d{10}$/;
@@ -51,8 +58,11 @@ const parseListField = (value, fallback = []) => {
       if (Array.isArray(parsed)) {
         return parsed.map((v) => String(v).trim()).filter(Boolean);
       }
-    } catch (e) {
-      console.log(e);
+    } catch {
+      return trimmed
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean);
     }
     return trimmed
       .split(",")
@@ -129,8 +139,7 @@ const uploadDeliveryDocs = async (req, existingDocs = {}) => {
 
 export const getCurrentUser = async (req, res) => {
   try {
-    const userId = req.user._id;
-
+    const userId = req.user?._id || req.userId;
     if (!userId) {
       return res.status(404).json({
         success: false,
@@ -138,176 +147,34 @@ export const getCurrentUser = async (req, res) => {
       });
     }
 
-    const user = await User.findById(userId)
-      .select("-password")
-      .populate("deliveryVerifiedBy", "fullName email");
-
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        message: "User not found",
-      });
-    }
-
-    return res.status(200).json({
-      success: true,
-      user,
-    });
-  } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: `get current user error ${error.message}`,
-    });
-  }
-};
-
-export const updateRole = async (req, res) => {
-  try {
-    const { role, mobile } = req.body;
-
-    const user = await User.findById(req.userId);
-
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        message: "User not found",
-      });
-    }
-    user.role = role;
-    if (mobile) {
-      const exists = await User.findOne({
-        mobile,
-        _id: { $ne: user._id },
-      });
-
-      if (exists) {
-        return res.status(400).json({
-          success: false,
-          message: "Mobile number already exists",
-        });
-      }
-
-      user.mobile = mobile;
-    }
-    if (user.authType === "google") {
-      if (user.mobile) {
-        user.isProfileComplete = true;
-      }
-    } else {
-      user.isProfileComplete = true;
-    }
-
-    await user.save();
-
-    return res.status(200).json({
-      success: true,
-      user,
-    });
-  } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: error.message,
-    });
-  }
-};
-
-export const updateUserLocation = async (req, res) => {
-  try {
-    const { lat, lon } = req.body;
-
-    if (lat == null || lon == null) {
-      return res.status(400).json({
-        success: false,
-        message: "Latitude and longitude are required.",
-      });
-    }
-    if (lat < -90 || lat > 90 || lon < -180 || lon > 180) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid latitude or longitude.",
-      });
-    }
-
-    const user = await User.findByIdAndUpdate(
-      req.user._id,
-      {
-        location: {
-          type: "Point",
-          coordinates: [Number(lon), Number(lat)],
-        },
-      },
-      {
-        returnDocument: "after",
-        runValidators: true,
-      },
+    const user = await User.findById(userId).populate(
+      "deliveryVerifiedBy",
+      "fullName email",
     );
 
     if (!user) {
       return res.status(404).json({
         success: false,
-        message: "User not found.",
+        message: "User not found",
       });
-    }
-
-    const io = req.app.get("io");
-    if (io && user.role === "deliveryBoy") {
-      try {
-        const activeAssignment = await DeliverAssignment.findOne({
-          assignedTo: user._id,
-          status: "assigned",
-        }).populate({
-          path: "order",
-          populate: { path: "user", select: "socketId _id" },
-        });
-
-        if (activeAssignment?.order) {
-          const customerSocketId = activeAssignment.order.user?.socketId;
-          const customerUserId = activeAssignment.order.user?._id?.toString();
-          const locationPayload = {
-            orderId: activeAssignment.order._id.toString(),
-            shopOrderId: activeAssignment.shopOrderId.toString(),
-            deliveryBoyId: user._id.toString(),
-            location: {
-              lat: Number(lat),
-              lon: Number(lon),
-            },
-            timestamp: new Date(),
-          };
-
-          if (customerSocketId) {
-            io.to(customerSocketId).emit(
-              "delivery-boy-location",
-              locationPayload,
-            );
-          }
-          if (customerUserId) {
-            io.to(customerUserId).emit(
-              "delivery-boy-location",
-              locationPayload,
-            );
-          }
-          io.to(`order_${activeAssignment.order._id}`).emit(
-            "delivery-boy-location",
-            locationPayload,
-          );
-        }
-      } catch (broadcastErr) {
-        console.error("Live location broadcast error:", broadcastErr);
-      }
     }
 
     return res.status(200).json({
       success: true,
-      message: "Location updated successfully.",
-      location: user.location,
+      user: sanitizeUser(user, { includeKyc: true }),
     });
   } catch (error) {
     return res.status(500).json({
       success: false,
-      message: error.message,
+      message: isProduction()
+        ? "Failed to load user"
+        : `get current user error ${error.message}`,
     });
   }
 };
+
+export const updateRole = baseUserController.updateRole;
+export const updateUserLocation = baseUserController.updateUserLocation;
 
 export const submitDeliveryPartnerOnboarding = async (req, res) => {
   try {
@@ -648,9 +515,10 @@ export const submitDeliveryPartnerOnboarding = async (req, res) => {
 
     await user.save();
 
-    const safeUser = await User.findById(user._id)
+    const safeUserDoc = await User.findById(user._id)
       .select("-password")
       .populate("deliveryVerifiedBy", "fullName email");
+    const safeUser = sanitizeUser(safeUserDoc, { includeKyc: true });
 
     const io = req.app.get("io");
     if (io) {
@@ -713,7 +581,7 @@ export const toggleDeliveryDutyStatus = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      user,
+      user: sanitizeUser(user, { includeKyc: true }),
       isDutyOnline: user.isDutyOnline,
       message: user.isDutyOnline
         ? "You are now ON DUTY and visible for nearby delivery requests!"
@@ -746,7 +614,7 @@ export const sendDeliveryContactEmailOtpCode = async (req, res) => {
       });
     }
 
-    const otp = crypto.randomInt(100000, 999999).toString();
+    const otp = generateNumericOtp(6);
     user.businessEmailOtp = {
       email: cleanEmail,
       otp,
@@ -795,7 +663,9 @@ export const verifyDeliveryContactEmailOtpCode = async (req, res) => {
       });
     }
 
-    const user = await User.findById(req.user._id);
+    const user = await User.findById(req.user._id).select(
+      "+businessEmailOtp.otp +businessEmailOtp.expiresAt",
+    );
     if (!user) {
       return res.status(404).json({
         success: false,
@@ -808,7 +678,7 @@ export const verifyDeliveryContactEmailOtpCode = async (req, res) => {
       !challenge ||
       !challenge.otp ||
       challenge.email !== cleanEmail ||
-      challenge.otp !== cleanOtp
+      !timingSafeEqualStr(challenge.otp, cleanOtp)
     ) {
       return res.status(400).json({
         success: false,
@@ -844,7 +714,7 @@ export const verifyDeliveryContactEmailOtpCode = async (req, res) => {
     };
     await user.save();
 
-    const safeUser = await User.findById(user._id).select("-password");
+    const safeUser = sanitizeUser(user, { includeKyc: true });
 
     return res.status(200).json({
       success: true,

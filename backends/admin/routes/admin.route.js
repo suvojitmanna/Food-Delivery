@@ -28,6 +28,8 @@ import {
   getPlatformSettings,
   updatePlatformSettings,
   getAdminGoldOverview,
+  grantOrExtendGoldMember,
+  updateGoldMemberStatus,
 } from "../controllers/admin.controller.js";
 
 const adminRouter = express.Router();
@@ -36,6 +38,8 @@ adminRouter.use(isAuth);
 
 adminRouter.get("/overview", getAdminOverview);
 adminRouter.get("/gold", getAdminGoldOverview);
+adminRouter.post("/gold/members", grantOrExtendGoldMember);
+adminRouter.put("/gold/members/:userId", updateGoldMemberStatus);
 adminRouter.get("/settings", getPlatformSettings);
 adminRouter.put("/settings", updatePlatformSettings);
 

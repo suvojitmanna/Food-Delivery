@@ -2,7 +2,6 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   FiMapPin,
-  FiPlus,
   FiCheck,
   FiEdit2,
   FiClock,
@@ -10,16 +9,11 @@ import {
   FiPower,
   FiTag,
   FiDollarSign,
-  FiVolume2,
-  FiVolumeX,
   FiArrowRight,
-  FiChevronDown,
-  FiChevronUp,
 } from "react-icons/fi";
-import { FaCrown, FaStore } from "react-icons/fa6";
-import { MdStorefront } from "react-icons/md";
+import { FaStore } from "react-icons/fa6";
 import axios from "axios";
-import { serverUrl, glassToast, playNotificationSound } from "../../config";
+import { serverUrl, glassToast } from "../../config";
 import { useDispatch, useSelector } from "react-redux";
 import { updateShopStatus } from "../../redux/ownerSlice";
 import socket from "../../socket";
@@ -45,9 +39,7 @@ const AllShopsSection = ({
 
   const [togglingShopId, setTogglingShopId] = useState(null);
   const [togglingRushId, setTogglingRushId] = useState(null);
-  const [soundEnabled, setSoundEnabled] = useState(true);
   const [statusModalShop, setStatusModalShop] = useState(null);
-  const [showAllOutletsGrid, setShowAllOutletsGrid] = useState(true);
 
   const shopsList =
     Array.isArray(myShops) && myShops.length > 0
@@ -55,10 +47,6 @@ const AllShopsSection = ({
       : activeShop
       ? [activeShop]
       : [];
-
-  const onlineCount = shopsList.filter((s) => s.isOpen !== false).length;
-  const offlineCount = shopsList.length - onlineCount;
-  const rushCount = shopsList.filter((s) => s.rushMode === true).length;
 
   const getActiveOrdersCountForShop = (shopId) => {
     if (!Array.isArray(myOrders) || !shopId) return 0;
@@ -189,14 +177,13 @@ const AllShopsSection = ({
   return (
     <motion.div variants={itemVariants} className="w-full flex flex-col gap-4">
       <AnimatePresence initial={false}>
-        {showAllOutletsGrid && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.2 }}
-            className="grid grid-cols-1 lg:grid-cols-2 gap-4 overflow-hidden"
-          >
+        <motion.div
+          initial={{ opacity: 0, height: 0 }}
+          animate={{ opacity: 1, height: "auto" }}
+          exit={{ opacity: 0, height: 0 }}
+          transition={{ duration: 0.2 }}
+          className="grid grid-cols-1 lg:grid-cols-2 gap-4 overflow-hidden"
+        >
             {shopsList.map((shop) => {
               const isActive = shop._id?.toString() === activeShop?._id?.toString();
               const isVerified = !["draft", "under_review", "rejected"].includes(
@@ -433,8 +420,7 @@ const AllShopsSection = ({
                 </motion.div>
               );
             })}
-          </motion.div>
-        )}
+        </motion.div>
       </AnimatePresence>
 
       <AnimatePresence>

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { FiTag, FiZap, FiVolume2, FiVolumeX, FiCheck, FiPower } from "react-icons/fi";
+import { FiTag, FiZap, FiVolume2, FiVolumeX, FiPower } from "react-icons/fi";
 import { FaCrown } from "react-icons/fa6";
 import axios from "axios";
 import { serverUrl, glassToast, playNotificationSound } from "../../config";

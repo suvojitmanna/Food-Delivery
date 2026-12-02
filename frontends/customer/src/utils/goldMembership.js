@@ -1,4 +1,4 @@
-export const DEFAULT_GOLD_PLANS = [
+const DEFAULT_GOLD_PLANS = [
   {
     id: "gold_1m",
     name: "1 Month Gold",
@@ -40,21 +40,63 @@ export const DEFAULT_GOLD_CONFIG = {
   plans: DEFAULT_GOLD_PLANS,
 };
 
+const normalizeGoldPlan = (plan = {}, fallback = {}) => {
+  const id = String(plan.id || fallback.id || "").trim();
+  if (!id) return null;
+  const price = Math.max(
+    1,
+    Math.round(Number(plan.price ?? fallback.price ?? 99) || 99),
+  );
+  const rawOriginal = Number(
+    plan.originalPrice ?? fallback.originalPrice ?? price * 2,
+  );
+  const originalPrice =
+    Number.isFinite(rawOriginal) && rawOriginal >= price
+      ? Math.round(rawOriginal)
+      : price;
+  const durationDays = Math.max(
+    1,
+    Math.round(Number(plan.durationDays ?? fallback.durationDays ?? 90) || 90),
+  );
+  return {
+    id,
+    name: String(plan.name || fallback.name || id).trim(),
+    durationDays,
+    price,
+    originalPrice,
+    badge: String(plan.badge ?? fallback.badge ?? "").trim(),
+    tagline: String(plan.tagline ?? fallback.tagline ?? "").trim(),
+    isActive: plan.isActive !== false,
+  };
+};
+
 export const normalizeGoldConfig = (rawConfig = {}) => {
   const raw = rawConfig && typeof rawConfig === "object" ? rawConfig : {};
+  const fallbackMap = new Map(DEFAULT_GOLD_PLANS.map((p) => [p.id, p]));
+  const incomingPlans =
+    Array.isArray(raw.plans) && raw.plans.length > 0
+      ? raw.plans
+      : DEFAULT_GOLD_PLANS;
+  const normalizedPlans = incomingPlans
+    .map((p) => normalizeGoldPlan(p, fallbackMap.get(p?.id) || {}))
+    .filter(Boolean);
+
   return {
     enabled: raw.enabled !== false,
-    minOrderValue: Math.max(0, Math.round(Number(raw.minOrderValue ?? 199) || 0)),
+    minOrderValue: Math.max(
+      0,
+      Math.round(Number(raw.minOrderValue ?? 199) || 0),
+    ),
     maxFreeDeliveryKm: Math.max(1, Number(raw.maxFreeDeliveryKm ?? 7) || 7),
     rushVipPriority: raw.rushVipPriority !== false,
     dineOutDefaultDiscount: Math.max(
       0,
-      Math.min(60, Math.round(Number(raw.dineOutDefaultDiscount ?? 25) || 0))
+      Math.min(60, Math.round(Number(raw.dineOutDefaultDiscount ?? 25) || 0)),
     ),
     plans:
-      Array.isArray(raw.plans) && raw.plans.length > 0
-        ? raw.plans
-        : DEFAULT_GOLD_PLANS,
+      normalizedPlans.length > 0
+        ? normalizedPlans
+        : DEFAULT_GOLD_PLANS.map((p) => ({ ...p })),
   };
 };
 
@@ -73,23 +115,38 @@ export const sanitizeUserGold = (user, now = new Date()) => {
   const validExp = expDate && !Number.isNaN(expDate.getTime()) ? expDate : null;
   const daysRemaining =
     active && validExp
-      ? Math.max(1, Math.ceil((validExp.getTime() - now.getTime()) / (24 * 60 * 60 * 1000)))
+      ? Math.max(
+          1,
+          Math.ceil(
+            (validExp.getTime() - now.getTime()) / (24 * 60 * 60 * 1000),
+          ),
+        )
       : 0;
+
+  let status = "none";
+  if (active) {
+    status = "active";
+  } else if (gm.status === "cancelled") {
+    status = "cancelled";
+  } else if (validExp && validExp.getTime() <= now.getTime()) {
+    status = "expired";
+  }
 
   return {
     isActive: active,
     planId: gm.planId || "",
     planName: gm.planName || "",
-    status: active ? "active" : validExp && validExp <= now ? "expired" : gm.status || "none",
+    status,
     startedAt: gm.startedAt || null,
     expiresAt: validExp,
     daysRemaining,
+    autoRenew: Boolean(gm.autoRenew),
     totalSaved: Math.max(0, Math.round(Number(gm.totalSaved || 0))),
     goldOrdersCount: Math.max(0, Math.round(Number(gm.goldOrdersCount || 0))),
   };
 };
 
-export const resolveBaseDeliveryFee = (shopDeliveryFee, distanceKm = 0) => {
+const resolveBaseDeliveryFee = (shopDeliveryFee, distanceKm = 0) => {
   const explicit = Number(shopDeliveryFee);
   if (Number.isFinite(explicit) && explicit > 0) {
     return Math.round(explicit);
@@ -113,7 +170,10 @@ export const evaluateShopGoldBenefits = ({
   const safeDistance = Number(distanceKm);
   const hasDistance = Number.isFinite(safeDistance) && safeDistance > 0;
 
-  const baseDeliveryFee = resolveBaseDeliveryFee(shop?.deliveryFee, safeDistance);
+  const baseDeliveryFee = resolveBaseDeliveryFee(
+    shop?.deliveryFee,
+    safeDistance,
+  );
   const goldEnabled = config.enabled !== false;
   const userGoldActive = isUserGoldActive(user, now);
   const isGoldPartner = shop?.isGoldPartner !== false;
@@ -124,19 +184,33 @@ export const evaluateShopGoldBenefits = ({
   const meetsMinOrder = safeSubtotal >= minOrderValue;
 
   const freeDeliveryUnlocked =
-    goldEnabled && userGoldActive && isGoldPartner && meetsMinOrder && withinDistance;
+    goldEnabled &&
+    userGoldActive &&
+    isGoldPartner &&
+    meetsMinOrder &&
+    withinDistance;
 
   const effectiveDeliveryFee = freeDeliveryUnlocked ? 0 : baseDeliveryFee;
   const goldDeliverySaved = freeDeliveryUnlocked ? baseDeliveryFee : 0;
 
   const shopGoldDiscountPercent = isGoldPartner
-    ? Math.max(0, Math.min(30, Number(shop?.goldExtraDiscountPercent ?? 10) || 0))
+    ? Math.max(
+        0,
+        Math.min(30, Number(shop?.goldExtraDiscountPercent ?? 10) || 0),
+      )
     : 0;
-  const shopGoldDiscountCap = Math.max(0, Number(shop?.goldExtraDiscountMaxCap ?? 100) || 0);
-  const shopGoldMov = Math.max(minOrderValue, Number(shop?.goldMinOrderValue ?? minOrderValue) || 0);
+  const shopGoldDiscountCap = Math.max(
+    0,
+    Number(shop?.goldExtraDiscountMaxCap ?? 100) || 0,
+  );
+  const shopGoldMov = Math.max(
+    minOrderValue,
+    Number(shop?.goldMinOrderValue ?? minOrderValue) || 0,
+  );
 
   const computeExtraDiscount = (amount) => {
-    if (!isGoldPartner || shopGoldDiscountPercent <= 0 || amount < shopGoldMov) return 0;
+    if (!isGoldPartner || shopGoldDiscountPercent <= 0 || amount < shopGoldMov)
+      return 0;
     let raw = Math.round((amount * shopGoldDiscountPercent) / 100);
     if (shopGoldDiscountCap > 0) {
       raw = Math.min(raw, shopGoldDiscountCap);
@@ -144,12 +218,17 @@ export const evaluateShopGoldBenefits = ({
     return Math.min(raw, Math.round(amount));
   };
 
-  const potentialExtraDiscount = goldEnabled ? computeExtraDiscount(safeSubtotal) : 0;
+  const potentialExtraDiscount = goldEnabled
+    ? computeExtraDiscount(safeSubtotal)
+    : 0;
   const potentialDeliverySaving =
-    goldEnabled && isGoldPartner && meetsMinOrder && withinDistance ? baseDeliveryFee : 0;
+    goldEnabled && isGoldPartner && meetsMinOrder && withinDistance
+      ? baseDeliveryFee
+      : 0;
 
   const goldDiscount = userGoldActive ? potentialExtraDiscount : 0;
-  const isVipPriority = goldEnabled && userGoldActive && config.rushVipPriority !== false;
+  const isVipPriority =
+    goldEnabled && userGoldActive && config.rushVipPriority !== false;
 
   const shortfallForGold =
     goldEnabled && isGoldPartner && withinDistance && !meetsMinOrder

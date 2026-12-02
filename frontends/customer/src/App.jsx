@@ -4,6 +4,7 @@ import { Toaster } from "react-hot-toast";
 import { useDispatch, useSelector } from "react-redux";
 import { addMyOrder, setTheme, setPlatformSettings, updateUserGoldMembership, updateRealtimeOrderStatus, updateShopInMyCityStatus, updateItemInMyCityStock } from "./redux/userSlice";
 import { updateShopStatus, updateItemAvailability } from "./redux/ownerSlice";
+import { updateCartShopStatus } from "./redux/cartSlice";
 import { glassToast, playNotificationSound } from "./config";
 
 import Signup from "./pages/signup";
@@ -38,7 +39,7 @@ import socket from "./socket";
 
 const App = () => {
   const location = useLocation();
-  const { userData, city, userLoading, cityLoading, shopLoading, itemLoading, theme } =
+  const { userData, city, userLoading, shopLoading, itemLoading, theme } =
     useSelector((state) => state.user);
 
   useEffect(() => {
@@ -96,7 +97,10 @@ const App = () => {
   }, []);
 
   useEffect(() => {
-    if (!userData?._id) return;
+    if (!userData?._id) {
+      if (socket.connected) socket.disconnect();
+      return;
+    }
 
     const handleConnect = () => {
       socket.emit("identity", {
@@ -143,9 +147,32 @@ const App = () => {
     };
 
     const handleShopStatusUpdated = (data) => {
-      const { shopId, isOpen, rushMode, isCodEnabled, name } = data || {};
-      dispatch(updateShopInMyCityStatus({ shopId, isOpen, rushMode, isCodEnabled }));
-      dispatch(updateShopStatus({ shopId, isOpen, rushMode, isCodEnabled }));
+      const {
+        shopId,
+        isOpen,
+        rushMode,
+        isCodEnabled,
+        isGoldPartner,
+        goldExtraDiscountPercent,
+        goldExtraDiscountMaxCap,
+        goldMinOrderValue,
+        goldDineOutDiscountPercent,
+        name,
+      } = data || {};
+      const shopPatch = {
+        shopId,
+        ...(typeof isOpen === "boolean" ? { isOpen } : {}),
+        ...(typeof rushMode === "boolean" ? { rushMode } : {}),
+        ...(typeof isCodEnabled === "boolean" ? { isCodEnabled } : {}),
+        ...(typeof isGoldPartner === "boolean" ? { isGoldPartner } : {}),
+        ...(goldExtraDiscountPercent !== undefined ? { goldExtraDiscountPercent } : {}),
+        ...(goldExtraDiscountMaxCap !== undefined ? { goldExtraDiscountMaxCap } : {}),
+        ...(goldMinOrderValue !== undefined ? { goldMinOrderValue } : {}),
+        ...(goldDineOutDiscountPercent !== undefined ? { goldDineOutDiscountPercent } : {}),
+      };
+      dispatch(updateShopInMyCityStatus(shopPatch));
+      dispatch(updateShopStatus(shopPatch));
+      dispatch(updateCartShopStatus(shopPatch));
 
       if (typeof isOpen === "boolean") {
         if (!isOpen) {
@@ -163,13 +190,26 @@ const App = () => {
     const handlePlatformSettingsUpdated = (data) => {
       if (data) {
         dispatch(setPlatformSettings(data));
+        window.dispatchEvent(new CustomEvent("platform-settings-updated", { detail: data }));
       }
     };
 
     const handleGoldMembershipUpdated = (data) => {
-      if (data?.goldMembership) {
-        dispatch(updateUserGoldMembership(data.goldMembership));
+      const nextMembership = data?.goldMembership || data?.membership;
+      if (nextMembership) {
+        dispatch(updateUserGoldMembership(nextMembership));
       }
+      window.dispatchEvent(new CustomEvent("gold-membership-updated", { detail: data }));
+      if (data?.toastMessage) {
+        glassToast(
+          data.toastMessage,
+          data.action?.includes("cancel") || data.action === "expired" ? "info" : "success"
+        );
+      }
+    };
+
+    const handleGoldSubscriptionUpdated = (data) => {
+      window.dispatchEvent(new CustomEvent("gold-subscription-updated", { detail: data }));
     };
 
     const handleCouponsUpdated = () => {
@@ -213,6 +253,7 @@ const App = () => {
     socket.on("shop-status-updated", handleShopStatusUpdated);
     socket.on("platform-settings-updated", handlePlatformSettingsUpdated);
     socket.on("gold-membership-updated", handleGoldMembershipUpdated);
+    socket.on("gold-subscription-updated", handleGoldSubscriptionUpdated);
     socket.on("coupons-updated", handleCouponsUpdated);
     socket.on("item-availability-updated", handleItemAvailabilityUpdated);
     socket.on("item-stock-updated", handleItemStockUpdated);
@@ -237,12 +278,13 @@ const App = () => {
       socket.off("shop-status-updated", handleShopStatusUpdated);
       socket.off("platform-settings-updated", handlePlatformSettingsUpdated);
       socket.off("gold-membership-updated", handleGoldMembershipUpdated);
+      socket.off("gold-subscription-updated", handleGoldSubscriptionUpdated);
       socket.off("coupons-updated", handleCouponsUpdated);
       socket.off("item-availability-updated", handleItemAvailabilityUpdated);
       socket.off("item-stock-updated", handleItemStockUpdated);
       socket.off("connect_error");
     };
-  }, [userData?._id, dispatch]);
+  }, [userData?._id, userData?.role, dispatch]);
 
   useGetCurrentUser();
   UseUpdateLocation();
@@ -251,8 +293,14 @@ const App = () => {
   useGetItemByCity(city?.city);
   useGetMyOrders();
 
-  const loading = userLoading || cityLoading || shopLoading || itemLoading;
+  const loading = userLoading || shopLoading || itemLoading;
   const needsMobileCompletion = Boolean(userData && !userData.mobile);
+
+  const renderProtected = (element) => {
+    if (!userData) return <Navigate to="/signin" />;
+    if (needsMobileCompletion) return <Navigate to="/select-role" />;
+    return element;
+  };
   const hideFloatingCart =
     location.pathname.startsWith("/signin") ||
     location.pathname.startsWith("/signup") ||
@@ -293,20 +341,7 @@ const App = () => {
         <Route path="/forgot-password" element={!userData ? <ForgotPassword /> : <Navigate to={needsMobileCompletion ? "/select-role" : "/"} />} />
         <Route path="/auth-error" element={<AuthError />} />
         <Route path="/change-location" element={<ChangeLocation />} />
-        <Route
-          path="/"
-          element={
-            userData ? (
-              needsMobileCompletion ? (
-                <Navigate to="/select-role" />
-              ) : (
-                <Home />
-              )
-            ) : (
-              <Navigate to="/signin" />
-            )
-          }
-        />
+        <Route path="/" element={renderProtected(<Home />)} />
         <Route
           path="/select-role"
           element={
@@ -335,19 +370,19 @@ const App = () => {
             )
           }
         />
-        <Route path="/all-restaurants" element={userData ? (needsMobileCompletion ? <Navigate to="/select-role" /> : <AllRestaurantCard />) : <Navigate to="/signin" />} />
-        <Route path="/menu/:id" element={userData ? (needsMobileCompletion ? <Navigate to="/select-role" /> : <MenuCard />) : <Navigate to="/signin" />} />
-        <Route path="/cart/:shopId" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <Cart />} />
-        <Route path="/multi-cart" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <MultiCart />} />
-        <Route path="/DeliveryAddressPage" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <DeliveryAddressPage />} />
-        <Route path="/DeliveryAddressPage/:id" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <DeliveryAddressPage />} />
-        <Route path="/order-placed" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <OrderPlaced />} />
-        <Route path="/my-order" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <MyOrder />} />
-        <Route path="/my-orders" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <MyOrder />} />
-        <Route path="/gold" element={userData ? (needsMobileCompletion ? <Navigate to="/select-role" /> : <GoldMembership />) : <Navigate to="/signin" />} />
-        <Route path="/track-order/:orderId" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <TrackOrder />} />
-        <Route path="/orders/details/:orderId" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <OrderDetails />} />
-        <Route path="/order-details/:orderId" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <OrderDetails />} />
+        <Route path="/all-restaurants" element={renderProtected(<AllRestaurantCard />)} />
+        <Route path="/menu/:id" element={renderProtected(<MenuCard />)} />
+        <Route path="/cart/:shopId" element={renderProtected(<Cart />)} />
+        <Route path="/multi-cart" element={renderProtected(<MultiCart />)} />
+        <Route path="/DeliveryAddressPage" element={renderProtected(<DeliveryAddressPage />)} />
+        <Route path="/DeliveryAddressPage/:id" element={renderProtected(<DeliveryAddressPage />)} />
+        <Route path="/order-placed" element={renderProtected(<OrderPlaced />)} />
+        <Route path="/my-order" element={renderProtected(<MyOrder />)} />
+        <Route path="/my-orders" element={renderProtected(<MyOrder />)} />
+        <Route path="/gold" element={renderProtected(<GoldMembership />)} />
+        <Route path="/track-order/:orderId" element={renderProtected(<TrackOrder />)} />
+        <Route path="/orders/details/:orderId" element={renderProtected(<OrderDetails />)} />
+        <Route path="/order-details/:orderId" element={renderProtected(<OrderDetails />)} />
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>
 

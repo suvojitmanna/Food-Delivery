@@ -55,7 +55,8 @@ export const syncDailyStockForItems = async (ItemModel, items = []) => {
 
   for (const item of items) {
     if (!item || !item._id) continue;
-    if (item.dailyQuantity === null || item.dailyQuantity === undefined) continue;
+    if (item.dailyQuantity === null || item.dailyQuantity === undefined)
+      continue;
 
     const dailyQty = Math.max(0, Math.floor(Number(item.dailyQuantity)));
     const needsNewDayReset = item.lastQuantityResetDate !== todayStr;
@@ -102,8 +103,8 @@ export const syncDailyStockForItems = async (ItemModel, items = []) => {
             isAvailable: nextIsAvailable,
             autoOutOfStock: nextAutoOutOfStock,
           },
-        }
-      )
+        },
+      ),
     );
   }
 
@@ -128,7 +129,7 @@ export const syncDailyStockForShops = async (ItemModel, shops = []) => {
   return shops;
 };
 
-export const aggregateOrderItems = (shopOrders = []) => {
+const aggregateOrderItems = (shopOrders = []) => {
   const map = new Map();
   for (const shopOrder of shopOrders || []) {
     for (const entry of shopOrder?.items || []) {
@@ -154,7 +155,7 @@ export const aggregateOrderItems = (shopOrders = []) => {
 export const reserveOrderItemsStock = async (
   ItemModel,
   shopOrders = [],
-  { deduct = true, strictStock = true } = {}
+  { deduct = true, strictStock = true } = {},
 ) => {
   const aggregated = aggregateOrderItems(shopOrders);
   if (aggregated.length === 0) {
@@ -227,7 +228,7 @@ export const reserveOrderItemsStock = async (
         remainingQuantity: { $gte: quantity },
       },
       { $inc: { remainingQuantity: -quantity } },
-      { returnDocument: "after" }
+      { returnDocument: "after" },
     );
 
     if (!updated) {
@@ -240,7 +241,7 @@ export const reserveOrderItemsStock = async (
               ...(prev.flippedOutOfStock
                 ? { $set: { isAvailable: true, autoOutOfStock: false } }
                 : {}),
-            }
+            },
           );
         }
 
@@ -258,10 +259,14 @@ export const reserveOrderItemsStock = async (
       }
 
       const latest = await ItemModel.findById(itemId);
-      if (latest && latest.dailyQuantity !== null && latest.dailyQuantity !== undefined) {
+      if (
+        latest &&
+        latest.dailyQuantity !== null &&
+        latest.dailyQuantity !== undefined
+      ) {
         const nextRemaining = Math.max(
           0,
-          Number(latest.remainingQuantity ?? 0) - quantity
+          Number(latest.remainingQuantity ?? 0) - quantity,
         );
         latest.remainingQuantity = nextRemaining;
         if (nextRemaining <= 0) {
@@ -285,7 +290,7 @@ export const reserveOrderItemsStock = async (
               autoOutOfStock: true,
             },
           },
-          { returnDocument: "after" }
+          { returnDocument: "after" },
         );
         if (zeroed) {
           updated = zeroed;
@@ -297,8 +302,8 @@ export const reserveOrderItemsStock = async (
       updatedItems.push(
         formatItemStockPayload(
           updated,
-          prevAvailable !== (updated.isAvailable !== false)
-        )
+          prevAvailable !== (updated.isAvailable !== false),
+        ),
       );
     }
   }
@@ -331,27 +336,45 @@ export const restoreOrderItemsStock = async (ItemModel, shopOrders = []) => {
 
     const prevAvailable = dbItem.isAvailable !== false;
     const dailyMax = Math.max(0, Number(dbItem.dailyQuantity));
-    const currentRemaining = Math.max(0, Number(dbItem.remainingQuantity ?? 0));
-    const nextRemaining = Math.min(dailyMax, currentRemaining + quantity);
-    const shouldReEnable = dbItem.autoOutOfStock === true && nextRemaining > 0;
 
-    const updated = await ItemModel.findByIdAndUpdate(
-      itemId,
+    let updated = await ItemModel.findOneAndUpdate(
       {
-        $set: {
-          remainingQuantity: nextRemaining,
-          ...(shouldReEnable ? { isAvailable: true, autoOutOfStock: false } : {}),
-        },
+        _id: itemId,
+        dailyQuantity: { $ne: null },
+        lastQuantityResetDate: todayStr,
       },
-      { returnDocument: "after" }
+      { $inc: { remainingQuantity: quantity } },
+      { returnDocument: "after" },
     );
+
+    if (updated && Number(updated.remainingQuantity) > dailyMax) {
+      updated =
+        (await ItemModel.findOneAndUpdate(
+          { _id: itemId, remainingQuantity: { $gt: dailyMax } },
+          { $set: { remainingQuantity: dailyMax } },
+          { returnDocument: "after" },
+        )) || updated;
+    }
+
+    if (
+      updated &&
+      updated.autoOutOfStock === true &&
+      Number(updated.remainingQuantity) > 0
+    ) {
+      updated =
+        (await ItemModel.findOneAndUpdate(
+          { _id: itemId, autoOutOfStock: true, remainingQuantity: { $gt: 0 } },
+          { $set: { isAvailable: true, autoOutOfStock: false } },
+          { returnDocument: "after" },
+        )) || updated;
+    }
 
     if (updated) {
       updatedItems.push(
         formatItemStockPayload(
           updated,
-          prevAvailable !== (updated.isAvailable !== false)
-        )
+          prevAvailable !== (updated.isAvailable !== false),
+        ),
       );
     }
   }

@@ -18,6 +18,7 @@ import {
 import { MdOutlineAccountBalance, MdStorefront } from "react-icons/md";
 import { FaMoneyBillWave, FaUtensils } from "react-icons/fa6";
 import { serverUrl, glassToast } from "../config";
+import socket from "../socket";
 
 const defaultEarnings = {
   commissionRate: 20,
@@ -138,6 +139,41 @@ const ShopEarnings = () => {
       ignore = true;
     };
   }, [activeShopId]);
+
+  useEffect(() => {
+    if (!socket || !activeShopId) return;
+    const targetSid = activeShopId.toString();
+
+    const refreshIfMatchingShop = (data) => {
+      const matchesSingle = data?.shopId && data.shopId.toString() === targetSid;
+      const matchesList =
+        Array.isArray(data?.shopOrders) &&
+        data.shopOrders.some((so) => (so.shop?._id || so.shop)?.toString() === targetSid);
+      if (matchesSingle || matchesList || !data?.shopId) {
+        fetchEarnings(false);
+      }
+    };
+
+    const handleShopUpdated = (data) => {
+      if (data?.shopId?.toString() === targetSid) {
+        fetchEarnings(false);
+      }
+    };
+
+    socket.on("newOrder", refreshIfMatchingShop);
+    socket.on("orderPaymentUpdated", refreshIfMatchingShop);
+    socket.on("update-status", refreshIfMatchingShop);
+    socket.on("order-cancelled", refreshIfMatchingShop);
+    socket.on("shop-status-updated", handleShopUpdated);
+
+    return () => {
+      socket.off("newOrder", refreshIfMatchingShop);
+      socket.off("orderPaymentUpdated", refreshIfMatchingShop);
+      socket.off("update-status", refreshIfMatchingShop);
+      socket.off("order-cancelled", refreshIfMatchingShop);
+      socket.off("shop-status-updated", handleShopUpdated);
+    };
+  }, [activeShopId, fetchEarnings]);
 
   const handleRequestPayout = async (e) => {
     e.preventDefault();
@@ -350,11 +386,10 @@ const ShopEarnings = () => {
                 key={tf.id}
                 type="button"
                 onClick={() => setTimeframe(tf.id)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                  timeframe === tf.id
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${timeframe === tf.id
                     ? "bg-[#ff4d2d] text-white shadow-xs"
                     : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white"
-                }`}
+                  }`}
               >
                 {tf.label}
               </button>
@@ -465,14 +500,14 @@ const ShopEarnings = () => {
                   const barHeightPct =
                     maxDailyEarnings > 0
                       ? Math.min(
-                          100,
-                          Math.max(
-                            12,
-                            Math.round(
-                              ((d.earnings || 0) / maxDailyEarnings) * 100
-                            )
+                        100,
+                        Math.max(
+                          12,
+                          Math.round(
+                            ((d.earnings || 0) / maxDailyEarnings) * 100
                           )
                         )
+                      )
                       : 12;
 
                   return (
@@ -489,11 +524,10 @@ const ShopEarnings = () => {
                           initial={{ height: 0 }}
                           animate={{ height: `${barHeightPct}%` }}
                           transition={{ duration: 0.5, delay: index * 0.05 }}
-                          className={`w-full rounded-lg transition-all ${
-                            d.earnings > 0
+                          className={`w-full rounded-lg transition-all ${d.earnings > 0
                               ? "bg-gradient-to-t from-[#ff4d2d] to-orange-400 group-hover:from-emerald-500 group-hover:to-teal-400 shadow-sm"
                               : "bg-slate-200 dark:bg-zinc-700"
-                          }`}
+                            }`}
                         />
                       </div>
 
@@ -656,14 +690,14 @@ const ShopEarnings = () => {
                       <td className="px-4 py-3.5 text-slate-500 dark:text-zinc-400">
                         {ord.deliveredAt
                           ? new Date(ord.deliveredAt).toLocaleDateString([], {
-                              month: "short",
-                              day: "numeric",
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })
+                            month: "short",
+                            day: "numeric",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })
                           : ord.createdAt
-                          ? new Date(ord.createdAt).toLocaleDateString()
-                          : "Recently"}
+                            ? new Date(ord.createdAt).toLocaleDateString()
+                            : "Recently"}
                       </td>
 
                       <td className="px-4 py-3.5 font-semibold text-slate-800 dark:text-zinc-200">
@@ -699,11 +733,10 @@ const ShopEarnings = () => {
 
                       <td className="px-4 py-3.5">
                         <span
-                          className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${
-                            ord.paymentMethod?.toLowerCase() === "cod"
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${ord.paymentMethod?.toLowerCase() === "cod"
                               ? "bg-amber-50 dark:bg-amber-950/40 text-amber-600 border border-amber-200 dark:border-amber-800/40"
                               : "bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 border border-indigo-200 dark:border-indigo-800/40"
-                          }`}
+                            }`}
                         >
                           {ord.paymentMethod || "COD"}
                         </span>

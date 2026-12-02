@@ -29,12 +29,6 @@ export const calculateCouponDiscount = (coupon, cartTotal, shopSubtotals = null)
   return 0;
 };
 
-export const findCouponByCode = (code, coupons = []) => {
-  if (!code || typeof code !== "string" || !Array.isArray(coupons)) return null;
-  const cleanCode = code.trim().toUpperCase();
-  return coupons.find((c) => c?.code?.toUpperCase() === cleanCode) || null;
-};
-
 export const normalizeCoupons = (serverCoupons = []) => {
   return (Array.isArray(serverCoupons) ? serverCoupons : [])
     .filter((c) => c && c.code)

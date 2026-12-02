@@ -14,6 +14,7 @@ import {
   FiDollarSign,
 } from "react-icons/fi";
 import { MdOutlineFastfood } from "react-icons/md";
+import { FaCrown } from "react-icons/fa6";
 import { useDispatch } from "react-redux";
 import axios from "axios";
 import { serverUrl, glassToast } from "../../config";
@@ -29,6 +30,7 @@ const AllOutletsMenuOverview = ({
   onSwitchShop,
   onNavigate,
   onOpenCouponModal,
+  onOpenGoldModal,
 }) => {
   const dispatch = useDispatch();
   const [expandedOutlets, setExpandedOutlets] = useState({});
@@ -206,13 +208,12 @@ const AllOutletsMenuOverview = ({
                         {shop.outletName || shop.city || "Branch"}
                       </span>
                       <span
-                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase border ${
-                          !isVerified
-                            ? "bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60"
-                            : isShopOnline
-                              ? "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/60"
-                              : "bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800/60"
-                        }`}
+                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase border ${!isVerified
+                          ? "bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60"
+                          : isShopOnline
+                            ? "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/60"
+                            : "bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800/60"
+                          }`}
                       >
                         {!isVerified
                           ? shop.onboardingStatus === "rejected"
@@ -331,6 +332,24 @@ const AllOutletsMenuOverview = ({
                     <FiDollarSign size={13} />
                     <span>Payouts</span>
                   </button>
+
+                  {onOpenGoldModal && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenGoldModal(shop)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border flex items-center gap-1.5 cursor-pointer active:scale-95 transition ${shop?.isGoldPartner !== false
+                        ? "bg-gradient-to-r from-amber-100 via-yellow-50 to-amber-100 dark:from-zinc-950 dark:to-amber-950 text-amber-900 dark:text-amber-300 border-amber-300 dark:border-amber-400/60"
+                        : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border-zinc-300 dark:border-zinc-700"
+                        }`}
+                    >
+                      <FaCrown size={12} className="text-amber-500 dark:text-amber-400" />
+                      <span>
+                        {shop?.isGoldPartner !== false
+                          ? `Gold (${shop?.goldExtraDiscountPercent ?? 10}% Off)`
+                          : "Gold: OFF"}
+                      </span>
+                    </button>
+                  )}
 
                   {onOpenCouponModal && (
                     <button
@@ -492,10 +511,10 @@ const AllOutletsMenuOverview = ({
                                     {item.dailyQuantity !== null && item.dailyQuantity !== undefined && (
                                       <span
                                         className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border tabular-nums ${Math.max(0, Number(item.remainingQuantity ?? item.dailyQuantity)) <= 0
-                                            ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800"
-                                            : Math.max(0, Number(item.remainingQuantity ?? item.dailyQuantity)) <= 5
-                                              ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800"
-                                              : "bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border-slate-200 dark:border-zinc-700"
+                                          ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800"
+                                          : Math.max(0, Number(item.remainingQuantity ?? item.dailyQuantity)) <= 5
+                                            ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800"
+                                            : "bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border-slate-200 dark:border-zinc-700"
                                           }`}
                                       >
                                         📦 {Math.max(0, Number(item.remainingQuantity ?? item.dailyQuantity))}/{item.dailyQuantity} left

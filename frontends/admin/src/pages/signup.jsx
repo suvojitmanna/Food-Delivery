@@ -9,13 +9,11 @@ import { FiUserPlus, FiCheck, FiShield, FiArrowLeft, FiRefreshCw } from "react-i
 import toast from "react-hot-toast";
 import { useDispatch } from "react-redux";
 import { setUserData } from "../redux/userSlice";
-import { roles } from "../constants/roles";
 
 const Signup = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
-  const currentRole = roles.find((r) => r.key === "admin") || roles[3];
   const [showPassword, setShowPassword] = useState(false);
   const [fullName, setFullname] = useState("");
   const [email, setEmail] = useState("");

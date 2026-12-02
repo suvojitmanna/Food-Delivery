@@ -1,18 +1,8 @@
-import multer from "multer";
-import path from "path";
+import { createUploadMiddleware } from "../../../shared/middleware/multer.js";
 
-const storage = multer.diskStorage({
-    destination: (req, file, cb) => {
-        cb(null, "./public");
-    },
-
-    filename: (req, file, cb) => {
-        const uniqueName =
-            Date.now() + path.extname(file.originalname);
-        cb(null, uniqueName);
-    },
+const upload = createUploadMiddleware({
+  maxFileSizeBytes: 5 * 1024 * 1024,
+  allowPdf: false,
 });
-
-const upload = multer({ storage });
 
 export default upload;
