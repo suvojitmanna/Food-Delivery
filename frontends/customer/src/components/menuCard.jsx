@@ -127,7 +127,7 @@ const MenuCard = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const carts = useSelector((state) => state.cart.carts);
-  const { itemsInMyCity, shopInMyCity, loading, userData, platformSettings } = useSelector((state) => state.user);
+  const { itemsInMyCity, shopInMyCity, userData, platformSettings } = useSelector((state) => state.user);
   const shop = shopInMyCity?.find((item) => item._id === (id || shopId));
   const goldConfig = platformSettings?.goldConfig || { enabled: true, minOrderValue: 199, maxFreeDeliveryKm: 7 };
   const userGoldActive = goldConfig?.enabled !== false && isUserGoldActive(userData);
@@ -431,18 +431,6 @@ const MenuCard = () => {
       glassToast("Link copied to clipboard!", "success");
     }
   };
-
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-white dark:bg-black pb-20 p-4">
-        <div className="animate-pulse space-y-4">
-          <div className="w-10 h-10 bg-gray-200 dark:bg-zinc-800 rounded-full"></div>
-          <div className="w-3/4 h-8 bg-gray-200 dark:bg-zinc-800 rounded-lg"></div>
-          <div className="w-full h-40 bg-gray-100 dark:bg-zinc-900 rounded-lg"></div>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="min-h-screen bg-[#FAF9F6] dark:bg-black text-slate-800 dark:text-zinc-100 pb-32 font-sans relative transition-colors duration-200">

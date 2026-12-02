@@ -1,6 +1,6 @@
 import { motion, AnimatePresence } from "framer-motion";
 import OwnerItemCard from "../ownerItemCard";
-import { PlusIcon, ArrowRightIcon } from "../SvgIcons";
+import { PlusIcon, ArrowRightIcon } from "../common/SvgIcons";
 
 const OwnerMenuItemsGrid = ({ processedItems, activeTab, onNavigate }) => {
   return (

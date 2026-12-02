@@ -47,7 +47,7 @@ export const computeCouponDiscountAmount = (coupon, orderAmount) => {
   if (!coupon || total <= 0 || total < (Number(coupon.minOrderValue) || 0)) {
     return 0;
   }
-  let discount = 0;
+  let discount;
   if (coupon.discountType === "percentage") {
     discount = (total * Number(coupon.discountValue || 0)) / 100;
     if (Number(coupon.maxDiscount) > 0) {
@@ -101,7 +101,7 @@ export const buildActiveCouponQuery = ({
   };
 };
 
-export const formatCouponOfferLabel = (coupon) => {
+const formatCouponOfferLabel = (coupon) => {
   if (!coupon) return "";
   if (coupon.discountType === "percentage") {
     return `${coupon.discountValue}% OFF${Number(coupon.maxDiscount) > 0 ? ` up to ₹${coupon.maxDiscount}` : ""}`;

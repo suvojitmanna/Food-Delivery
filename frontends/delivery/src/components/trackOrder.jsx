@@ -28,7 +28,7 @@ import { serverUrl, glassToast } from "../config";
 import { AnimatePresence, motion } from "framer-motion";
 
 import Boy from "../assets/scooter.png";
-import Home from "../assets/Home.png";
+import Home from "../assets/home.png";
 import Routing from "./routing";
 import OrderDeliveredPopup from "./OrderDeliveredPopup";
 import { useSelector } from "react-redux";
@@ -57,6 +57,21 @@ const shopIcon = new L.divIcon({
   iconAnchor: [21, 42],
   popupAnchor: [0, -36],
 });
+
+const ExpectedDeliveryTime = ({ durationInMinutes }) => {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 15000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const offsetMins = durationInMinutes === "--" ? 0 : Number(durationInMinutes) || 0;
+  return new Date(nowMs + offsetMins * 60000).toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+};
 
 const MapBoundsFitter = ({ start, end, trigger }) => {
   const map = useMap();
@@ -296,7 +311,6 @@ const TrackOrder = () => {
     () => [customerLat, customerLon],
     [customerLat, customerLon],
   );
-  const [currentTime, setCurrentTime] = useState(new Date());
 
   const { userData } = useSelector((state) => state.user);
 
@@ -453,20 +467,10 @@ const TrackOrder = () => {
 
   const statusMeta = getStatusPresentation(currentStatus);
 
-  useEffect(() => {
-    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-
   const durationInMinutes =
     routeInfo?.duration > 0
       ? Math.ceil(routeInfo.duration)
       : estimatedTime || 0;
-
-  const expectedDeliveryTime = new Date(
-    currentTime.getTime() +
-    (durationInMinutes === "--" ? 0 : durationInMinutes) * 60000,
-  );
 
   const formatTime = (date) => {
     return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -936,7 +940,7 @@ const TrackOrder = () => {
                           ? "Completed"
                           : isCancelled
                           ? "--:--"
-                          : formatTime(expectedDeliveryTime)}
+                          : <ExpectedDeliveryTime durationInMinutes={durationInMinutes} />}
                       </p>
                     </div>
                   </div>

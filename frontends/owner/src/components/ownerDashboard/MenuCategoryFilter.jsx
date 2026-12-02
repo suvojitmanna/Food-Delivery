@@ -2,7 +2,7 @@ import { motion } from "framer-motion";
 import { BiSortAlt2 } from "react-icons/bi";
 import { FiSearch, FiX } from "react-icons/fi";
 import { category } from "../../category";
-import { ChevronDownIcon } from "../SvgIcons";
+import { ChevronDownIcon } from "../common/SvgIcons";
 
 const MenuCategoryFilter = ({
   activeTab,

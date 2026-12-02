@@ -70,7 +70,10 @@ const App = () => {
   }, [dispatch]);
 
   useEffect(() => {
-    if (!userData?._id) return;
+    if (!userData?._id) {
+      if (socket.connected) socket.disconnect();
+      return;
+    }
 
     const handleConnect = () => {
       socket.emit("identity", {
@@ -85,7 +88,7 @@ const App = () => {
 
     const handleDeliveryVerificationUpdated = async (data) => {
       try {
-        const res = await axios.get(`${serverUrl}/api/user/current-user`, {
+        const res = await axios.get(`${serverUrl}/api/user/current`, {
           withCredentials: true,
         });
         if (res.data?.user) {
@@ -128,7 +131,7 @@ const App = () => {
       socket.off("newAssignment", handleNewAssignment);
       socket.off("delivery-verification-updated", handleDeliveryVerificationUpdated);
     };
-  }, [userData?._id, dispatch]);
+  }, [userData?._id, userData?.role, dispatch]);
 
   useGetCurrentUser();
   UseUpdateLocation();
@@ -209,9 +212,9 @@ const App = () => {
           path="/delivery-earnings"
           element={renderProtected(<DeliveryEarnings />)}
         />
-        <Route path="/track-order/:orderId" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <TrackOrder />} />
-        <Route path="/orders/details/:orderId" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <OrderDetails />} />
-        <Route path="/order-details/:orderId" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <OrderDetails />} />
+        <Route path="/track-order/:orderId" element={renderProtected(<TrackOrder />)} />
+        <Route path="/orders/details/:orderId" element={renderProtected(<OrderDetails />)} />
+        <Route path="/order-details/:orderId" element={renderProtected(<OrderDetails />)} />
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>
       <Toaster />

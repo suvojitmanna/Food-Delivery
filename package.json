@@ -8,6 +8,9 @@
     "frontends/*"
   ],
   "scripts": {
+    "test": "node --test tests/*.test.js",
+    "lint": "npm run lint --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present",
     "start:gateway": "cd backends/gateway && npm run dev",
     "start:backend:customer": "cd backends/customer && npm run dev",
     "start:backend:owner": "cd backends/owner && npm run dev",

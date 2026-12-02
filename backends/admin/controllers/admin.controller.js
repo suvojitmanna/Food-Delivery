@@ -11,6 +11,7 @@ import "../models/address.model.js";
 import { sendDeliveryVerificationEmail } from "../utils/mail.js";
 import { getGlobalPlatformSettings } from "../../../shared/utils/platformSettings.js";
 import {
+  isUserGoldActive,
   normalizeGoldConfig,
   sanitizeUserGold,
 } from "../../../shared/utils/goldMembership.js";
@@ -18,12 +19,18 @@ import {
   calculateOrderSettlement,
   resolveOrderSettlement,
 } from "../../../shared/utils/moneyDistribution.js";
+import { isValidObjectId } from "../../../shared/utils/cryptoUtils.js";
+import { sanitizeUser } from "../../../shared/utils/sanitize.js";
+import { withResourceLock } from "../../../shared/utils/asyncLock.js";
+import { isAdminOnboardingAllowed } from "../../../shared/config/env.js";
 
 const parseTimeToMinutes = (timeStr = "09:00") => {
   if (!timeStr) return 540;
   const isPM = /pm/i.test(timeStr);
   const isAM = /am/i.test(timeStr);
-  const clean = String(timeStr).replace(/(am|pm)/i, "").trim();
+  const clean = String(timeStr)
+    .replace(/(am|pm)/i, "")
+    .trim();
   const parts = clean.split(":").map(Number);
   let h = parts[0] || 0;
   const m = parts[1] || 0;
@@ -45,7 +52,8 @@ const isShopCurrentlyOpenNow = (shop, now = new Date()) => {
     Array.isArray(shop.openDays) &&
     shop.openDays.length > 0 &&
     !shop.openDays.some(
-      (d) => String(d).trim().slice(0, 3).toLowerCase() === todayShort.toLowerCase()
+      (d) =>
+        String(d).trim().slice(0, 3).toLowerCase() === todayShort.toLowerCase(),
     )
   ) {
     return false;
@@ -114,7 +122,13 @@ export const getAdminOverview = async (req, res) => {
       Order.countDocuments(),
       Order.countDocuments({
         orderStatus: {
-          $in: ["pending", "accepted", "preparing", "processing", "out for delivery"],
+          $in: [
+            "pending",
+            "accepted",
+            "preparing",
+            "processing",
+            "out for delivery",
+          ],
         },
       }),
       Order.countDocuments({ orderStatus: "delivered" }),
@@ -128,14 +142,16 @@ export const getAdminOverview = async (req, res) => {
 
     const now = new Date();
     const openShops = candidateOpenShops.filter((s) =>
-      isShopCurrentlyOpenNow(s, now)
+      isShopCurrentlyOpenNow(s, now),
     ).length;
 
     let totalRevenue = 0;
     let platformCommission = 0;
     settledOrders.forEach((ord) => {
       const { orderBreakdown } = resolveOrderSettlement(ord);
-      totalRevenue += Number(orderBreakdown?.customerPaid ?? ord.totalAmount ?? 0);
+      totalRevenue += Number(
+        orderBreakdown?.customerPaid ?? ord.totalAmount ?? 0,
+      );
       platformCommission += Number(orderBreakdown?.adminNetProfit ?? 0);
     });
 
@@ -165,11 +181,13 @@ export const getAdminOverview = async (req, res) => {
         "goldMembership.isActive": true,
         "goldMembership.expiresAt": { $gt: new Date() },
       }),
-      GoldSubscription.find({ paymentStatus: "paid" }).select("amountPaid").lean(),
+      GoldSubscription.find({ paymentStatus: "paid" })
+        .select("amountPaid")
+        .lean(),
     ]);
     const goldSubscriptionRevenue = paidGoldSubs.reduce(
       (sum, s) => sum + Number(s.amountPaid || 0),
-      0
+      0,
     );
 
     return res.status(200).json({
@@ -199,7 +217,9 @@ export const getAdminOverview = async (req, res) => {
       },
       recentOrders,
       recentShops,
-      recentDeliveryBoys,
+      recentDeliveryBoys: recentDeliveryBoys.map((b) =>
+        sanitizeUser(b, { includeKyc: true }),
+      ),
     });
   } catch (error) {
     console.error("Admin Overview Error:", error);
@@ -284,13 +304,13 @@ export const getAllShops = async (req, res) => {
     const shops = await Shop.find()
       .populate(
         "owner",
-        "fullName email mobile profilePic authType createdAt isEmailVerified isProfileComplete"
+        "fullName email mobile profilePic authType createdAt isEmailVerified isProfileComplete",
       )
       .populate("brand", "name logo")
       .populate("verifiedBy", "fullName email")
       .populate(
         "items",
-        "name price originalPrice category type image isAvailable preparationTime gst hasPackingFee packingFee description rating totalReviews dailyQuantity remainingQuantity lastQuantityResetDate"
+        "name price originalPrice category type image isAvailable preparationTime gst hasPackingFee packingFee description rating totalReviews dailyQuantity remainingQuantity lastQuantityResetDate",
       )
       .sort({ createdAt: -1 });
 
@@ -298,7 +318,8 @@ export const getAllShops = async (req, res) => {
 
     const enrichedShops = shops.map((shopDoc) => {
       const obj = shopDoc.toObject();
-      const stats = orderStatsMap.get(shopDoc._id.toString()) || EMPTY_ORDER_STATS;
+      const stats =
+        orderStatsMap.get(shopDoc._id.toString()) || EMPTY_ORDER_STATS;
       return {
         ...obj,
         orderStats: stats,
@@ -306,13 +327,14 @@ export const getAllShops = async (req, res) => {
     });
 
     const pendingCount = enrichedShops.filter(
-      (s) => s.onboardingStatus === "under_review"
+      (s) => s.onboardingStatus === "under_review",
     ).length;
     const verifiedCount = enrichedShops.filter(
-      (s) => !["draft", "under_review", "rejected"].includes(s.onboardingStatus)
+      (s) =>
+        !["draft", "under_review", "rejected"].includes(s.onboardingStatus),
     ).length;
     const rejectedCount = enrichedShops.filter(
-      (s) => s.onboardingStatus === "rejected"
+      (s) => s.onboardingStatus === "rejected",
     ).length;
 
     return res.status(200).json({
@@ -342,7 +364,7 @@ const fetchShopOrdersSummary = async (shopId) => {
 
   return orders.map((order) => {
     const subOrder = order.shopOrders.find(
-      (so) => (so.shop?._id || so.shop)?.toString() === shopId.toString()
+      (so) => (so.shop?._id || so.shop)?.toString() === shopId.toString(),
     );
     return {
       _id: order._id,
@@ -362,26 +384,34 @@ const fetchShopOrdersSummary = async (shopId) => {
 export const getShopFullDetails = async (req, res) => {
   try {
     const { shopId } = req.params;
+    if (!isValidObjectId(shopId)) {
+      return res.status(400).json({ success: false, message: "Invalid shop ID" });
+    }
     const shop = await Shop.findById(shopId)
       .populate(
         "owner",
-        "fullName email mobile profilePic authType createdAt isEmailVerified isProfileComplete"
+        "fullName email mobile profilePic authType createdAt isEmailVerified isProfileComplete",
       )
       .populate("brand", "name logo")
       .populate("verifiedBy", "fullName email")
       .populate(
         "items",
-        "name price originalPrice category type image isAvailable preparationTime gst hasPackingFee packingFee description rating totalReviews dailyQuantity remainingQuantity lastQuantityResetDate"
+        "name price originalPrice category type image isAvailable preparationTime gst hasPackingFee packingFee description rating totalReviews dailyQuantity remainingQuantity lastQuantityResetDate",
       );
 
     if (!shop) {
-      return res.status(404).json({ success: false, message: "Shop not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Shop not found" });
     }
 
     const ownerId = shop.owner?._id || shop.owner;
     const ownerShopsRaw = ownerId
       ? await Shop.find({ owner: ownerId })
-          .populate("items", "name price originalPrice category type image isAvailable")
+          .populate(
+            "items",
+            "name price originalPrice category type image isAvailable",
+          )
           .sort({ createdAt: -1 })
       : [shop];
 
@@ -419,9 +449,16 @@ export const getShopFullDetails = async (req, res) => {
 export const getOwnerFullDetails = async (req, res) => {
   try {
     const { ownerId } = req.params;
+    if (!isValidObjectId(ownerId)) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Invalid owner ID" });
+    }
     const owner = await User.findById(ownerId).select("-password");
     if (!owner) {
-      return res.status(404).json({ success: false, message: "Owner not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Owner not found" });
     }
 
     const ownerShopsRaw = await Shop.find({ owner: ownerId })
@@ -429,7 +466,7 @@ export const getOwnerFullDetails = async (req, res) => {
       .populate("verifiedBy", "fullName email")
       .populate(
         "items",
-        "name price originalPrice category type image isAvailable preparationTime gst hasPackingFee packingFee description rating totalReviews dailyQuantity remainingQuantity lastQuantityResetDate"
+        "name price originalPrice category type image isAvailable preparationTime gst hasPackingFee packingFee description rating totalReviews dailyQuantity remainingQuantity lastQuantityResetDate",
       )
       .sort({ createdAt: -1 });
 
@@ -448,7 +485,7 @@ export const getOwnerFullDetails = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      owner,
+      owner: sanitizeUser(owner, { includeKyc: true }),
       shop: primaryShop,
       ownerShops,
       orders: shopOrders,
@@ -465,6 +502,9 @@ export const getOwnerFullDetails = async (req, res) => {
 export const verifyShop = async (req, res) => {
   try {
     const { shopId } = req.params;
+    if (!isValidObjectId(shopId)) {
+      return res.status(400).json({ success: false, message: "Invalid shop ID" });
+    }
     const { action, note } = req.body;
 
     if (!["verify", "reject", "suspend"].includes(action)) {
@@ -476,7 +516,9 @@ export const verifyShop = async (req, res) => {
 
     const shop = await Shop.findById(shopId);
     if (!shop) {
-      return res.status(404).json({ success: false, message: "Shop not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Shop not found" });
     }
 
     if (action === "verify") {
@@ -499,7 +541,7 @@ export const verifyShop = async (req, res) => {
     await shop.save();
     await shop.populate(
       "owner",
-      "fullName email mobile profilePic authType createdAt isEmailVerified isProfileComplete"
+      "fullName email mobile profilePic authType createdAt isEmailVerified isProfileComplete",
     );
     await shop.populate("brand", "name logo");
     await shop.populate("verifiedBy", "fullName email");
@@ -522,7 +564,10 @@ export const verifyShop = async (req, res) => {
         name: shop.name,
       });
       if (shop.owner?._id) {
-        io.to(shop.owner._id.toString()).emit("shop-verification-updated", payload);
+        io.to(shop.owner._id.toString()).emit(
+          "shop-verification-updated",
+          payload,
+        );
       }
     }
 
@@ -549,6 +594,9 @@ export const verifyShop = async (req, res) => {
 export const updateShopStatus = async (req, res) => {
   try {
     const { shopId } = req.params;
+    if (!isValidObjectId(shopId)) {
+      return res.status(400).json({ success: false, message: "Invalid shop ID" });
+    }
     const {
       isOpen,
       isCodEnabled,
@@ -566,7 +614,9 @@ export const updateShopStatus = async (req, res) => {
 
     const shop = await Shop.findById(shopId);
     if (!shop) {
-      return res.status(404).json({ success: false, message: "Shop not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Shop not found" });
     }
 
     if (
@@ -583,16 +633,25 @@ export const updateShopStatus = async (req, res) => {
     if (typeof isCodEnabled === "boolean") shop.isCodEnabled = isCodEnabled;
     if (typeof isGoldPartner === "boolean") shop.isGoldPartner = isGoldPartner;
     if (goldExtraDiscountPercent !== undefined) {
-      shop.goldExtraDiscountPercent = Math.max(0, Math.min(30, Number(goldExtraDiscountPercent) || 0));
+      shop.goldExtraDiscountPercent = Math.max(
+        0,
+        Math.min(30, Number(goldExtraDiscountPercent) || 0),
+      );
     }
     if (goldExtraDiscountMaxCap !== undefined) {
-      shop.goldExtraDiscountMaxCap = Math.max(0, Number(goldExtraDiscountMaxCap) || 0);
+      shop.goldExtraDiscountMaxCap = Math.max(
+        0,
+        Number(goldExtraDiscountMaxCap) || 0,
+      );
     }
     if (goldMinOrderValue !== undefined) {
       shop.goldMinOrderValue = Math.max(0, Number(goldMinOrderValue) || 0);
     }
     if (goldDineOutDiscountPercent !== undefined) {
-      shop.goldDineOutDiscountPercent = Math.max(0, Math.min(60, Number(goldDineOutDiscountPercent) || 0));
+      shop.goldDineOutDiscountPercent = Math.max(
+        0,
+        Math.min(60, Number(goldDineOutDiscountPercent) || 0),
+      );
     }
     if (name) shop.name = name;
     if (city) shop.city = city;
@@ -637,9 +696,14 @@ export const updateShopStatus = async (req, res) => {
 export const deleteShop = async (req, res) => {
   try {
     const { shopId } = req.params;
+    if (!isValidObjectId(shopId)) {
+      return res.status(400).json({ success: false, message: "Invalid shop ID" });
+    }
     const shop = await Shop.findById(shopId);
     if (!shop) {
-      return res.status(404).json({ success: false, message: "Shop not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Shop not found" });
     }
 
     await Item.deleteMany({ shop: shopId });
@@ -656,21 +720,6 @@ export const deleteShop = async (req, res) => {
       message: "Failed to delete shop: " + error.message,
     });
   }
-};
-
-const calculateRiderGeoDistance = (lat1, lon1, lat2, lon2) => {
-  if (!lat1 || !lon1 || !lat2 || !lon2) return 0;
-  const R = 6371;
-  const dLat = (lat2 - lat1) * (Math.PI / 180);
-  const dLon = (lon2 - lon1) * (Math.PI / 180);
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(lat1 * (Math.PI / 180)) *
-      Math.cos(lat2 * (Math.PI / 180)) *
-      Math.sin(dLon / 2) *
-      Math.sin(dLon / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return parseFloat((R * c).toFixed(1));
 };
 
 const summarizeDeliveryPartnerTrips = async (boyId) => {
@@ -755,37 +804,111 @@ export const getAllDeliveryBoys = async (req, res) => {
       .populate("deliveryVerifiedBy", "fullName email")
       .sort({ createdAt: -1 });
 
-    const enrichedBoys = await Promise.all(
-      boys.map(async (boy) => {
-        const [activeAssignment, tripSummary] = await Promise.all([
-          DeliverAssignment.findOne({
-            assignedTo: boy._id,
-            status: "assigned",
-          }).populate("shop", "name address city"),
-          summarizeDeliveryPartnerTrips(boy._id),
-        ]);
+    const boyIds = boys.map((b) => b._id);
 
-        return {
-          ...boy.toObject(),
-          deliveryOnboardingStatus: boy.deliveryOnboardingStatus || "not_submitted",
-          activeAssignment,
-          completedOrdersCount: tripSummary.tripStats.deliveredTrips,
-          tripStats: tripSummary.tripStats,
-        };
-      })
-    );
+    const [activeAssignments, partnerOrders] =
+      boyIds.length > 0
+        ? await Promise.all([
+            DeliverAssignment.find({
+              assignedTo: { $in: boyIds },
+              status: "assigned",
+            }).populate("shop", "name address city"),
+            Order.find({ "shopOrders.assignDeliveryBoy": { $in: boyIds } })
+              .populate("deliveryAddress")
+              .populate("shopOrders.shop", "location commissionRate")
+              .sort({ createdAt: -1 }),
+          ])
+        : [[], []];
+
+    const activeAssignmentMap = new Map();
+    activeAssignments.forEach((asgn) => {
+      const key = asgn.assignedTo?.toString();
+      if (key && !activeAssignmentMap.has(key)) {
+        activeAssignmentMap.set(key, asgn);
+      }
+    });
+
+    const boyIdSet = new Set(boyIds.map((id) => id.toString()));
+    const tripStatsMap = new Map();
+
+    partnerOrders.forEach((order) => {
+      const { shopBreakdowns } = resolveOrderSettlement(order);
+      (order.shopOrders || []).forEach((so, idx) => {
+        const riderId = so.assignDeliveryBoy?.toString();
+        if (!riderId || !boyIdSet.has(riderId)) return;
+
+        if (!tripStatsMap.has(riderId)) {
+          tripStatsMap.set(riderId, {
+            totalTrips: 0,
+            deliveredTrips: 0,
+            activeTrips: 0,
+            cancelledTrips: 0,
+            totalEarnings: 0,
+            totalTips: 0,
+            totalDistanceKm: 0,
+          });
+        }
+
+        const stat = tripStatsMap.get(riderId);
+        stat.totalTrips += 1;
+
+        const split = shopBreakdowns[idx] || {};
+        const distanceKm = Number(split.distanceKm) || 0;
+        const tip = Number(split.riderTip) || 0;
+        const riderEarning = Number(split.riderTotalPayout) || 0;
+
+        if (so.status === "delivered") {
+          stat.deliveredTrips += 1;
+          stat.totalEarnings += riderEarning;
+          stat.totalTips += tip;
+          stat.totalDistanceKm += distanceKm;
+        } else if (so.status === "cancelled") {
+          stat.cancelledTrips += 1;
+        } else {
+          stat.activeTrips += 1;
+        }
+      });
+    });
+
+    const enrichedBoys = boys.map((boy) => {
+      const idStr = boy._id.toString();
+      const rawStats = tripStatsMap.get(idStr) || {
+        totalTrips: 0,
+        deliveredTrips: 0,
+        activeTrips: 0,
+        cancelledTrips: 0,
+        totalEarnings: 0,
+        totalTips: 0,
+        totalDistanceKm: 0,
+      };
+      const tripStats = {
+        ...rawStats,
+        totalDistanceKm: parseFloat(rawStats.totalDistanceKm.toFixed(1)),
+      };
+
+      return {
+        ...sanitizeUser(boy, { includeKyc: true }),
+        deliveryOnboardingStatus:
+          boy.deliveryOnboardingStatus || "not_submitted",
+        activeAssignment: activeAssignmentMap.get(idStr) || null,
+        completedOrdersCount: tripStats.deliveredTrips,
+        tripStats,
+      };
+    });
 
     const pendingCount = enrichedBoys.filter(
-      (b) => b.deliveryOnboardingStatus === "under_review"
+      (b) => b.deliveryOnboardingStatus === "under_review",
     ).length;
     const verifiedCount = enrichedBoys.filter(
-      (b) => b.deliveryOnboardingStatus === "verified"
+      (b) => b.deliveryOnboardingStatus === "verified",
     ).length;
     const rejectedCount = enrichedBoys.filter((b) =>
-      ["rejected", "suspended"].includes(b.deliveryOnboardingStatus)
+      ["rejected", "suspended"].includes(b.deliveryOnboardingStatus),
     ).length;
     const incompleteCount = enrichedBoys.filter(
-      (b) => !b.deliveryOnboardingStatus || b.deliveryOnboardingStatus === "not_submitted"
+      (b) =>
+        !b.deliveryOnboardingStatus ||
+        b.deliveryOnboardingStatus === "not_submitted",
     ).length;
 
     return res.status(200).json({
@@ -809,6 +932,11 @@ export const getAllDeliveryBoys = async (req, res) => {
 export const getDeliveryBoyFullDetails = async (req, res) => {
   try {
     const { boyId } = req.params;
+    if (!isValidObjectId(boyId)) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Invalid delivery partner ID" });
+    }
     const boy = await User.findOne({ _id: boyId, role: "deliveryBoy" })
       .select("-password")
       .populate("deliveryVerifiedBy", "fullName email");
@@ -831,8 +959,9 @@ export const getDeliveryBoyFullDetails = async (req, res) => {
     return res.status(200).json({
       success: true,
       deliveryBoy: {
-        ...boy.toObject(),
-        deliveryOnboardingStatus: boy.deliveryOnboardingStatus || "not_submitted",
+        ...sanitizeUser(boy, { includeKyc: true }),
+        deliveryOnboardingStatus:
+          boy.deliveryOnboardingStatus || "not_submitted",
         activeAssignment,
         completedOrdersCount: tripSummary.tripStats.deliveredTrips,
         tripStats: tripSummary.tripStats,
@@ -852,6 +981,11 @@ export const getDeliveryBoyFullDetails = async (req, res) => {
 export const verifyDeliveryBoy = async (req, res) => {
   try {
     const { boyId } = req.params;
+    if (!isValidObjectId(boyId)) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Invalid delivery partner ID" });
+    }
     const { action, note } = req.body;
 
     if (!["verify", "reject", "suspend"].includes(action)) {
@@ -907,8 +1041,7 @@ export const verifyDeliveryBoy = async (req, res) => {
     await boy.save();
     await boy.populate("deliveryVerifiedBy", "fullName email");
 
-    const safeBoy = boy.toObject();
-    delete safeBoy.password;
+    const safeBoy = sanitizeUser(boy, { includeKyc: true });
 
     const io = req.app.get("io");
     if (io) {
@@ -925,7 +1058,7 @@ export const verifyDeliveryBoy = async (req, res) => {
       io.to(boy._id.toString()).emit("delivery-verification-updated", payload);
       io.to(`user_${boy._id.toString()}`).emit(
         "delivery-verification-updated",
-        payload
+        payload,
       );
       if (boy.socketId) {
         io.to(boy.socketId).emit("delivery-verification-updated", payload);
@@ -938,7 +1071,7 @@ export const verifyDeliveryBoy = async (req, res) => {
       action,
       note: boy.deliveryVerificationNote,
     }).catch((err) =>
-      console.error("Delivery verification email failed:", err.message)
+      console.error("Delivery verification email failed:", err.message),
     );
 
     const actionLabels = {
@@ -964,11 +1097,19 @@ export const verifyDeliveryBoy = async (req, res) => {
 export const updateDeliveryBoy = async (req, res) => {
   try {
     const { boyId } = req.params;
-    const { fullName, mobile, vehicleNumber, isOnline, isDutyOnline } = req.body;
+    if (!isValidObjectId(boyId)) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Invalid delivery partner ID" });
+    }
+    const { fullName, mobile, vehicleNumber, isOnline, isDutyOnline } =
+      req.body;
 
     const boy = await User.findOne({ _id: boyId, role: "deliveryBoy" });
     if (!boy) {
-      return res.status(404).json({ success: false, message: "Delivery partner not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Delivery partner not found" });
     }
 
     if (
@@ -977,7 +1118,8 @@ export const updateDeliveryBoy = async (req, res) => {
     ) {
       return res.status(400).json({
         success: false,
-        message: "Verify this delivery partner's KYC before marking them online.",
+        message:
+          "Verify this delivery partner's KYC before marking them online.",
       });
     }
 
@@ -999,7 +1141,7 @@ export const updateDeliveryBoy = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Delivery partner updated successfully",
-      deliveryBoy: boy,
+      deliveryBoy: sanitizeUser(boy, { includeKyc: true }),
     });
   } catch (error) {
     console.error("Admin Update Delivery Boy Error:", error);
@@ -1013,7 +1155,17 @@ export const updateDeliveryBoy = async (req, res) => {
 export const deleteDeliveryBoy = async (req, res) => {
   try {
     const { boyId } = req.params;
-    await User.findByIdAndDelete(boyId);
+    if (!isValidObjectId(boyId)) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Invalid delivery partner ID" });
+    }
+    const deleted = await User.findByIdAndDelete(boyId);
+    if (!deleted) {
+      return res
+        .status(404)
+        .json({ success: false, message: "Delivery partner not found" });
+    }
 
     return res.status(200).json({
       success: true,
@@ -1030,19 +1182,19 @@ export const deleteDeliveryBoy = async (req, res) => {
 
 export const getAllUsers = async (req, res) => {
   try {
-    const users = await User.find()
-      .select("-password")
-      .sort({ createdAt: -1 });
+    const [users, orderCountRows] = await Promise.all([
+      User.find().select("-password").sort({ createdAt: -1 }),
+      Order.aggregate([{ $group: { _id: "$user", count: { $sum: 1 } } }]),
+    ]);
 
-    const enrichedUsers = await Promise.all(
-      users.map(async (u) => {
-        const orderCount = await Order.countDocuments({ user: u._id });
-        return {
-          ...u.toObject(),
-          orderCount,
-        };
-      })
+    const orderCountMap = new Map(
+      orderCountRows.map((row) => [String(row._id), row.count]),
     );
+
+    const enrichedUsers = users.map((u) => ({
+      ...sanitizeUser(u, { includeKyc: false }),
+      orderCount: orderCountMap.get(u._id.toString()) || 0,
+    }));
 
     return res.status(200).json({
       success: true,
@@ -1061,15 +1213,33 @@ export const getAllUsers = async (req, res) => {
 export const updateUserRole = async (req, res) => {
   try {
     const { userId } = req.params;
+    if (!isValidObjectId(userId)) {
+      return res.status(400).json({ success: false, message: "Invalid user ID" });
+    }
     const { role } = req.body;
 
     if (!["user", "owner", "deliveryBoy", "admin"].includes(role)) {
-      return res.status(400).json({ success: false, message: "Invalid role specified" });
+      return res
+        .status(400)
+        .json({ success: false, message: "Invalid role specified" });
+    }
+
+    if (
+      req.user?._id &&
+      String(userId) === req.user._id.toString() &&
+      role !== "admin"
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "You cannot remove your own admin role.",
+      });
     }
 
     const user = await User.findById(userId);
     if (!user) {
-      return res.status(404).json({ success: false, message: "User not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "User not found" });
     }
 
     user.role = role;
@@ -1097,7 +1267,19 @@ export const updateUserRole = async (req, res) => {
 export const deleteUser = async (req, res) => {
   try {
     const { userId } = req.params;
-    await User.findByIdAndDelete(userId);
+    if (!isValidObjectId(userId)) {
+      return res.status(400).json({ success: false, message: "Invalid user ID" });
+    }
+    if (req.user?._id && String(userId) === req.user._id.toString()) {
+      return res.status(400).json({
+        success: false,
+        message: "You cannot delete your own active admin account.",
+      });
+    }
+    const deleted = await User.findByIdAndDelete(userId);
+    if (!deleted) {
+      return res.status(404).json({ success: false, message: "User not found" });
+    }
 
     return res.status(200).json({
       success: true,
@@ -1118,17 +1300,17 @@ export const getAllOrders = async (req, res) => {
 
     let filter = {};
     if (status && status !== "all") {
-      filter.$or = [
-        { orderStatus: status },
-        { "shopOrders.status": status },
-      ];
+      filter.$or = [{ orderStatus: status }, { "shopOrders.status": status }];
     }
 
     const orders = await Order.find(filter)
       .populate("user", "fullName email mobile profilePic")
       .populate("shopOrders.shop", "name image city address location")
       .populate("shopOrders.owner", "fullName email mobile")
-      .populate("shopOrders.assignDeliveryBoy", "fullName mobile vehicleNumber profilePic location")
+      .populate(
+        "shopOrders.assignDeliveryBoy",
+        "fullName mobile vehicleNumber profilePic location",
+      )
       .sort({ createdAt: -1 });
 
     let filtered = orders;
@@ -1138,7 +1320,11 @@ export const getAllOrders = async (req, res) => {
         const orderId = o._id.toString().toLowerCase();
         const customerName = o.user?.fullName?.toLowerCase() || "";
         const shopName = o.shopOrders?.[0]?.shop?.name?.toLowerCase() || "";
-        return orderId.includes(q) || customerName.includes(q) || shopName.includes(q);
+        return (
+          orderId.includes(q) ||
+          customerName.includes(q) ||
+          shopName.includes(q)
+        );
       });
     }
 
@@ -1159,6 +1345,9 @@ export const getAllOrders = async (req, res) => {
 export const updateOrderStatusByAdmin = async (req, res) => {
   try {
     const { orderId } = req.params;
+    if (!isValidObjectId(orderId)) {
+      return res.status(400).json({ success: false, message: "Invalid order ID" });
+    }
     const { status, shopId } = req.body;
 
     const order = await Order.findById(orderId)
@@ -1169,7 +1358,9 @@ export const updateOrderStatusByAdmin = async (req, res) => {
       .populate("shopOrders.assignDeliveryBoy", "socketId _id");
 
     if (!order) {
-      return res.status(404).json({ success: false, message: "Order not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Order not found" });
     }
 
     order.orderStatus = status;
@@ -1188,7 +1379,8 @@ export const updateOrderStatusByAdmin = async (req, res) => {
       if (order.paymentMethod?.toLowerCase() === "cod") {
         order.paymentStatus = "paid";
       }
-      const { orderBreakdown, shopBreakdowns } = calculateOrderSettlement(order);
+      const { orderBreakdown, shopBreakdowns } =
+        calculateOrderSettlement(order);
       if (orderBreakdown) {
         order.settlementBreakdown = {
           ...orderBreakdown,
@@ -1217,19 +1409,80 @@ export const updateOrderStatusByAdmin = async (req, res) => {
         userId: order.user?._id?.toString(),
       };
 
-      if (order.user?._id) io.to(order.user._id.toString()).emit("update-status", payload);
-      if (order.user?.socketId) io.to(order.user.socketId).emit("update-status", payload);
+      if (order.user?._id)
+        io.to(order.user._id.toString()).emit("update-status", payload);
+      if (order.user?.socketId)
+        io.to(order.user.socketId).emit("update-status", payload);
       io.to(`order_${order._id}`).emit("update-status", payload);
 
       order.shopOrders.forEach((so) => {
-        if (so.owner?._id) io.to(so.owner._id.toString()).emit("update-status", payload);
-        if (so.owner?.socketId) io.to(so.owner.socketId).emit("update-status", payload);
-        if (so.assignDeliveryBoy?._id) io.to(so.assignDeliveryBoy._id.toString()).emit("update-status", payload);
-        if (so.assignDeliveryBoy?.socketId) io.to(so.assignDeliveryBoy.socketId).emit("update-status", payload);
+        if (so.owner?._id)
+          io.to(so.owner._id.toString()).emit("update-status", payload);
+        if (so.owner?.socketId)
+          io.to(so.owner.socketId).emit("update-status", payload);
+        if (so.assignDeliveryBoy?._id)
+          io.to(so.assignDeliveryBoy._id.toString()).emit(
+            "update-status",
+            payload,
+          );
+        if (so.assignDeliveryBoy?.socketId)
+          io.to(so.assignDeliveryBoy.socketId).emit("update-status", payload);
       });
 
       if (status === "cancelled") {
         io.to(`order_${order._id}`).emit("order-cancelled", payload);
+
+        if (order.isGoldOrder && order.goldSavingsCredited) {
+          const claimed = await Order.findOneAndUpdate(
+            { _id: order._id, goldSavingsCredited: true },
+            { $set: { goldSavingsCredited: false } },
+            { returnDocument: "after" },
+          );
+          if (claimed) {
+            const totalSavedNow =
+              Math.max(0, Number(order.goldDeliverySaved || 0)) +
+              Math.max(0, Number(order.goldDiscount || 0));
+            const userDoc = await User.findById(
+              order.user?._id || order.user,
+            ).select("-password");
+            if (userDoc) {
+              userDoc.goldMembership = userDoc.goldMembership || {};
+              userDoc.goldMembership.totalSaved = Math.max(
+                0,
+                Number(userDoc.goldMembership.totalSaved || 0) - totalSavedNow,
+              );
+              userDoc.goldMembership.goldOrdersCount = Math.max(
+                0,
+                Number(userDoc.goldMembership.goldOrdersCount || 0) - 1,
+              );
+              await userDoc.save();
+
+              const uid = userDoc._id.toString();
+              const membership = sanitizeUserGold(userDoc);
+              const gmPayload = {
+                userId: uid,
+                orderId: order._id.toString(),
+                goldMembership: userDoc.goldMembership,
+                membership,
+                action: "order_savings_reverted",
+                reason: "order_cancelled",
+              };
+              io.to(uid).emit("gold-membership-updated", gmPayload);
+              io.to(`user_${uid}`).emit("gold-membership-updated", gmPayload);
+            }
+          }
+          io.to("admin").emit("gold-admin-updated", {
+            orderId: order._id.toString(),
+            action: "gold_order_cancelled",
+            reason: "order_cancelled",
+          });
+        }
+      } else if (status === "delivered" && order.isGoldOrder) {
+        io.to("admin").emit("gold-admin-updated", {
+          orderId: order._id.toString(),
+          action: "gold_order_delivered",
+          reason: "order_delivered",
+        });
       }
     }
 
@@ -1270,6 +1523,9 @@ export const getAllItems = async (req, res) => {
 export const updateItemByAdmin = async (req, res) => {
   try {
     const { itemId } = req.params;
+    if (!isValidObjectId(itemId)) {
+      return res.status(400).json({ success: false, message: "Invalid item ID" });
+    }
     const {
       name,
       price,
@@ -1285,7 +1541,9 @@ export const updateItemByAdmin = async (req, res) => {
 
     const item = await Item.findById(itemId);
     if (!item) {
-      return res.status(404).json({ success: false, message: "Item not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Item not found" });
     }
 
     if (name) item.name = name;
@@ -1329,9 +1587,14 @@ export const updateItemByAdmin = async (req, res) => {
 export const deleteItemByAdmin = async (req, res) => {
   try {
     const { itemId } = req.params;
+    if (!isValidObjectId(itemId)) {
+      return res.status(400).json({ success: false, message: "Invalid item ID" });
+    }
     const item = await Item.findById(itemId);
     if (!item) {
-      return res.status(404).json({ success: false, message: "Item not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Item not found" });
     }
 
     await Shop.findByIdAndUpdate(item.shop, {
@@ -1375,10 +1638,15 @@ export const addItemByAdmin = async (req, res) => {
         message: "shopId, name, price, category, and image are required",
       });
     }
+    if (!isValidObjectId(shopId)) {
+      return res.status(400).json({ success: false, message: "Invalid shop ID" });
+    }
 
     const shop = await Shop.findById(shopId);
     if (!shop) {
-      return res.status(404).json({ success: false, message: "Shop not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Shop not found" });
     }
 
     const enabledPacking = hasPackingFee === true || hasPackingFee === "true";
@@ -1420,9 +1688,25 @@ export const addItemByAdmin = async (req, res) => {
 
 export const claimAdminRole = async (req, res) => {
   try {
-    const user = await User.findById(req.userId);
+    const user = await User.findById(req.user?._id || req.userId);
     if (!user) {
-      return res.status(404).json({ success: false, message: "User not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "User not found" });
+    }
+
+    const existingAdminCount = await User.countDocuments({ role: "admin" });
+    if (
+      !isAdminOnboardingAllowed({
+        email: user.email,
+        existingUser: user,
+        existingAdminCount,
+      })
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "This email is not authorized for Vingo Admin privileges.",
+      });
     }
 
     user.role = "admin";
@@ -1448,28 +1732,41 @@ export const claimAdminRole = async (req, res) => {
 };
 
 const computeAdminFinancialSnapshot = async () => {
-  const [orders, payouts, paidGoldSubs, activeGoldMembersCount] = await Promise.all([
-    Order.find()
-      .populate("user", "fullName email mobile profilePic")
-      .populate("deliveryAddress")
-      .populate("shopOrders.shop", "name image city address location commissionRate")
-      .populate("shopOrders.assignDeliveryBoy", "fullName mobile vehicleNumber")
-      .sort({ createdAt: -1 }),
-    Payout.find({ status: "processed" }).sort({ createdAt: -1 }).limit(100),
-    GoldSubscription.find({ paymentStatus: "paid" }).select("amountPaid").lean(),
-    User.countDocuments({
-      role: "user",
-      "goldMembership.isActive": true,
-      "goldMembership.expiresAt": { $gt: new Date() },
-    }),
-  ]);
+  const [orders, payouts, paidGoldSubs, activeGoldMembersCount] =
+    await Promise.all([
+      Order.find()
+        .populate("user", "fullName email mobile profilePic")
+        .populate("deliveryAddress")
+        .populate(
+          "shopOrders.shop",
+          "name image city address location commissionRate",
+        )
+        .populate(
+          "shopOrders.assignDeliveryBoy",
+          "fullName mobile vehicleNumber",
+        )
+        .sort({ createdAt: -1 }),
+      Payout.find({ status: "processed" }).sort({ createdAt: -1 }).limit(100),
+      GoldSubscription.find({ paymentStatus: "paid" })
+        .select("amountPaid")
+        .lean(),
+      User.countDocuments({
+        role: "user",
+        "goldMembership.isActive": true,
+        "goldMembership.expiresAt": { $gt: new Date() },
+      }),
+    ]);
   const totalGoldSubscriptionRevenue = paidGoldSubs.reduce(
     (sum, s) => sum + Number(s.amountPaid || 0),
-    0
+    0,
   );
 
   const now = new Date();
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const startOfToday = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+  );
   const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
   const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
 
@@ -1564,7 +1861,8 @@ const computeAdminFinancialSnapshot = async () => {
 
     order.shopOrders?.forEach((so, idx) => {
       if (!primaryShop && so.shop) primaryShop = so.shop;
-      if (!primaryRider && so.assignDeliveryBoy) primaryRider = so.assignDeliveryBoy;
+      if (!primaryRider && so.assignDeliveryBoy)
+        primaryRider = so.assignDeliveryBoy;
       const split = shopBreakdowns[idx] || {};
 
       if (so.shop?._id && so.status === "delivered") {
@@ -1608,8 +1906,12 @@ const computeAdminFinancialSnapshot = async () => {
           };
         }
         deliveryPartnerStatsMap[dId].ordersCompleted += 1;
-        deliveryPartnerStatsMap[dId].totalEarnings += Number(split.riderTotalPayout ?? 0);
-        deliveryPartnerStatsMap[dId].codCashCollected += Number(split.codCashCollected ?? 0);
+        deliveryPartnerStatsMap[dId].totalEarnings += Number(
+          split.riderTotalPayout ?? 0,
+        );
+        deliveryPartnerStatsMap[dId].codCashCollected += Number(
+          split.codCashCollected ?? 0,
+        );
       }
     });
 
@@ -1621,7 +1923,9 @@ const computeAdminFinancialSnapshot = async () => {
     const orderCommissionGst = Number(ob.commissionGst ?? 0);
     const orderPgFee = Number(ob.pgFee ?? 0);
     const orderPlatformFee = Number(ob.platformFee ?? order.platformFee ?? 8);
-    const orderCustDeliveryFee = Number(ob.customerDeliveryFee ?? order.deliveryFee ?? 0);
+    const orderCustDeliveryFee = Number(
+      ob.customerDeliveryFee ?? order.deliveryFee ?? 0,
+    );
     const orderRiderDeliveryCost = Number(ob.riderDeliveryCost ?? 0);
     const orderDeliverySubsidy = Number(ob.deliverySubsidy ?? 0);
     const orderTip = Number(ob.riderTip ?? order.tipAmount ?? 0);
@@ -1631,7 +1935,9 @@ const computeAdminFinancialSnapshot = async () => {
     const orderPlatformNet = Number(ob.adminNetProfit ?? 0);
     const orderMerchantNet = Number(ob.ownerNetPayout ?? 0);
     const orderRiderPayout = Number(ob.riderTotalPayout ?? 0);
-    const orderTaxPool = Number(ob.totalTaxPool ?? (orderFoodGst + orderCommissionGst));
+    const orderTaxPool = Number(
+      ob.totalTaxPool ?? orderFoodGst + orderCommissionGst,
+    );
     const orderCodCashCollected = Number(ob.codCashCollected ?? 0);
 
     if (isDelivered) {
@@ -1654,7 +1960,9 @@ const computeAdminFinancialSnapshot = async () => {
       totalAdminCouponCost += orderAdminCoupon;
       totalOwnerCouponCost += orderOwnerCoupon;
       totalGoldDiscounts += Number(ob.goldDiscount ?? order.goldDiscount ?? 0);
-      totalGoldDeliverySaved += Number(ob.goldDeliverySaved ?? order.goldDeliverySaved ?? 0);
+      totalGoldDeliverySaved += Number(
+        ob.goldDeliverySaved ?? order.goldDeliverySaved ?? 0,
+      );
       if (order.isGoldOrder) totalGoldOrdersCount += 1;
       totalMerchantPayouts += orderMerchantNet;
       totalDeliveryPayouts += orderRiderPayout;
@@ -1745,7 +2053,9 @@ const computeAdminFinancialSnapshot = async () => {
   });
 
   const merchantSettled = payouts
-    .filter((p) => p.type === "merchant_settlement" || p.type === "merchant_batch")
+    .filter(
+      (p) => p.type === "merchant_settlement" || p.type === "merchant_batch",
+    )
     .reduce((s, p) => s + (Number(p.amount) || 0), 0);
   const riderWithdrawn = payouts
     .filter((p) => p.type === "rider_cashout" || p.type === "delivery_fleet")
@@ -1793,14 +2103,17 @@ const computeAdminFinancialSnapshot = async () => {
       totalDeliveryPayouts,
       totalCodCashCollected,
       totalCodCashDeposited: codCashDeposited,
-      totalCodCashOutstanding: Math.max(0, totalCodCashCollected - codCashDeposited),
+      totalCodCashOutstanding: Math.max(
+        0,
+        totalCodCashCollected - codCashDeposited,
+      ),
       merchantSettled,
       merchantPending: Math.max(0, totalMerchantPayouts - merchantSettled),
       riderWithdrawn,
       platformWithdrawn,
       availablePlatformProfit: Math.max(
         0,
-        totalPlatformRevenue + totalGoldSubscriptionRevenue - platformWithdrawn
+        totalPlatformRevenue + totalGoldSubscriptionRevenue - platformWithdrawn,
       ),
       deliveredOrdersCount,
       pendingGMV,
@@ -1877,43 +2190,54 @@ export const processPlatformPayout = async (req, res) => {
       });
     }
 
-    const snapshot = await computeAdminFinancialSnapshot();
-    const payoutType = ["platform_reserve", "merchant_batch", "delivery_fleet"].includes(type)
-      ? type
-      : "platform_reserve";
+    return await withResourceLock("admin-treasury-payout", async () => {
+      const snapshot = await computeAdminFinancialSnapshot();
+      const payoutType = [
+        "platform_reserve",
+        "merchant_batch",
+        "delivery_fleet",
+      ].includes(type)
+        ? type
+        : "platform_reserve";
 
-    if (payoutType === "platform_reserve" && reqAmount > snapshot.summary.availablePlatformProfit) {
-      return res.status(400).json({
-        success: false,
-        message: `Insufficient available platform profit. Available: ₹${snapshot.summary.availablePlatformProfit}`,
+      if (
+        payoutType === "platform_reserve" &&
+        reqAmount > snapshot.summary.availablePlatformProfit
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: `Insufficient available platform profit. Available: ₹${snapshot.summary.availablePlatformProfit}`,
+        });
+      }
+
+      const referenceId = "VINGO_PAY_" + Date.now();
+      const payout = await Payout.create({
+        recipientRole:
+          payoutType === "merchant_batch"
+            ? "owner"
+            : payoutType === "delivery_fleet"
+              ? "deliveryBoy"
+              : "admin",
+        recipientUser: req.user._id,
+        type: payoutType,
+        amount: reqAmount,
+        accountDetails: String(accountDetails).trim(),
+        note: String(
+          note || `Admin Treasury Disbursement (${payoutType})`,
+        ).trim(),
+        status: "processed",
+        referenceId,
+        createdBy: req.user._id,
+        processedAt: new Date(),
       });
-    }
 
-    const referenceId = "VINGO_PAY_" + Date.now();
-    const payout = await Payout.create({
-      recipientRole:
-        payoutType === "merchant_batch"
-          ? "owner"
-          : payoutType === "delivery_fleet"
-            ? "deliveryBoy"
-            : "admin",
-      recipientUser: req.user._id,
-      type: payoutType,
-      amount: reqAmount,
-      accountDetails: String(accountDetails).trim(),
-      note: String(note || `Admin Treasury Disbursement (${payoutType})`).trim(),
-      status: "processed",
-      referenceId,
-      createdBy: req.user._id,
-      processedAt: new Date(),
-    });
-
-    return res.status(201).json({
-      success: true,
-      message: `Payout settlement of ₹${reqAmount.toLocaleString("en-IN")} (${payoutType}) processed to ${accountDetails}!`,
-      referenceId,
-      processedAt: payout.processedAt,
-      payout,
+      return res.status(201).json({
+        success: true,
+        message: `Payout settlement of ₹${reqAmount.toLocaleString("en-IN")} (${payoutType}) processed to ${accountDetails}!`,
+        referenceId,
+        processedAt: payout.processedAt,
+        payout,
+      });
     });
   } catch (error) {
     return res.status(500).json({
@@ -1951,7 +2275,9 @@ export const updatePlatformSettings = async (req, res) => {
 
     const currentSettings = await getGlobalPlatformSettings(PlatformSettings);
     const nextIsCod =
-      typeof isCodEnabled === "boolean" ? isCodEnabled : currentSettings.isCodEnabled;
+      typeof isCodEnabled === "boolean"
+        ? isCodEnabled
+        : currentSettings.isCodEnabled;
     const nextGoldConfig = goldConfig
       ? normalizeGoldConfig({ ...currentSettings.goldConfig, ...goldConfig })
       : currentSettings.goldConfig;
@@ -1965,18 +2291,34 @@ export const updatePlatformSettings = async (req, res) => {
           updatedBy: req.user._id,
         },
       },
-      { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
+      { upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
     );
+
+    const updatedSection =
+      goldConfig && isCodEnabled !== undefined
+        ? "all"
+        : goldConfig
+          ? "goldConfig"
+          : "isCodEnabled";
 
     const platformSettings = {
       isCodEnabled: updated.isCodEnabled !== false,
       goldConfig: normalizeGoldConfig(updated.goldConfig),
       updatedAt: updated.updatedAt,
+      updatedSection,
+      goldConfigUpdated: Boolean(goldConfig),
+      codUpdated: isCodEnabled !== undefined,
     };
 
     const io = req.app.get("io");
     if (io) {
       io.emit("platform-settings-updated", platformSettings);
+      if (goldConfig) {
+        io.to("admin").emit("gold-admin-updated", {
+          action: "config_updated",
+          goldConfig: platformSettings.goldConfig,
+        });
+      }
     }
 
     return res.status(200).json({
@@ -1995,47 +2337,85 @@ export const updatePlatformSettings = async (req, res) => {
   }
 };
 
+const emitAdminAndCustomerGoldUpdate = (
+  io,
+  user,
+  { action, reason, toastMessage } = {},
+) => {
+  if (!io || !user) return;
+  const now = new Date();
+  const uid = user._id.toString();
+  const membership = sanitizeUserGold(user, now);
+  const customerPayload = {
+    userId: uid,
+    goldMembership: user.goldMembership,
+    membership,
+    action,
+    reason,
+    ...(toastMessage ? { toastMessage } : {}),
+  };
+  io.to(uid).emit("gold-membership-updated", customerPayload);
+  io.to(`user_${uid}`).emit("gold-membership-updated", customerPayload);
+  io.to("admin").emit("gold-admin-updated", {
+    userId: uid,
+    action,
+    reason,
+    member: {
+      _id: uid,
+      fullName: user.fullName,
+      email: user.email,
+      mobile: user.mobile,
+      profilePic: user.profilePic,
+      goldMembership: user.goldMembership,
+      membership,
+    },
+  });
+};
+
 export const getAdminGoldOverview = async (req, res) => {
   try {
     const now = new Date();
-    const [platformSettings, subscriptions, goldUsers, goldOrders] = await Promise.all([
-      getGlobalPlatformSettings(PlatformSettings),
-      GoldSubscription.find()
-        .populate("user", "fullName email mobile profilePic goldMembership")
-        .sort({ createdAt: -1 })
-        .limit(100)
-        .lean(),
-      User.find({
-        role: "user",
-        "goldMembership.status": { $in: ["active", "expired", "cancelled"] },
-      })
-        .select("fullName email mobile profilePic goldMembership createdAt")
-        .sort({ "goldMembership.expiresAt": -1 })
-        .limit(100)
-        .lean(),
-      Order.find({ isGoldOrder: true })
-        .select("goldDeliverySaved goldDiscount totalAmount orderStatus createdAt")
-        .lean(),
-    ]);
+    const [platformSettings, subscriptions, goldUsers, goldOrders] =
+      await Promise.all([
+        getGlobalPlatformSettings(PlatformSettings),
+        GoldSubscription.find()
+          .populate("user", "fullName email mobile profilePic goldMembership")
+          .sort({ createdAt: -1 })
+          .limit(100)
+          .lean(),
+        User.find({
+          role: "user",
+          "goldMembership.status": { $in: ["active", "expired", "cancelled"] },
+        })
+          .select("fullName email mobile profilePic goldMembership createdAt")
+          .sort({ "goldMembership.expiresAt": -1 })
+          .limit(100)
+          .lean(),
+        Order.find({ isGoldOrder: true, orderStatus: { $ne: "cancelled" } })
+          .select(
+            "goldDeliverySaved goldDiscount totalAmount orderStatus createdAt",
+          )
+          .lean(),
+      ]);
 
     const paidSubs = subscriptions.filter((s) => s.paymentStatus === "paid");
     const totalSubscriptionRevenue = paidSubs.reduce(
       (sum, s) => sum + Number(s.amountPaid || 0),
-      0
+      0,
     );
     const activeMembers = goldUsers.filter(
       (u) =>
         u.goldMembership?.isActive &&
         u.goldMembership?.expiresAt &&
-        new Date(u.goldMembership.expiresAt) > now
+        new Date(u.goldMembership.expiresAt) > now,
     );
     const totalGoldDeliveryWaived = goldOrders.reduce(
       (sum, o) => sum + Number(o.goldDeliverySaved || 0),
-      0
+      0,
     );
     const totalGoldExtraDiscounts = goldOrders.reduce(
       (sum, o) => sum + Number(o.goldDiscount || 0),
-      0
+      0,
     );
 
     return res.status(200).json({
@@ -2061,6 +2441,223 @@ export const getAdminGoldOverview = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to load Gold membership analytics: " + error.message,
+    });
+  }
+};
+
+export const grantOrExtendGoldMember = async (req, res) => {
+  try {
+    const { userId, email, planId, durationDays, planName, autoRenew } =
+      req.body || {};
+
+    let user = null;
+    if (userId) {
+      if (!isValidObjectId(userId)) {
+        return res.status(400).json({ success: false, message: "Invalid user ID" });
+      }
+      user = await User.findById(userId).select("-password");
+    } else if (email && String(email).trim()) {
+      user = await User.findOne({
+        email: String(email).trim().toLowerCase(),
+      }).select("-password");
+    }
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message:
+          "Customer account not found. Check the email or user selection.",
+      });
+    }
+
+    const platformSettings = await getGlobalPlatformSettings(PlatformSettings);
+    const goldConfig = normalizeGoldConfig(platformSettings?.goldConfig);
+    const selectedPlan = planId
+      ? goldConfig.plans.find((p) => p.id === String(planId).trim())
+      : null;
+
+    const days = Math.max(
+      1,
+      Math.round(
+        Number(durationDays ?? selectedPlan?.durationDays ?? 30) || 30,
+      ),
+    );
+    const resolvedPlanId =
+      selectedPlan?.id || String(planId || "admin_grant").trim();
+    const resolvedPlanName = String(
+      planName || selectedPlan?.name || `${days} Days Gold (Admin)`,
+    ).trim();
+
+    const now = new Date();
+    const currentlyActive = isUserGoldActive(user, now);
+    const baseStart = currentlyActive
+      ? new Date(user.goldMembership.expiresAt)
+      : now;
+    const nextExpiresAt = new Date(
+      baseStart.getTime() + days * 24 * 60 * 60 * 1000,
+    );
+    const startedAt =
+      currentlyActive && user.goldMembership?.startedAt
+        ? user.goldMembership.startedAt
+        : now;
+
+    user.goldMembership = {
+      isActive: true,
+      planId: resolvedPlanId,
+      planName: resolvedPlanName,
+      status: "active",
+      startedAt,
+      expiresAt: nextExpiresAt,
+      autoRenew:
+        typeof autoRenew === "boolean"
+          ? autoRenew
+          : Boolean(user.goldMembership?.autoRenew),
+      totalSaved: Number(user.goldMembership?.totalSaved || 0),
+      goldOrdersCount: Number(user.goldMembership?.goldOrdersCount || 0),
+    };
+    await user.save();
+
+    const membership = sanitizeUserGold(user, now);
+    const action = currentlyActive ? "admin_extended" : "admin_granted";
+    const toastMessage = currentlyActive
+      ? `👑 Your Vingo Gold membership was extended by ${days} days by Admin!`
+      : `👑 Vingo Gold (${resolvedPlanName}) has been activated on your account!`;
+
+    emitAdminAndCustomerGoldUpdate(req.app.get("io"), user, {
+      action,
+      reason: "admin_update",
+      toastMessage,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: currentlyActive
+        ? `Extended Gold membership for ${user.fullName} by ${days} days!`
+        : `Granted ${resolvedPlanName} to ${user.fullName}!`,
+      member: {
+        ...sanitizeUser(user, { includeKyc: false }),
+        membership,
+      },
+      membership,
+    });
+  } catch (error) {
+    console.error("Grant/Extend Gold Member Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update Gold member: " + error.message,
+    });
+  }
+};
+
+export const updateGoldMemberStatus = async (req, res) => {
+  try {
+    const { userId } = req.params;
+    if (!isValidObjectId(userId)) {
+      return res.status(400).json({ success: false, message: "Invalid user ID" });
+    }
+    const { action, durationDays, autoRenew } = req.body || {};
+
+    const user = await User.findById(userId).select("-password");
+    if (!user) {
+      return res
+        .status(404)
+        .json({ success: false, message: "Member not found" });
+    }
+
+    const now = new Date();
+    const gm = user.goldMembership || {};
+    let eventAction = "admin_updated";
+    let toastMessage = null;
+    let responseMessage = "Gold membership updated";
+
+    if (action === "cancel" || action === "revoke") {
+      user.goldMembership = {
+        ...gm,
+        isActive: false,
+        status: "cancelled",
+        autoRenew: false,
+      };
+      eventAction = "admin_cancelled";
+      toastMessage =
+        "⚠️ Your Vingo Gold membership was paused/cancelled by Admin.";
+      responseMessage = `Cancelled Gold membership for ${user.fullName}.`;
+    } else if (action === "extend") {
+      const days = Math.max(1, Math.round(Number(durationDays) || 30));
+      const currentlyActive = isUserGoldActive(user, now);
+      const baseStart = currentlyActive ? new Date(gm.expiresAt) : now;
+      const nextExpiresAt = new Date(
+        baseStart.getTime() + days * 24 * 60 * 60 * 1000,
+      );
+      user.goldMembership = {
+        ...gm,
+        isActive: true,
+        planId: gm.planId || "admin_extend",
+        planName: gm.planName || `${days} Days Gold`,
+        status: "active",
+        startedAt: currentlyActive && gm.startedAt ? gm.startedAt : now,
+        expiresAt: nextExpiresAt,
+      };
+      eventAction = "admin_extended";
+      toastMessage = `👑 Your Vingo Gold membership was extended by ${days} days!`;
+      responseMessage = `Extended ${user.fullName}'s Gold membership by ${days} days.`;
+    } else if (action === "reactivate") {
+      const days = Math.max(1, Math.round(Number(durationDays) || 30));
+      const hasValidFutureExpiry = gm.expiresAt && new Date(gm.expiresAt) > now;
+      const nextExpiresAt = hasValidFutureExpiry
+        ? new Date(gm.expiresAt)
+        : new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+      user.goldMembership = {
+        ...gm,
+        isActive: true,
+        planId: gm.planId || "admin_reactivate",
+        planName: gm.planName || `${days} Days Gold`,
+        status: "active",
+        startedAt: gm.startedAt || now,
+        expiresAt: nextExpiresAt,
+      };
+      eventAction = "admin_reactivated";
+      toastMessage = "👑 Your Vingo Gold membership has been reactivated!";
+      responseMessage = `Reactivated Gold membership for ${user.fullName}.`;
+    } else if (action === "toggle_auto_renew") {
+      const nextAuto =
+        typeof autoRenew === "boolean" ? autoRenew : !gm.autoRenew;
+      user.goldMembership = {
+        ...gm,
+        autoRenew: nextAuto,
+      };
+      eventAction = "admin_auto_renew_updated";
+      responseMessage = `Auto-renew set to ${nextAuto ? "ON" : "OFF"} for ${user.fullName}.`;
+    } else {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Invalid action. Use extend, cancel, reactivate, or toggle_auto_renew.",
+      });
+    }
+
+    await user.save();
+
+    const membership = sanitizeUserGold(user, now);
+    emitAdminAndCustomerGoldUpdate(req.app.get("io"), user, {
+      action: eventAction,
+      reason: "admin_update",
+      toastMessage,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: responseMessage,
+      member: {
+        ...sanitizeUser(user, { includeKyc: false }),
+        membership,
+      },
+      membership,
+    });
+  } catch (error) {
+    console.error("Update Gold Member Status Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update Gold member status: " + error.message,
     });
   }
 };

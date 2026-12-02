@@ -10,7 +10,6 @@ const storage = createWebStorage("local");
 const userPersistConfig = {
   key: "user",
   storage,
-  blacklist: ["socket"],
 };
 
 const rootReducer = combineReducers({

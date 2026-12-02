@@ -10,7 +10,9 @@ const getInitialTheme = () => {
         if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
             return "dark";
         }
-    } catch (e) {}
+    } catch {
+        return "light";
+    }
     return "light";
 };
 
@@ -19,17 +21,9 @@ const userSlice = createSlice({
 
     initialState: {
         userData: null,
-
         userLoading: false,
-        cityLoading: false,
-        shopLoading: false,
-        itemLoading: false,
-
         city: null,
-        shopInMyCity: null,
-        itemsInMyCity: null,
         myOrders: [],
-        socket: null,
         theme: getInitialTheme()
     },
 
@@ -61,38 +55,10 @@ const userSlice = createSlice({
             state.userData = action.payload;
         },
 
-        setUserLocation: (state, action) => {
-            if (state.userData) {
-                state.userData.location = action.payload;
-            }
-        },
         setUserLoading: (state, action) => {
             state.userLoading = action.payload;
         },
 
-        setCityLoading: (state, action) => {
-            state.cityLoading = action.payload;
-        },
-
-        setShopLoading: (state, action) => {
-            state.shopLoading = action.payload;
-        },
-
-        setItemLoading: (state, action) => {
-            state.itemLoading = action.payload;
-        },
-
-        setCity: (state, action) => {
-            state.city = action.payload;
-        },
-
-        setShopInMyCity: (state, action) => {
-            state.shopInMyCity = action.payload;
-        },
-
-        setItemsInMyCity: (state, action) => {
-            state.itemsInMyCity = action.payload;
-        },
         setMyOrders: (state, action) => {
             state.myOrders = action.payload;
         },
@@ -110,22 +76,6 @@ const userSlice = createSlice({
                 };
             } else {
                 state.myOrders = [action.payload, ...state.myOrders];
-            }
-        },
-        updateOrderStatus: (state, action) => {
-            const { orderId, shopId, status } = action.payload;
-            const order = state.myOrders.find(
-                (o) => (o._id?.toString() || o._id) === (orderId?.toString() || orderId)
-            );
-
-            if (order && Array.isArray(order.shopOrders)) {
-                const shopOrder = order.shopOrders.find((s) => {
-                    const sShopId = (s.shop?._id || s.shop)?.toString();
-                    return !shopId || sShopId === shopId?.toString();
-                });
-                if (shopOrder) {
-                    shopOrder.status = status;
-                }
             }
         },
         updateRealtimeOrderStatus: (state, action) => {
@@ -160,47 +110,17 @@ const userSlice = createSlice({
                 state.myOrders = [fullOrder, ...state.myOrders];
             }
         },
-        setSocket: (state, action) => {
-            state.socket = action.payload;
-        },
-        updateShopInMyCityStatus: (state, action) => {
-            const { shopId, isOpen, rushMode } = action.payload || {};
-            if (Array.isArray(state.shopInMyCity)) {
-                state.shopInMyCity = state.shopInMyCity.map((s) => {
-                    if ((s._id || s.id)?.toString() === shopId?.toString()) {
-                        return {
-                            ...s,
-                            ...(typeof isOpen === "boolean" ? { isOpen } : {}),
-                            ...(typeof rushMode === "boolean" ? { rushMode } : {}),
-                        };
-                    }
-                    return s;
-                });
-            }
-        },
     },
 });
 
 export const {
     setUserData,
-
     setUserLoading,
-    setCityLoading,
-    setShopLoading,
-    setItemLoading,
-
-    setCity,
-    setShopInMyCity,
-    setItemsInMyCity,
     setMyOrders,
     addMyOrder,
-    updateOrderStatus,
-    setSocket,
     updateRealtimeOrderStatus,
-    setUserLocation,
     toggleTheme,
     setTheme,
-    updateShopInMyCityStatus,
 } = userSlice.actions;
 
 export default userSlice.reducer;

@@ -1,8 +1,29 @@
+import axios from "axios";
 import { toast } from "react-hot-toast";
 import { FiCheckCircle, FiAlertCircle } from "react-icons/fi";
 
+axios.defaults.withCredentials = true;
+axios.defaults.timeout = 30000;
+
 export const serverUrl =
-  import.meta.env.VITE_BASE_URL || "http://localhost:8001";
+  import.meta.env.VITE_SERVER_URL ||
+  import.meta.env.VITE_BASE_URL ||
+  "http://localhost:8001";
+
+let sharedAudioCtx = null;
+
+const getAudioContext = () => {
+  if (typeof window === "undefined") return null;
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return null;
+  if (!sharedAudioCtx || sharedAudioCtx.state === "closed") {
+    sharedAudioCtx = new AudioCtx();
+  }
+  if (sharedAudioCtx.state === "suspended") {
+    sharedAudioCtx.resume().catch(() => {});
+  }
+  return sharedAudioCtx;
+};
 
 export const glassToast = (message, type = "success") => {
   toast.custom(
@@ -32,9 +53,8 @@ export const glassToast = (message, type = "success") => {
 
 export const playNotificationSound = () => {
   try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
+    const ctx = getAudioContext();
+    if (!ctx) return;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = "sine";

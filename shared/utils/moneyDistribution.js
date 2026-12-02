@@ -1,10 +1,10 @@
 export const DEFAULT_PLATFORM_FEE = 8;
-export const DEFAULT_COMMISSION_RATE = 20;
-export const COMMISSION_GST_RATE = 18;
-export const ONLINE_PG_FEE_RATE = 2;
-export const RIDER_BASE_PAY = 40;
-export const RIDER_FREE_KM = 2;
-export const RIDER_EXTRA_KM_RATE = 10;
+const DEFAULT_COMMISSION_RATE = 20;
+const COMMISSION_GST_RATE = 18;
+const ONLINE_PG_FEE_RATE = 2;
+const RIDER_BASE_PAY = 40;
+const RIDER_FREE_KM = 2;
+const RIDER_EXTRA_KM_RATE = 10;
 
 export const roundCurrency = (val) => Math.round(Number(val) || 0);
 
@@ -158,7 +158,10 @@ export const calculateShopOrderSplit = ({
 
   const ownerCommissionBase = Math.max(
     0,
-    safeSubtotal + safePacking - effectiveOwnerDiscount - effectiveOwnerGoldDiscount,
+    safeSubtotal +
+      safePacking -
+      effectiveOwnerDiscount -
+      effectiveOwnerGoldDiscount,
   );
   const platformCommission = roundCurrency(
     ownerCommissionBase * (safeCommRate / 100),
@@ -172,36 +175,40 @@ export const calculateShopOrderSplit = ({
     ? roundCurrency(customerPaid * (ONLINE_PG_FEE_RATE / 100))
     : 0;
 
-  const ownerNetPayout =
-    ownerCommissionBase - platformCommission - commissionGst - pgFee;
+  const ownerNetPayout = roundCurrency(
+    ownerCommissionBase - platformCommission - commissionGst - pgFee,
+  );
 
   const safeDistanceKm = Math.max(0, Number(distanceKm) || 0);
-  const riderBasePay = Math.max(
-    safeCustDeliveryFee + safeGoldDeliverySaved,
-    RIDER_BASE_PAY,
+  const riderBasePay = roundCurrency(
+    Math.max(safeCustDeliveryFee + safeGoldDeliverySaved, RIDER_BASE_PAY),
   );
   const riderDistancePay =
     safeDistanceKm > RIDER_FREE_KM
       ? roundCurrency((safeDistanceKm - RIDER_FREE_KM) * RIDER_EXTRA_KM_RATE)
       : 0;
-  const riderDeliveryCost = riderBasePay + riderDistancePay;
-  const riderTotalPayout = riderDeliveryCost + safeTip;
+  const riderDeliveryCost = roundCurrency(riderBasePay + riderDistancePay);
+  const riderTotalPayout = roundCurrency(riderDeliveryCost + safeTip);
 
-  const deliverySubsidy = Math.max(0, riderDeliveryCost - safeCustDeliveryFee);
-  const totalTaxPool = safeFoodGst + commissionGst;
+  const deliverySubsidy = roundCurrency(
+    Math.max(0, riderDeliveryCost - safeCustDeliveryFee),
+  );
+  const totalTaxPool = roundCurrency(safeFoodGst + commissionGst);
 
-  const adminGrossIntake =
-    platformCommission + safePlatformFee + safeCustDeliveryFee;
-  const adminNetProfit =
+  const adminGrossIntake = roundCurrency(
+    platformCommission + safePlatformFee + safeCustDeliveryFee,
+  );
+  const adminNetProfit = roundCurrency(
     adminGrossIntake -
-    riderDeliveryCost -
-    effectiveAdminDiscount -
-    effectiveAdminGoldDiscount;
+      riderDeliveryCost -
+      effectiveAdminDiscount -
+      effectiveAdminGoldDiscount,
+  );
 
   const codCashCollected = isOnline ? 0 : customerPaid;
   const codCashToDeposit = isOnline
     ? 0
-    : Math.max(0, codCashCollected - riderTotalPayout);
+    : Math.max(0, roundCurrency(codCashCollected - riderTotalPayout));
 
   return {
     modelVersion: "zomato_v1",
@@ -264,7 +271,10 @@ export const calculateOrderSettlement = (order, options = {}) => {
   const orderPackingTotal = Math.max(0, Number(order.packingFee) || 0);
   const orderGstTotal = Math.max(0, Number(order.gst) || 0);
   const orderGoldDiscount = Math.max(0, Number(order.goldDiscount) || 0);
-  const orderGoldDeliverySaved = Math.max(0, Number(order.goldDeliverySaved) || 0);
+  const orderGoldDeliverySaved = Math.max(
+    0,
+    Number(order.goldDeliverySaved) || 0,
+  );
   const totalItemsSubtotal = shopOrders.reduce(
     (s, so) => s + Math.max(0, Number(so?.subtotal) || 0),
     0,

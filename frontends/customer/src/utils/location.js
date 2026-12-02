@@ -33,7 +33,7 @@ export const calculateDistance = (lat1, lon1, lat2, lon2) => {
   return R * c;
 };
 
-export const extractUserCoordinates = (source) => {
+const extractUserCoordinates = (source) => {
   let coords = null;
 
   if (Array.isArray(source) && source.length >= 2) {
@@ -77,7 +77,7 @@ export const extractUserCoordinates = (source) => {
   return coords;
 };
 
-export const extractShopCoordinates = (shop) => {
+const extractShopCoordinates = (shop) => {
   if (!shop) return null;
 
   const lat = shop?.location?.latitude ?? shop?.location?.lat ?? shop?.latitude ?? shop?.lat;
@@ -98,7 +98,7 @@ export const extractShopCoordinates = (shop) => {
   return null;
 };
 
-export const calculateDeliveryFee = (distanceKm) => {
+const calculateDeliveryFee = (distanceKm) => {
   if (!Number.isFinite(distanceKm) || distanceKm <= 0) return 25;
   if (distanceKm <= 3) return 25;
   const extraKm = distanceKm - 3;

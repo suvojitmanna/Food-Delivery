@@ -7,13 +7,21 @@ import {
   FiDollarSign,
   FiShoppingBag,
   FiAward,
+  FiPlus,
+  FiXCircle,
 } from "react-icons/fi";
 import { FaCrown } from "react-icons/fa6";
 import { serverUrl, glassToast } from "../config";
+import socket from "../socket";
 
 const AdminGoldTab = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [grantEmail, setGrantEmail] = useState("");
+  const [grantPlanId, setGrantPlanId] = useState("gold_1m");
+  const [grantDays, setGrantDays] = useState("30");
+  const [granting, setGranting] = useState(false);
+  const [updatingMemberId, setUpdatingMemberId] = useState(null);
   const [stats, setStats] = useState({
     activeMembersCount: 0,
     totalSubscribersCount: 0,
@@ -34,9 +42,9 @@ const AdminGoldTab = () => {
   const [members, setMembers] = useState([]);
   const [subscriptions, setSubscriptions] = useState([]);
 
-  const fetchGoldOverview = useCallback(async () => {
+  const fetchGoldOverview = useCallback(async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const { data } = await axios.get(`${serverUrl}/api/admin/gold`, {
         withCredentials: true,
       });
@@ -48,12 +56,14 @@ const AdminGoldTab = () => {
       }
     } catch (error) {
       console.error("Failed to fetch Gold overview:", error);
-      glassToast(
-        error.response?.data?.message || "Failed to load Gold membership analytics",
-        "error"
-      );
+      if (!silent) {
+        glassToast(
+          error.response?.data?.message || "Failed to load Gold membership analytics",
+          "error"
+        );
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
@@ -87,6 +97,91 @@ const AdminGoldTab = () => {
       ignore = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (!socket) return;
+
+    const handlePlatformSettingsUpdated = (data) => {
+      if (data?.goldConfig) {
+        setGoldConfig(data.goldConfig);
+      }
+    };
+
+    const handleGoldAdminUpdated = () => {
+      fetchGoldOverview(true);
+    };
+
+    socket.on("platform-settings-updated", handlePlatformSettingsUpdated);
+    socket.on("gold-admin-updated", handleGoldAdminUpdated);
+    socket.on("gold-subscription-updated", handleGoldAdminUpdated);
+    socket.on("gold-membership-updated", handleGoldAdminUpdated);
+
+    return () => {
+      socket.off("platform-settings-updated", handlePlatformSettingsUpdated);
+      socket.off("gold-admin-updated", handleGoldAdminUpdated);
+      socket.off("gold-subscription-updated", handleGoldAdminUpdated);
+      socket.off("gold-membership-updated", handleGoldAdminUpdated);
+    };
+  }, [fetchGoldOverview]);
+
+  const handleGrantMember = async (e) => {
+    e.preventDefault();
+    if (!grantEmail.trim() || granting) return;
+    try {
+      setGranting(true);
+      const selectedPlan = (goldConfig.plans || []).find((p) => p.id === grantPlanId);
+      const { data } = await axios.post(
+        `${serverUrl}/api/admin/gold/members`,
+        {
+          email: grantEmail.trim(),
+          planId: grantPlanId !== "custom" ? grantPlanId : "admin_grant",
+          durationDays:
+            grantPlanId === "custom"
+              ? Math.max(1, Number(grantDays) || 30)
+              : selectedPlan?.durationDays || 30,
+        },
+        { withCredentials: true }
+      );
+      if (data?.success) {
+        glassToast(data.message || "Gold membership granted!", "success");
+        setGrantEmail("");
+        fetchGoldOverview(true);
+      }
+    } catch (error) {
+      glassToast(
+        error.response?.data?.message || "Failed to grant Gold membership",
+        "error"
+      );
+    } finally {
+      setGranting(false);
+    }
+  };
+
+  const handleMemberAction = async (userId, action, durationDays = 30) => {
+    if (!userId || updatingMemberId) return;
+    try {
+      setUpdatingMemberId(userId);
+      const { data } = await axios.put(
+        `${serverUrl}/api/admin/gold/members/${userId}`,
+        { action, durationDays },
+        { withCredentials: true }
+      );
+      if (data?.success) {
+        glassToast(
+          data.message || "Member updated",
+          action === "cancel" ? "info" : "success"
+        );
+        fetchGoldOverview(true);
+      }
+    } catch (error) {
+      glassToast(
+        error.response?.data?.message || "Failed to update Gold member",
+        "error"
+      );
+    } finally {
+      setUpdatingMemberId(null);
+    }
+  };
 
   const handlePlanChange = (index, field, value) => {
     setGoldConfig((prev) => ({
@@ -156,7 +251,7 @@ const AdminGoldTab = () => {
 
         <button
           type="button"
-          onClick={fetchGoldOverview}
+          onClick={() => fetchGoldOverview(false)}
           disabled={loading}
           className="px-4 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 text-xs font-bold text-gray-700 dark:text-zinc-200 hover:bg-gray-50 flex items-center gap-1.5 cursor-pointer"
         >
@@ -237,11 +332,10 @@ const AdminGoldTab = () => {
             onClick={() =>
               setGoldConfig((prev) => ({ ...prev, enabled: !prev.enabled }))
             }
-            className={`px-4 py-2 rounded-xl text-xs font-black transition cursor-pointer ${
-              goldConfig.enabled
+            className={`px-4 py-2 rounded-xl text-xs font-black transition cursor-pointer ${goldConfig.enabled
                 ? "bg-emerald-600 text-white shadow-xs"
                 : "bg-rose-600 text-white shadow-xs"
-            }`}
+              }`}
           >
             {goldConfig.enabled ? "Vingo Gold: ENABLED" : "Vingo Gold: PAUSED"}
           </button>
@@ -307,11 +401,10 @@ const AdminGoldTab = () => {
                   rushVipPriority: !p.rushVipPriority,
                 }))
               }
-              className={`h-[42px] px-3.5 rounded-xl border font-bold text-xs flex items-center justify-between cursor-pointer ${
-                goldConfig.rushVipPriority
+              className={`h-[42px] px-3.5 rounded-xl border font-bold text-xs flex items-center justify-between cursor-pointer ${goldConfig.rushVipPriority
                   ? "bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300"
                   : "bg-gray-50 dark:bg-zinc-800 border-gray-200 dark:border-zinc-700 text-gray-600 dark:text-zinc-400"
-              }`}
+                }`}
             >
               <span>VIP Rush Priority</span>
               <span className="font-black">
@@ -343,11 +436,10 @@ const AdminGoldTab = () => {
                     onClick={() =>
                       handlePlanChange(idx, "isActive", !(plan.isActive !== false))
                     }
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-black cursor-pointer ${
-                      plan.isActive !== false
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-black cursor-pointer ${plan.isActive !== false
                         ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
                         : "bg-gray-200 text-gray-500 dark:bg-zinc-800 dark:text-zinc-400"
-                    }`}
+                      }`}
                   >
                     {plan.isActive !== false ? "ACTIVE" : "HIDDEN"}
                   </button>
@@ -413,40 +505,131 @@ const AdminGoldTab = () => {
       </form>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 p-5 shadow-sm space-y-3">
-          <h3 className="font-black text-sm text-gray-900 dark:text-white">
-            Gold Members ({members.length})
-          </h3>
+        <div className="rounded-2xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 p-5 shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-black text-sm text-gray-900 dark:text-white">
+              Gold Members ({members.length})
+            </h3>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+              Live Synced
+            </span>
+          </div>
+
+          <form
+            onSubmit={handleGrantMember}
+            className="p-3 rounded-xl bg-amber-50/70 dark:bg-zinc-950/60 border border-amber-200/80 dark:border-amber-500/20 flex flex-col sm:flex-row gap-2 text-xs"
+          >
+            <input
+              type="email"
+              required
+              placeholder="Customer email to grant / extend Gold..."
+              value={grantEmail}
+              onChange={(e) => setGrantEmail(e.target.value)}
+              className="flex-1 px-3 py-2 rounded-lg border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-gray-900 dark:text-white font-semibold focus:outline-none focus:border-amber-500"
+            />
+            <select
+              value={grantPlanId}
+              onChange={(e) => setGrantPlanId(e.target.value)}
+              className="px-2.5 py-2 rounded-lg border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-gray-900 dark:text-white font-bold focus:outline-none"
+            >
+              {(goldConfig.plans || []).map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} ({p.durationDays}d)
+                </option>
+              ))}
+              <option value="custom">Custom Days</option>
+            </select>
+            {grantPlanId === "custom" && (
+              <input
+                type="number"
+                min="1"
+                value={grantDays}
+                onChange={(e) => setGrantDays(e.target.value)}
+                className="w-20 px-2.5 py-2 rounded-lg border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-gray-900 dark:text-white font-bold focus:outline-none"
+                placeholder="Days"
+              />
+            )}
+            <button
+              type="submit"
+              disabled={granting}
+              className="px-3.5 py-2 rounded-lg bg-amber-400 hover:bg-amber-500 text-zinc-950 font-black flex items-center justify-center gap-1 cursor-pointer shrink-0 disabled:opacity-60"
+            >
+              <FiPlus size={13} />
+              <span>{granting ? "Adding..." : "Grant Gold"}</span>
+            </button>
+          </form>
+
           <div className="space-y-2.5 max-h-80 overflow-y-auto">
             {members.length > 0 ? (
               members.map((m) => (
                 <div
                   key={m._id}
-                  className="p-3 rounded-xl bg-gray-50 dark:bg-zinc-800/50 border border-gray-100 dark:border-zinc-800 flex items-center justify-between gap-3 text-xs"
+                  className="p-3 rounded-xl bg-gray-50 dark:bg-zinc-800/50 border border-gray-100 dark:border-zinc-800 flex flex-col gap-2 text-xs"
                 >
-                  <div className="min-w-0">
-                    <p className="font-bold text-gray-900 dark:text-white truncate">
-                      {m.fullName}
-                    </p>
-                    <p className="text-[11px] text-gray-500 dark:text-zinc-400 truncate">
-                      {m.email} • {m.membership?.planName || "Vingo Gold"}
-                    </p>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-bold text-gray-900 dark:text-white truncate">
+                        {m.fullName}
+                      </p>
+                      <p className="text-[11px] text-gray-500 dark:text-zinc-400 truncate">
+                        {m.email} • {m.membership?.planName || "Vingo Gold"}
+                      </p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <span
+                        className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${m.membership?.isActive
+                            ? "bg-amber-400 text-zinc-950"
+                            : "bg-gray-200 dark:bg-zinc-700 text-gray-600 dark:text-zinc-300"
+                          }`}
+                      >
+                        {m.membership?.isActive
+                          ? `${m.membership.daysRemaining}d left`
+                          : m.membership?.status || "expired"}
+                      </span>
+                      <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold mt-0.5">
+                        Saved ₹{m.membership?.totalSaved || 0} ({m.membership?.goldOrdersCount || 0} orders)
+                      </p>
+                    </div>
                   </div>
-                  <div className="text-right shrink-0">
-                    <span
-                      className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
-                        m.membership?.isActive
-                          ? "bg-amber-400 text-zinc-950"
-                          : "bg-gray-200 dark:bg-zinc-700 text-gray-600 dark:text-zinc-300"
-                      }`}
+                  <div className="flex flex-wrap items-center justify-end gap-1.5 pt-1.5 border-t border-gray-200/70 dark:border-zinc-700/60">
+                    <button
+                      type="button"
+                      disabled={updatingMemberId === m._id}
+                      onClick={() => handleMemberAction(m._id, "extend", 30)}
+                      className="px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/50 text-[10px] font-black hover:bg-emerald-100 cursor-pointer disabled:opacity-50"
                     >
-                      {m.membership?.isActive
-                        ? `${m.membership.daysRemaining}d left`
-                        : m.membership?.status || "expired"}
-                    </span>
-                    <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold mt-0.5">
-                      Saved ₹{m.membership?.totalSaved || 0} ({m.membership?.goldOrdersCount || 0} orders)
-                    </p>
+                      +30d Extend
+                    </button>
+                    {m.membership?.isActive ? (
+                      <>
+                        <button
+                          type="button"
+                          disabled={updatingMemberId === m._id}
+                          onClick={() => handleMemberAction(m._id, "toggle_auto_renew")}
+                          className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-zinc-700 text-[10px] font-bold cursor-pointer disabled:opacity-50"
+                        >
+                          Auto-Renew: {m.membership?.autoRenew ? "ON" : "OFF"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={updatingMemberId === m._id}
+                          onClick={() => handleMemberAction(m._id, "cancel")}
+                          className="px-2 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/50 text-[10px] font-black inline-flex items-center gap-1 hover:bg-rose-100 cursor-pointer disabled:opacity-50"
+                        >
+                          <FiXCircle size={11} />
+                          <span>Revoke</span>
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={updatingMemberId === m._id}
+                        onClick={() => handleMemberAction(m._id, "reactivate", 30)}
+                        className="px-2 py-1 rounded-lg bg-amber-100 dark:bg-amber-950/50 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-[10px] font-black cursor-pointer disabled:opacity-50"
+                      >
+                        Reactivate
+                      </button>
+                    )}
                   </div>
                 </div>
               ))
@@ -483,13 +666,12 @@ const AdminGoldTab = () => {
                       ₹{sub.amountPaid}
                     </p>
                     <span
-                      className={`text-[10px] font-black uppercase ${
-                        sub.paymentStatus === "paid"
+                      className={`text-[10px] font-black uppercase ${sub.paymentStatus === "paid"
                           ? "text-emerald-600"
                           : sub.paymentStatus === "failed"
                             ? "text-rose-500"
                             : "text-amber-500"
-                      }`}
+                        }`}
                     >
                       {sub.paymentStatus}
                     </span>

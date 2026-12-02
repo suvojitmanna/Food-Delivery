@@ -9,13 +9,11 @@ import { FiUserPlus, FiCheck, FiShield, FiArrowLeft, FiRefreshCw } from "react-i
 import toast from "react-hot-toast";
 import { useDispatch } from "react-redux";
 import { setUserData } from "../redux/userSlice";
-import { roles } from "../constants/roles";
 
 const Signup = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
-  const currentRole = roles.find((r) => r.key === "user") || roles[0];
   const [showPassword, setShowPassword] = useState(false);
   const [fullName, setFullname] = useState("");
   const [email, setEmail] = useState("");
@@ -137,7 +135,7 @@ const Signup = () => {
   const completeSignupSuccess = (user) => {
     dispatch(setUserData(user));
 
-    toast.success(`🎉 Welcome to Vingo, Expensive Customer! Account created successfully.`);
+    toast.success(`🎉 Welcome to Vingo, Valued Customer! Account created successfully.`);
     toast("Welcome confirmation email sent to your inbox! 📧", { icon: "✉️" });
 
     setTimeout(() => {
@@ -194,7 +192,7 @@ const Signup = () => {
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h2 className="text-base font-black text-gray-900 dark:text-white tracking-tight">
-                    Welcome to Vingo, Expensive Customer!
+                    Welcome to Vingo, Valued Customer!
                   </h2>
                 </div>
                 <p className="text-xs text-gray-600 dark:text-zinc-400 mt-0.5 leading-snug">

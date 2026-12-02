@@ -4,7 +4,7 @@ const socketUrl = import.meta.env.VITE_SOCKET_URL || "http://localhost:8000";
 
 const socket = io(socketUrl, {
   withCredentials: true,
-  autoConnect: true,
+  autoConnect: false,
   transports: ["websocket", "polling"],
   reconnection: true,
   reconnectionAttempts: Infinity,

@@ -22,7 +22,7 @@ import {
   MdOutlineDeliveryDining,
   MdOutlineAccountBalanceWallet,
 } from "react-icons/md";
-import { FaMotorcycle } from "react-icons/fa6";
+import { FaMotorcycle, FaCrown } from "react-icons/fa6";
 import { serverUrl, glassToast, playNotificationSound } from "../config";
 import AdminCouponsTab from "../components/AdminCouponsTab";
 import AdminGoldTab from "../components/AdminGoldTab";
@@ -491,19 +491,35 @@ const VingoOwner = () => {
     const handleShopStatusUpdated = (data) => {
       if (!data?.shopId) return;
       const sid = data.shopId.toString();
+      const shopPatch = {
+        ...(typeof data.isOpen === "boolean" ? { isOpen: data.isOpen } : {}),
+        ...(typeof data.rushMode === "boolean" ? { rushMode: data.rushMode } : {}),
+        ...(typeof data.isCodEnabled === "boolean"
+          ? { isCodEnabled: data.isCodEnabled }
+          : {}),
+        ...(typeof data.isGoldPartner === "boolean"
+          ? { isGoldPartner: data.isGoldPartner }
+          : {}),
+        ...(data.goldExtraDiscountPercent !== undefined
+          ? { goldExtraDiscountPercent: data.goldExtraDiscountPercent }
+          : {}),
+        ...(data.goldExtraDiscountMaxCap !== undefined
+          ? { goldExtraDiscountMaxCap: data.goldExtraDiscountMaxCap }
+          : {}),
+        ...(data.goldMinOrderValue !== undefined
+          ? { goldMinOrderValue: data.goldMinOrderValue }
+          : {}),
+        ...(data.goldDineOutDiscountPercent !== undefined
+          ? { goldDineOutDiscountPercent: data.goldDineOutDiscountPercent }
+          : {}),
+      };
+      if (Object.keys(shopPatch).length === 0) return;
+
       setShops((prev) =>
-        prev.map((s) =>
-          s._id === sid
-            ? {
-              ...s,
-              ...(typeof data.isOpen === "boolean" ? { isOpen: data.isOpen } : {}),
-              ...(typeof data.rushMode === "boolean" ? { rushMode: data.rushMode } : {}),
-              ...(typeof data.isCodEnabled === "boolean"
-                ? { isCodEnabled: data.isCodEnabled }
-                : {}),
-            }
-            : s
-        )
+        prev.map((s) => (s._id === sid ? { ...s, ...shopPatch } : s))
+      );
+      setRecentShops((prev) =>
+        prev.map((s) => (s._id === sid ? { ...s, ...shopPatch } : s))
       );
       setInspectorDetails((prev) =>
         prev
@@ -511,25 +527,11 @@ const VingoOwner = () => {
             ...prev,
             shop:
               prev.shop?._id === sid
-                ? {
-                  ...prev.shop,
-                  ...(typeof data.isOpen === "boolean" ? { isOpen: data.isOpen } : {}),
-                  ...(typeof data.isCodEnabled === "boolean"
-                    ? { isCodEnabled: data.isCodEnabled }
-                    : {}),
-                }
+                ? { ...prev.shop, ...shopPatch }
                 : prev.shop,
             ownerShops: Array.isArray(prev.ownerShops)
               ? prev.ownerShops.map((os) =>
-                os._id === sid
-                  ? {
-                    ...os,
-                    ...(typeof data.isOpen === "boolean" ? { isOpen: data.isOpen } : {}),
-                    ...(typeof data.isCodEnabled === "boolean"
-                      ? { isCodEnabled: data.isCodEnabled }
-                      : {}),
-                  }
-                  : os
+                os._id === sid ? { ...os, ...shopPatch } : os
               )
               : prev.ownerShops,
           }
@@ -537,11 +539,27 @@ const VingoOwner = () => {
       );
     };
 
+    const handleGoldAdminUpdated = (data) => {
+      if (data?.userId && data?.member?.goldMembership) {
+        const uid = data.userId.toString();
+        setUsersList((prev) =>
+          prev.map((u) =>
+            u._id?.toString() === uid
+              ? { ...u, goldMembership: data.member.goldMembership }
+              : u
+          )
+        );
+      }
+      fetchOverview();
+    };
+
     socket.on("newOrder", handleNewOrder);
     socket.on("update-status", handleUpdateStatus);
     socket.on("shop-verification-updated", handleShopVerificationUpdated);
     socket.on("shop-status-updated", handleShopStatusUpdated);
     socket.on("platform-settings-updated", handlePlatformSettingsUpdated);
+    socket.on("gold-admin-updated", handleGoldAdminUpdated);
+    socket.on("gold-subscription-updated", handleGoldAdminUpdated);
     socket.on(
       "delivery-verification-updated",
       handleDeliveryVerificationUpdated
@@ -554,6 +572,8 @@ const VingoOwner = () => {
       socket.off("shop-verification-updated", handleShopVerificationUpdated);
       socket.off("shop-status-updated", handleShopStatusUpdated);
       socket.off("platform-settings-updated", handlePlatformSettingsUpdated);
+      socket.off("gold-admin-updated", handleGoldAdminUpdated);
+      socket.off("gold-subscription-updated", handleGoldAdminUpdated);
       socket.off(
         "delivery-verification-updated",
         handleDeliveryVerificationUpdated
@@ -897,6 +917,56 @@ const VingoOwner = () => {
         "error"
       );
     }
+  };
+
+  const handleUpdateShopGoldSettings = async (shop, goldPayload) => {
+    if (!shop?._id) return false;
+    try {
+      const { data } = await axios.put(
+        `${serverUrl}/api/admin/shops/${shop._id}`,
+        goldPayload,
+        { withCredentials: true }
+      );
+      if (data.success) {
+        const patch = {
+          isGoldPartner: data.shop?.isGoldPartner ?? goldPayload.isGoldPartner,
+          goldExtraDiscountPercent:
+            data.shop?.goldExtraDiscountPercent ?? goldPayload.goldExtraDiscountPercent,
+          goldExtraDiscountMaxCap:
+            data.shop?.goldExtraDiscountMaxCap ?? goldPayload.goldExtraDiscountMaxCap,
+          goldMinOrderValue: data.shop?.goldMinOrderValue ?? goldPayload.goldMinOrderValue,
+          goldDineOutDiscountPercent:
+            data.shop?.goldDineOutDiscountPercent ?? goldPayload.goldDineOutDiscountPercent,
+        };
+        setShops((prev) =>
+          prev.map((s) => (s._id === shop._id ? { ...s, ...patch } : s))
+        );
+        setInspectorDetails((prev) =>
+          prev
+            ? {
+              ...prev,
+              shop:
+                prev.shop?._id === shop._id
+                  ? { ...prev.shop, ...patch }
+                  : prev.shop,
+              ownerShops: Array.isArray(prev.ownerShops)
+                ? prev.ownerShops.map((os) =>
+                  os._id === shop._id ? { ...os, ...patch } : os
+                )
+                : prev.ownerShops,
+            }
+            : prev
+        );
+        glassToast(`👑 Gold Partner settings saved for ${shop.name}`, "success");
+        return true;
+      }
+    } catch (error) {
+      glassToast(
+        error.response?.data?.message || "Failed to update Gold Partner settings",
+        "error"
+      );
+    }
+    return false;
   };
 
   const handleTogglePlatformCod = async (nextState) => {
@@ -1474,6 +1544,7 @@ const VingoOwner = () => {
                 onToggleShopStatus={handleToggleShopStatus}
                 onToggleShopCod={handleToggleShopCod}
                 onToggleShopGold={handleToggleShopGold}
+                onUpdateShopGoldSettings={handleUpdateShopGoldSettings}
                 platformCodEnabled={platformCodEnabled}
                 onSelectShopId={openShopInspector}
                 onToggleItemAvailability={handleToggleItemAvailability}
@@ -2174,6 +2245,18 @@ const VingoOwner = () => {
                               <div className="flex items-center gap-1.5">
                                 <button
                                   type="button"
+                                  onClick={() => handleToggleShopGold(shop)}
+                                  title="Toggle Vingo Gold Partner status for this shop"
+                                  className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer inline-flex items-center gap-1 ${shop.isGoldPartner !== false
+                                    ? "bg-amber-100 dark:bg-zinc-950 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-400/50"
+                                    : "bg-gray-100 dark:bg-zinc-800 text-gray-500 dark:text-zinc-400"
+                                    }`}
+                                >
+                                  <FaCrown size={11} className="text-amber-500" />
+                                  <span>{shop.isGoldPartner !== false ? `${shop.goldExtraDiscountPercent ?? 10}%` : "OFF"}</span>
+                                </button>
+                                <button
+                                  type="button"
                                   onClick={() => handleToggleShopCod(shop)}
                                   title={
                                     platformCodEnabled
@@ -2678,9 +2761,23 @@ const VingoOwner = () => {
                                       {u.fullName ? u.fullName[0].toUpperCase() : "U"}
                                     </div>
                                     <div>
-                                      <p className="font-bold text-gray-800 dark:text-zinc-100">
-                                        {u.fullName}
-                                      </p>
+                                      <div className="flex items-center gap-1.5 flex-wrap">
+                                        <p className="font-bold text-gray-800 dark:text-zinc-100">
+                                          {u.fullName}
+                                        </p>
+                                        {u.goldMembership?.isActive &&
+                                          u.goldMembership?.expiresAt &&
+                                          new Date(u.goldMembership.expiresAt) > new Date() ? (
+                                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-400 text-zinc-950 text-[10px] font-black uppercase">
+                                            <FaCrown size={9} /> Gold
+                                          </span>
+                                        ) : u.goldMembership?.status === "expired" ||
+                                          u.goldMembership?.status === "cancelled" ? (
+                                          <span className="px-2 py-0.5 rounded-full bg-gray-200 dark:bg-zinc-700 text-gray-600 dark:text-zinc-300 text-[10px] font-bold uppercase">
+                                            Gold {u.goldMembership.status}
+                                          </span>
+                                        ) : null}
+                                      </div>
                                       <span className="text-[10px] text-gray-400">
                                         Joined {u.createdAt ? new Date(u.createdAt).toLocaleDateString() : ""}
                                       </span>

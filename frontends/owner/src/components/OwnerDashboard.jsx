@@ -86,6 +86,7 @@ const Dashboard = ({ shopData, onNavigate }) => {
   const [showCouponModal, setShowCouponModal] = useState(false);
   const [selectedCouponShop, setSelectedCouponShop] = useState(null);
   const [showGoldModal, setShowGoldModal] = useState(false);
+  const [selectedGoldShop, setSelectedGoldShop] = useState(null);
   const [, setScheduleTick] = useState(0);
 
   useEffect(() => {
@@ -310,13 +311,12 @@ const Dashboard = ({ shopData, onNavigate }) => {
               <FaStore size={16} className="text-[#ff4d2d]" />
             )}
             <span
-              className={`absolute bottom-0.5 right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white dark:border-zinc-900 ${
-                !isShopVerified
+              className={`absolute bottom-0.5 right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white dark:border-zinc-900 ${!isShopVerified
                   ? "bg-amber-500"
                   : isShopOpen
                     ? "bg-emerald-500"
                     : "bg-rose-500"
-              }`}
+                }`}
             />
           </div>
 
@@ -329,13 +329,12 @@ const Dashboard = ({ shopData, onNavigate }) => {
                 {shopData.outletName || shopData.city || "Main Outlet"}
               </span>
               <span
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
-                  !isShopVerified
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${!isShopVerified
                     ? "bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300"
                     : isShopOpen
                       ? "bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300"
                       : "bg-rose-100 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300"
-                }`}
+                  }`}
               >
                 {!isShopVerified
                   ? shopData.onboardingStatus === "rejected"
@@ -372,12 +371,14 @@ const Dashboard = ({ shopData, onNavigate }) => {
         <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2.5 shrink-0">
           <button
             type="button"
-            onClick={() => setShowGoldModal(true)}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
-              shopData?.isGoldPartner !== false
+            onClick={() => {
+              setSelectedGoldShop(shopData);
+              setShowGoldModal(true);
+            }}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-extrabold border transition cursor-pointer ${shopData?.isGoldPartner !== false
                 ? "bg-gradient-to-r from-amber-100 via-yellow-50 to-amber-100 dark:from-zinc-950 dark:to-amber-950 text-amber-900 dark:text-amber-300 border-amber-300 dark:border-amber-400/60 hover:border-amber-400"
                 : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border-zinc-300 dark:border-zinc-700"
-            }`}
+              }`}
           >
             <FaCrown size={12} className="text-amber-500 dark:text-amber-400" />
             <span>
@@ -467,6 +468,10 @@ const Dashboard = ({ shopData, onNavigate }) => {
                 setSelectedCouponShop(shop);
                 setShowCouponModal(true);
               }}
+              onOpenGoldModal={(shop) => {
+                setSelectedGoldShop(shop);
+                setShowGoldModal(true);
+              }}
             />
           </motion.div>
         )}
@@ -536,10 +541,13 @@ const Dashboard = ({ shopData, onNavigate }) => {
       />
       {showGoldModal && (
         <ShopGoldSettingsModal
-          key={shopData?._id}
-          shop={shopData}
+          key={(selectedGoldShop || shopData)?._id}
+          shop={selectedGoldShop || shopData}
           isOpen={showGoldModal}
-          onClose={() => setShowGoldModal(false)}
+          onClose={() => {
+            setShowGoldModal(false);
+            setSelectedGoldShop(null);
+          }}
         />
       )}
     </motion.div>

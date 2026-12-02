@@ -1,8 +1,6 @@
 import { configureStore, combineReducers } from "@reduxjs/toolkit";
 import userReducer from "./userSlice";
 import ownerReducer from "./ownerSlice";
-import cartReducer from "./cartSlice";
-import mapReducer from "./mapSlice";
 import { persistStore, persistReducer } from "redux-persist";
 import createWebStorage from "redux-persist/es/storage/createWebStorage";
 
@@ -10,20 +8,17 @@ const storage = createWebStorage("local");
 const userPersistConfig = {
   key: "user",
   storage,
-  blacklist: ["socket"],
 };
 
 const rootReducer = combineReducers({
   user: persistReducer(userPersistConfig, userReducer),
   owner: ownerReducer,
-  cart: cartReducer,
-  map: mapReducer,
 });
 
 const persistConfig = {
   key: "root",
   storage,
-  whitelist: ["user", "owner", "cart"],
+  whitelist: ["user", "owner"],
 };
 
 const persistedReducer = persistReducer(persistConfig, rootReducer);
