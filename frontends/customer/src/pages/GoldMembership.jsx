@@ -227,7 +227,6 @@ const GoldMembership = () => {
       <Nav />
 
       <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-18 space-y-6 sm:space-y-8">
-        {/* Hero Card */}
         <motion.div
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
