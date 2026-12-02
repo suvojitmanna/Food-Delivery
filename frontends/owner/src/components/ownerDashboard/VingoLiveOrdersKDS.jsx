@@ -87,6 +87,9 @@ const VingoLiveOrdersKDS = ({ shopData }) => {
             isScheduled: Boolean(order.isScheduled || so.isScheduled),
             scheduledDate: order.scheduledDate || so.scheduledDate,
             scheduledTimeSlot: order.scheduledTimeSlot || so.scheduledTimeSlot,
+            isGoldOrder: Boolean(order.isGoldOrder),
+            isVipPriority: Boolean(order.isVipPriority),
+            goldDiscount: Number(so.goldDiscount ?? order.goldDiscount ?? 0),
           });
         }
       });
@@ -411,6 +414,11 @@ const VingoLiveOrdersKDS = ({ shopData }) => {
                       {order.isScheduled && (
                         <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300">
                           🕒 {order.scheduledTimeSlot || "Scheduled"}
+                        </span>
+                      )}
+                      {order.isGoldOrder && (
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-300 dark:bg-zinc-950 dark:text-amber-300 dark:border-amber-400/60">
+                          👑 GOLD VIP
                         </span>
                       )}
                     </div>

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from "react";
+import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
@@ -24,7 +24,7 @@ import { addToCart, clearAllCart, removeFromCart, setShopSchedule, clearShopSche
 import axios from "axios";
 import { glassToast, serverUrl } from "../config";
 import { addMyOrder, updateItemInMyCityStock } from "../redux/userSlice";
-import { FaStar } from "react-icons/fa6";
+import { FaStar, FaCrown } from "react-icons/fa6";
 import DeliveryModeCard from "./DeliveryModeCard";
 import CouponModal from "./CouponModal";
 import PaymentFailureModal from "./PaymentFailureModal";
@@ -35,6 +35,7 @@ import {
   getNearUnlockCoupon,
 } from "../utils/dummyCoupons";
 import { isScheduleSlotAvailable, getShopTimingInfo } from "../utils/scheduleHelper";
+import { evaluateShopGoldBenefits } from "../utils/goldMembership";
 
 const VegIcon = () => (
   <div className="w-3.5 h-3.5 border border-[#24963F] flex items-center justify-center rounded-[2px] shrink-0 mt-0.5">
@@ -65,7 +66,7 @@ const MultiCart = () => {
   const billRef = useRef(null);
   const paymentMenuRef = useRef(null);
   const allCarts = useSelector((state) => state.cart.carts);
-  const { itemsInMyCity, shopInMyCity, platformSettings } = useSelector((state) => state.user);
+  const { userData, itemsInMyCity, shopInMyCity, platformSettings } = useSelector((state) => state.user);
   const activeCarts = Object.entries(allCarts || {}).filter(
     ([, cart]) => cart.items && Object.keys(cart.items).length > 0,
   );
@@ -300,7 +301,7 @@ const MultiCart = () => {
     return R * c;
   };
 
-  const getShopDistance = (shop) => {
+  const getShopDistance = useCallback((shop) => {
     let addressLat = selectedAddress?.latitude != null ? Number(selectedAddress.latitude) : null;
     let addressLng = selectedAddress?.longitude != null ? Number(selectedAddress.longitude) : null;
 
@@ -332,7 +333,7 @@ const MultiCart = () => {
     }
 
     return calculateDistance(addressLat, addressLng, shopLat, shopLng);
-  };
+  }, [selectedAddress]);
 
   const deliveryStatus = activeCarts.map(([shopId, cart]) => {
     const distance = getShopDistance(cart.shop);
@@ -471,10 +472,48 @@ const MultiCart = () => {
   };
 
   const platformFee = 8 * activeCarts.length;
-  const deliveryFee = activeCarts.reduce(
-    (sum, [, cart]) => sum + Number(cart?.shop?.deliveryFee || 0),
-    0,
-  );
+  const goldSummary = useMemo(() => {
+    let effectiveDeliveryFee = 0;
+    let baseDeliveryFee = 0;
+    let goldDeliverySaved = 0;
+    let goldDiscount = 0;
+    let potentialTotalSaving = 0;
+    let userGoldActive = false;
+    let goldEnabled = true;
+
+    activeCarts.forEach(([sId, c]) => {
+      const liveShop = shopInMyCity?.find((s) => s._id === sId) || c?.shop;
+      const distKm = getShopDistance(liveShop) ?? 0;
+      const subtotal = shopSubtotalsMap[sId] || 0;
+      const perks = evaluateShopGoldBenefits({
+        user: userData,
+        shop: liveShop,
+        subtotal,
+        distanceKm: distKm,
+        goldConfig: platformSettings?.goldConfig,
+      });
+      goldEnabled = perks.goldEnabled;
+      userGoldActive = perks.userGoldActive;
+      baseDeliveryFee += perks.baseDeliveryFee;
+      effectiveDeliveryFee += perks.effectiveDeliveryFee;
+      goldDeliverySaved += perks.goldDeliverySaved;
+      goldDiscount += perks.goldDiscount;
+      potentialTotalSaving += perks.potentialTotalSaving;
+    });
+
+    return {
+      goldEnabled,
+      userGoldActive,
+      baseDeliveryFee,
+      effectiveDeliveryFee,
+      goldDeliverySaved,
+      goldDiscount,
+      potentialTotalSaving,
+    };
+  }, [activeCarts, shopInMyCity, shopSubtotalsMap, userData, platformSettings?.goldConfig, getShopDistance]);
+
+  const deliveryFee = goldSummary.effectiveDeliveryFee;
+  const goldDiscount = goldSummary.goldDiscount;
 
   const grandTotal = Math.max(
     0,
@@ -485,7 +524,8 @@ const MultiCart = () => {
       globalPackingFeeTotal +
       deliveryFee +
       tipAmount -
-      couponDiscount,
+      couponDiscount -
+      goldDiscount,
     ),
   );
 
@@ -1402,6 +1442,55 @@ const MultiCart = () => {
 
             <div className="bg-white dark:bg-zinc-900 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-sm border border-gray-100 dark:border-zinc-800 transition-colors"
               ref={billRef}>
+              {goldSummary.goldEnabled && (
+                <div className="mb-4 pb-4 border-b border-gray-100 dark:border-zinc-800">
+                  {goldSummary.userGoldActive ? (
+                    goldSummary.goldDeliverySaved > 0 || goldDiscount > 0 ? (
+                      <div className="rounded-2xl bg-gradient-to-r from-amber-50 via-yellow-50/90 to-amber-100/80 dark:from-zinc-950 dark:via-[#1f1607] dark:to-zinc-950 border border-amber-300 dark:border-amber-400/50 p-3.5 text-amber-950 dark:text-amber-100 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <FaCrown className="text-amber-600 dark:text-amber-400 shrink-0" size={16} />
+                          <div className="min-w-0">
+                            <p className="text-xs font-black text-amber-900 dark:text-amber-300 uppercase tracking-wider">
+                              Vingo Gold Applied
+                            </p>
+                            <p className="text-[11px] text-amber-800/90 dark:text-zinc-300 truncate">
+                              Saved ₹{goldSummary.goldDeliverySaved} delivery + ₹{goldDiscount} extra Gold off
+                            </p>
+                          </div>
+                        </div>
+                        <span className="px-2.5 py-1 rounded-lg bg-amber-400 text-zinc-950 text-[11px] font-black shrink-0">
+                          -₹{goldSummary.goldDeliverySaved + goldDiscount}
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-300 font-semibold flex items-center gap-2">
+                        <FaCrown className="text-amber-500 shrink-0" />
+                        <span>
+                          Reach ₹{platformSettings?.goldConfig?.minOrderValue ?? 199} per Gold shop (within{" "}
+                          {platformSettings?.goldConfig?.maxFreeDeliveryKm ?? 7} km) to unlock free delivery.
+                        </span>
+                      </div>
+                    )
+                  ) : (
+                    <div
+                      onClick={() => navigate("/gold")}
+                      className="rounded-2xl bg-gradient-to-r from-amber-50 via-yellow-50/90 to-amber-100/80 dark:from-zinc-950 dark:via-[#1f1607] dark:to-zinc-950 border border-amber-300 dark:border-amber-400/50 p-3.5 text-amber-950 dark:text-amber-100 flex items-center justify-between gap-3 cursor-pointer hover:brightness-98 dark:hover:brightness-110 transition"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <FaCrown className="text-amber-600 dark:text-amber-400 shrink-0" size={16} />
+                        <p className="text-xs font-black text-amber-900 dark:text-amber-300 truncate">
+                          {goldSummary.potentialTotalSaving > 0
+                            ? `Save ₹${goldSummary.potentialTotalSaving} with Vingo Gold`
+                            : "Unlock Free Delivery & Extra Off with Gold"}
+                        </p>
+                      </div>
+                      <span className="px-3 py-1 rounded-xl bg-amber-400 text-zinc-950 text-[11px] font-black uppercase shrink-0">
+                        Join Gold
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
               <button
                 onClick={() => setShowBill(!showBill)}
                 className="w-full flex items-center justify-between text-left cursor-pointer">
@@ -1439,7 +1528,16 @@ const MultiCart = () => {
                         <span className="flex items-center gap-1 cursor-pointer border-b border-dashed border-gray-400 dark:border-zinc-600 truncate max-w-[70%]">
                           Delivery fee
                         </span>
-                        {deliveryFee === 0 ? (
+                        {goldSummary.goldDeliverySaved > 0 ? (
+                          <span className="flex items-center gap-1.5 shrink-0">
+                            <span className="line-through text-gray-400 text-xs">
+                              ₹{goldSummary.baseDeliveryFee}
+                            </span>
+                            <span className="text-amber-600 dark:text-amber-400 font-black">
+                              {deliveryFee === 0 ? "FREE • GOLD" : `₹${deliveryFee}`}
+                            </span>
+                          </span>
+                        ) : deliveryFee === 0 ? (
                           <span className="text-blue-600 dark:text-blue-400 font-bold shrink-0">FREE</span>
                         ) : (
                           <span className="text-gray-800 dark:text-zinc-200 shrink-0">₹{deliveryFee}</span>
@@ -1475,6 +1573,14 @@ const MultiCart = () => {
                             <FiTag size={14} /> Coupon ({appliedCoupon?.code})
                           </span>
                           <span>-₹{couponDiscount}</span>
+                        </div>
+                      )}
+                      {goldDiscount > 0 && (
+                        <div className="flex justify-between items-center text-xs sm:text-sm font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 px-2.5 py-1.5 rounded-lg border border-amber-200/80 dark:border-amber-800/40">
+                          <span className="flex items-center gap-1.5">
+                            <FaCrown size={13} className="text-amber-500" /> Gold Extra Discount
+                          </span>
+                          <span>-₹{goldDiscount}</span>
                         </div>
                       )}
                       <div className="my-2 border-t border-gray-200 dark:border-zinc-800 border-dashed"></div>

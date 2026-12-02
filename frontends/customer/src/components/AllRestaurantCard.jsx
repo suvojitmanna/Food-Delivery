@@ -1,7 +1,7 @@
 import { useMemo, useState, useEffect, useRef } from "react";
 import { useSelector } from "react-redux";
 import { motion, AnimatePresence } from "framer-motion";
-import { FaStar, FaHeart, FaSearch } from "react-icons/fa";
+import { FaStar, FaHeart, FaSearch, FaCrown } from "react-icons/fa";
 import {
   FiFilter,
   FiGrid,
@@ -557,6 +557,12 @@ const RestaurantCard = ({
             {shop.isFranchise && (
               <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wider text-amber-300 bg-black/50 backdrop-blur-xs px-2 py-0.5 rounded-full border border-amber-400/40 shadow-xs">
                 ⭐ Official Franchise
+              </span>
+            )}
+            {shop.isGoldPartner !== false && (
+              <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wider text-amber-950 dark:text-amber-300 bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-300 dark:bg-none dark:bg-zinc-950/90 backdrop-blur-xs px-2 py-0.5 rounded-full border border-amber-400 dark:border-amber-400/60 shadow-xs">
+                <FaCrown size={9} className="text-amber-900 dark:text-amber-400" />
+                GOLD{Number(shop.goldExtraDiscountPercent ?? 10) > 0 ? ` • ${Number(shop.goldExtraDiscountPercent ?? 10)}% OFF` : ""}
               </span>
             )}
           </div>

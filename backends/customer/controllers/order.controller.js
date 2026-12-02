@@ -10,6 +10,11 @@ import mongoose from "mongoose";
 import { sendDeliveryOtpMail } from "../utils/mail.js";
 import { getGlobalPlatformSettings, validateCodAvailability } from "../../../shared/utils/platformSettings.js";
 import {
+  evaluateShopGoldBenefits,
+  isUserGoldActive,
+  sanitizeUserGold,
+} from "../../../shared/utils/goldMembership.js";
+import {
   emitItemStockUpdates,
   reserveOrderItemsStock,
   restoreOrderItemsStock,
@@ -56,6 +61,43 @@ const isShopCurrentlyOpen = (shop) => {
   } else {
     return currentMins >= openMins || currentMins < closeMins;
   }
+};
+
+const creditUserGoldSavingsIfEligible = async (order, io) => {
+  if (!order || !order.isGoldOrder) return null;
+  const totalSavedNow =
+    Math.max(0, Number(order.goldDeliverySaved || 0)) +
+    Math.max(0, Number(order.goldDiscount || 0));
+
+  const claimed = await Order.findOneAndUpdate(
+    { _id: order._id, goldSavingsCredited: { $ne: true } },
+    { $set: { goldSavingsCredited: true } },
+    { returnDocument: "after" }
+  );
+  if (!claimed) return null;
+
+  const updatedUser = await User.findByIdAndUpdate(
+    order.user?._id || order.user,
+    {
+      $inc: {
+        "goldMembership.totalSaved": totalSavedNow,
+        "goldMembership.goldOrdersCount": 1,
+      },
+    },
+    { returnDocument: "after" }
+  ).select("-password");
+
+  if (io && updatedUser) {
+    const uid = updatedUser._id.toString();
+    const payload = {
+      userId: uid,
+      goldMembership: updatedUser.goldMembership,
+      membership: sanitizeUserGold(updatedUser),
+    };
+    io.to(uid).emit("gold-membership-updated", payload);
+    io.to(`user_${uid}`).emit("gold-membership-updated", payload);
+  }
+  return updatedUser;
 };
 
 export const getPaymentSettings = async (req, res) => {
@@ -254,13 +296,19 @@ export const placeOrder = async (req, res) => {
           .filter((id) => Boolean(id) && mongoose.Types.ObjectId.isValid(id))
       ),
     ];
-    const [dbItems, deliveryAddressDoc] = await Promise.all([
+    const [dbItems, deliveryAddressDoc, customerDoc, platformSettings] = await Promise.all([
       allCartItemIds.length > 0 ? Item.find({ _id: { $in: allCartItemIds } }) : [],
       mongoose.Types.ObjectId.isValid(deliveryAddress)
         ? DeliveryAddress.findById(deliveryAddress)
         : null,
+      User.findById(req.userId).select("-password"),
+      getGlobalPlatformSettings(PlatformSettings),
     ]);
     const dbItemMap = new Map(dbItems.map((it) => [it._id.toString(), it]));
+    const goldConfig = platformSettings?.goldConfig;
+    const customerGoldActive = Boolean(
+      goldConfig?.enabled !== false && isUserGoldActive(customerDoc)
+    );
 
     const groupedShopIds = Object.keys(groupedItems);
     const shopDocs = await Shop.find({ _id: { $in: groupedShopIds } }).populate("owner");
@@ -325,6 +373,13 @@ export const placeOrder = async (req, res) => {
         });
 
         const distanceKm = calculateDistanceFromOrderDocs(shop, deliveryAddressDoc);
+        const goldPerks = evaluateShopGoldBenefits({
+          user: customerDoc,
+          shop,
+          subtotal,
+          distanceKm,
+          goldConfig,
+        });
 
         return {
           shop: shop._id,
@@ -332,7 +387,9 @@ export const placeOrder = async (req, res) => {
           subtotal,
           packingFee: shopPackingFee,
           gst: roundCurrency(shopGstRaw),
-          deliveryFee: Number(shop.deliveryFee || 0),
+          deliveryFee: goldPerks.effectiveDeliveryFee,
+          goldDeliverySaved: goldPerks.goldDeliverySaved,
+          goldDiscount: goldPerks.goldDiscount,
           distanceKm,
           isScheduled: Boolean(isScheduled),
           scheduledDate: scheduledDate || null,
@@ -363,6 +420,23 @@ export const placeOrder = async (req, res) => {
       (sum, shopOrder) => sum + Number(shopOrder.deliveryFee || 0),
       0,
     );
+    const goldDeliverySaved = shopOrders.reduce(
+      (sum, shopOrder) => sum + Number(shopOrder.goldDeliverySaved || 0),
+      0,
+    );
+    const goldDiscount = shopOrders.reduce(
+      (sum, shopOrder) => sum + Number(shopOrder.goldDiscount || 0),
+      0,
+    );
+    const isGoldOrder = Boolean(
+      customerGoldActive && (goldDeliverySaved > 0 || goldDiscount > 0 || goldConfig?.rushVipPriority !== false)
+    );
+    const isVipPriority = Boolean(
+      customerGoldActive && goldConfig?.rushVipPriority !== false
+    );
+    const goldPlanName = isGoldOrder
+      ? customerDoc?.goldMembership?.planName || "Vingo Gold"
+      : "";
     const platformFee = DEFAULT_PLATFORM_FEE * Math.max(1, shopOrders.length);
     const tip = Math.max(0, Number(tipAmount || 0));
     const discount = Math.max(0, Number(couponDiscount || 0));
@@ -388,7 +462,7 @@ export const placeOrder = async (req, res) => {
 
     const calculatedTotal = Math.max(
       0,
-      roundCurrency(itemTotal + packingFee + gst + deliveryFee + platformFee + tip - discount),
+      roundCurrency(itemTotal + packingFee + gst + deliveryFee + platformFee + tip - discount - goldDiscount),
     );
 
     const settlementInput = {
@@ -397,6 +471,8 @@ export const placeOrder = async (req, res) => {
       packingFee,
       gst,
       deliveryFee,
+      goldDeliverySaved,
+      goldDiscount,
       platformFee,
       tipAmount: tip,
       couponDiscount: discount,
@@ -428,6 +504,11 @@ export const placeOrder = async (req, res) => {
       couponDiscount: discount,
       couponCode: couponCode || "",
       couponFundedBy,
+      isGoldOrder,
+      isVipPriority,
+      goldPlanName,
+      goldDeliverySaved,
+      goldDiscount,
       cookingInstruction: cookingInstruction || "",
       isScheduled: Boolean(isScheduled),
       scheduledDate: scheduledDate || null,
@@ -488,6 +569,7 @@ export const placeOrder = async (req, res) => {
         .populate("user", "fullName email mobile profilePic");
 
       const io = req.app.get("io");
+      await creditUserGoldSavingsIfEligible(createdOrder, io);
       emitItemStockUpdates(io, stockResult.updatedItems);
       if (io) {
         order.shopOrders.forEach((shopOrder) => {
@@ -506,6 +588,11 @@ export const placeOrder = async (req, res) => {
             tipAmount: order.tipAmount,
             couponDiscount: order.couponDiscount,
             couponCode: order.couponCode,
+            isGoldOrder: order.isGoldOrder,
+            isVipPriority: order.isVipPriority,
+            goldPlanName: order.goldPlanName,
+            goldDeliverySaved: order.goldDeliverySaved,
+            goldDiscount: order.goldDiscount,
             totalAmount: order.totalAmount,
             user: order.user,
             deliveryAddress: order.deliveryAddress,
@@ -760,6 +847,7 @@ export const verifyRazorpayPayment = async (req, res) => {
       .populate("user", "fullName email mobile profilePic");
 
     const io = req.app.get("io");
+    await creditUserGoldSavingsIfEligible(order, io);
     emitItemStockUpdates(io, deductedStockItems);
     if (io) {
       io.emit("orderPaymentUpdated", {
@@ -787,6 +875,11 @@ export const verifyRazorpayPayment = async (req, res) => {
           tipAmount: populatedOrder.tipAmount,
           couponDiscount: populatedOrder.couponDiscount,
           couponCode: populatedOrder.couponCode,
+          isGoldOrder: populatedOrder.isGoldOrder,
+          isVipPriority: populatedOrder.isVipPriority,
+          goldPlanName: populatedOrder.goldPlanName,
+          goldDeliverySaved: populatedOrder.goldDeliverySaved,
+          goldDiscount: populatedOrder.goldDiscount,
           totalAmount: populatedOrder.totalAmount,
           user: populatedOrder.user,
           deliveryAddress: populatedOrder.deliveryAddress,

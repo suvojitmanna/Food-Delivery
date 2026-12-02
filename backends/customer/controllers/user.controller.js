@@ -21,6 +21,16 @@ export const getCurrentUser = async (req, res) => {
             });
         }
 
+        if (
+            user.goldMembership?.isActive &&
+            user.goldMembership?.expiresAt &&
+            new Date(user.goldMembership.expiresAt) <= new Date()
+        ) {
+            user.goldMembership.isActive = false;
+            user.goldMembership.status = "expired";
+            await user.save();
+        }
+
         return res.status(200).json({
             success: true,
             user,

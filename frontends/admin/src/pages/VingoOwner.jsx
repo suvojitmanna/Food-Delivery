@@ -25,6 +25,7 @@ import {
 import { FaMotorcycle } from "react-icons/fa6";
 import { serverUrl, glassToast, playNotificationSound } from "../config";
 import AdminCouponsTab from "../components/AdminCouponsTab";
+import AdminGoldTab from "../components/AdminGoldTab";
 import AdminShopInspector from "../components/AdminShopInspector";
 import AdminDeliveryInspector from "../components/AdminDeliveryInspector";
 import AdminSidebar from "../components/AdminSidebar";
@@ -48,6 +49,7 @@ const VALID_TABS = new Set([
   "menu",
   "users",
   "coupons",
+  "gold",
 ]);
 
 const VingoOwner = () => {
@@ -855,6 +857,48 @@ const VingoOwner = () => {
     }
   };
 
+  const handleToggleShopGold = async (shop) => {
+    if (!shop?._id) return;
+    const nextGold = !(shop.isGoldPartner !== false);
+    try {
+      const { data } = await axios.put(
+        `${serverUrl}/api/admin/shops/${shop._id}`,
+        { isGoldPartner: nextGold },
+        { withCredentials: true }
+      );
+      if (data.success) {
+        setShops((prev) =>
+          prev.map((s) => (s._id === shop._id ? { ...s, isGoldPartner: nextGold } : s))
+        );
+        setInspectorDetails((prev) =>
+          prev
+            ? {
+              ...prev,
+              shop:
+                prev.shop?._id === shop._id
+                  ? { ...prev.shop, isGoldPartner: nextGold }
+                  : prev.shop,
+              ownerShops: Array.isArray(prev.ownerShops)
+                ? prev.ownerShops.map((os) =>
+                  os._id === shop._id ? { ...os, isGoldPartner: nextGold } : os
+                )
+                : prev.ownerShops,
+            }
+            : prev
+        );
+        glassToast(
+          `Vingo Gold Partner for ${shop.name} is now ${nextGold ? "ON" : "OFF"}`,
+          nextGold ? "success" : "error"
+        );
+      }
+    } catch (error) {
+      glassToast(
+        error.response?.data?.message || "Failed to update Gold Partner status",
+        "error"
+      );
+    }
+  };
+
   const handleTogglePlatformCod = async (nextState) => {
     if (togglingPlatformCod || nextState === platformCodEnabled) return;
     setTogglingPlatformCod(true);
@@ -1429,6 +1473,7 @@ const VingoOwner = () => {
                 onVerifyAction={handleVerifyShop}
                 onToggleShopStatus={handleToggleShopStatus}
                 onToggleShopCod={handleToggleShopCod}
+                onToggleShopGold={handleToggleShopGold}
                 platformCodEnabled={platformCodEnabled}
                 onSelectShopId={openShopInspector}
                 onToggleItemAvailability={handleToggleItemAvailability}
@@ -2719,6 +2764,10 @@ const VingoOwner = () => {
 
               {activeTab === "coupons" && (
                 <AdminCouponsTab shops={shops} />
+              )}
+
+              {activeTab === "gold" && (
+                <AdminGoldTab />
               )}
             </>
           )}

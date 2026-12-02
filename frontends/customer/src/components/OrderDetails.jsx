@@ -226,9 +226,12 @@ const OrderDetails = () => {
   const grandTotal = order?.totalAmount ?? 0;
   const couponDiscount = order?.couponDiscount ?? 0;
   const couponCode = order?.couponCode || "DISCOUNT";
+  const goldDiscount = order?.goldDiscount ?? 0;
+  const goldDeliverySaved = order?.goldDeliverySaved ?? 0;
+  const isGoldOrder = Boolean(order?.isGoldOrder);
   const packingFee = order?.packingFee ?? 0;
 
-  const totalSavings = couponDiscount || 0;
+  const totalSavings = (couponDiscount || 0) + (goldDiscount || 0) + (goldDeliverySaved || 0);
 
   const handleDownloadInvoice = () => {
     if (!order) return;
@@ -295,6 +298,8 @@ const OrderDetails = () => {
             <div class="bill-row"><span>Delivery Partner Fee</span><span>${deliveryFee > 0 ? `₹${Number(deliveryFee).toFixed(2)}` : "FREE"}</span></div>
             <div class="bill-row"><span>Platform Fee</span><span>₹${Number(platformFee).toFixed(2)}</span></div>
             ${couponDiscount > 0 ? `<div class="bill-row" style="color: #2563eb; font-weight: 700;"><span>Coupon Applied (${couponCode})</span><span>- ₹${Number(couponDiscount).toFixed(2)}</span></div>` : ""}
+            ${goldDiscount > 0 ? `<div class="bill-row" style="color: #b45309; font-weight: 700;"><span>Vingo Gold Extra Discount</span><span>- ₹${Number(goldDiscount).toFixed(2)}</span></div>` : ""}
+            ${goldDeliverySaved > 0 ? `<div class="bill-row" style="color: #b45309; font-weight: 600;"><span>Gold Free Delivery Saved</span><span>₹${Number(goldDeliverySaved).toFixed(2)}</span></div>` : ""}
             <div class="total-row"><span>Grand Total Paid</span><span>₹${Number(grandTotal).toFixed(2)}</span></div>
           </div>
           <div class="footer">
@@ -531,7 +536,9 @@ const OrderDetails = () => {
                 <span>Delivery partner fee</span>
                 <span className="font-medium flex items-center gap-1.5">
                   {deliveryFee === 0 ? (
-                    <span className="text-blue-600 dark:text-sky-400 font-bold">FREE</span>
+                    <span className="text-blue-600 dark:text-sky-400 font-bold">
+                      {isGoldOrder && goldDeliverySaved > 0 ? `FREE • GOLD (₹${goldDeliverySaved} saved)` : "FREE"}
+                    </span>
                   ) : (
                     <span className="text-slate-900 dark:text-zinc-200 font-medium">
                       ₹{Number(deliveryFee).toFixed(2)}
@@ -550,7 +557,7 @@ const OrderDetails = () => {
               <div className="border-t border-slate-200 dark:border-zinc-800/80 pt-3 mt-3 flex justify-between items-center">
                 <span className="font-bold text-sm text-slate-900 dark:text-white">Grand total</span>
                 <span className="font-bold text-sm text-slate-900 dark:text-white">
-                  ₹{Number(grandTotal + (couponDiscount || 0)).toFixed(2)}
+                  ₹{Number(grandTotal + (couponDiscount || 0) + (goldDiscount || 0)).toFixed(2)}
                 </span>
               </div>
 
@@ -558,6 +565,13 @@ const OrderDetails = () => {
                 <div className="flex justify-between items-center text-blue-600 dark:text-sky-400 font-medium">
                   <span>Coupon applied - {couponCode}</span>
                   <span>- ₹{Number(couponDiscount).toFixed(2)}</span>
+                </div>
+              )}
+
+              {goldDiscount > 0 && (
+                <div className="flex justify-between items-center text-amber-600 dark:text-amber-400 font-bold">
+                  <span>👑 Vingo Gold Extra Discount</span>
+                  <span>- ₹{Number(goldDiscount).toFixed(2)}</span>
                 </div>
               )}
 

@@ -40,6 +40,11 @@ const AssignmentCard = ({
           </div>
 
           <div className="flex items-center gap-2">
+            {(assignment.isGoldOrder || assignment.isVipPriority) && (
+              <span className="text-[10px] font-black uppercase tracking-wider text-amber-950 bg-gradient-to-r from-amber-300 to-yellow-400 border border-amber-200 dark:bg-none dark:bg-zinc-950 dark:text-amber-300 dark:border-amber-400/60 px-2 py-0.5 rounded-md">
+                👑 GOLD VIP
+              </span>
+            )}
             {assignment.isScheduled && (
               <span className="text-[10px] font-black uppercase tracking-wider text-amber-300 bg-amber-950/70 border border-amber-500/40 px-2 py-0.5 rounded-md">
                 {assignment.scheduledTimeSlot}

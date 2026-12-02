@@ -91,6 +91,7 @@ const AdminShopInspector = ({
   onVerifyAction,
   onToggleShopStatus,
   onToggleShopCod,
+  onToggleShopGold,
   platformCodEnabled = true,
   onSelectShopId,
   onToggleItemAvailability,
@@ -348,6 +349,22 @@ const AdminShopInspector = ({
                   }`}
                 >
                   {shop.isCodEnabled !== false ? "COD: ON" : "COD: OFF"}
+                </button>
+              )}
+              {onToggleShopGold && (
+                <button
+                  type="button"
+                  disabled={actionLoading}
+                  onClick={() => onToggleShopGold(shop)}
+                  className={`px-4 h-10 rounded-xl text-xs font-extrabold cursor-pointer transition border ${
+                    shop.isGoldPartner !== false
+                      ? "bg-amber-100 dark:bg-zinc-950 text-amber-900 dark:text-amber-300 border-amber-300 dark:border-amber-400/60 hover:brightness-95 dark:hover:brightness-110"
+                      : "bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 border-gray-200 dark:border-zinc-700"
+                  }`}
+                >
+                  {shop.isGoldPartner !== false
+                    ? `👑 Gold: ON (${shop.goldExtraDiscountPercent ?? 10}%)`
+                    : "Gold: OFF"}
                 </button>
               )}
               {!isVerified && (

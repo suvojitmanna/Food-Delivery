@@ -509,7 +509,7 @@ const VingoEarnings = () => {
               ₹{currentKPI.revenue.toLocaleString()}
             </h3>
             <p className="text-[11px] text-gray-500 dark:text-zinc-400 mt-2">
-              Comm + ₹8 Fee − Rider Subsidy − Admin Coupons
+              Comm + ₹8 Fee + Gold Subs (₹{(summaryData.totalGoldSubscriptionRevenue || 0).toLocaleString()}) − Subsidy − Coupons
             </p>
             <div className="absolute -bottom-6 -right-6 w-20 h-20 rounded-full bg-emerald-500/10 pointer-events-none"></div>
           </motion.div>
@@ -564,7 +564,7 @@ const VingoEarnings = () => {
           </motion.div>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-6 gap-3 p-4 rounded-3xl bg-white dark:bg-zinc-900 border border-gray-200/80 dark:border-zinc-800/80 shadow-xs">
+        <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3 p-4 rounded-3xl bg-white dark:bg-zinc-900 border border-gray-200/80 dark:border-zinc-800/80 shadow-xs">
           <div className="p-3 rounded-2xl bg-gray-50 dark:bg-zinc-800/50">
             <span className="text-[11px] font-bold text-gray-400 dark:text-zinc-500 uppercase">
               Avg Order Value
@@ -603,6 +603,14 @@ const VingoEarnings = () => {
             </span>
             <div className="text-lg font-black text-amber-600 dark:text-amber-400 mt-0.5">
               -₹{(summaryData.totalDeliverySubsidy || 0).toLocaleString()}
+            </div>
+          </div>
+          <div className="p-3 rounded-2xl bg-gray-50 dark:bg-zinc-800/50">
+            <span className="text-[11px] font-bold text-gray-400 dark:text-zinc-500 uppercase">
+              Gold Subs ({summaryData.activeGoldMembersCount || 0})
+            </span>
+            <div className="text-lg font-black text-amber-600 dark:text-amber-400 mt-0.5">
+              ₹{(summaryData.totalGoldSubscriptionRevenue || 0).toLocaleString()}
             </div>
           </div>
           <div className="p-3 rounded-2xl bg-gray-50 dark:bg-zinc-800/50">

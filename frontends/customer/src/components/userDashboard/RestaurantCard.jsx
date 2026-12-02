@@ -1,6 +1,9 @@
 import { FiStar, FiHeart, FiClock, FiChevronRight } from "react-icons/fi";
+import { FaCrown } from "react-icons/fa6";
+import { useSelector } from "react-redux";
 import { motion } from "framer-motion";
 import { getShopTimingInfo } from "../../utils/scheduleHelper";
+import { isUserGoldActive } from "../../utils/goldMembership";
 import ShopOfferBadge from "../ShopOfferBadge";
 
 const cardVariants = {
@@ -13,9 +16,17 @@ const cardVariants = {
 };
 
 const RestaurantCard = ({ shop, isFavorite, onToggleFavorite, onClick }) => {
+  const { userData, platformSettings } = useSelector((state) => state.user);
   const timing = getShopTimingInfo(shop);
   const isOffline = !timing.isCurrentlyOpen;
   const isRushMode = shop?.rushMode === true && !isOffline;
+  const goldEnabled = platformSettings?.goldConfig?.enabled !== false;
+  const isGoldPartner = goldEnabled && shop?.isGoldPartner !== false;
+  const userGoldActive = goldEnabled && isUserGoldActive(userData);
+  const goldDiscountPct = Number(shop?.goldExtraDiscountPercent ?? 10);
+  const maxFreeKm = Number(platformSettings?.goldConfig?.maxFreeDeliveryKm ?? 7);
+  const minGoldMov = Number(platformSettings?.goldConfig?.minOrderValue ?? 199);
+  const withinGoldKm = shop?.distanceKm == null || Number(shop.distanceKm) <= maxFreeKm;
 
   return (
     <motion.div
@@ -83,6 +94,14 @@ const RestaurantCard = ({ shop, isFavorite, onToggleFavorite, onClick }) => {
           </div>
 
           <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10">
+            {isGoldPartner && (
+              <div className="bg-gradient-to-r from-amber-300 via-yellow-300 to-amber-400 dark:from-zinc-950 dark:via-amber-950 dark:to-zinc-950 text-amber-950 dark:text-amber-300 border border-amber-500/60 dark:border-amber-400/50 px-2.5 py-0.5 rounded-full text-[10px] font-black flex items-center gap-1 shadow-md uppercase tracking-wider">
+                <FaCrown size={9} className="text-amber-900 dark:text-amber-400" />
+                <span>
+                  GOLD{goldDiscountPct > 0 ? ` • ${goldDiscountPct}% OFF` : ""}
+                </span>
+              </div>
+            )}
             {shop.isVeg && (
               <div className="bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md px-2 py-0.5 rounded-full text-[10px] font-black text-emerald-600 flex items-center gap-1 shadow-sm">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
@@ -154,11 +173,20 @@ const RestaurantCard = ({ shop, isFavorite, onToggleFavorite, onClick }) => {
             <span className="truncate max-w-[200px]">Delivery partner busy • Delay expected</span>
           </div>
         ) : (
-          <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-medium">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-            <span>
-              {shop.deliveryFee > 0 ? `Delivery ₹${shop.deliveryFee}` : "Accepting orders"}
-            </span>
+          <div className="flex items-center gap-1.5 font-medium">
+            {userGoldActive && isGoldPartner && withinGoldKm ? (
+              <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300 font-extrabold">
+                <FaCrown size={10} className="text-amber-500" />
+                <span>FREE delivery ₹{minGoldMov}+</span>
+              </span>
+            ) : (
+              <span className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                <span>
+                  {shop.deliveryFee > 0 ? `Delivery ₹${shop.deliveryFee}` : "Accepting orders"}
+                </span>
+              </span>
+            )}
           </div>
         )}
         <span

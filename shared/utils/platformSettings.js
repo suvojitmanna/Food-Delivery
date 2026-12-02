@@ -1,14 +1,23 @@
+import { DEFAULT_GOLD_CONFIG, normalizeGoldConfig } from "./goldMembership.js";
+
 export const getGlobalPlatformSettings = async (PlatformSettingsModel) => {
   if (!PlatformSettingsModel) {
-    return { isCodEnabled: true };
+    return { isCodEnabled: true, goldConfig: normalizeGoldConfig(DEFAULT_GOLD_CONFIG) };
   }
   const settings = await PlatformSettingsModel.findOneAndUpdate(
     { key: "global" },
-    { $setOnInsert: { key: "global", isCodEnabled: true } },
+    {
+      $setOnInsert: {
+        key: "global",
+        isCodEnabled: true,
+        goldConfig: DEFAULT_GOLD_CONFIG,
+      },
+    },
     { upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
   );
   return {
     isCodEnabled: settings?.isCodEnabled !== false,
+    goldConfig: normalizeGoldConfig(settings?.goldConfig),
     updatedAt: settings?.updatedAt || null,
   };
 };

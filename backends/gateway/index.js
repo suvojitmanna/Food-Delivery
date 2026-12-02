@@ -125,6 +125,7 @@ const proxyTo = (targetService) => async (req, res) => {
 
 app.use("/api/admin", proxyTo(ADMIN_SERVICE));
 app.use("/api/coupon", proxyTo(CUSTOMER_SERVICE));
+app.use("/api/gold", proxyTo(CUSTOMER_SERVICE));
 app.use("/api/delivery-address", proxyTo(CUSTOMER_SERVICE));
 app.use("/api/shop", proxyTo(OWNER_SERVICE));
 app.use("/api/item", proxyTo(OWNER_SERVICE));

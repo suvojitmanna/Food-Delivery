@@ -125,6 +125,32 @@ const shopSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    isGoldPartner: {
+      type: Boolean,
+      default: true,
+    },
+    goldExtraDiscountPercent: {
+      type: Number,
+      default: 10,
+      min: 0,
+      max: 30,
+    },
+    goldExtraDiscountMaxCap: {
+      type: Number,
+      default: 100,
+      min: 0,
+    },
+    goldMinOrderValue: {
+      type: Number,
+      default: 199,
+      min: 0,
+    },
+    goldDineOutDiscountPercent: {
+      type: Number,
+      default: 25,
+      min: 0,
+      max: 60,
+    },
     items: [
       {
         type: mongoose.Schema.Types.ObjectId,

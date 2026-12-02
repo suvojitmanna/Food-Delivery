@@ -14,7 +14,7 @@ import {
   MdOutlineDeliveryDining,
   MdOutlineAccountBalanceWallet,
 } from "react-icons/md";
-import { FaUtensils } from "react-icons/fa6";
+import { FaUtensils, FaCrown } from "react-icons/fa6";
 
 export const ADMIN_NAV_SECTIONS = [
   {
@@ -81,6 +81,14 @@ export const ADMIN_NAV_SECTIONS = [
         shortLabel: "Coupons",
         description: "Promo codes & campaigns",
         icon: FiTag,
+      },
+      {
+        id: "gold",
+        label: "Vingo Gold Membership",
+        shortLabel: "Gold",
+        description: "Plans, MOV, radius & subscribers",
+        icon: FaCrown,
+        badgeText: "VIP",
       },
     ],
   },

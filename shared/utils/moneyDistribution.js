@@ -83,6 +83,9 @@ export const calculateShopOrderSplit = ({
   tipShare = 0,
   ownerCouponDiscount = 0,
   adminCouponDiscount = 0,
+  ownerGoldDiscount = 0,
+  adminGoldDiscount = 0,
+  goldDeliverySaved = 0,
   distanceKm = 0,
   commissionRate = DEFAULT_COMMISSION_RATE,
   paymentMethod = "cod",
@@ -93,6 +96,7 @@ export const calculateShopOrderSplit = ({
   const safeCustDeliveryFee = Math.max(0, Number(customerDeliveryFee) || 0);
   const safePlatformFee = Math.max(0, Number(platformFeeShare) || 0);
   const safeTip = Math.max(0, Number(tipShare) || 0);
+  const safeGoldDeliverySaved = Math.max(0, Number(goldDeliverySaved) || 0);
   const safeCommRate = Number.isFinite(Number(commissionRate))
     ? Math.max(0, Math.min(50, Number(commissionRate)))
     : DEFAULT_COMMISSION_RATE;
@@ -105,35 +109,62 @@ export const calculateShopOrderSplit = ({
     safePlatformFee +
     safeTip;
 
+  const reqOwnerCoupon = Math.max(0, Number(ownerCouponDiscount) || 0);
+  const reqAdminCoupon = Math.max(0, Number(adminCouponDiscount) || 0);
+  const reqOwnerGold = Math.max(0, Number(ownerGoldDiscount) || 0);
+  const reqAdminGold = Math.max(0, Number(adminGoldDiscount) || 0);
+
   const totalRequestedDiscount =
-    Math.max(0, Number(ownerCouponDiscount) || 0) +
-    Math.max(0, Number(adminCouponDiscount) || 0);
-  const effectiveDiscount = Math.min(totalRequestedDiscount, grossBeforeDiscount);
+    reqOwnerCoupon + reqAdminCoupon + reqOwnerGold + reqAdminGold;
+  const effectiveDiscount = Math.min(
+    totalRequestedDiscount,
+    grossBeforeDiscount,
+  );
 
   let effectiveOwnerDiscount = 0;
   let effectiveAdminDiscount = 0;
+  let effectiveOwnerGoldDiscount = 0;
+  let effectiveAdminGoldDiscount = 0;
   if (totalRequestedDiscount > 0) {
-    effectiveOwnerDiscount = roundCurrency(
-      (Math.max(0, Number(ownerCouponDiscount) || 0) / totalRequestedDiscount) *
-        effectiveDiscount
-    );
-    effectiveAdminDiscount = Math.max(
-      0,
-      effectiveDiscount - effectiveOwnerDiscount
-    );
+    const ratio = effectiveDiscount / totalRequestedDiscount;
+    effectiveOwnerDiscount = roundCurrency(reqOwnerCoupon * ratio);
+    effectiveAdminDiscount = roundCurrency(reqAdminCoupon * ratio);
+    effectiveOwnerGoldDiscount = roundCurrency(reqOwnerGold * ratio);
+    const allocated =
+      effectiveOwnerDiscount +
+      effectiveAdminDiscount +
+      effectiveOwnerGoldDiscount;
+    if (reqAdminGold > 0) {
+      effectiveAdminGoldDiscount = Math.max(0, effectiveDiscount - allocated);
+    } else if (reqOwnerGold > 0) {
+      effectiveOwnerGoldDiscount = Math.max(
+        0,
+        effectiveDiscount - effectiveOwnerDiscount - effectiveAdminDiscount,
+      );
+    } else if (reqAdminCoupon > 0) {
+      effectiveAdminDiscount = Math.max(
+        0,
+        effectiveDiscount - effectiveOwnerDiscount,
+      );
+    } else {
+      effectiveOwnerDiscount = effectiveDiscount;
+    }
   }
 
-  const customerPaid = Math.max(0, roundCurrency(grossBeforeDiscount - effectiveDiscount));
+  const customerPaid = Math.max(
+    0,
+    roundCurrency(grossBeforeDiscount - effectiveDiscount),
+  );
 
   const ownerCommissionBase = Math.max(
     0,
-    safeSubtotal + safePacking - effectiveOwnerDiscount
+    safeSubtotal + safePacking - effectiveOwnerDiscount - effectiveOwnerGoldDiscount,
   );
   const platformCommission = roundCurrency(
-    ownerCommissionBase * (safeCommRate / 100)
+    ownerCommissionBase * (safeCommRate / 100),
   );
   const commissionGst = roundCurrency(
-    platformCommission * (COMMISSION_GST_RATE / 100)
+    platformCommission * (COMMISSION_GST_RATE / 100),
   );
 
   const isOnline = String(paymentMethod || "cod").toLowerCase() === "online";
@@ -145,7 +176,10 @@ export const calculateShopOrderSplit = ({
     ownerCommissionBase - platformCommission - commissionGst - pgFee;
 
   const safeDistanceKm = Math.max(0, Number(distanceKm) || 0);
-  const riderBasePay = Math.max(safeCustDeliveryFee, RIDER_BASE_PAY);
+  const riderBasePay = Math.max(
+    safeCustDeliveryFee + safeGoldDeliverySaved,
+    RIDER_BASE_PAY,
+  );
   const riderDistancePay =
     safeDistanceKm > RIDER_FREE_KM
       ? roundCurrency((safeDistanceKm - RIDER_FREE_KM) * RIDER_EXTRA_KM_RATE)
@@ -159,7 +193,10 @@ export const calculateShopOrderSplit = ({
   const adminGrossIntake =
     platformCommission + safePlatformFee + safeCustDeliveryFee;
   const adminNetProfit =
-    adminGrossIntake - riderDeliveryCost - effectiveAdminDiscount;
+    adminGrossIntake -
+    riderDeliveryCost -
+    effectiveAdminDiscount -
+    effectiveAdminGoldDiscount;
 
   const codCashCollected = isOnline ? 0 : customerPaid;
   const codCashToDeposit = isOnline
@@ -181,6 +218,10 @@ export const calculateShopOrderSplit = ({
     couponDiscount: effectiveOwnerDiscount + effectiveAdminDiscount,
     ownerCouponDiscount: effectiveOwnerDiscount,
     adminCouponDiscount: effectiveAdminDiscount,
+    goldDiscount: effectiveOwnerGoldDiscount + effectiveAdminGoldDiscount,
+    ownerGoldDiscount: effectiveOwnerGoldDiscount,
+    adminGoldDiscount: effectiveAdminGoldDiscount,
+    goldDeliverySaved: safeGoldDeliverySaved,
     ownerGross: ownerCommissionBase,
     platformCommission,
     commissionGst,
@@ -222,14 +263,18 @@ export const calculateOrderSettlement = (order, options = {}) => {
 
   const orderPackingTotal = Math.max(0, Number(order.packingFee) || 0);
   const orderGstTotal = Math.max(0, Number(order.gst) || 0);
+  const orderGoldDiscount = Math.max(0, Number(order.goldDiscount) || 0);
+  const orderGoldDeliverySaved = Math.max(0, Number(order.goldDeliverySaved) || 0);
   const totalItemsSubtotal = shopOrders.reduce(
     (s, so) => s + Math.max(0, Number(so?.subtotal) || 0),
-    0
+    0,
   );
 
   let remPlatformFee = orderPlatformFee;
   let remTip = orderTip;
   let remDiscount = orderDiscount;
+  let remGoldDiscount = orderGoldDiscount;
+  let remGoldDeliverySaved = orderGoldDeliverySaved;
   let remPacking = orderPackingTotal;
   let remGst = orderGstTotal;
 
@@ -240,7 +285,9 @@ export const calculateOrderSettlement = (order, options = {}) => {
       totalItemsSubtotal > 0 ? subtotal / totalItemsSubtotal : 1 / shopCount;
 
     const shopPacking =
-      so?.packingFee !== undefined && so?.packingFee !== null && Number(so.packingFee) > 0
+      so?.packingFee !== undefined &&
+      so?.packingFee !== null &&
+      Number(so.packingFee) > 0
         ? Number(so.packingFee)
         : isLast
           ? remPacking
@@ -268,16 +315,36 @@ export const calculateOrderSettlement = (order, options = {}) => {
       : roundCurrency(orderDiscount * weight);
     remDiscount = Math.max(0, remDiscount - discountShare);
 
+    const shopGoldDiscount =
+      so?.goldDiscount !== undefined && so?.goldDiscount !== null
+        ? Math.max(0, Number(so.goldDiscount) || 0)
+        : isLast
+          ? remGoldDiscount
+          : roundCurrency(orderGoldDiscount * weight);
+    remGoldDiscount = Math.max(0, remGoldDiscount - shopGoldDiscount);
+
+    const shopGoldDeliverySaved =
+      so?.goldDeliverySaved !== undefined && so?.goldDeliverySaved !== null
+        ? Math.max(0, Number(so.goldDeliverySaved) || 0)
+        : isLast
+          ? remGoldDeliverySaved
+          : roundCurrency(orderGoldDeliverySaved / shopCount);
+    remGoldDeliverySaved = Math.max(
+      0,
+      remGoldDeliverySaved - shopGoldDeliverySaved,
+    );
+
     const distanceKm =
       Number(so?.distanceKm) > 0
         ? Number(so.distanceKm)
         : calculateDistanceFromOrderDocs(
             so?.shop,
-            options.deliveryAddress || order.deliveryAddress
+            options.deliveryAddress || order.deliveryAddress,
           );
 
     const shopRate =
-      so?.shop?.commissionRate !== undefined && so?.shop?.commissionRate !== null
+      so?.shop?.commissionRate !== undefined &&
+      so?.shop?.commissionRate !== null
         ? Number(so.shop.commissionRate)
         : Number(options.commissionRate ?? DEFAULT_COMMISSION_RATE);
 
@@ -290,6 +357,9 @@ export const calculateOrderSettlement = (order, options = {}) => {
       tipShare,
       ownerCouponDiscount: fundedBy === "owner" ? discountShare : 0,
       adminCouponDiscount: fundedBy === "admin" ? discountShare : 0,
+      ownerGoldDiscount: shopGoldDiscount,
+      adminGoldDiscount: 0,
+      goldDeliverySaved: shopGoldDeliverySaved,
       distanceKm,
       commissionRate: shopRate,
       paymentMethod,
@@ -307,6 +377,9 @@ export const calculateOrderSettlement = (order, options = {}) => {
       tipShare: orderTip,
       ownerCouponDiscount: fundedBy === "owner" ? orderDiscount : 0,
       adminCouponDiscount: fundedBy === "admin" ? orderDiscount : 0,
+      ownerGoldDiscount: orderGoldDiscount,
+      adminGoldDiscount: 0,
+      goldDeliverySaved: orderGoldDeliverySaved,
       distanceKm: fallbackDist,
       commissionRate: Number(options.commissionRate ?? DEFAULT_COMMISSION_RATE),
       paymentMethod,
@@ -330,6 +403,10 @@ export const calculateOrderSettlement = (order, options = {}) => {
       couponDiscount: acc.couponDiscount + cur.couponDiscount,
       ownerCouponDiscount: acc.ownerCouponDiscount + cur.ownerCouponDiscount,
       adminCouponDiscount: acc.adminCouponDiscount + cur.adminCouponDiscount,
+      goldDiscount: acc.goldDiscount + cur.goldDiscount,
+      ownerGoldDiscount: acc.ownerGoldDiscount + cur.ownerGoldDiscount,
+      adminGoldDiscount: acc.adminGoldDiscount + cur.adminGoldDiscount,
+      goldDeliverySaved: acc.goldDeliverySaved + cur.goldDeliverySaved,
       ownerGross: acc.ownerGross + cur.ownerGross,
       platformCommission: acc.platformCommission + cur.platformCommission,
       commissionGst: acc.commissionGst + cur.commissionGst,
@@ -363,6 +440,10 @@ export const calculateOrderSettlement = (order, options = {}) => {
       couponDiscount: 0,
       ownerCouponDiscount: 0,
       adminCouponDiscount: 0,
+      goldDiscount: 0,
+      ownerGoldDiscount: 0,
+      adminGoldDiscount: 0,
+      goldDeliverySaved: 0,
       ownerGross: 0,
       platformCommission: 0,
       commissionGst: 0,
@@ -380,7 +461,7 @@ export const calculateOrderSettlement = (order, options = {}) => {
       adminNetProfit: 0,
       codCashCollected: 0,
       codCashToDeposit: 0,
-    }
+    },
   );
 
   return { orderBreakdown, shopBreakdowns };
@@ -392,7 +473,9 @@ export const resolveOrderSettlement = (order, options = {}) => {
   const shopOrders = Array.isArray(order?.shopOrders) ? order.shopOrders : [];
   const hasAllStoredShops =
     shopOrders.length > 0 &&
-    shopOrders.every((so) => so?.settlementBreakdown?.modelVersion === "zomato_v1");
+    shopOrders.every(
+      (so) => so?.settlementBreakdown?.modelVersion === "zomato_v1",
+    );
 
   if (hasStoredOrder && (shopOrders.length === 0 || hasAllStoredShops)) {
     return {

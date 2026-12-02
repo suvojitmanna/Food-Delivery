@@ -1,4 +1,5 @@
 import { createSlice } from "@reduxjs/toolkit";
+import { DEFAULT_GOLD_CONFIG } from "../utils/goldMembership";
 
 const getInitialTheme = () => {
     if (typeof window === "undefined") return "light";
@@ -29,7 +30,7 @@ const userSlice = createSlice({
         shopInMyCity: null,
         itemsInMyCity: null,
         myOrders: [],
-        platformSettings: { isCodEnabled: true },
+        platformSettings: { isCodEnabled: true, goldConfig: DEFAULT_GOLD_CONFIG },
         socket: null,
         theme: getInitialTheme()
     },
@@ -165,15 +166,36 @@ const userSlice = createSlice({
             state.socket = action.payload;
         },
         setPlatformSettings: (state, action) => {
-            if (action.payload && typeof action.payload.isCodEnabled === "boolean") {
+            if (action.payload && typeof action.payload === "object") {
                 state.platformSettings = {
                     ...state.platformSettings,
                     ...action.payload,
                 };
             }
         },
+        updateUserGoldMembership: (state, action) => {
+            if (state.userData && action.payload) {
+                state.userData = {
+                    ...state.userData,
+                    goldMembership: {
+                        ...(state.userData.goldMembership || {}),
+                        ...action.payload,
+                    },
+                };
+            }
+        },
         updateShopInMyCityStatus: (state, action) => {
-            const { shopId, isOpen, rushMode, isCodEnabled } = action.payload || {};
+            const {
+                shopId,
+                isOpen,
+                rushMode,
+                isCodEnabled,
+                isGoldPartner,
+                goldExtraDiscountPercent,
+                goldExtraDiscountMaxCap,
+                goldMinOrderValue,
+                goldDineOutDiscountPercent,
+            } = action.payload || {};
             if (Array.isArray(state.shopInMyCity)) {
                 state.shopInMyCity = state.shopInMyCity.map((s) => {
                     if ((s._id || s.id)?.toString() === shopId?.toString()) {
@@ -182,6 +204,11 @@ const userSlice = createSlice({
                             ...(typeof isOpen === "boolean" ? { isOpen } : {}),
                             ...(typeof rushMode === "boolean" ? { rushMode } : {}),
                             ...(typeof isCodEnabled === "boolean" ? { isCodEnabled } : {}),
+                            ...(typeof isGoldPartner === "boolean" ? { isGoldPartner } : {}),
+                            ...(goldExtraDiscountPercent !== undefined ? { goldExtraDiscountPercent } : {}),
+                            ...(goldExtraDiscountMaxCap !== undefined ? { goldExtraDiscountMaxCap } : {}),
+                            ...(goldMinOrderValue !== undefined ? { goldMinOrderValue } : {}),
+                            ...(goldDineOutDiscountPercent !== undefined ? { goldDineOutDiscountPercent } : {}),
                         };
                     }
                     return s;
@@ -250,6 +277,7 @@ export const {
     updateOrderStatus,
     setSocket,
     setPlatformSettings,
+    updateUserGoldMembership,
     updateRealtimeOrderStatus,
     setUserLocation,
     toggleTheme,

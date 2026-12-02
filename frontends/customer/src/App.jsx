@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import { useDispatch, useSelector } from "react-redux";
-import { addMyOrder, setTheme, setPlatformSettings, updateRealtimeOrderStatus, updateShopInMyCityStatus, updateItemInMyCityStock } from "./redux/userSlice";
+import { addMyOrder, setTheme, setPlatformSettings, updateUserGoldMembership, updateRealtimeOrderStatus, updateShopInMyCityStatus, updateItemInMyCityStock } from "./redux/userSlice";
 import { updateShopStatus, updateItemAvailability } from "./redux/ownerSlice";
 import { glassToast, playNotificationSound } from "./config";
 
@@ -14,6 +14,7 @@ import Home from "./pages/home";
 import SelectedRole from "./pages/selectedRole";
 import OrderPlaced from "./pages/OrderPlaced";
 import MyOrder from "./pages/myOrder";
+import GoldMembership from "./pages/GoldMembership";
 
 import AllRestaurantCard from "./components/AllRestaurantCard";
 import MenuCard from "./components/menuCard";
@@ -165,6 +166,12 @@ const App = () => {
       }
     };
 
+    const handleGoldMembershipUpdated = (data) => {
+      if (data?.goldMembership) {
+        dispatch(updateUserGoldMembership(data.goldMembership));
+      }
+    };
+
     const handleCouponsUpdated = () => {
       window.dispatchEvent(new Event("coupons-updated"));
     };
@@ -205,6 +212,7 @@ const App = () => {
     socket.on("delivery-otp", handleDeliveryOtp);
     socket.on("shop-status-updated", handleShopStatusUpdated);
     socket.on("platform-settings-updated", handlePlatformSettingsUpdated);
+    socket.on("gold-membership-updated", handleGoldMembershipUpdated);
     socket.on("coupons-updated", handleCouponsUpdated);
     socket.on("item-availability-updated", handleItemAvailabilityUpdated);
     socket.on("item-stock-updated", handleItemStockUpdated);
@@ -228,6 +236,7 @@ const App = () => {
       socket.off("delivery-otp", handleDeliveryOtp);
       socket.off("shop-status-updated", handleShopStatusUpdated);
       socket.off("platform-settings-updated", handlePlatformSettingsUpdated);
+      socket.off("gold-membership-updated", handleGoldMembershipUpdated);
       socket.off("coupons-updated", handleCouponsUpdated);
       socket.off("item-availability-updated", handleItemAvailabilityUpdated);
       socket.off("item-stock-updated", handleItemStockUpdated);
@@ -261,6 +270,7 @@ const App = () => {
     location.pathname.startsWith("/order-details") ||
     location.pathname.startsWith("/my-order") ||
     location.pathname.startsWith("/my-orders") ||
+    location.pathname.startsWith("/gold") ||
     location.pathname.startsWith("/change-location");
 
   if (loading) {
@@ -334,6 +344,7 @@ const App = () => {
         <Route path="/order-placed" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <OrderPlaced />} />
         <Route path="/my-order" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <MyOrder />} />
         <Route path="/my-orders" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <MyOrder />} />
+        <Route path="/gold" element={userData ? (needsMobileCompletion ? <Navigate to="/select-role" /> : <GoldMembership />) : <Navigate to="/signin" />} />
         <Route path="/track-order/:orderId" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <TrackOrder />} />
         <Route path="/orders/details/:orderId" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <OrderDetails />} />
         <Route path="/order-details/:orderId" element={needsMobileCompletion ? <Navigate to="/select-role" /> : <OrderDetails />} />
